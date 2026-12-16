@@ -48,7 +48,7 @@
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "fflate": "^0.8.4",
-    "framer-motion": "^15.0.1",
+    "framer-motion": "^15.0.2",
     "i18next": "^27.2.11",
     "minidenticons": "^4.2.1",
     "react": "^19.3.1",
