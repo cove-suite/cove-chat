@@ -8,7 +8,6 @@ import { otherServers } from '@/domains/federation/utils/federation';
 import { CreatePollDialog } from '@/domains/polls/components/create-poll-dialog';
 import { canSendLocation, useMapsInfo } from '@/domains/location/hooks/use-maps-info';
 import type { LocationDraft } from '@/domains/location/utils/location';
-import { sendLocationMessage } from '@/domains/location/utils/send-location';
 import { useAppStore } from '@/store/store';
 import type { PollSettings } from '@/types/api';
 import { wsSendMessage } from '@/ws';
@@ -330,6 +329,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 	const [locationOpen, setLocationOpen] = useState(false);
 	const { locationSupported } = useMapsInfo();
 	const sendLocation = async (draft: LocationDraft): Promise<boolean> => {
+		const { sendLocationMessage } = await import('@/domains/location/utils/send-location');
 		const ok = await sendLocationMessage(channel.id, draft, replyTo?.id);
 		if (ok && replyTo) onCancelReply?.();
 		return ok;

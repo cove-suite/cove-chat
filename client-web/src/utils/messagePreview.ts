@@ -3,7 +3,7 @@ import { decryptText } from '@/ws';
 import { isDirectMessage, getChannelDisplayName } from '@/utils/channel';
 import i18n from '@/i18n';
 import { pollPreview } from '@/domains/polls/utils/polls';
-import { parseLocationBody } from '@/domains/location/utils/location';
+import { parseLocationBody } from '@/domains/location/utils/location-core';
 
 const MAX_PREVIEW_LENGTH = 60;
 

@@ -1,8 +1,10 @@
+import { toast } from 'sonner';
 import { create } from 'zustand';
 
-
+import i18n from '@/i18n';
 import { wsLocationStop, wsLocationUpdate } from '@/ws';
 import { geoErrorKey, shouldSend, type ThrottleState } from '../utils/location';
+import { registerLiveStop } from './live-stop';
 
 /** A live location this tab is sending. */
 export interface LiveShare {
@@ -27,7 +29,8 @@ let watchId: number | null = null;
 let heartbeat: ReturnType<typeof setInterval> | null = null;
 let lastReading: { lat: number; lng: number; acc?: number } | null = null;
 /** Called when the browser stops giving positions (permission taken away). */
-let onFailure: ((key: string) => void) | null = null;
+let onFailure: ((key: string) => void) | null = (key) =>
+	toast.error(i18n.t('location.live_stopped_denied', { reason: i18n.t(key) }));
 
 /** Registers a handler for a watch failure that ends all shares; the UI turns it into a toast. */
 export function setLiveFailureHandler(fn: ((key: string) => void) | null): void {
@@ -142,3 +145,5 @@ export function stopRemoteShare(channelId: string, messageId: string): void {
 export function stopAll(): void {
 	for (const id of Object.keys(useLiveShares.getState().shares)) stopShare(id, true);
 }
+
+registerLiveStop(stopAll);

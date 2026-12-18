@@ -1,5 +1,5 @@
 import { parseBotMessage } from '@/domains/bots/utils/bot-message';
-import { formatCoords, parseLocationBody } from '@/domains/location/utils/location';
+import { formatCoords, parseLocationBody } from '@/domains/location/utils/location-core';
 import { parseInvite } from '@/domains/channels/utils/invite-message';
 import { parsePoll } from '@/domains/polls/utils/polls';
 import { parseSticker } from '@/domains/stickers/utils/sticker-message';

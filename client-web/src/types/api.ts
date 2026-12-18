@@ -1,4 +1,4 @@
-import type { LiveState } from '@/domains/location/utils/location';
+import type { LiveState } from '@/domains/location/utils/location-core';
 
 export interface AuthUser {
 	/** Server-level role; only present for the signed-in account itself. */
