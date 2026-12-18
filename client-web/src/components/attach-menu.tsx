@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { IconCalendarClock, IconFileText, IconImage, IconMusic, IconPlus, IconPoll } from '@cove-suite/icons';
 
+import { IconMapPin } from '@/components/icons/cove-extra-icons';
+
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@cove-suite/ui';
 import { cn } from '@/lib/utils';
 import type { UploadMode } from '@/hooks/use-file-picker';
@@ -11,6 +13,8 @@ interface AttachMenuProps {
 	compact: boolean;
 	disabled?: boolean;
 	onPick: (mode: UploadMode) => void;
+	/** Opens the "Share a location" dialog; the entry is hidden when missing (a server or chat that cannot take locations). */
+	onLocation?: () => void;
 	/** Opens the "Create poll" dialog; the entry is hidden when missing (a chat that cannot take polls). */
 	onPoll?: () => void;
 	/** Opens "Schedule message" for the typed text; the entry is hidden when missing (a chat that cannot schedule). */
@@ -20,7 +24,7 @@ interface AttachMenuProps {
 }
 
 /** "+" button with the photo/video, audio and document choices. */
-export const AttachMenu = ({ compact, disabled, onPick, onPoll, onSchedule, scheduleDisabled }: AttachMenuProps) => {
+export const AttachMenu = ({ compact, disabled, onPick, onLocation, onPoll, onSchedule, scheduleDisabled }: AttachMenuProps) => {
 	const { t } = useTranslation();
 	const itemClass = 'flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium';
 
@@ -60,6 +64,12 @@ export const AttachMenu = ({ compact, disabled, onPick, onPoll, onSchedule, sche
 					<IconFileText size={16} className="text-primary" />
 					<span>{t('composer.document')}</span>
 				</DropdownMenuItem>
+				{onLocation && (
+					<DropdownMenuItem onClick={onLocation} className={itemClass}>
+						<IconMapPin size={16} className="text-primary" />
+						<span>{t('location.attach')}</span>
+					</DropdownMenuItem>
+				)}
 				{onPoll && (
 					<DropdownMenuItem onClick={onPoll} className={itemClass}>
 						<IconPoll size={16} className="text-primary" />

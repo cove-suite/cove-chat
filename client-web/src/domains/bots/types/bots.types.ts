@@ -9,6 +9,8 @@ export interface BotButton {
 	style?: BotButtonStyle;
 	custom_id?: string;
 	url?: string;
+	/** A button that asks for something instead of calling the bot: `location` opens a consent dialog and sends a visible location message. */
+	request?: 'location';
 	disabled?: boolean;
 }
 

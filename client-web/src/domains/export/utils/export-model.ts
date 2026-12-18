@@ -1,4 +1,5 @@
 import { parseBotMessage } from '@/domains/bots/utils/bot-message';
+import { formatCoords, parseLocationBody } from '@/domains/location/utils/location';
 import { parseInvite } from '@/domains/channels/utils/invite-message';
 import { parsePoll } from '@/domains/polls/utils/polls';
 import { parseSticker } from '@/domains/stickers/utils/sticker-message';
@@ -164,6 +165,9 @@ export function toExportMessage(
 		out.invite = { name: inv?.name };
 	} else if (src.type === 'bot') {
 		out.text = parseBotMessage(text)?.text ?? '';
+	} else if (src.type === 'location') {
+		const loc = parseLocationBody(text);
+		out.text = loc ? [loc.name, loc.address, formatCoords(loc.lat, loc.lng)].filter(Boolean).join(' · ') : '';
 	}
 
 	if (src.reactions?.length) {

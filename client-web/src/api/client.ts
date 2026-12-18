@@ -664,6 +664,8 @@ export interface VersionInfo {
 	api_version?: number;
 	min_client_version?: string;
 	capabilities?: string[];
+	/** The credit line to draw on every map; present while the server's `maps` capability is. */
+	maps_attribution?: string;
 }
 
 /** The page data `POST /api/link-preview` returns (only when the admin enabled it; 404 otherwise). */

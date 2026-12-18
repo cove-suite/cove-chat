@@ -1,3 +1,5 @@
+import type { LiveState } from '@/domains/location/utils/location';
+
 export interface AuthUser {
 	/** Server-level role; only present for the signed-in account itself. */
 	server_role?: 'owner' | 'admin' | 'moderator';
@@ -32,7 +34,7 @@ export interface InvitePreview {
 }
 
 /** Message types a server may send; the client renders the ones in message-types.ts and shows a placeholder for others. */
-export type MessageType = 'text' | 'file' | 'voice' | 'video' | 'invite' | 'sticker' | 'bot' | 'poll';
+export type MessageType = 'text' | 'file' | 'voice' | 'video' | 'invite' | 'sticker' | 'bot' | 'poll' | 'location';
 
 export interface Channel {
 	id: string;
@@ -147,6 +149,8 @@ export interface Message {
 	poll?: PollSettings;
 	/** `poll` messages as listed by the server; kept up to date by poll_update / poll_me. Missing means no votes. */
 	poll_state?: PollState;
+	/** `location` messages as listed by the server: the moving position of a live share. Kept up to date by location_live. */
+	live_state?: LiveState;
 }
 
 export interface PollSettings {

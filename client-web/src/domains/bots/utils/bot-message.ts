@@ -1,6 +1,9 @@
 import { stripMarkdown } from '@/lib/markdown';
 import type { BotButton, BotButtonStyle, BotMessageBody } from '../types/bots.types';
 
+/** What a request button may ask for; a button with an unknown request (from a newer server) is dropped. */
+const REQUESTS: readonly string[] = ['location'];
+
 const STYLES: readonly BotButtonStyle[] = ['primary', 'secondary', 'danger'];
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -21,10 +24,12 @@ function parseButton(v: unknown): BotButton | null {
 	if (!isRecord(v) || typeof v.label !== 'string' || v.label.trim() === '') return null;
 	const customId = typeof v.custom_id === 'string' && v.custom_id !== '' ? v.custom_id : undefined;
 	const url = typeof v.url === 'string' && v.url !== '' ? v.url : undefined;
-	if ((customId === undefined) === (url === undefined)) return null;
+	const request = typeof v.request === 'string' && REQUESTS.includes(v.request) ? (v.request as 'location') : undefined;
+	if (typeof v.request === 'string' && request === undefined) return null;
+	if ([customId, url, request].filter((x) => x !== undefined).length !== 1) return null;
 	if (url !== undefined && !isSafeButtonUrl(url)) return null;
 	const style = STYLES.includes(v.style as BotButtonStyle) ? (v.style as BotButtonStyle) : 'secondary';
-	return { label: v.label, style, custom_id: customId, url, disabled: v.disabled === true };
+	return { label: v.label, style, custom_id: customId, url, request, disabled: v.disabled === true };
 }
 
 /**

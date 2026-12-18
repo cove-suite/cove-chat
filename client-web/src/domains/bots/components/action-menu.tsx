@@ -2,6 +2,7 @@ import { IconKeyboard } from '@cove-suite/icons';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/utils';
+import { useButtonRequest } from '../hooks/use-button-request';
 import { useBotInteraction } from '../hooks/use-bot-interaction';
 import type { BotKeyboard } from '../types/bots.types';
 import { BotBadge } from './bot-badge';
@@ -24,6 +25,7 @@ interface ActionMenuProps {
 export function ActionMenu({ keyboard, channelId, onSwitchToTyping, onPressed, className }: ActionMenuProps) {
 	const { t } = useTranslation();
 	const { send, pendingId } = useBotInteraction(channelId, keyboard.bot_id, keyboard.bot_username);
+	const request = useButtonRequest(channelId, keyboard.bot_username);
 
 	return (
 		<section
@@ -50,12 +52,14 @@ export function ActionMenu({ keyboard, channelId, onSwitchToTyping, onPressed, c
 					variant="menu"
 					rows={keyboard.rows}
 					pendingId={pendingId}
+					onRequest={request.onRequest}
 					onPress={async (customId) => {
 						const ok = await send({ type: 'keyboard', custom_id: customId });
 						if (ok) onPressed();
 					}}
 				/>
 			</div>
+			{request.dialog}
 		</section>
 	);
 }

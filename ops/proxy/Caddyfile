@@ -36,7 +36,7 @@ demo.covechat.dev {
 	header {
 		X-Frame-Options DENY
 		Content-Security-Policy "frame-ancestors 'none'"
-		Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()"
+		Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=(self), payment=(), usb=()"
 	}
 }
 

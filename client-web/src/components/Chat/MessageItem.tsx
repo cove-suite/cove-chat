@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, memo, useEffect, useCallback, type Key, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { lazy, Suspense, useState, useRef, useMemo, memo, useEffect, useCallback, type Key, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import { useAuthStore } from '@/store/store';
 import { Avatar } from '../Avatar';
@@ -37,6 +37,9 @@ import { EmojiText } from '@/domains/emoji/components/emoji';
 import { BigEmoji } from '@/domains/emoji/components/big-emoji';
 import { StickerMessage } from '@/domains/stickers/components/sticker-message';
 import { PollMessage } from '@/domains/polls/components/poll-message';
+
+// The map is drawn by its own chunk, loaded when the first location message scrolls in.
+const LocationMessage = lazy(() => import('@/domains/location/components/location-message').then((m) => ({ default: m.LocationMessage })));
 import { PackShareCard } from '@/domains/stickers/components/pack-share-card';
 import { BotBadge } from '@/domains/bots/components/bot-badge';
 import { useOpenProfileByUsername } from '@/domains/users/hooks/use-open-profile-by-username';
@@ -494,6 +497,11 @@ export const MessageItem = memo(
 				{msg.type === 'invite' && <InviteMessage text={msg.text} />}
 			{msg.type === 'sticker' && <StickerMessage text={msg.text} />}
 				{msg.type === 'poll' && <PollMessage msg={msg} channel={channel} />}
+				{msg.type === 'location' && (
+					<Suspense fallback={<div className="h-28 w-full" />}>
+						<LocationMessage msg={msg} channel={channel} />
+					</Suspense>
+				)}
 				{msg.type === 'bot' && (
 					<BotMessage
 						text={msg.text}

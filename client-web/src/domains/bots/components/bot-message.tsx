@@ -2,6 +2,7 @@ import { useMemo, type Key } from 'react';
 
 import { MarkdownText } from '@/components/markdown-text';
 import { EmojiText } from '@/domains/emoji/components/emoji';
+import { useButtonRequest } from '../hooks/use-button-request';
 import { useBotInteraction } from '../hooks/use-bot-interaction';
 import { parseBotMessage } from '../utils/bot-message';
 import { BotButtonGrid } from './bot-button-grid';
@@ -22,6 +23,7 @@ const renderPlain = (value: string, key: Key) => <EmojiText key={key} text={valu
 export function BotMessage({ text, messageId, channelId, botId, botName, pending }: BotMessageProps) {
 	const body = useMemo(() => parseBotMessage(text), [text]);
 	const { send, pendingId } = useBotInteraction(channelId, botId, botName);
+	const request = useButtonRequest(channelId, botName);
 	if (!body) return <span className="text-sm italic text-muted-foreground">[…]</span>;
 	return (
 		<div className={pending ? 'opacity-60' : ''}>
@@ -39,9 +41,11 @@ export function BotMessage({ text, messageId, channelId, botId, botName, pending
 					className="mt-1.5 max-w-md"
 					rows={body.buttons}
 					pendingId={pendingId}
+					onRequest={request.onRequest}
 					onPress={(customId) => void send({ type: 'button', message_id: messageId, custom_id: customId })}
 				/>
 			)}
+			{request.dialog}
 		</div>
 	);
 }

@@ -32,11 +32,12 @@ interface SaveArgs {
 
 /**
  * Whether a message can be saved: not already in Saved Messages, not a still-undecryptable placeholder, and not a
- * poll (a copy would lose the poll's settings and votes, so a poll is never copied).
+ * poll (a copy would lose the poll's settings and votes, so a poll is never copied) and not a location (a copy of
+ * a live share would never move).
  */
 export function canSaveMessage(message: CopyableMessage, source: Channel | undefined): boolean {
 	if (!source || isSavedChannel(source)) return false;
-	if (message.type === 'poll') return false;
+	if (message.type === 'poll' || message.type === 'location') return false;
 	return message.text !== '[decryption failed]';
 }
 

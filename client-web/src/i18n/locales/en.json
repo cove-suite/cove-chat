@@ -1199,7 +1199,8 @@
 				"retention": "Message retention",
 				"federation": "Federation",
 				"whisper": "Whisper",
-				"marketplace": "Marketplace"
+				"marketplace": "Marketplace",
+				"maps": "Maps"
 			},
 			"keys": {
 				"server": {
@@ -1285,9 +1286,21 @@
 					"url": "Marketplace catalog URL",
 					"require_signature": "Require a signed catalog",
 					"public_key": "Catalog public key (base64)"
+				},
+				"maps": {
+					"enabled": "Maps and location sharing",
+					"tile_url": "Map tile URL",
+					"attribution": "Credit line",
+					"search_enabled": "Place search",
+					"search_url": "Place search URL",
+					"cache_mb": "Tile cache size (MB)",
+					"cache_days": "Keep tiles for (days)"
 				}
 			},
-			"admins_only": "Admins and the owner only"
+			"admins_only": "Admins and the owner only",
+			"hint_maps_enabled": "Lets people send places and live locations and see them on a map. Turning it off keeps sent locations readable as coordinates.",
+			"hint_maps_tile_url": "Where the server fetches map tiles from, with {z}, {x} and {y}. People never contact this address; the server does, and caches the tiles. Check the provider allows it.",
+			"hint_maps_search_url": "A Nominatim-compatible search address. Search words and map positions go to it from the server, never from people directly."
 		},
 		"team": {
 			"description": "The team can open this panel. Moderators handle reports, invites and day-to-day moderation. Admins can also install bots and change bot settings. Only the owner can add admins, back up or wipe the server.",
@@ -2145,7 +2158,13 @@
 		"draft_invalid": "The draft isn't valid.",
 		"draft_limit_reached": "You already have drafts in 200 chats. Send or delete some.",
 		"drafts_failed": "Couldn't save the draft.",
-		"bot_listing_server_only": "Only bots installed by a server admin can be listed or unlisted."
+		"bot_listing_server_only": "Only bots installed by a server admin can be listed or unlisted.",
+		"location_invalid": "That location is not valid.",
+		"maps_disabled": "Maps are turned off on this server.",
+		"map_tile_invalid": "That map tile does not exist.",
+		"maps_unavailable": "The map service is not reachable right now. Try again in a moment.",
+		"map_query_invalid": "Type a place or address to search for (up to 200 characters).",
+		"map_place_not_found": "No place was found there."
 	},
 	"drafts": {
 		"prefix": "Draft:"
@@ -3092,6 +3111,63 @@
 			"s300": "5m",
 			"s900": "15m",
 			"s3600": "1h"
+		}
+	},
+	"location": {
+		"attach": "Location",
+		"label": "Location",
+		"live_label": "Live location",
+		"map": "Map",
+		"zoom_in": "Zoom in",
+		"zoom_out": "Zoom out",
+		"locate": "Use my position",
+		"picker_title": "Share a location",
+		"search_placeholder": "Search for a place or address",
+		"search_none": "No places found",
+		"current_title": "Send my current location",
+		"current_hint_unknown": "Uses your device's position",
+		"current_hint": "Accurate to about {{meters}} m",
+		"locating": "Finding your position…",
+		"send": "Send",
+		"share": "Share",
+		"live_title": "Share my live location",
+		"live_hint": "Updates while you move. You can stop any time.",
+		"duration_label": "How long",
+		"duration_15": "15 min",
+		"duration_60": "1 hour",
+		"duration_480": "8 hours",
+		"pinned_title": "Send the pinned place",
+		"privacy": "Only the people in this chat see it. Your browser asks for permission the first time.",
+		"maps_off": "Maps are turned off on this server. You can still send where you are, as coordinates.",
+		"maps_off_short": "Shown as coordinates because maps are off on this server.",
+		"ended": "Live location ended",
+		"last_seen": "Last seen here at {{time}}",
+		"left_minutes": "{{minutes}} min left",
+		"left_hours": "{{hours}} h {{minutes}} min left",
+		"updated_now": "updated just now",
+		"updated_minutes": "updated {{minutes}} min ago",
+		"updated_hours": "updated {{hours}} h ago",
+		"stop": "Stop sharing",
+		"keep_open": "Keep this tab open to keep sharing",
+		"open_in_maps": "Open in maps",
+		"osm": "OpenStreetMap",
+		"google": "Google Maps",
+		"apple": "Apple Maps",
+		"copy": "Copy coordinates",
+		"copied": "Coordinates copied",
+		"invalid": "This location could not be shown.",
+		"consent_title": "Share your location with {{bot}}?",
+		"consent_body": "{{bot}} gets the position you send. It is posted in this chat, so you can always see what you shared.",
+		"consent_send": "Send my current location",
+		"live_stopped_denied": "Live location stopped. {{reason}}",
+		"errors": {
+			"denied": "Location is blocked. Allow it in your browser's site settings and try again.",
+			"unavailable": "Your position is not available right now.",
+			"timeout": "Finding your position took too long. Try again.",
+			"unsupported": "This device cannot share a location.",
+			"invalid": "That location could not be sent.",
+			"federated": "Locations cannot be sent to chats shared with another server.",
+			"failed": "The location could not be sent."
 		}
 	}
 }

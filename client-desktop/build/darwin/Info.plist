@@ -61,5 +61,7 @@
         {{end}}
         <key>NSMicrophoneUsageDescription</key>
         <string>Cove needs access to your microphone to record voice messages.</string>
+        <key>NSLocationWhenInUseUsageDescription</key>
+        <string>Cove uses your location only when you choose to share it in a chat.</string>
     </dict>
 </plist>

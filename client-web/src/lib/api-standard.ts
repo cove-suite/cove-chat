@@ -78,7 +78,9 @@ export type Capability =
 	| 'bots'
 	| 'federation'
 	| 'bot_uploads'
-	| 'bot_code';
+	| 'bot_code'
+	| 'location'
+	| 'maps';
 
 /** Payload of {@link CLIENT_OUTDATED_EVENT}. */
 export interface ClientOutdatedDetail {
