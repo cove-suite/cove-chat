@@ -59,7 +59,7 @@ describe('MarkdownText', () => {
 		const writeText = vi.fn().mockResolvedValue(undefined);
 		Object.assign(navigator, { clipboard: { writeText } });
 		render(<MarkdownText text={'```js\nlet a = 1;\n```'} />);
-		fireEvent.click(screen.getByRole('button'));
+		fireEvent.click(await screen.findByRole('button'));
 		await waitFor(() => expect(writeText).toHaveBeenCalledWith('let a = 1;'));
 	});
 });
@@ -75,18 +75,19 @@ describe('MarkdownText rich format', () => {
 		expect(container.querySelector('pre code')!.textContent).toBe('func main() {}');
 	});
 
-	it('collapses blocks over 15 lines and expands them', () => {
+	it('collapses blocks over 15 lines and expands them', async () => {
 		const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n');
 		const { container } = render(<MarkdownText text={'```\n' + lines + '\n```'} />);
-		const pre = container.querySelector('pre') as HTMLElement;
-		expect(pre.style.maxHeight).toBe(`${15 * 18 + 10}px`);
-		fireEvent.click(screen.getByRole('button', { name: /Show all 40 lines/ }));
-		expect(pre.style.maxHeight).toBe('');
+		await screen.findByRole('button', { name: /Show all 40 lines/ });
+		expect((container.querySelector('pre') as HTMLElement).style.maxHeight).toBe(`${15 * 18 + 10}px`);
+		fireEvent.click(await screen.findByRole('button', { name: /Show all 40 lines/ }));
+		await waitFor(() => expect((container.querySelector('pre') as HTMLElement).style.maxHeight).toBe(''));
 		expect(screen.queryByRole('button', { name: /Show all 40 lines/ })).toBeNull();
 	});
 
-	it('does not collapse a short block', () => {
+	it('does not collapse a short block', async () => {
 		const { container } = render(<MarkdownText text={'```py\nprint(1)\n```'} />);
+		await screen.findByRole('button');
 		expect((container.querySelector('pre') as HTMLElement).style.maxHeight).toBe('');
 		expect(screen.getAllByRole('button')).toHaveLength(1);
 	});

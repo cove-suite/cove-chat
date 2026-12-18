@@ -37,7 +37,6 @@ import { isWails } from '@/utils/wails';
 import { useTypingSender } from '../hooks/use-typing-sender';
 import { TypingIndicator } from './typing-indicator';
 import { AttachMenu } from '@/components/attach-menu';
-import { FormattingHelp } from './formatting-help';
 import { useFilePicker } from '@/hooks/use-file-picker';
 import { AttachmentPreviews } from './attachment-previews';
 import { ReplyPreview, SendErrorBanner } from './composer-banners';
@@ -66,6 +65,9 @@ import { ScheduleDialog } from '@/domains/scheduled/components/schedule-dialog';
 import { ScheduledList } from '@/domains/scheduled/components/scheduled-list';
 import { useChannelScheduled, useScheduledActions } from '@/domains/scheduled/hooks/use-scheduled';
 import { scheduleAvailable } from '@/domains/scheduled/utils/scheduled';
+
+// The formatting help (button content and cheat sheet) loads on demand; the composer shows an empty slot meanwhile.
+const FormattingHelp = React.lazy(() => import('./formatting-help').then((m) => ({ default: m.FormattingHelp })));
 
 interface ChatInputAreaProps {
 	channel: Channel;
@@ -468,7 +470,9 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 <CountBadge count={scheduled.length} className="pointer-events-none absolute -end-0.5 top-0 h-4 min-w-4 text-[10px]" />
 							</button>
 						)}
-						<FormattingHelp buttonClass={iconButtonClass} iconSize={iconSize} />
+						<React.Suspense fallback={<span className={iconButtonClass} aria-hidden />}>
+							<FormattingHelp buttonClass={iconButtonClass} iconSize={iconSize} />
+						</React.Suspense>
 						<button
 								type="button"
 								data-emoji-toggle

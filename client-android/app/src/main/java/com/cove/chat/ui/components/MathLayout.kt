@@ -398,7 +398,7 @@ fun MathBlockView(latex: String, color: Color, fontSize: TextUnit, codeBackgroun
         return
     }
     val density = LocalDensity.current
-    Box(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+    Box(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
         Canvas(Modifier.size(with(density) { box.w.toDp() }, with(density) { box.height.toDp() })) {
             box.draw(this, 0f, box.asc, color)
         }

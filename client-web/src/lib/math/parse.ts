@@ -264,10 +264,11 @@ class Parser {
 				return { node: tok('mo', '∗') };
 			case '~':
 				return { node: el('mspace', [], { width: '0.25em' }) };
-			case '+': case '=': case '<': case '>': case '/': case '!': case ',': case ';': case ':': case '.': case '|':
+			case '+': case '=': case '<': case '>': case '/': case '!': case ',': case ';': case ':': case '.':
 				return { node: tok('mo', ch) };
-			case '(': case ')': case '[': case ']':
-				return { node: tok('mo', ch) };
+			// Plain brackets and bars hug their content (no operator spacing, no stretching); \left and \right stretch.
+			case '(': case ')': case '[': case ']': case '|':
+				return { node: tok('mo', ch, { stretchy: 'false', lspace: '0', rspace: '0' }) };
 		}
 		if (/[\p{S}\p{P}]/u.test(ch) && !'&%#$@`"'.includes(ch)) return { node: tok('mo', ch) };
 		return fail(`unsupported character ${ch}`);
@@ -295,7 +296,7 @@ class Parser {
 	}
 
 	private fence(ch: string): MathNode[] {
-		return ch ? [tok('mo', ch, { fence: 'true', stretchy: 'true' })] : [];
+		return ch ? [tok('mo', ch, { fence: 'true', stretchy: 'true', lspace: '0', rspace: '0' })] : [];
 	}
 
 	private command(): Atom {

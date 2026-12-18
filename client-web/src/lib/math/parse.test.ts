@@ -56,8 +56,8 @@ describe('parseLatex', () => {
 
 	it('parses \\left ... \\right pairs', () => {
 		const out = ml('\\left( \\frac{a}{b} \\right)')!;
-		expect(out).toMatch(/^<mrow><mo fence="true" stretchy="true">\(<\/mo><mfrac>/);
-		expect(out).toMatch(/<mo fence="true" stretchy="true">\)<\/mo><\/mrow>$/);
+		expect(out).toMatch(/^<mrow><mo fence="true" stretchy="true" lspace="0" rspace="0">\(<\/mo><mfrac>/);
+		expect(out).toMatch(/<mo fence="true" stretchy="true" lspace="0" rspace="0">\)<\/mo><\/mrow>$/);
 		expect(ml('\\left\\{ x \\right.')).toContain('{');
 		expect(ml('\\left| x \\right|')).toContain('|');
 		expect(ml('\\left[ x \\right]')).toContain('[');
@@ -98,7 +98,7 @@ describe('parseLatex', () => {
 
 	it('draws named functions upright with a thin space', () => {
 		expect(ml('\\sin x')).toBe('<mi>sin</mi><mspace width="0.1667em"></mspace><mi>x</mi>');
-		expect(ml('\\sin(x)')).toBe('<mi>sin</mi><mo>(</mo><mi>x</mi><mo>)</mo>');
+		expect(ml('\\sin(x)')).toBe('<mi>sin</mi><mo stretchy="false" lspace="0" rspace="0">(</mo><mi>x</mi><mo stretchy="false" lspace="0" rspace="0">)</mo>');
 	});
 
 	it('returns null for anything outside the subset instead of throwing', () => {
