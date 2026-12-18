@@ -8,6 +8,7 @@ import { isDirectMessage, isSavedChannel } from '@/utils/channel';
 import { VerifiedBadge } from '@/domains/bots/components/verified-badge';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, ROW_GAP_CLASS, ROW_TEXT_CLASS, CountBadge } from '@cove-suite/ui';
 import { StatusDot } from '@/domains/users/components/status-dot';
+import { UserBioLine } from '@/domains/users/components/user-hover-content';
 import { RemoteBadge } from '@/domains/federation/components/remote-badge';
 import { normalizeStatus } from '@/domains/users/utils/status';
 import { getFileUrl } from '@/api/client';
@@ -171,10 +172,15 @@ export const ChannelRow = memo(
 							{avatarNode}
 						</div>
 					</TooltipTrigger>
-					<TooltipContent side="right" className="flex items-center gap-1.5 font-bold">
-						<span><EmojiText text={display} em={1.25} /></span>
-						{unreadCount > 0 && (
-							<CountBadge count={unreadCount} tone={muted ? 'muted' : 'brand'} />
+					<TooltipContent side="right" className="flex flex-col gap-1.5">
+						<div className="flex items-center gap-1.5 font-bold">
+							<span><EmojiText text={display} em={1.25} /></span>
+							{unreadCount > 0 && (
+								<CountBadge count={unreadCount} tone={muted ? 'muted' : 'brand'} />
+							)}
+						</div>
+						{!saved && !isGroup && (
+							<UserBioLine userId={otherMemberId} bio={ch.member_custom_msgs?.[otherMemberId]} />
 						)}
 					</TooltipContent>
 				</Tooltip>

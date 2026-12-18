@@ -83,6 +83,8 @@ type ChannelResponse struct {
 	MemberAvatars   map[string]string `json:"member_avatars,omitempty"`
 	MemberDomains   map[string]string `json:"member_domains,omitempty"`
 	MemberStatuses  map[string]string `json:"member_statuses,omitempty"`
+	// MemberCustomMsgs maps a member's id to their account bio, shown in the member hover card.
+	MemberCustomMsgs map[string]string `json:"member_custom_msgs,omitempty"`
 	// MemberSystem flags built-in system accounts (the server's Cove account) among the members.
 	MemberSystem map[string]bool `json:"member_system,omitempty"`
 	// MemberBots flags bot accounts among the members (clients show a BOT badge).

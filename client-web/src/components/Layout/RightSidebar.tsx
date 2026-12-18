@@ -16,6 +16,7 @@ import { useRef } from 'react';
 import { ChannelRole, isAdmin, isOwner } from '@/utils/role';
 import { useTranslation } from 'react-i18next';
 import { BotBadge, BotVia } from '@/domains/bots/components/bot-badge';
+import { UserHoverContent } from '@/domains/users/components/user-hover-content';
 
 interface Member {
 	id: string;
@@ -27,6 +28,8 @@ interface Member {
 	/** Bot accounts get a BOT badge and are managed from the channel's Bots section, not kicked or promoted. */
 	isBot?: boolean;
 	isVerified?: boolean;
+	/** Account bio, when sent with the channel. */
+	bio?: string;
 	/** For a sub-bot: the username of the bot that created it. */
 	botParent?: string;
 	/** On another server: always a plain member, so no role can be given. */
@@ -84,6 +87,7 @@ export default function RightSidebar({
 			isVerified: activeChannel.member_verified?.[id] === true,
 			botParent: activeChannel.member_bot_parents?.[id],
 			isRemote: activeChannel.member_remote?.[id] === true,
+			bio: activeChannel.member_custom_msgs?.[id],
 		}));
 	}, [activeChannel]);
 
@@ -430,48 +434,54 @@ const MemberRow = memo(
 				? 'text-link'
 				: 'text-foreground';
 
+		const avatar = (
+			<div className="relative shrink-0">
+				<Avatar
+					userId={member.id}
+					avatarId={member.avatar_id}
+					size={32}
+					className="shrink-0"
+				/>
+				<div
+					className={`absolute -bottom-0.5 -end-0.5 w-3.5 h-3.5 rounded-full border-[3px] border-secondary group-hover:border-accent/50 transition-colors ${statusDotClass(member.status)}`}
+				/>
+			</div>
+		);
+
+		const rowClass = `flex items-center rounded-md cursor-pointer transition-all hover:bg-accent/50 active:bg-accent group relative ${isCollapsed ? 'justify-center p-2' : 'gap-3 px-2 py-1.5 mx-2'}`;
+
 		return (
 			<ContextMenu>
 				<ContextMenuTrigger>
 					<TooltipProvider delayDuration={0}>
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<div
-									onClick={() => onViewProfile(member.id)}
-									className={`flex items-center rounded-md cursor-pointer transition-all hover:bg-accent/50 active:bg-accent group relative ${isCollapsed ? 'justify-center p-2' : 'gap-3 px-2 py-1.5 mx-2'}`}
-								>
-									<div className="relative shrink-0">
-										<Avatar
-											userId={member.id}
-											avatarId={member.avatar_id}
-											size={32}
-											className="shrink-0"
-										/>
-										<div
-											className={`absolute -bottom-0.5 -end-0.5 w-3.5 h-3.5 rounded-full border-[3px] border-secondary group-hover:border-accent/50 transition-colors ${statusDotClass(member.status)}`}
-										/>
+						{isCollapsed ? (
+							<Tooltip>
+								<TooltipTrigger asChild>
+									<div onClick={() => onViewProfile(member.id)} className={rowClass}>
+										{avatar}
 									</div>
-									{!isCollapsed && (
-										<div className="flex flex-col flex-1 min-w-0 justify-center">
-											<div className="flex items-center gap-1.5 min-w-0">
-												<span
-													className={`text-[14px] font-medium leading-5 truncate ${member.status !== 'offline' ? roleColor : 'text-muted-foreground/50'}`}
-												>
-													{member.username}
-												</span>
-												{member.isBot && <BotBadge parent={member.botParent} verified={member.isVerified} hideVia />}
-											</div>
-											{member.isBot && member.botParent && <BotVia parent={member.botParent} className="max-w-full" />}
-										</div>
-									)}
+								</TooltipTrigger>
+								<UserHoverContent userId={member.id} username={member.username} bio={member.bio} />
+							</Tooltip>
+						) : (
+							<div onClick={() => onViewProfile(member.id)} className={rowClass}>
+								<Tooltip>
+									<TooltipTrigger asChild>{avatar}</TooltipTrigger>
+									<UserHoverContent userId={member.id} username={member.username} bio={member.bio} />
+								</Tooltip>
+								<div className="flex flex-col flex-1 min-w-0 justify-center">
+									<div className="flex items-center gap-1.5 min-w-0">
+										<span
+											className={`text-[14px] font-medium leading-5 truncate ${member.status !== 'offline' ? roleColor : 'text-muted-foreground/50'}`}
+										>
+											{member.username}
+										</span>
+										{member.isBot && <BotBadge parent={member.botParent} verified={member.isVerified} hideVia />}
+									</div>
+									{member.isBot && member.botParent && <BotVia parent={member.botParent} className="max-w-full" />}
 								</div>
-							</TooltipTrigger>
-							{isCollapsed && (
-								<TooltipContent side="left" className="font-bold">
-									{member.username}
-								</TooltipContent>
-							)}
-						</Tooltip>
+							</div>
+						)}
 					</TooltipProvider>
 				</ContextMenuTrigger>
 				<ContextMenuContent className="w-48">

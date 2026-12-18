@@ -60,6 +60,8 @@ export interface Channel {
 	member_avatars?: Record<string, string>;
 	member_domains?: Record<string, string>;
 	member_statuses?: Record<string, string>;
+	/** Member account bios (shown in the member hover card). */
+	member_custom_msgs?: Record<string, string>;
 	/** Flags built-in system accounts (this server's Cove account) among the members. */
 	member_system?: Record<string, boolean>;
 	/** Flags bot accounts among the members (they get a BOT badge). */
