@@ -164,6 +164,8 @@ jobs:
       - run: make front/lint
       - run: make front/test
       - run: make front/build
+      # Fails if the entry chunk grows by more than 2 KB over client-web/bundle-baseline.json; also lists the lazy chunks.
+      - run: make front/bundle-size
 
   android:
     needs: changes

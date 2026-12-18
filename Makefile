@@ -1,4 +1,4 @@
-.PHONY: dev-seed-bots dev-bot emoji/install emoji/build patterns sounds version/sync version/check site/install site/dev site/gen site/build site/typecheck site/lint site/test android/compile android/test android/build android/install help build run dev dev-back dev-front front/dev front/install front/build front/test front/lint front/typecheck desktop/test desktop/vet wails/dev wails/build wails/build/mac wails/build/windows wails/build/linux backend/release release swagger test tidy lint clean docker/build docker/push
+.PHONY: dev-seed-bots dev-bot emoji/install emoji/build patterns sounds version/sync version/check site/install site/dev site/gen site/build site/typecheck site/lint site/test android/compile android/test android/build android/install help build run dev dev-back dev-front front/dev front/install front/build front/bundle-size front/test front/lint front/typecheck desktop/test desktop/vet wails/dev wails/build wails/build/mac wails/build/windows wails/build/linux backend/release release swagger test tidy lint clean docker/build docker/push
 
 release: clean backend/release wails/build/mac wails/build/windows wails/build/linux ## Build and package ALL assets for release
 	./scripts/package_release.sh
@@ -78,6 +78,9 @@ front/dev: dev-front ## Vite dev server (alias for dev-front)
 
 front/build: ## Build production bundle into client-web/dist/
 	$(PNPM) -C client-web build
+
+front/bundle-size: ## Fail if the web entry chunk grew more than 2 KB over client-web/bundle-baseline.json (run after front/build)
+	$(PNPM) -C client-web exec node scripts/check-bundle-size.mjs
 
 front/test: ## Run frontend unit tests (Vitest)
 	$(PNPM) -C client-web test

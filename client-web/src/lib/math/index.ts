@@ -10,13 +10,13 @@ export const MAX_FORMULAS_PER_MESSAGE = 50;
 const CACHE_SIZE = 500;
 /** `null` is a cached "cannot draw this", so a bad formula is not parsed again on every render. */
 const cache = new LRU<string, React.ReactElement | null>(CACHE_SIZE);
-let chunk: Promise<typeof import('./chunk')> | null = null;
+let chunk: Promise<typeof import('./renderer')> | null = null;
 
 const keyOf = (src: string, display: boolean) => `${display ? 'd' : 'i'}\u0000${src}`;
 
 /** Starts loading the maths chunk (a no-op after the first call). */
-export function loadMath(): Promise<typeof import('./chunk')> {
-	chunk ??= import('./chunk');
+export function loadMath(): Promise<typeof import('./renderer')> {
+	chunk ??= import('./renderer');
 	return chunk;
 }
 
