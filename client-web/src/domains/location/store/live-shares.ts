@@ -1,10 +1,15 @@
+import '../strings/register';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 
 import i18n from '@/i18n';
-import { wsLocationStop, wsLocationUpdate } from '@/ws';
+import { wsSend } from '@/ws';
 import { geoErrorKey, shouldSend, type ThrottleState } from '../utils/location';
 import { registerLiveStop } from './live-stop';
+
+const wsLocationUpdate = (channelId: string, messageId: string, lat: number, lng: number, acc?: number) =>
+	wsSend({ type: 'location_update', payload: { channel_id: channelId, message_id: messageId, lat, lng, ...(acc ? { acc: Math.round(acc) } : {}) } });
+const wsLocationStop = (channelId: string, messageId: string) => wsSend({ type: 'location_stop', payload: { channel_id: channelId, message_id: messageId } });
 
 /** A live location this tab is sending. */
 export interface LiveShare {

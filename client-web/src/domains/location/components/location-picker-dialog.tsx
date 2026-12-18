@@ -1,3 +1,4 @@
+import '../strings/register';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconLock, IconMinus, IconPlus, IconSearch } from '@cove-suite/icons';
 import { Button, Input, Tabs, TabsList, TabsTrigger } from '@cove-suite/ui';
@@ -10,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { apiReversePlace, apiSearchPlaces } from '../api/maps.api';
 import { useMapsInfo } from '../hooks/use-maps-info';
 import { geolocationAvailable, getCurrentFix, readLastCenter, rememberCenter, type Fix } from '../utils/geolocate';
-import { LIVE_DURATIONS, formatCoords, geoErrorKey, type LiveDuration, type LocationDraft, type MapPlace } from '../utils/location';
+import { LIVE_DURATIONS, formatCoords, geoErrorKey, shortAddress, type LiveDuration, type LocationDraft, type MapPlace } from '../utils/location';
 import { TileMap } from './tile-map';
 
 interface LocationPickerDialogProps {
@@ -108,7 +109,7 @@ export function LocationPickerDialog({ open, onOpenChange, onSend }: LocationPic
 			let draft: LocationDraft;
 			if (kind === 'pinned') {
 				const place = picked ?? (named ? { ...named, ...center } : null);
-				draft = { lat: center.lat, lng: center.lng, name: place?.name, address: place?.address };
+				draft = { lat: center.lat, lng: center.lng, name: place?.name, address: place ? shortAddress(place.name, place.address) : undefined };
 			} else {
 				const f = await getCurrentFix();
 				setFix(f);
@@ -126,8 +127,9 @@ export function LocationPickerDialog({ open, onOpenChange, onSend }: LocationPic
 	};
 
 	const pinnedLine = (() => {
-		const label = picked ? [picked.name, picked.address].filter(Boolean).join(', ') : named ? [named.name, named.address].filter(Boolean).join(', ') : '';
-		return label ? `${label} · ${formatCoords(center.lat, center.lng)}` : formatCoords(center.lat, center.lng);
+		const place = picked ?? named;
+		const label = place ? [place.name, shortAddress(place.name, place.address)].filter(Boolean).join(' · ') : '';
+		return label || formatCoords(center.lat, center.lng);
 	})();
 
 	const rowIcon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full';
@@ -138,16 +140,18 @@ export function LocationPickerDialog({ open, onOpenChange, onSend }: LocationPic
 		<ModalShell open={open} onOpenChange={onOpenChange} title={t('location.picker_title')} size="md" bodyClassName="p-0">
 			<div className="flex flex-col">
 				{mapsEnabled && !searchOff && (
-					<div className="relative px-4 pb-3">
-						<IconSearch size={16} className="pointer-events-none absolute start-7 top-1/2 -translate-y-1/2 text-muted-foreground" />
-						<Input
-							value={query}
-							onChange={(e) => setQuery(e.target.value)}
-							placeholder={t('location.search_placeholder')}
-							aria-label={t('location.search_placeholder')}
-							className="ps-9"
-							dir="auto"
-						/>
+					<div className="relative px-4 pb-3 pt-4">
+						<div className="relative">
+							<IconSearch size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+							<Input
+								value={query}
+								onChange={(e) => setQuery(e.target.value)}
+								placeholder={t('location.search_placeholder')}
+								aria-label={t('location.search_placeholder')}
+								className="ps-9"
+								dir="auto"
+							/>
+						</div>
 						{searchable && results && (
 							<ul className="absolute inset-x-4 top-full z-20 -mt-2 max-h-56 overflow-auto rounded-xl border border-border bg-popover p-1 shadow-lg" role="listbox">
 								{results.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">{t('location.search_none')}</li>}
@@ -281,3 +285,5 @@ export function LocationPickerDialog({ open, onOpenChange, onSend }: LocationPic
 		</ModalShell>
 	);
 }
+
+export default LocationPickerDialog;

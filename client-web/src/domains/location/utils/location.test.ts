@@ -17,6 +17,7 @@ import {
 	unproject,
 	validLatLng,
 	visibleTiles,
+	shortAddress,
 } from './location';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
@@ -189,5 +190,18 @@ describe('links and messages', () => {
 		expect(locationErrorKey('location_invalid')).toBe('location.errors.invalid');
 		expect(locationErrorKey('federation_unsupported_type')).toBe('location.errors.federated');
 		expect(locationErrorKey(undefined)).toBe('location.errors.failed');
+	});
+});
+
+describe('shortAddress', () => {
+	it('drops the name the address starts with and keeps two parts', () => {
+		expect(shortAddress('Galata Tower', 'Galata Tower, Bereketzade, Beyoglu, Istanbul, Turkey')).toBe('Bereketzade, Beyoglu');
+	});
+	it('keeps an address that does not start with the name', () => {
+		expect(shortAddress('Cafe', 'Main Street 4, Berlin, Germany')).toBe('Main Street 4, Berlin');
+	});
+	it('is empty without an address', () => {
+		expect(shortAddress('Cafe', undefined)).toBe('');
+		expect(shortAddress(undefined, 'A, B, C')).toBe('A, B');
 	});
 });

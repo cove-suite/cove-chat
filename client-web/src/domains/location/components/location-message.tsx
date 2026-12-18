@@ -1,14 +1,16 @@
+import '../strings/register';
 import { useMemo, useState } from 'react';
 import { IconCopy, IconExternalLink } from '@cove-suite/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@cove-suite/ui';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-import { IconNavigation } from '@/components/icons/cove-extra-icons';
+import { IconMapPin, IconNavigation } from '@/components/icons/cove-extra-icons';
 import { useBubble, useClaimBubble } from '@/domains/messages/components/bubble-context';
 import { useVisibleInterval } from '@/lib/page-activity';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/store';
+import { isWails } from '@/utils/wails';
 import type { Channel, Message } from '@/types/api';
 import { useMapsInfo } from '../hooks/use-maps-info';
 import { stopRemoteShare, useLiveShares } from '../store/live-shares';
@@ -97,10 +99,18 @@ export function LocationMessage({ msg, channel }: LocationMessageProps) {
 
 	const title =
 		view.kind === 'place' ? (
-			body.name && (
-				<p className="text-[15px] font-semibold leading-5" dir="auto">
-					{body.name}
+			// With maps off there is no picture, so a pin icon stands in for the map above the name.
+			!mapsEnabled ? (
+				<p className="flex items-center gap-1.5 text-[15px] font-semibold leading-5" dir="auto">
+					<IconMapPin size={16} className="shrink-0" />
+					{body.name ?? t('location.label')}
 				</p>
+			) : (
+				body.name && (
+					<p className="text-[15px] font-semibold leading-5" dir="auto">
+						{body.name}
+					</p>
+				)
 			)
 		) : (
 			<p className="flex items-center gap-1.5 text-[15px] font-semibold leading-5">
@@ -111,9 +121,9 @@ export function LocationMessage({ msg, channel }: LocationMessageProps) {
 
 	const subtitle =
 		view.kind === 'place' ? (
-			(body.address || !mapsEnabled) && (
+			body.address && (
 				<p className="text-[13px] leading-5 opacity-75" dir="auto">
-					{body.address || formatCoords(body.lat, body.lng)}
+					{body.address}
 				</p>
 			)
 		) : view.kind === 'live' ? (
@@ -125,7 +135,7 @@ export function LocationMessage({ msg, channel }: LocationMessageProps) {
 		);
 
 	return (
-		<div className={cn('flex w-full flex-col', view.kind === 'ended' && 'opacity-80')} data-testid="location-bubble">
+		<div className="flex w-full min-w-0 flex-col overflow-hidden" data-testid="location-bubble">
 			{mapsEnabled ? (
 				<TileMap
 					center={{ lat: pos.lat, lng: pos.lng }}
@@ -135,12 +145,15 @@ export function LocationMessage({ msg, channel }: LocationMessageProps) {
 					className={cn('h-28 w-full', view.kind === 'ended' && 'grayscale', bubble?.hasHeader && 'mt-1')}
 					aria-label={body.name ?? t('location.map')}
 				/>
-			) : (
-				<p className="px-3.5 pt-2.5 text-[13px] opacity-80">{t('location.maps_off_short')}</p>
-			)}
-			<div className="flex flex-col gap-0.5 px-3.5 pb-2.5 pt-2">
+			) : null}
+			<div className={cn('flex flex-col gap-0.5 px-3.5 pb-2.5', mapsEnabled ? 'pt-2' : 'pt-3', view.kind === 'ended' && 'opacity-80')}>
 				{title}
 				{subtitle}
+				{!mapsEnabled && (
+					<p className="font-mono text-[12px] leading-5 opacity-75" dir="ltr">
+						{formatCoords(pos.lat, pos.lng)}
+					</p>
+				)}
 				<div className="mt-1 flex items-center justify-between gap-3">
 					<div className="flex min-w-0 items-center gap-3">
 						{view.kind === 'live' && own ? (
@@ -157,8 +170,10 @@ export function LocationMessage({ msg, channel }: LocationMessageProps) {
 					</div>
 					<span className="flex shrink-0 items-center gap-1 text-[11px] opacity-80">{bubble?.time}</span>
 				</div>
-				{view.kind === 'live' && own && sharingHere && <p className="pt-1 text-[12px] opacity-75">{t('location.keep_open')}</p>}
+				{view.kind === 'live' && own && sharingHere && <p className="pt-1 text-[12px] opacity-75">{t(isWails() ? 'location.keep_open_app' : 'location.keep_open')}</p>}
 			</div>
 		</div>
 	);
 }
+
+export default LocationMessage;

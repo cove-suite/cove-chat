@@ -191,6 +191,17 @@ object LocationLogic {
         return if (label.isEmpty()) "geo:$ll?q=$ll" else "geo:$ll?q=$ll($label)"
     }
 
+    /**
+     * A looked-up place's address without the name it starts with, cut to its first two parts: "Galata Tower, Bereketzade,
+     * Beyoglu, Istanbul, Turkey" for the place "Galata Tower" becomes "Bereketzade, Beyoglu".
+     */
+    fun shortAddress(name: String?, address: String?): String {
+        var rest = address.orEmpty().trim()
+        val n = name.orEmpty().trim()
+        if (n.isNotEmpty() && rest.startsWith(n, ignoreCase = true)) rest = rest.substring(n.length).trimStart(' ', ',', ';', ':', '·', '-')
+        return rest.split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(2).joinToString(", ")
+    }
+
     /** A web link to OpenStreetMap, the fallback when no maps app answers the `geo:` link. */
     fun osmUrl(lat: Double, lng: Double): String {
         val a = "%.6f".format(java.util.Locale.US, lat)

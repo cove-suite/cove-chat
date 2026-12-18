@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendLocationMessage = vi.fn(async () => true);
 vi.mock('@/domains/location/utils/send-location', () => ({ sendLocationMessage: (...a: unknown[]) => (sendLocationMessage as any)(...a) }));
-vi.mock('react-i18next', () => ({
+vi.mock('react-i18next', async (importOriginal) => ({
+	...(await importOriginal<typeof import('react-i18next')>()),
 	useTranslation: () => ({ t: (k: string, o?: { bot?: string }) => (o?.bot ? `${k}:${o.bot}` : k) }),
 }));
 vi.mock('@/components/modal-shell', () => ({

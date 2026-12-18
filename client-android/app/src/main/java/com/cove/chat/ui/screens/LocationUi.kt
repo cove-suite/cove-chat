@@ -126,6 +126,21 @@ internal object TileBitmaps {
     }
 }
 
+/**
+ * Dark theme treatment for the map tiles only (never the pin or the controls): the same as the web client's
+ * `invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)`, folded into one colour matrix.
+ */
+private val DarkTileFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+    androidx.compose.ui.graphics.ColorMatrix(
+        floatArrayOf(
+            0.465f, -1.158f, -0.117f, 0f, 219.3f,
+            -0.345f, -0.348f, -0.117f, 0f, 219.3f,
+            -0.345f, -1.158f, 0.693f, 0f, 219.3f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+)
+
 /** A point drawn on the map: a place (pin), a live position (dot with an accuracy circle) or a share that ended (grey dot). */
 internal data class MapMarker(val lat: Double, val lng: Double, val kind: Kind, val accuracyM: Double = 0.0) {
     enum class Kind { Pin, Dot, Ghost }
@@ -183,7 +198,8 @@ internal fun TileMapView(
                     drawImage(
                         bmp, srcSize = IntSize(bmp.width, bmp.height),
                         dstOffset = IntOffset((t.left * dens.density).roundToInt(), (t.top * dens.density).roundToInt()),
-                        dstSize = IntSize(tile, tile)
+                        dstSize = IntSize(tile, tile),
+                        colorFilter = if (c.dark) DarkTileFilter else null
                     )
                 }
             }
@@ -282,15 +298,19 @@ internal fun LocationBubble(
     Column(modifier.width(280.dp)) {
         if (mapsOn) {
             TileMapView(lat, lng, if (view is LiveView.Place) 15 else 16, attribution, Modifier.fillMaxWidth().height(110.dp), listOf(marker))
-        } else {
-            Text("Shown as coordinates because maps are off on this server.", color = muted, fontSize = 13.sp, modifier = Modifier.padding(12.dp, 10.dp, 12.dp, 0.dp))
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             when (view) {
                 is LiveView.Place -> {
-                    if (body.name.isNotBlank()) Text(body.name, color = textColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // With maps off there is no picture: a pin icon stands in for the map above the name.
+                    if (!mapsOn) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(CoveLocationIcons.MapPin, null, tint = textColor, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(body.name.ifBlank { "Location" }, color = textColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    } else if (body.name.isNotBlank()) Text(body.name, color = textColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (body.address.isNotBlank()) Text(body.address, color = muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    else if (!mapsOn) Text(LocationLogic.formatCoords(lat, lng), color = muted, fontSize = 13.sp)
                 }
                 is LiveView.Live -> {
                     TitleRow("Live location", textColor)
@@ -302,6 +322,8 @@ internal fun LocationBubble(
                     Text("Last seen here at $hhmm", color = muted, fontSize = 13.sp)
                 }
             }
+            // Always shown when maps are off, for every kind of location, in a small monospace line.
+            if (!mapsOn) Text(LocationLogic.formatCoords(lat, lng), color = muted, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (view is LiveView.Live && own) {
                     Box(
@@ -539,9 +561,9 @@ internal fun LocationPickerSheet(mapsOn: Boolean, attribution: String, onSend: (
             }
             if (mapsOn) {
                 val pin = picked ?: named
-                val line = listOfNotNull(pin?.name?.takeIf { it.isNotBlank() }, pin?.address?.takeIf { it.isNotBlank() }).joinToString(", ")
+                val line = listOfNotNull(pin?.name?.takeIf { it.isNotBlank() }, LocationLogic.shortAddress(pin?.name, pin?.address).takeIf { it.isNotBlank() }).joinToString(" · ")
                 PickerRow(CoveLocationIcons.MapPin, c.border, "Send the pinned place", line.ifBlank { LocationLogic.formatCoords(lat, lng) }) {
-                    onSend(LocationChoice(lat, lng, name = pin?.name.orEmpty(), address = pin?.address.orEmpty()))
+                    onSend(LocationChoice(lat, lng, name = pin?.name.orEmpty(), address = LocationLogic.shortAddress(pin?.name, pin?.address)))
                 }
             }
             Row(Modifier.padding(horizontal = Spacing.lg, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

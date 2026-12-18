@@ -9,12 +9,16 @@ import { insertAtSelection } from '@/domains/emoji/utils/insert-text';
 import { RichInput, type ComposerInputHandle } from '@/domains/emoji/components/rich-input';
 import { ComposerActionButton } from '@/domains/recording/components/composer-action-button';
 import VoiceRecorder from '@/domains/recording/components/voice-recorder';
-import { VideoMessageRecorderModal } from '@/domains/recording/components/video-message-recorder-modal';
 import { useFilePicker } from '@/hooks/use-file-picker';
 import { useWhisperStore } from '@/store/whisperStore';
 import { decodeAudioBlob, extractWaveformPeaks } from '@/utils/audio';
 import { logger } from '@/utils/logger';
 import { cn } from '@/lib/utils';
+
+// The camera recorder (media capture, encoding) loads when someone opens it.
+const VideoMessageRecorderModal = React.lazy(() =>
+	import('@/domains/recording/components/video-message-recorder-modal').then((m) => ({ default: m.VideoMessageRecorderModal })),
+);
 
 interface WhisperComposerProps {
 	channelId: string;
@@ -212,11 +216,11 @@ export const WhisperComposer = ({
 				/>
 			)}
 
-			<VideoMessageRecorderModal
-				open={showVideoRecorder}
-				onClose={() => setShowVideoRecorder(false)}
-				onSend={sendVideo}
-			/>
+			{showVideoRecorder && (
+				<React.Suspense fallback={null}>
+					<VideoMessageRecorderModal open={showVideoRecorder} onClose={() => setShowVideoRecorder(false)} onSend={sendVideo} />
+				</React.Suspense>
+			)}
 		</div>
 	);
 };

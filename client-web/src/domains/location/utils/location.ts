@@ -185,6 +185,22 @@ export function tilePath(z: number, x: number, y: number): string {
 }
 
 
+/**
+ * The address of a looked-up place without the name it starts with, cut to its first two parts: a reverse lookup returns
+ * "Galata Tower, Bereketzade, Beyoglu, Istanbul, Turkey" for the place "Galata Tower", and the name is shown on its own.
+ */
+export function shortAddress(name: string | undefined, address: string | undefined): string {
+	let rest = (address ?? '').trim();
+	const n = (name ?? '').trim();
+	if (n && rest.toLowerCase().startsWith(n.toLowerCase())) rest = rest.slice(n.length).replace(/^[\s,;:·-]+/, '');
+	return rest
+		.split(',')
+		.map((p) => p.trim())
+		.filter(Boolean)
+		.slice(0, 2)
+		.join(', ');
+}
+
 /** Links that open a position in another map app. */
 export function mapLinks(lat: number, lng: number, name?: string): { osm: string; google: string; apple: string } {
 	const ll = `${lat.toFixed(6)},${lng.toFixed(6)}`;

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useRef, useMemo, memo, useEffect, useCallback, type Key, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Suspense, useState, useRef, useMemo, memo, useEffect, useCallback, type Key, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import { useAuthStore } from '@/store/store';
 import { Avatar } from '../Avatar';
@@ -39,7 +39,7 @@ import { StickerMessage } from '@/domains/stickers/components/sticker-message';
 import { PollMessage } from '@/domains/polls/components/poll-message';
 
 // The map is drawn by its own chunk, loaded when the first location message scrolls in.
-const LocationMessage = lazy(() => import('@/domains/location/components/location-message').then((m) => ({ default: m.LocationMessage })));
+const LocationMessage = lazyLocation(() => import('@/domains/location/components/location-message'));
 import { PackShareCard } from '@/domains/stickers/components/pack-share-card';
 import { BotBadge } from '@/domains/bots/components/bot-badge';
 import { useOpenProfileByUsername } from '@/domains/users/hooks/use-open-profile-by-username';
@@ -49,6 +49,7 @@ import { OwnStatus } from '@/domains/messages/components/seen-status';
 import type { SeenInfo } from '@/domains/messages/utils/seen';
 import { RemoteBadge } from '@/domains/federation/components/remote-badge';
 import { otherServers } from '@/domains/federation/utils/federation';
+import { lazyLocation } from '@/domains/location/lazy';
 import { BotMessage } from '@/domains/bots/components/bot-message';
 import { parsePackShare } from '@/domains/stickers/utils/pack-share';
 import { useEmojiMessageClass } from '@/domains/emoji/hooks/use-emoji-message-class';
@@ -641,7 +642,7 @@ export const MessageItem = memo(
 	className={`relative min-w-0 max-w-full ${
 		bareBubble
 			? 'overflow-visible'
-			: `overflow-hidden shadow-bubble ${bubbleCorners(isOwn, grouped, last && claim !== 'bleed')} ${claim === 'bleed' ? '' : 'px-3.5 py-2.5'} ${isOwn ? 'bg-message-own text-message-own-foreground' : 'bg-message-incoming text-message-incoming-foreground'}`
+			: `overflow-hidden shadow-bubble ${bubbleCorners(isOwn, grouped && claim !== 'bleed', last && claim !== 'bleed')} ${claim === 'bleed' ? '' : 'px-3.5 py-2.5'} ${isOwn ? 'bg-message-own text-message-own-foreground' : 'bg-message-incoming text-message-incoming-foreground'}`
 	} ${claim === 'bleed' ? 'w-[360px]' : ''} ${isMentioned && !isOwn ? 'ring-1 ring-mention-border' : ''}`}
 >
 											{showName && (

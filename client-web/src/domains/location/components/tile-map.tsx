@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { IconMapPin } from '@/components/icons/cove-extra-icons';
@@ -44,7 +44,7 @@ export function TileMap({ center, zoom, markers = [], interactive, onMove, attri
 	const [size, setSize] = useState({ w: 320, h: 180 });
 	const [urls, setUrls] = useState<Record<string, string | null>>({});
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!el) return;
 		const read = () => setSize({ w: Math.max(1, Math.round(el.clientWidth)), h: Math.max(1, Math.round(el.clientHeight)) });
@@ -220,7 +220,7 @@ export function TileMap({ center, zoom, markers = [], interactive, onMove, attri
 						draggable={false}
 						width={TILE_SIZE}
 						height={TILE_SIZE}
-						className="pointer-events-none absolute max-w-none"
+						className="pointer-events-none absolute max-w-none dark:[filter:invert(1)_hue-rotate(180deg)_brightness(.9)_contrast(.9)]"
 						style={{ left: tile.left, top: tile.top, width: TILE_SIZE, height: TILE_SIZE }}
 					/>
 				) : null;

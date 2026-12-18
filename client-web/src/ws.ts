@@ -508,7 +508,7 @@ function handleInbound(msg: { type: string; payload: unknown }) {
 }
 
 // ── Outbound Helpers ─────────────────────────────────────────────────────
-function wsSend(msg: { type: string; payload: unknown }): boolean {
+export function wsSend(msg: { type: string; payload: unknown }): boolean {
 	if (!worker) return false;
 	worker.port.postMessage({
 		cmd: 'SEND',
@@ -720,19 +720,6 @@ export function wsPollVote(channelId: string, messageId: string, optionIndexes: 
 		type: 'poll_vote',
 		payload: { channel_id: channelId, message_id: messageId, option_indexes: optionIndexes },
 	});
-}
-
-/** A live location shared by me moved: the server accepts at most one update per 5 s per message and drops the rest. */
-export function wsLocationUpdate(channelId: string, messageId: string, lat: number, lng: number, acc?: number): boolean {
-	return wsSend({
-		type: 'location_update',
-		payload: { channel_id: channelId, message_id: messageId, lat, lng, ...(acc ? { acc: Math.round(acc) } : {}) },
-	});
-}
-
-/** Ends a live location I share. */
-export function wsLocationStop(channelId: string, messageId: string): boolean {
-	return wsSend({ type: 'location_stop', payload: { channel_id: channelId, message_id: messageId } });
 }
 
 /** Closes a poll early (its creator or a channel admin). */

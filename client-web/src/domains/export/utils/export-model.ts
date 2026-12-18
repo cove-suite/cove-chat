@@ -1,5 +1,4 @@
 import { parseBotMessage } from '@/domains/bots/utils/bot-message';
-import { formatCoords, parseLocationBody } from '@/domains/location/utils/location-core';
 import { parseInvite } from '@/domains/channels/utils/invite-message';
 import { parsePoll } from '@/domains/polls/utils/polls';
 import { parseSticker } from '@/domains/stickers/utils/sticker-message';
@@ -166,8 +165,12 @@ export function toExportMessage(
 	} else if (src.type === 'bot') {
 		out.text = parseBotMessage(text)?.text ?? '';
 	} else if (src.type === 'location') {
-		const loc = parseLocationBody(text);
-		out.text = loc ? [loc.name, loc.address, formatCoords(loc.lat, loc.lng)].filter(Boolean).join(' · ') : '';
+		try {
+			const loc = JSON.parse(text ?? '') as { name?: string; address?: string; lat: number; lng: number };
+			out.text = [loc.name, loc.address, `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`].filter(Boolean).join(' · ');
+		} catch {
+			out.text = '';
+		}
 	}
 
 	if (src.reactions?.length) {

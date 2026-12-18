@@ -6,13 +6,11 @@ import { IconCalendarClock, IconKeyboard, IconSmile } from '@cove-suite/icons';
 import VoiceRecorder from '@/domains/recording/components/voice-recorder';
 import { otherServers } from '@/domains/federation/utils/federation';
 import { CreatePollDialog } from '@/domains/polls/components/create-poll-dialog';
-import { canSendLocation, useMapsInfo } from '@/domains/location/hooks/use-maps-info';
-import type { LocationDraft } from '@/domains/location/utils/location';
+import { lazyLocation } from '@/domains/location/lazy';
 import { useAppStore } from '@/store/store';
 import type { PollSettings } from '@/types/api';
 import { wsSendMessage } from '@/ws';
 import { ComposerActionButton } from '@/domains/recording/components/composer-action-button';
-import { VideoMessageRecorderModal } from '@/domains/recording/components/video-message-recorder-modal';
 import { useAuthStore, getChannelDisplayName } from '@/store/store';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { isDirectMessage, isSavedChannel } from '@/utils/channel';
@@ -68,10 +66,13 @@ import { ScheduledList } from '@/domains/scheduled/components/scheduled-list';
 import { useChannelScheduled, useScheduledActions } from '@/domains/scheduled/hooks/use-scheduled';
 import { scheduleAvailable } from '@/domains/scheduled/utils/scheduled';
 
-// The map picker loads on demand.
-const LocationPickerDialog = React.lazy(() =>
-	import('@/domains/location/components/location-picker-dialog').then((m) => ({ default: m.LocationPickerDialog })),
+// The camera recorder (media capture, encoding) loads when someone opens it.
+const VideoMessageRecorderModal = React.lazy(() =>
+	import('@/domains/recording/components/video-message-recorder-modal').then((m) => ({ default: m.VideoMessageRecorderModal })),
 );
+
+// The map picker loads on demand.
+const LocationSender = lazyLocation(() => import('@/domains/location/components/location-sender'));
 
 // The formatting help (button content and cheat sheet) loads on demand; the composer shows an empty slot meanwhile.
 const FormattingHelp = React.lazy(() => import('./formatting-help').then((m) => ({ default: m.FormattingHelp })));
@@ -327,13 +328,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 	};
 
 	const [locationOpen, setLocationOpen] = useState(false);
-	const { locationSupported } = useMapsInfo();
-	const sendLocation = async (draft: LocationDraft): Promise<boolean> => {
-		const { sendLocationMessage } = await import('@/domains/location/utils/send-location');
-		const ok = await sendLocationMessage(channel.id, draft, replyTo?.id);
-		if (ok && replyTo) onCancelReply?.();
-		return ok;
-	};
+	const canLocation = useServerCapabilities().supports('location') && otherServers(channel).length === 0;
 
 	const [pollOpen, setPollOpen] = useState(false);
 	const createPoll = async (body: string, settings: PollSettings): Promise<boolean> => {
@@ -443,7 +438,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 					<AttachMenu
 							compact={isSmall}
 							onPick={filePicker.open}
-							onLocation={canSendLocation(locationSupported, channel) ? () => setLocationOpen(true) : undefined}
+							onLocation={canLocation ? () => setLocationOpen(true) : undefined}
 							onPoll={otherServers(channel).length === 0 ? () => setPollOpen(true) : undefined}
 							onSchedule={scheduleAvailable(channel) ? () => setScheduleText(inputText.trim()) : undefined}
 							scheduleDisabled={!canSchedule}
@@ -588,7 +583,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 			<CreatePollDialog open={pollOpen} onOpenChange={setPollOpen} onCreate={createPoll} />
 			{locationOpen && (
 				<React.Suspense fallback={null}>
-					<LocationPickerDialog open={locationOpen} onOpenChange={setLocationOpen} onSend={sendLocation} />
+					<LocationSender channelId={channel.id} replyToId={replyTo?.id} onSent={replyTo ? onCancelReply : undefined} onClose={() => setLocationOpen(false)} />
 				</React.Suspense>
 			)}
 
@@ -600,11 +595,11 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 			/>
 			<ScheduledList channelId={channel.id} open={scheduledListOpen} onOpenChange={setScheduledListOpen} />
 
-			<VideoMessageRecorderModal
-				open={showVideoRecorder}
-				onClose={() => setShowVideoRecorder(false)}
-				onSend={sendVideo}
-			/>
+			{showVideoRecorder && (
+				<React.Suspense fallback={null}>
+					<VideoMessageRecorderModal open={showVideoRecorder} onClose={() => setShowVideoRecorder(false)} onSend={sendVideo} />
+				</React.Suspense>
+			)}
 		</div>
 	);
 };

@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { IconCalendarClock, IconFileText, IconImage, IconMusic, IconPlus, IconPoll } from '@cove-suite/icons';
 
-import { IconMapPin } from '@/components/icons/cove-extra-icons';
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@cove-suite/ui';
 import { cn } from '@/lib/utils';
@@ -66,7 +65,10 @@ export const AttachMenu = ({ compact, disabled, onPick, onLocation, onPoll, onSc
 				</DropdownMenuItem>
 				{onLocation && (
 					<DropdownMenuItem onClick={onLocation} className={itemClass}>
-						<IconMapPin size={16} className="text-primary" />
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary" aria-hidden>
+							<path d="M12 21.2c-.4 0-6.6-6.4-6.6-11.3A6.6 6.6 0 0 1 12 3.3a6.6 6.6 0 0 1 6.7 6.6c0 4.9-6.3 11.3-6.7 11.3z" />
+							<circle cx="12" cy="9.9" r="2.4" />
+						</svg>
 						<span>{t('location.attach')}</span>
 					</DropdownMenuItem>
 				)}

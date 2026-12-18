@@ -102,4 +102,10 @@ class LocationLogicTest {
         assertEquals("📍 Location: Cafe", LocationLogic.previewText("""{"lat":1,"lng":2,"name":"Cafe"}"""))
         assertEquals("📍 Live location", LocationLogic.previewText("""{"lat":1,"lng":2,"live":{"until":"2026-12-18T12:00:00Z"}}"""))
     }
+
+    @Test fun `short address drops the repeated name and keeps two parts`() {
+        assertEquals("Bereketzade, Beyoglu", LocationLogic.shortAddress("Galata Tower", "Galata Tower, Bereketzade, Beyoglu, Istanbul, Turkey"))
+        assertEquals("Main Street 4, Berlin", LocationLogic.shortAddress("Cafe", "Main Street 4, Berlin, Germany"))
+        assertEquals("", LocationLogic.shortAddress("Cafe", null))
+    }
 }

@@ -1,3 +1,4 @@
+import '../strings/register';
 import { useState } from 'react';
 import { Button } from '@cove-suite/ui';
 import { useTranslation } from 'react-i18next';
@@ -58,3 +59,5 @@ export function LocationConsentDialog({ open, onOpenChange, botName, channelId }
 		</ModalShell>
 	);
 }
+
+export default LocationConsentDialog;

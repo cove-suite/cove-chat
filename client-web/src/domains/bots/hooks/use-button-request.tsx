@@ -1,7 +1,10 @@
 import { Suspense, useState, type ReactNode } from 'react';
 
-import { LocationConsentDialog } from '../components/location-consent-lazy';
+import { lazyLocation } from '@/domains/location/lazy';
 import type { BotButton } from '../types/bots.types';
+
+/** The consent dialog for a bot's location request; loaded only when a button asks. */
+const LocationConsentDialog = lazyLocation(() => import('@/domains/location/components/location-consent-dialog'));
 
 /**
  * Handles bot buttons that ask for something (`request: "location"`). Pressing one opens a consent dialog; nothing is
