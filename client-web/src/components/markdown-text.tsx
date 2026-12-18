@@ -149,7 +149,7 @@ export const CodeBlock: React.FC<{ value: string; lang?: string }> = ({ value, l
 			<pre
 				dir="ltr"
 				className="m-0 overflow-x-auto px-3 py-2.5 font-mono text-[13px] leading-[18px] whitespace-pre text-foreground select-text [font-variant-ligatures:none]"
-				style={collapsed ? { maxHeight: COLLAPSE_LINES * CODE_LINE_HEIGHT + 20, overflowY: 'hidden' } : undefined}
+				style={collapsed ? { maxHeight: COLLAPSE_LINES * CODE_LINE_HEIGHT + 10, overflowY: 'hidden' } : undefined}
 			>
 				<code>
 					{tokens

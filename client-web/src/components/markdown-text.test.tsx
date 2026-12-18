@@ -79,7 +79,7 @@ describe('MarkdownText rich format', () => {
 		const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n');
 		const { container } = render(<MarkdownText text={'```\n' + lines + '\n```'} />);
 		const pre = container.querySelector('pre') as HTMLElement;
-		expect(pre.style.maxHeight).toBe(`${15 * 18 + 20}px`);
+		expect(pre.style.maxHeight).toBe(`${15 * 18 + 10}px`);
 		fireEvent.click(screen.getByRole('button', { name: /Show all 40 lines/ }));
 		expect(pre.style.maxHeight).toBe('');
 		expect(screen.queryByRole('button', { name: /Show all 40 lines/ })).toBeNull();
