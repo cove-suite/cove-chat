@@ -16,7 +16,9 @@ data class BotButton(
     val style: String = "secondary",
     @SerialName("custom_id") val customId: String? = null,
     val url: String? = null,
-    val disabled: Boolean = false
+    val disabled: Boolean = false,
+    /** A button that asks for something instead of calling the bot: `location` opens a consent dialog and sends a visible location message. */
+    val request: String? = null
 )
 
 /** The decrypted JSON body of a `bot` message. */

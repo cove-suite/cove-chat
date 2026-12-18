@@ -25,12 +25,21 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Location: asked only when a person taps "Send my current location" or shares a live location (see location/DeviceLocation). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- A live location keeps sending while the app is in the background, with a notification that has Stop. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
 
     <!-- Package visibility (Android 11+) so the video-capture and file-viewer intents resolve. -->
     <queries>
         <intent><action android:name="android.media.action.VIDEO_CAPTURE" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="*/*" /></intent>
+        <!-- "Open in maps" asks the system which maps app can show a geo: link. -->
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="geo" /></intent>
     </queries>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
@@ -72,6 +81,12 @@
         <service
             android:name=".service.CallService"
             android:foregroundServiceType="microphone|camera|mediaProjection"
+            android:exported="false" />
+
+        <!-- A live location the person chose to share: foreground service of type location, with a Stop action. -->
+        <service
+            android:name=".location.LiveLocationService"
+            android:foregroundServiceType="location"
             android:exported="false" />
 
         <!-- Keeps the socket open in the background so message/call notifications work without push. -->

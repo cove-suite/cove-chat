@@ -32,5 +32,6 @@ fun Message.previewText(): String = when (type) {
     "invite" -> "Sent an invitation"
     "sticker" -> "Sent a sticker"
     "poll" -> com.cove.chat.polls.PollLogic.previewText(CryptoManager.decryptMessage(channelId, ciphertext, nonce))
+    "location" -> com.cove.chat.location.LocationLogic.previewText(CryptoManager.decryptMessage(channelId, ciphertext, nonce))
     else -> "Sent a $type"
 }

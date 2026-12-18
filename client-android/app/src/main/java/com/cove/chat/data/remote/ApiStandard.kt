@@ -19,7 +19,7 @@ object ApiStandard {
     const val RELEASES_URL = "https://github.com/cove-suite/cove-chat/releases/latest"
 
     /** Message types this build can render; anything else is shown as a placeholder. */
-    private val KNOWN_MESSAGE_TYPES = setOf("text", "file", "voice", "video", "invite", "sticker", "bot", "poll")
+    private val KNOWN_MESSAGE_TYPES = setOf("text", "file", "voice", "video", "invite", "sticker", "bot", "poll", "location")
 
     /** `android/0.10.0 (api 2)`. */
     fun clientHeader(version: String): String = "android/$version (api $API_VERSION)"

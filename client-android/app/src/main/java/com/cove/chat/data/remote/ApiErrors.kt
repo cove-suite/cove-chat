@@ -183,7 +183,13 @@ object ApiErrors {
         "slow_mode" to "The chat is in slow mode. Wait a moment before sending again.",
         "draft_invalid" to "The draft isn't valid.",
         "draft_limit_reached" to "You already have drafts in 200 chats. Send or delete some.",
-        "drafts_failed" to "Couldn't save the draft."
+        "drafts_failed" to "Couldn't save the draft.",
+        "location_invalid" to "That location is not valid.",
+        "maps_disabled" to "Maps are turned off on this server.",
+        "map_tile_invalid" to "That map tile does not exist.",
+        "maps_unavailable" to "The map service is not reachable right now. Try again in a moment.",
+        "map_query_invalid" to "Type a place or address to search for (up to 200 characters).",
+        "map_place_not_found" to "No place was found there."
     )
 
     val fa: Map<String, String> = mapOf(
@@ -348,7 +354,13 @@ object ApiErrors {
         "The chat is in slow mode. Wait a moment before sending again." to "گفتگو در حالت آهسته است. کمی صبر کنید و دوباره بفرستید.",
         "The draft isn't valid." to "پیش‌نویس معتبر نیست.",
         "You already have drafts in 200 chats. Send or delete some." to "شما از قبل در ۲۰۰ گفتگو پیش‌نویس دارید. چند مورد را بفرستید یا حذف کنید.",
-        "Couldn't save the draft." to "پیش‌نویس ذخیره نشد."
+        "Couldn't save the draft." to "پیش‌نویس ذخیره نشد.",
+        "That location is not valid." to "این موقعیت معتبر نیست.",
+        "Maps are turned off on this server." to "نقشه در این سرور خاموش است.",
+        "That map tile does not exist." to "این قطعهٔ نقشه وجود ندارد.",
+        "The map service is not reachable right now. Try again in a moment." to "سرویس نقشه اکنون در دسترس نیست. کمی بعد دوباره تلاش کنید.",
+        "Type a place or address to search for (up to 200 characters)." to "مکان یا نشانی را برای جستجو بنویسید (حداکثر ۲۰۰ نویسه).",
+        "No place was found there." to "مکانی در آن نقطه پیدا نشد."
     )
 
     val ar: Map<String, String> = mapOf(
@@ -513,7 +525,13 @@ object ApiErrors {
         "The chat is in slow mode. Wait a moment before sending again." to "المحادثة في الوضع البطيء. انتظر قليلاً قبل الإرسال مرة أخرى.",
         "The draft isn't valid." to "المسودة غير صالحة.",
         "You already have drafts in 200 chats. Send or delete some." to "لديك بالفعل مسودات في 200 محادثة. أرسل بعضها أو احذفها.",
-        "Couldn't save the draft." to "تعذّر حفظ المسودة."
+        "Couldn't save the draft." to "تعذّر حفظ المسودة.",
+        "That location is not valid." to "هذا الموقع غير صالح.",
+        "Maps are turned off on this server." to "الخرائط متوقفة على هذا الخادم.",
+        "That map tile does not exist." to "هذا الجزء من الخريطة غير موجود.",
+        "The map service is not reachable right now. Try again in a moment." to "خدمة الخرائط غير متاحة الآن. حاول بعد قليل.",
+        "Type a place or address to search for (up to 200 characters)." to "اكتب مكانًا أو عنوانًا للبحث (حتى 200 حرف).",
+        "No place was found there." to "لم يتم العثور على مكان هناك."
     )
 
     val ru: Map<String, String> = mapOf(
@@ -678,7 +696,13 @@ object ApiErrors {
         "The chat is in slow mode. Wait a moment before sending again." to "В чате включён медленный режим. Подождите немного и отправьте снова.",
         "The draft isn't valid." to "Черновик недействителен.",
         "You already have drafts in 200 chats. Send or delete some." to "Черновики уже есть в 200 чатах. Отправьте или удалите часть.",
-        "Couldn't save the draft." to "Не удалось сохранить черновик."
+        "Couldn't save the draft." to "Не удалось сохранить черновик.",
+        "That location is not valid." to "Недопустимое местоположение.",
+        "Maps are turned off on this server." to "Карты на этом сервере отключены.",
+        "That map tile does not exist." to "Такого фрагмента карты нет.",
+        "The map service is not reachable right now. Try again in a moment." to "Служба карт сейчас недоступна. Попробуйте чуть позже.",
+        "Type a place or address to search for (up to 200 characters)." to "Введите место или адрес для поиска (до 200 символов).",
+        "No place was found there." to "В этой точке ничего не найдено."
     )
 
     val tr: Map<String, String> = mapOf(
@@ -843,6 +867,12 @@ object ApiErrors {
         "The chat is in slow mode. Wait a moment before sending again." to "Sohbet yavaş modda. Tekrar göndermeden önce biraz bekleyin.",
         "The draft isn't valid." to "Taslak geçerli değil.",
         "You already have drafts in 200 chats. Send or delete some." to "Zaten 200 sohbette taslağınız var. Birkaçını gönderin veya silin.",
-        "Couldn't save the draft." to "Taslak kaydedilemedi."
+        "Couldn't save the draft." to "Taslak kaydedilemedi.",
+        "That location is not valid." to "Bu konum geçerli değil.",
+        "Maps are turned off on this server." to "Bu sunucuda haritalar kapalı.",
+        "That map tile does not exist." to "Bu harita karosu yok.",
+        "The map service is not reachable right now. Try again in a moment." to "Harita hizmetine şu anda ulaşılamıyor. Biraz sonra tekrar deneyin.",
+        "Type a place or address to search for (up to 200 characters)." to "Aramak için bir yer veya adres yazın (en fazla 200 karakter).",
+        "No place was found there." to "Orada bir yer bulunamadı."
     )
 }

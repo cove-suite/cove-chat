@@ -20,9 +20,29 @@ class ServerFeatures {
     /** True while the server lets admins upload bots (managed on the web; Android only points there). */
     val botUploads: StateFlow<Boolean> = _botUploads.asStateFlow()
 
+    private val _location = MutableStateFlow(false)
+
+    /** True while the server knows `location` messages (older servers do not). */
+    val location: StateFlow<Boolean> = _location.asStateFlow()
+
+    private val _maps = MutableStateFlow(false)
+
+    /** True while the server's map proxy is on; without it locations show as coordinates and there is no map picker. */
+    val maps: StateFlow<Boolean> = _maps.asStateFlow()
+
+    private val _mapsAttribution = MutableStateFlow("© OpenStreetMap")
+
+    /** The credit line the server asks for on maps (set when the server version is read). */
+    val mapsAttribution: StateFlow<String> = _mapsAttribution.asStateFlow()
+
+    /** Remembers the credit line from `GET /api/version`. */
+    fun setMapsAttribution(text: String) { if (text.isNotBlank()) _mapsAttribution.value = text }
+
     /** Applies a capability list; null or empty (unknown) changes nothing visible. Returns true when Whisper changed. */
     fun update(capabilities: List<String>?): Boolean {
         _botUploads.value = ApiStandard.hasCapability(capabilities, "bot_uploads")
+        _location.value = ApiStandard.hasCapability(capabilities, "location")
+        _maps.value = ApiStandard.hasCapability(capabilities, "maps")
         val on = ApiStandard.supportsWhisper(capabilities)
         val changed = _whisper.value != on
         _whisper.value = on
@@ -32,6 +52,8 @@ class ServerFeatures {
     /** Forgets what the last server said (signing out, switching server). */
     fun reset() {
         _botUploads.value = false
+        _location.value = false
+        _maps.value = false
         _whisper.value = true
     }
 }

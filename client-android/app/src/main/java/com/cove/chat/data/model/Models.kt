@@ -91,7 +91,9 @@ data class ServerVersion(
     // Added by the API standard; every field defaults so an older server (which omits them) still parses.
     @SerialName("api_version") val apiVersion: Int = 0,
     @SerialName("min_client_version") val minClientVersion: String = "",
-    val capabilities: List<String> = emptyList()
+    val capabilities: List<String> = emptyList(),
+    /** The credit line to draw on every map; present while the server has maps on. */
+    @SerialName("maps_attribution") val mapsAttribution: String = ""
 )
 
 /** Mirrors `ChannelResponse`. A DM is a channel with 2 members and an empty name. */
@@ -232,7 +234,9 @@ data class Message(
     /** Settings of a `poll` message (plaintext; the question and options are in the ciphertext). */
     val poll: com.cove.chat.polls.PollSettings? = null,
     /** Vote tally of a poll as history lists it (live `poll_update` / `poll_me` events change it); null = no votes. */
-    @SerialName("poll_state") val pollState: com.cove.chat.polls.PollState? = null
+    @SerialName("poll_state") val pollState: com.cove.chat.polls.PollState? = null,
+    /** Moving position of a live `location` message as history lists it (`location_live` events change it); null otherwise. */
+    @SerialName("live_state") val liveState: com.cove.chat.location.LiveState? = null
 )
 
 /** Payload of the `message_delete` WebSocket event. */

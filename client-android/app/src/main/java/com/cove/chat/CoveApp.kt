@@ -63,6 +63,8 @@ class CoveApp : Application() {
 
     /** The local half of signing out: stop the socket, forget the session, wipe what this phone cached. */
     fun signOutLocally() {
+        // A live location must not keep sending after sign-out: tell the server it ended, then stop the service.
+        com.cove.chat.location.LiveShareManager.stopAll(this, notify = true)
         webSocketManager.disconnect()
         draftSync.reset()
         com.cove.chat.push.PushRegistration.forget(this)
@@ -112,7 +114,11 @@ class CoveApp : Application() {
             }
         }
         appScope.launch {
-            webSocketManager.messageFlow.collect { m -> notifyIncoming(m) }
+            webSocketManager.messageFlow.collect { m ->
+                // My own live location came back from the server: start sending positions for it.
+                if (m.type == "location" && m.senderId == preferencesManager.userId) com.cove.chat.location.LiveShareManager.bind(this@CoveApp, m.channelId, m.id)
+                notifyIncoming(m)
+            }
         }
         // The server's capability list (on connect, and again when an admin switches Whisper): hide its UI at once.
         appScope.launch {

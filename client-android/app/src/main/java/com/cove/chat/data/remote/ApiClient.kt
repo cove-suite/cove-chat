@@ -167,8 +167,11 @@ class ApiClient(private val prefs: PreferencesManager) {
         throw ApiException(msg, status.value, code, body?.details)
     }
 
-    suspend fun getVersion(): Result<ServerVersion> = runCatching {
+    suspend fun getVersion(): Result<ServerVersion> = runCatching<ServerVersion> {
         client.get(url("/api/version")).ok().body()
+    }.onSuccess { v ->
+        // The map credit line travels with the version; screens that draw maps read it from ServerFeatures.
+        runCatching { com.cove.chat.CoveApp.instance.serverFeatures.setMapsAttribution(v.mapsAttribution) }
     }
 
     /** Logs in and stores the Bearer token (mobile/desktop auth path, no cookies). */
@@ -618,6 +621,18 @@ class ApiClient(private val prefs: PreferencesManager) {
 
     suspend fun uninstallBot(channelId: String, botId: String): Result<Unit> = runCatching {
         client.delete(url("/api/channels/$channelId/bots/${botId.encodeURLPath()}")) { bearer() }.ok(); Unit
+    }
+
+    // ── Maps (docs/api-standard.md, "Location messages") ────────────────────────────────────────────────────────────
+
+    /** Places matching [q], biased to the map centre; the server rounds the bias before it goes upstream. */
+    suspend fun searchPlaces(q: String, lat: Double, lng: Double): Result<List<com.cove.chat.location.MapPlace>> = runCatching {
+        client.get(url("/api/maps/search")) { bearer(); parameter("q", q); parameter("lat", lat); parameter("lng", lng) }.ok().body()
+    }
+
+    /** Names the place at a position. */
+    suspend fun reversePlace(lat: Double, lng: Double): Result<com.cove.chat.location.MapPlace> = runCatching {
+        client.get(url("/api/maps/reverse")) { bearer(); parameter("lat", lat); parameter("lng", lng) }.ok().body()
     }
 
     /** Slash commands usable in the channel (autocomplete). */

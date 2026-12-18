@@ -96,6 +96,9 @@ private fun glassBorder(style: String): Color {
  * least 44 dp tall. [pendingId] shows a spinner and disables the button, [doneId] a check for a moment after the bot
  * received the press. [menu] only makes the buttons a little roomier (action menu).
  */
+/** Called when a bot button asks for something (`request`); the chat screen provides it because it owns the consent dialog. */
+val LocalBotRequest = androidx.compose.runtime.staticCompositionLocalOf<(BotButton) -> Unit> { {} }
+
 @Composable
 fun BotButtonGrid(
     rows: List<List<BotButton>>,
@@ -129,7 +132,9 @@ private fun GlassButton(
 ) {
     val c = CoveTheme.extendedColors
     val isLink = b.url != null
-    val pending = !isLink && pendingId != null && pendingId == b.customId
+    val isRequest = b.request != null
+    val onRequest = LocalBotRequest.current
+    val pending = !isLink && !isRequest && pendingId != null && pendingId == b.customId
     val done = !isLink && doneId != null && doneId == b.customId
     val active = enabled && !b.disabled && !pending
     val shape = RoundedCornerShape(10.dp)
@@ -148,7 +153,8 @@ private fun GlassButton(
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.trim())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             .onFailure { I18nToast.make(context, "Couldn't open the link.", android.widget.Toast.LENGTH_SHORT).show() }
                     }
-                } else b.customId?.let(onPress)
+                } else if (isRequest) onRequest(b)
+                else b.customId?.let(onPress)
             }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
@@ -166,6 +172,10 @@ private fun GlassButton(
             fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false)
         )
+        if (isRequest) {
+            Spacer(Modifier.width(6.dp))
+            Icon(com.cove.chat.ui.icons.CoveLocationIcons.Navigation, null, tint = c.textPrimary.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
+        }
         if (isLink) {
             Spacer(Modifier.width(4.dp))
             Icon(CoveStyledIcons.ArrowUpRight, "Opens a link", tint = c.textPrimary.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))

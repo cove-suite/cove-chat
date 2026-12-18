@@ -327,6 +327,30 @@ fun ChatScreen(
         scope.launch { api.setPin(channelId, m.id, pin).onFailure { toast(it.message ?: "Couldn't change the pin.") } }
     }
 
+    // Locations: the picker, and the bot (by name) whose button asked for my position.
+    var locationPickerOpen by remember { mutableStateOf(false) }
+    var botLocationRequest by remember { mutableStateOf<String?>(null) }
+    val locationOn by app.serverFeatures.location.collectAsState()
+    val mapsOn by app.serverFeatures.maps.collectAsState()
+    val mapsAttribution by app.serverFeatures.mapsAttribution.collectAsState()
+
+    /** Sends the picked position as a `location` message; a live one is announced so positions follow once the server confirms it. */
+    fun sendLocation(choice: LocationChoice) {
+        val body = com.cove.chat.location.LocationLogic.buildBody(choice.lat, choice.lng, choice.acc, choice.name, choice.address, choice.liveMs)
+        if (body == null) { toast("That location could not be sent."); return }
+        scope.launch {
+            if (choice.liveMs != null) com.cove.chat.location.LiveShareManager.expect(channelId, System.currentTimeMillis() + choice.liveMs)
+            if (ws.sendChatMessage(channelId, body, type = "location", replyToId = replyTo?.id)) {
+                replyTo = null
+                locationPickerOpen = false
+                botLocationRequest = null
+            } else {
+                com.cove.chat.location.LiveShareManager.cancelExpected(channelId)
+                toast("The location could not be sent.")
+            }
+        }
+    }
+
     // Polls: the Create poll form, the message whose votes are listed, and the one awaiting "Close poll?".
     var pollCreateOpen by remember { mutableStateOf(false) }
     // Scheduled messages: my pending ones in this chat (the socket keeps the list in step), the Schedule dialog and the list sheet.
@@ -574,11 +598,19 @@ fun ChatScreen(
             }
         }
     }
+    // A live location moved or ended: the bubble reads it from the message's liveState.
+    LaunchedEffect(channelId) {
+        ws.locationLiveFlow.collect { e ->
+            if (e.channelId == channelId) messages = messages.map { m -> if (m.id == e.messageId) m.copy(liveState = com.cove.chat.location.LocationLogic.applyEvent(m.liveState, e)) else m }
+        }
+    }
     // A poll refused when it was sent (a chat shared with another server, or bad settings).
     LaunchedEffect(channelId) {
         ws.messageErrorFlow.collect { e ->
             if (e.channelId != channelId) return@collect
             when (e.code) {
+                "location_invalid" -> { com.cove.chat.location.LiveShareManager.cancelExpected(channelId); toast("That location could not be sent.") }
+                "federation_unsupported_type" -> { com.cove.chat.location.LiveShareManager.cancelExpected(channelId); toast("Locations cannot be sent to chats shared with another server.") }
                 "poll_unsupported" -> toast("Polls aren't available in shared chats.")
                 "poll_invalid" -> toast("That poll isn't valid.")
                 "slow_mode" -> {
@@ -1121,6 +1153,9 @@ fun ChatScreen(
         // Persistent voice-note player (shown while a voice note is loaded), like the web top player bar
         VoicePlayerBar()
 
+        // While one of my live locations in this chat is being sent: how long is left, and Stop.
+        LiveShareBar(channelId)
+
         // Pinned bar: the current pin and "Pinned 2/5"; a tap jumps to it and moves on to the next older pin.
         PinnedBar(
             pins = pins, index = pinIndex, textOf = pinText,
@@ -1221,6 +1256,7 @@ fun ChatScreen(
                         onPollRetract = { setPollVotes(m, emptyList()) },
                         onPollClose = { pollCloseFor = m.id },
                         onPollVotes = { pollVotesFor = m.id },
+                        onBotRequest = { botLocationRequest = it },
                         onReply = { replyTo = m; editing = null; selectedIds = emptySet() },
                         onForward = { if (isForwardable(m.type)) forwardMsgs = listOf(m) else toast("This message cannot be forwarded.") }
                     )
@@ -1378,6 +1414,7 @@ fun ChatScreen(
             ComposerNotice(restriction)
         } else if (keyboardView.showMenu && activeKeyboard != null) {
             // The bot's action menu REPLACES the composer's input area until the user switches back to typing.
+            androidx.compose.runtime.CompositionLocalProvider(LocalBotRequest provides { b -> if (b.request == "location") botLocationRequest = activeKeyboard.botUsername }) {
             ActionMenu(
                 keyboard = activeKeyboard,
                 pendingId = botPending,
@@ -1389,6 +1426,7 @@ fun ChatScreen(
                     }
                 }
             )
+            }
         } else ChatInputBar(
             // Sticker packs cannot be shared with someone on another server; null hides the Stickers tab.
             onSendSticker = if (sharedWith.isEmpty()) ({ p, i -> sendSticker(p, i) }) else null,
@@ -1421,6 +1459,8 @@ fun ChatScreen(
             onVideo = { if (!uploading) showVideoRecorder = true },
             // A poll's votes are not relayed to another server, so polls are not offered in a shared chat.
             onPoll = if (sharedWith.isEmpty()) ({ pollCreateOpen = true }) else null,
+            // A location stays on this server like a poll, so it is not offered in a shared chat or on a server that does not know it.
+            onLocation = if (locationOn && sharedWith.isEmpty()) ({ locationPickerOpen = true }) else null,
             // Only plain text can be scheduled, never an edit, and not in a chat shared with another server.
             onSchedule = if (com.cove.chat.data.model.ScheduledLogic.available(channel, editing != null, input.isNotBlank())) ({ scheduleOpen = true }) else null,
             scheduledCount = scheduledHere.size,
@@ -1536,6 +1576,8 @@ fun ChatScreen(
 
     if (scheduleOpen) ScheduleMessageDialog(onDismiss = { scheduleOpen = false }, onConfirm = { scheduleSend(it) }, busy = scheduleBusy)
     if (scheduledListOpen) channel?.let { ch -> ScheduledMessagesSheet(ch, mentionMembers, onDismiss = { scheduledListOpen = false }) }
+    if (locationPickerOpen) LocationPickerSheet(mapsOn, mapsAttribution, onSend = { sendLocation(it) }, onDismiss = { locationPickerOpen = false })
+    botLocationRequest?.let { bot -> BotLocationConsentDialog(bot, onSend = { sendLocation(it) }, onDismiss = { botLocationRequest = null }) }
     if (pollCreateOpen) CreatePollDialog(onDismiss = { pollCreateOpen = false }, onCreate = { body, settings -> createPoll(body, settings) })
     pollVotesFor?.let { id ->
         // The live message, so the list follows votes that arrive while it is open.
@@ -1739,7 +1781,9 @@ private fun MessageRow(
     // The message mentions the reader (named, @everyone or @here): tinted row with an accent bar, own @name drawn stronger.
     mentionsMe: Boolean = false,
     strongMentions: Set<String> = emptySet(),
-    highlightTerm: String = ""
+    highlightTerm: String = "",
+    /** A button of this bot's message asked for something (`request`): the chat opens the consent dialog for [botName]. */
+    onBotRequest: (botName: String) -> Unit = {}
 ) {
     val c = CoveTheme.extendedColors
     // keyVersion forces a re-decrypt once the channel key has arrived over the socket.
@@ -1771,7 +1815,7 @@ private fun MessageRow(
     val delivery = deliveryDomain?.let { d -> m.delivery.takeIf { it.isNotBlank() }?.let { s -> d to s } }
     // Every own message carries a sent / seen status mark, except where delivery to another server stands in for it.
     val ownStatus = own && delivery == null
-    val plainTextFlow = fileMeta == null && m.type != "invite" && m.type != "bot" && m.type != "sticker" && m.type != "poll" &&
+    val plainTextFlow = fileMeta == null && m.type != "invite" && m.type != "bot" && m.type != "sticker" && m.type != "poll" && m.type != "location" &&
         !(m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null) &&
         com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) &&
         emojiClass is com.cove.chat.emoji.EmojiMessageClass.Normal
@@ -1803,7 +1847,9 @@ private fun MessageRow(
                 } else if (m.type == "bot") {
                     // Text plus a glass button grid; callback buttons become interactions for the bot.
                     val botBody = remember(m.id, m.ciphertext, m.editedAt, keyVersion) { CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce) }
-                    BotMessageView(botBody, onBotPress, botPendingId, botDoneId, Modifier.padding(top = 2.dp), onLongPress = onLongPress)
+                    androidx.compose.runtime.CompositionLocalProvider(LocalBotRequest provides { b -> if (b.request == "location") onBotRequest(author) }) {
+                        BotMessageView(botBody, onBotPress, botPendingId, botDoneId, Modifier.padding(top = 2.dp), onLongPress = onLongPress)
+                    }
                     if (m.editedAt != null) Text("(edited)", color = c.textMuted, fontSize = 10.sp)
                 } else if (m.type == "poll") {
                     // Question and options are in the ciphertext; the settings and the tally are plaintext next to it.
@@ -1813,6 +1859,19 @@ private fun MessageRow(
                     PollCard(
                         body = pollBody, settings = m.poll, pollState = m.pollState, senderId = m.senderId, me = me, myRole = myRole,
                         onVote = onPollVote, onRetract = onPollRetract, onClosePoll = onPollClose, onViewVotes = onPollVotes, onLongPress = onLongPress
+                    )
+                } else if (m.type == "location") {
+                    val locBody = remember(m.id, m.ciphertext, keyVersion) { com.cove.chat.location.LocationLogic.parseBody(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
+                    val locCtx = androidx.compose.ui.platform.LocalContext.current
+                    val locMaps by CoveApp.instance.serverFeatures.maps.collectAsState()
+                    val locCredit by CoveApp.instance.serverFeatures.mapsAttribution.collectAsState()
+                    LocationBubble(
+                        body = locBody, state = m.liveState, sentAtMs = com.cove.chat.location.LocationLogic.parseInstantMs(m.sentAt) ?: System.currentTimeMillis(),
+                        own = m.senderId == me, mapsOn = locMaps, attribution = locCredit,
+                        onStop = {
+                            if (com.cove.chat.location.LiveShareManager.shares.value.containsKey(m.id)) com.cove.chat.location.LiveShareManager.stop(locCtx, m.id, notify = true)
+                            else com.cove.chat.location.LiveShareManager.stopRemote(m.channelId, m.id)
+                        }
                     )
                 } else if (m.type == "sticker") {
                     val sticker = remember(m.id, m.ciphertext, keyVersion) { com.cove.chat.emoji.StickerLogic.parse(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
@@ -1874,6 +1933,7 @@ private fun MessageRow(
             }
             m.type == "invite" || m.type == "bot" || m.type == "poll" -> com.cove.chat.ui.components.BubbleClaim.Inline
             m.type == "sticker" -> com.cove.chat.ui.components.BubbleClaim.Bare
+            m.type == "location" -> com.cove.chat.ui.components.BubbleClaim.Bleed
             m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null -> com.cove.chat.ui.components.BubbleClaim.Inline
             !com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) -> null
             emojiClass !is com.cove.chat.emoji.EmojiMessageClass.Normal && m.type == "text" -> com.cove.chat.ui.components.BubbleClaim.Bare

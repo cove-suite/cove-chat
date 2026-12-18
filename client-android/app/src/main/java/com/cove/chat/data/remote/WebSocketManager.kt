@@ -93,6 +93,10 @@ class WebSocketManager(private val prefs: PreferencesManager) {
     private val _pinsFlow = MutableSharedFlow<com.cove.chat.data.model.PinsUpdate>(extraBufferCapacity = 16)
     val pinsFlow: SharedFlow<com.cove.chat.data.model.PinsUpdate> = _pinsFlow.asSharedFlow()
 
+    /** `location_live`: someone's live location moved or ended. */
+    private val _locationLiveFlow = MutableSharedFlow<com.cove.chat.location.LocationLiveEvent>(extraBufferCapacity = 64)
+    val locationLiveFlow: SharedFlow<com.cove.chat.location.LocationLiveEvent> = _locationLiveFlow.asSharedFlow()
+
     /** `bot_listed`: an admin listed or unlisted a server bot; bot lists and profiles reload. */
     private val _botListedFlow = MutableSharedFlow<com.cove.chat.bots.BotListedEvent>(extraBufferCapacity = 16)
     val botListedFlow: SharedFlow<com.cove.chat.bots.BotListedEvent> = _botListedFlow.asSharedFlow()
@@ -338,6 +342,7 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                 "reaction_update" -> _reactionFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionUpdate>(payload))
                 "reaction_error" -> _reactionErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionError>(payload))
                 "poll_update" -> _pollUpdateFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.PollUpdate>(payload))
+                "location_live" -> _locationLiveFlow.emit(json.decodeFromJsonElement<com.cove.chat.location.LocationLiveEvent>(payload))
                 "poll_me" -> _pollMeFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.PollMe>(payload))
                 "poll_error" -> _pollErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.PollError>(payload))
                 "message_error" -> _messageErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.MessageError>(payload))
