@@ -182,6 +182,25 @@ func ValidateButtons(rows [][]models.Button, maxRows, maxCols int, urlAllowed bo
 	return out, nil
 }
 
+// Message formats a bot may ask for. Markdown is the default and renders like a person's message (bold, code blocks
+// with highlighting, maths); plain shows the text exactly as sent.
+const (
+	FormatMarkdown = "markdown"
+	FormatPlain    = "plain"
+)
+
+// NormalizeFormat validates a requested format. Empty means Markdown. It returns "" for Markdown (the stored
+// default) and FormatPlain for plain text.
+func NormalizeFormat(format string) (string, error) {
+	switch format {
+	case "", FormatMarkdown:
+		return "", nil
+	case FormatPlain:
+		return FormatPlain, nil
+	}
+	return "", bad("format must be %q or %q", FormatMarkdown, FormatPlain)
+}
+
 // ValidateMessage checks the content a bot wants to post. A message needs text or buttons.
 func ValidateMessage(text string, buttons [][]models.Button) ([][]models.Button, error) {
 	if !cleanText(text) {

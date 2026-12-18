@@ -1,6 +1,7 @@
 package botrt
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -123,19 +124,31 @@ func (a *Actions) dmAllowed(ch *models.Channel, botID string) error {
 	return nil
 }
 
-func checkText(text string) (models.MessageType, []byte, error) {
+func checkText(text, format string) (models.MessageType, []byte, error) {
 	if strings.TrimSpace(text) == "" {
 		return "", nil, herr(ErrInvalid, "the text is empty")
 	}
 	if _, err := bots.ValidateMessage(text, nil); err != nil {
 		return "", nil, herr(ErrInvalid, "%s", bots.Reason(err))
 	}
-	return models.MessageTypeText, []byte(text), nil
+	format, err := bots.NormalizeFormat(format)
+	if err != nil {
+		return "", nil, herr(ErrInvalid, "%s", bots.Reason(err))
+	}
+	if format == "" {
+		return models.MessageTypeText, []byte(text), nil
+	}
+	// Plain text is stored as a `bot` body that carries the format, so clients show it exactly as sent.
+	body, _ := json.Marshal(models.BotMessageBody{V: 1, Text: text, Format: format})
+	if len(body) > bots.MaxRichBodyBytes {
+		return "", nil, herr(ErrInvalid, "message is too large")
+	}
+	return models.MessageTypeBot, body, nil
 }
 
-// Send posts a text message as the bot.
-func (a *Actions) Send(botID, channelID, text, replyTo string) (string, error) {
-	typ, plain, err := checkText(text)
+// Send posts a message as the bot: Markdown text, or plain text when format is "plain".
+func (a *Actions) Send(botID, channelID, text, replyTo, format string) (string, error) {
+	typ, plain, err := checkText(text, format)
 	if err != nil {
 		return "", err
 	}
@@ -193,8 +206,8 @@ func (a *Actions) ownMessage(botID, channelID, messageID string) (*models.Channe
 }
 
 // Edit replaces the text of one of the bot's own messages.
-func (a *Actions) Edit(botID, channelID, messageID, text string) error {
-	typ, plain, err := checkText(text)
+func (a *Actions) Edit(botID, channelID, messageID, text, format string) error {
+	typ, plain, err := checkText(text, format)
 	if err != nil {
 		return err
 	}

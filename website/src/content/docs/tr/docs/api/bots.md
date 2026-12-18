@@ -137,11 +137,12 @@ Yönetim (bir kişinin oturumu; botun sahibi ya da bir sunucu yöneticisi): `POS
 
 ```http
 POST /api/bots/me/channels/{id}/messages
-{ "text": "Pick one", "reply_to_id": "", "buttons": [ [ { "label": "Yes", "custom_id": "yes", "style": "primary" },
+{ "text": "Pick one", "reply_to_id": "", "format": "markdown", "buttons": [ [ { "label": "Yes", "custom_id": "yes", "style": "primary" },
                                                         { "label": "Docs", "url": "https://example.com" } ] ] }
 ```
 
 - `buttons` olmadan mesaj sıradan bir `text` mesajıdır. Düğmelerle birlikte **`bot`** türünde bir mesajdır: şifreli bir JSON gövde `{"v":1,"text":"…","buttons":[[…]]}`. Eski istemciler için "daha yeni bir sürüm gerekli" yer tutucusunu gösterir. Kişiler `bot` türünü gönderemez.
+- `format`: `markdown` (varsayılan) ya da `plain`. Markdown metin, bir kişinin mesajı gibi görünür: `**kalın**`, `*eğik*`, `` `kod` ``, dilli kod blokları (`` ```go ``, istemci renklendirir), satır içi matematik `$x^2$`, ayrı satırda matematik `$$\frac{1}{n}$$` ve `> alıntı`. Dolar işareti için `\$` yazın; "$5 ve $10" gibi fiyatlar metin olarak kalır. Formüller LaTeX'in bir alt kümesini kullanır (kesirler, üst ve alt simgeler, kökler, Yunan harfleri, sınırlı toplam ve integraller, matrisler); bunun dışındaki formül kaynak metni olarak gösterilir. `plain`, gönderildiği gibi gösterilir ve düğme olmasa bile `"format":"plain"` taşıyan bir `bot` mesajı olarak saklanır. Alan düzenlemelerde ve etkileşim geri çağrılarında (`message`, `update_message`) da vardır. Bilinmeyen değer `400` döndürür.
 - Bir düğme ya bir **geri aramadır** (`custom_id`; basılması bot için bir etkileşim oluşturur) ya da bir **bağlantıdır** (`url`, yalnızca http/https, `noopener` ile yeni sekmede açılır). `style`, `primary`, `secondary` veya `danger` olur. Bir etkileşim geldiğinde bot mesajı düzenleyebilir (yeni metin ve düğmeler ya da hiçbiri).
 - Düğmeler ve eylem menüsü, açık ve koyu temada etkin temayı izleyen, hafif saydam bir "cam" stilde çizilir.
 
@@ -174,7 +175,7 @@ Düğme basımları ve eylem menüsü anahtarları aynı yolla, `type: "button"`
 
 | `type` | Etkisi |
 |---|---|
-| `message` | yeni bir mesaj gönderir (`text`, `buttons`) |
+| `message` | yeni bir mesaj gönderir (`text`, `buttons`, `format`) |
 | `update_message` | düğmenin olduğu mesajı düzenler |
 | `ack` | sessizce onaylar; daha sonra tek bir `message` gelebilir |
 

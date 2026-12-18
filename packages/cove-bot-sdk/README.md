@@ -50,6 +50,9 @@ with `covebot.Dispatch` and look at what the bot sent. See `go/covebot_test.go`.
 
 Things to know:
 
+- Messages are Markdown by default: `**bold**`, `` `code` ``, fenced code blocks with a language (highlighted by the
+  client), `$x^2$` and `$$\frac{1}{n}$$` maths, `> quotes`. Write `\$` for a dollar sign. `SendMessage`, `Reply` and
+  `EditMessage` take an optional `covebot.Plain()` argument to show the text exactly as sent.
 - A bot instance is stopped after a while without events and its memory is gone. Keep anything that must last in the
   key-value store (`KVSet`).
 - Every event handler has a time limit (`limits.call_ms`) and the bot a memory limit. A handler that loops forever is

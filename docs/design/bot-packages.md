@@ -196,8 +196,8 @@ return value means a pointer was out of range.
 
 | Import | Request | Result | Needs |
 | --- | --- | --- | --- |
-| `send_message` | `channel_id`, `text`, `reply_to?` | `message_id` | action `send_message` |
-| `edit_message` | `channel_id`, `message_id`, `text` | | `edit_own_messages` |
+| `send_message` | `channel_id`, `text`, `reply_to?`, `format?` | `message_id` | action `send_message` |
+| `edit_message` | `channel_id`, `message_id`, `text`, `format?` | | `edit_own_messages` |
 | `delete_message` | `channel_id`, `message_id` | | `delete_own_messages` |
 | `react` | `channel_id`, `message_id`, `emoji`, `remove?` | | `react` |
 | `pin_message` | `channel_id`, `message_id`, `unpin?` | | `manage_pins` |
@@ -213,6 +213,8 @@ return value means a pointer was out of range.
 | `get_info` | | `bot`, `abi`, `limits` | |
 | `log` | `level`, `message` | | |
 | `result` | (buffer only) | | |
+
+`format` is `markdown` (the default) or `plain`. Markdown text renders like a person's message, with highlighted code blocks and `$maths$` (see the Bot API guide); `plain` is shown exactly as sent. In the Go SDK, `covebot.SendMessage`, `Reply` and `EditMessage` take an optional `covebot.Plain()` (or `covebot.Markdown()`) argument.
 
 Error codes: `invalid_request`, `permission_denied`, `not_found`, `rate_limited`, `quota_exceeded`, `forbidden_host`, `reply_too_large`,
 `network_error`, `not_in_channel`, `internal`.

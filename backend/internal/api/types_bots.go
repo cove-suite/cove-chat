@@ -160,6 +160,8 @@ type BotMessageRequest struct {
 	Text      string            `json:"text,omitempty"`
 	Buttons   [][]models.Button `json:"buttons,omitempty"`
 	ReplyToID string            `json:"reply_to_id,omitempty"`
+	// Format is "markdown" (default) or "plain". Plain text is shown exactly as sent, without formatting.
+	Format string `json:"format,omitempty" enums:"markdown,plain"`
 }
 
 // BotMessagePageResponse is a page of channel history for a bot, newest first, with plaintext.
@@ -246,6 +248,8 @@ type InteractionCallbackRequest struct {
 	Type    string            `json:"type" enums:"message,update_message,ack"`
 	Text    string            `json:"text,omitempty"`
 	Buttons [][]models.Button `json:"buttons,omitempty"`
+	// Format is "markdown" (default) or "plain".
+	Format string `json:"format,omitempty" enums:"markdown,plain"`
 }
 
 // BotMessageResponse is a message a bot sent or edited.
@@ -266,7 +270,7 @@ type BotDMResponse struct {
 }
 
 // botBodyJSON is the plaintext of a rich message.
-func botBodyJSON(text string, buttons [][]models.Button) []byte {
-	b, _ := json.Marshal(models.BotMessageBody{V: 1, Text: text, Buttons: buttons})
+func botBodyJSON(text string, buttons [][]models.Button, format string) []byte {
+	b, _ := json.Marshal(models.BotMessageBody{V: 1, Text: text, Buttons: buttons, Format: format})
 	return b
 }

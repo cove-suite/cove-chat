@@ -98,8 +98,8 @@ Every import takes `(req_ptr, req_len, out_ptr, out_cap)` and returns a length. 
 
 | Import | Request | Needs |
 | --- | --- | --- |
-| `send_message` | `channel_id`, `text`, `reply_to?` | `send_message` |
-| `edit_message`, `delete_message` | `channel_id`, `message_id`, `text?` | `edit_own_messages`, `delete_own_messages` |
+| `send_message` | `channel_id`, `text`, `reply_to?`, `format?` | `send_message` |
+| `edit_message`, `delete_message` | `channel_id`, `message_id`, `text?`, `format?` (edit only) | `edit_own_messages`, `delete_own_messages` |
 | `react` | `channel_id`, `message_id`, `emoji`, `remove?` | `react` |
 | `pin_message` | `channel_id`, `message_id`, `unpin?` | `manage_pins` |
 | `create_sub_bot` | `username`, `description?` | `create_sub_bots` |
@@ -107,6 +107,8 @@ Every import takes `(req_ptr, req_len, out_ptr, out_cap)` and returns a length. 
 | `http_fetch` | `url`, `method?`, `headers?`, `body?`, `timeout_ms?`, `max_bytes?` | `network.allow` |
 | `set_timer`, `cancel_timer` | `name`, `delay_ms`, `every_ms?`, `payload?` | `schedule` |
 | `get_settings`, `get_info`, `log` | | |
+
+`format` is `markdown` (the default) or `plain`. Markdown text renders like a person's message, with highlighted code blocks and `$maths$` (see the bots guide); `plain` is shown exactly as sent. In the Go SDK, `covebot.SendMessage`, `Reply` and `EditMessage` take an optional `covebot.Plain()` (or `covebot.Markdown()`) argument.
 
 Error codes: `invalid_request`, `permission_denied`, `not_found`, `rate_limited`, `quota_exceeded`, `forbidden_host`, `network_error`, `not_in_channel`, `internal`.
 

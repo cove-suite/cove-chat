@@ -148,6 +148,8 @@ type BotMessageBody struct {
 	V       int        `json:"v"`
 	Text    string     `json:"text"`
 	Buttons [][]Button `json:"buttons,omitempty"`
+	// Format is "plain" when clients must show Text exactly as sent; empty means Markdown (the default).
+	Format string `json:"format,omitempty"`
 }
 
 // Keyboard is the action menu a bot shows in a channel, replacing the composer's input area: bkb:{channel}:{bot}.

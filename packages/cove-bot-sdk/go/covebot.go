@@ -170,29 +170,60 @@ func call(name string, req, result any) error {
 
 // ---- Chat ---------------------------------------------------------------------------------------------------------- //
 
-// SendMessage posts text in a channel the bot is in and returns the new message's id.
-func SendMessage(channelID, text string) (string, error) { return send(channelID, text, "") }
+// MessageOption changes how a message is sent or edited.
+type MessageOption func(*messageOptions)
+
+type messageOptions struct{ format string }
+
+// Plain shows the text exactly as typed. Without it, text is Markdown like a person's message: **bold**, *italic*,
+// `code`, fenced code blocks with a language (```go), $x^2$ and $$\frac{1}{n}$$ maths, and > quotes.
+func Plain() MessageOption { return func(o *messageOptions) { o.format = "plain" } }
+
+// Markdown is the default format; pass it to make that explicit.
+func Markdown() MessageOption { return func(o *messageOptions) { o.format = "markdown" } }
+
+func applyOptions(opts []MessageOption) messageOptions {
+	var o messageOptions
+	for _, f := range opts {
+		f(&o)
+	}
+	return o
+}
+
+// SendMessage posts text in a channel the bot is in and returns the new message's id. The text is Markdown unless
+// [Plain] is passed.
+func SendMessage(channelID, text string, opts ...MessageOption) (string, error) {
+	return send(channelID, text, "", opts)
+}
 
 // Reply posts text in the event's channel as a reply to the event's message (when it has one).
-func Reply(ev *Event, text string) (string, error) {
+func Reply(ev *Event, text string, opts ...MessageOption) (string, error) {
 	to := ""
 	if ev.Message != nil {
 		to = ev.Message.ID
 	}
-	return send(ev.ChannelID, text, to)
+	return send(ev.ChannelID, text, to, opts)
 }
 
-func send(channelID, text, replyTo string) (string, error) {
+func send(channelID, text, replyTo string, opts []MessageOption) (string, error) {
 	var out struct {
 		MessageID string `json:"message_id"`
 	}
-	err := call("send_message", map[string]string{"channel_id": channelID, "text": text, "reply_to": replyTo}, &out)
+	req := map[string]string{"channel_id": channelID, "text": text, "reply_to": replyTo}
+	if f := applyOptions(opts).format; f != "" {
+		req["format"] = f
+	}
+	err := call("send_message", req, &out)
 	return out.MessageID, err
 }
 
-// EditMessage changes the text of one of the bot's own messages.
-func EditMessage(channelID, messageID, text string) error {
-	return call("edit_message", map[string]string{"channel_id": channelID, "message_id": messageID, "text": text}, nil)
+// EditMessage changes the text of one of the bot's own messages. The text is Markdown unless [Plain] is passed.
+func EditMessage(channelID, messageID, text string, opts ...MessageOption) error {
+	req := map[string]string{"channel_id": channelID, "message_id": messageID, "text": text}
+	if f := applyOptions(opts).format; f != "" {
+		req["format"] = f
+	}
+	return call("edit_message", req, nil)
 }
 
 // DeleteMessage removes one of the bot's own messages.

@@ -67,8 +67,9 @@ type SubBot struct {
 // Services are the effects a bot has on the chat. The Manager implements them with the same checks the Bot API
 // applies (the bot must be installed in the channel with the scope, rate limits, content rules).
 type Services interface {
-	Send(botID, channelID, text, replyTo string) (messageID string, err error)
-	Edit(botID, channelID, messageID, text string) error
+	// format is "" or "markdown" (the default) or "plain".
+	Send(botID, channelID, text, replyTo, format string) (messageID string, err error)
+	Edit(botID, channelID, messageID, text, format string) error
 	Delete(botID, channelID, messageID string) error
 	React(botID, channelID, messageID, emoji string, add bool) error
 	Pin(botID, channelID, messageID string, pin bool) error
@@ -274,6 +275,7 @@ type sendReq struct {
 	ChannelID string `json:"channel_id"`
 	Text      string `json:"text"`
 	ReplyTo   string `json:"reply_to"`
+	Format    string `json:"format"`
 }
 
 func hSend(_ context.Context, st *hostState, req []byte) (any, *HostError) {
@@ -284,7 +286,7 @@ func hSend(_ context.Context, st *hostState, req []byte) (any, *HostError) {
 	if he := st.can(botpkg.ActionSendMessage); he != nil {
 		return nil, he
 	}
-	id, err := st.svc.Send(st.botID, r.ChannelID, r.Text, r.ReplyTo)
+	id, err := st.svc.Send(st.botID, r.ChannelID, r.Text, r.ReplyTo, r.Format)
 	if err != nil {
 		return nil, classify(err)
 	}
@@ -295,6 +297,7 @@ type editReq struct {
 	ChannelID string `json:"channel_id"`
 	MessageID string `json:"message_id"`
 	Text      string `json:"text"`
+	Format    string `json:"format"`
 }
 
 func hEdit(_ context.Context, st *hostState, req []byte) (any, *HostError) {
@@ -305,7 +308,7 @@ func hEdit(_ context.Context, st *hostState, req []byte) (any, *HostError) {
 	if he := st.can(botpkg.ActionEditOwnMessages); he != nil {
 		return nil, he
 	}
-	return struct{}{}, classify(st.svc.Edit(st.botID, r.ChannelID, r.MessageID, r.Text))
+	return struct{}{}, classify(st.svc.Edit(st.botID, r.ChannelID, r.MessageID, r.Text, r.Format))
 }
 
 type msgRef struct {

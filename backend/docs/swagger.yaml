@@ -779,6 +779,13 @@ definitions:
             $ref: '#/definitions/cove_backend_internal_models.Button'
           type: array
         type: array
+      format:
+        description: Format is "markdown" (default) or "plain". Plain text is shown
+          exactly as sent, without formatting.
+        enum:
+        - markdown
+        - plain
+        type: string
       reply_to_id:
         type: string
       text:
@@ -2046,6 +2053,12 @@ definitions:
             $ref: '#/definitions/cove_backend_internal_models.Button'
           type: array
         type: array
+      format:
+        description: Format is "markdown" (default) or "plain".
+        enum:
+        - markdown
+        - plain
+        type: string
       text:
         type: string
       type:
@@ -6488,7 +6501,9 @@ paths:
       consumes:
       - application/json
       description: |-
-        Posts text (up to 4000 characters) and optionally up to 5x5 buttons. With buttons the message type is
+        Posts text (up to 4000 characters) and optionally up to 5x5 buttons. The text is Markdown by default
+        (bold, italic, code, fenced code blocks with a language, `$x^2$` and `$$...$$` maths, quotes); send
+        `format: "plain"` to show it exactly as typed. With buttons or plain format the message type is
         `bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only
         write to a user who interacted with it. At most 5 messages per second per channel.
         **Access:** Bot with the `messages.send` scope in the channel.

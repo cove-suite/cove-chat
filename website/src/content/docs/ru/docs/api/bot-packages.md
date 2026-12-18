@@ -98,8 +98,8 @@ description: Напишите бота, который администрато�
 
 | Импорт | Запрос | Нужно |
 | --- | --- | --- |
-| `send_message` | `channel_id`, `text`, `reply_to?` | `send_message` |
-| `edit_message`, `delete_message` | `channel_id`, `message_id`, `text?` | `edit_own_messages`, `delete_own_messages` |
+| `send_message` | `channel_id`, `text`, `reply_to?`, `format?` | `send_message` |
+| `edit_message`, `delete_message` | `channel_id`, `message_id`, `text?`, `format?` (edit only) | `edit_own_messages`, `delete_own_messages` |
 | `react` | `channel_id`, `message_id`, `emoji`, `remove?` | `react` |
 | `pin_message` | `channel_id`, `message_id`, `unpin?` | `manage_pins` |
 | `create_sub_bot` | `username`, `description?` | `create_sub_bots` |

@@ -3329,7 +3329,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paged list of public, enabled bots that channel admins can install, optionally filtered by ` + "`" + `q` + "`" + `\n(substring of the name or description).\n**Access:** Authenticated.",
+                "description": "Paged list of the enabled bots every member can find (public ones and ones an admin listed), plus the caller's own, optionally filtered by ` + "`" + `q` + "`" + `\n(substring of the name or description).\n**Access:** Authenticated.",
                 "produces": [
                     "application/json"
                 ],
@@ -3886,7 +3886,7 @@ const docTemplate = `{
                         "BotAuth": []
                     }
                 ],
-                "description": "Posts text (up to 4000 characters) and optionally up to 5x5 buttons. With buttons the message type is\n` + "`" + `bot` + "`" + `. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only\nwrite to a user who interacted with it. At most 5 messages per second per channel.\n**Access:** Bot with the ` + "`" + `messages.send` + "`" + ` scope in the channel.",
+                "description": "Posts text (up to 4000 characters) and optionally up to 5x5 buttons. The text is Markdown by default\n(bold, italic, code, fenced code blocks with a language, ` + "`" + `$x^2$` + "`" + ` and ` + "`" + `$$...$$` + "`" + ` maths, quotes); send\n` + "`" + `format: \"plain\"` + "`" + ` to show it exactly as typed. With buttons or plain format the message type is\n` + "`" + `bot` + "`" + `. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only\nwrite to a user who interacted with it. At most 5 messages per second per channel.\n**Access:** Bot with the ` + "`" + `messages.send` + "`" + ` scope in the channel.",
                 "consumes": [
                     "application/json"
                 ],
@@ -12106,6 +12106,14 @@ const docTemplate = `{
                         }
                     }
                 },
+                "format": {
+                    "description": "Format is \"markdown\" (default) or \"plain\". Plain text is shown exactly as sent, without formatting.",
+                    "type": "string",
+                    "enum": [
+                        "markdown",
+                        "plain"
+                    ]
+                },
                 "reply_to_id": {
                     "type": "string"
                 },
@@ -13868,6 +13876,14 @@ const docTemplate = `{
                             "$ref": "#/definitions/cove_backend_internal_models.Button"
                         }
                     }
+                },
+                "format": {
+                    "description": "Format is \"markdown\" (default) or \"plain\".",
+                    "type": "string",
+                    "enum": [
+                        "markdown",
+                        "plain"
+                    ]
                 },
                 "text": {
                     "type": "string"

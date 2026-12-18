@@ -98,7 +98,7 @@ description: اكتب روبوتًا يرفعه مشرفو الخوادم كمل
 
 | الدالة | الطلب | المطلوب |
 | --- | --- | --- |
-| `send_message` | `channel_id` و`text` و`reply_to?` | `send_message` |
+| `send_message` | `channel_id` و`text` و`reply_to?` و`format?` | `send_message` |
 | `edit_message` و`delete_message` | `channel_id` و`message_id` و`text?` | `edit_own_messages` و`delete_own_messages` |
 | `react` | `channel_id` و`message_id` و`emoji` و`remove?` | `react` |
 | `pin_message` | `channel_id` و`message_id` و`unpin?` | `manage_pins` |

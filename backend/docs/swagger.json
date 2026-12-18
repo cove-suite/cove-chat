@@ -3880,7 +3880,7 @@
                         "BotAuth": []
                     }
                 ],
-                "description": "Posts text (up to 4000 characters) and optionally up to 5x5 buttons. With buttons the message type is\n`bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only\nwrite to a user who interacted with it. At most 5 messages per second per channel.\n**Access:** Bot with the `messages.send` scope in the channel.",
+                "description": "Posts text (up to 4000 characters) and optionally up to 5x5 buttons. The text is Markdown by default\n(bold, italic, code, fenced code blocks with a language, `$x^2$` and `$$...$$` maths, quotes); send\n`format: \"plain\"` to show it exactly as typed. With buttons or plain format the message type is\n`bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only\nwrite to a user who interacted with it. At most 5 messages per second per channel.\n**Access:** Bot with the `messages.send` scope in the channel.",
                 "consumes": [
                     "application/json"
                 ],
@@ -12100,6 +12100,14 @@
                         }
                     }
                 },
+                "format": {
+                    "description": "Format is \"markdown\" (default) or \"plain\". Plain text is shown exactly as sent, without formatting.",
+                    "type": "string",
+                    "enum": [
+                        "markdown",
+                        "plain"
+                    ]
+                },
                 "reply_to_id": {
                     "type": "string"
                 },
@@ -13862,6 +13870,14 @@
                             "$ref": "#/definitions/cove_backend_internal_models.Button"
                         }
                     }
+                },
+                "format": {
+                    "description": "Format is \"markdown\" (default) or \"plain\".",
+                    "type": "string",
+                    "enum": [
+                        "markdown",
+                        "plain"
+                    ]
                 },
                 "text": {
                     "type": "string"

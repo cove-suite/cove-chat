@@ -44,20 +44,20 @@ func guest(t *testing.T) []byte {
 
 var testCache = NewCompilationCache()
 
-type sent struct{ channel, text, replyTo string }
+type sent struct{ channel, text, replyTo, format string }
 
 type fakeServices struct {
 	mu   sync.Mutex
 	sent []sent
 }
 
-func (f *fakeServices) Send(_, channelID, text, replyTo string) (string, error) {
+func (f *fakeServices) Send(_, channelID, text, replyTo, format string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.sent = append(f.sent, sent{channelID, text, replyTo})
+	f.sent = append(f.sent, sent{channelID, text, replyTo, format})
 	return "m1", nil
 }
-func (f *fakeServices) Edit(_, _, _, _ string) error          { return nil }
+func (f *fakeServices) Edit(_, _, _, _, _ string) error       { return nil }
 func (f *fakeServices) Delete(_, _, _ string) error           { return nil }
 func (f *fakeServices) React(_, _, _, _ string, _ bool) error { return nil }
 func (f *fakeServices) Pin(_, _, _ string, _ bool) error      { return nil }

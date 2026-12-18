@@ -138,11 +138,12 @@ Management (a person's session; the bot's owner or a server admin): `POST/GET /a
 
 ```http
 POST /api/bots/me/channels/{id}/messages
-{ "text": "Pick one", "reply_to_id": "", "buttons": [ [ { "label": "Yes", "custom_id": "yes", "style": "primary" },
+{ "text": "Pick one", "reply_to_id": "", "format": "markdown", "buttons": [ [ { "label": "Yes", "custom_id": "yes", "style": "primary" },
                                                         { "label": "Docs", "url": "https://example.com" } ] ] }
 ```
 
 - Without `buttons` the message is a normal `text` message. With buttons it is a message of type **`bot`**: an encrypted JSON body `{"v":1,"text":"…","buttons":[[…]]}`. Older clients show their "needs a newer version" placeholder for it. People cannot send the `bot` type.
+- `format` is `markdown` (the default) or `plain`. Markdown text renders like a person's message: `**bold**`, `*italic*`, `` `code` ``, fenced code blocks with a language (`` ```go ``, coloured by the client), inline maths `$x^2$`, display maths `$$\frac{1}{n}$$` and `> quotes`. Write `\$` for a literal dollar sign; prices like "$5 and $10" stay text. Formulas use a LaTeX subset (fractions, scripts, roots, Greek letters, sums and integrals with limits, matrices); a formula outside it is shown as its source. `plain` is shown exactly as sent, and is stored as a `bot` message with `"format":"plain"` even without buttons. The field exists on edits too, and on interaction callbacks (`message` and `update_message`). An unknown value is a `400`.
 - A button is a **callback** (`custom_id`; pressing it creates an interaction for the bot) or a **link** (`url`, http/https only, opens in a new tab with `noopener`). `style` is `primary`, `secondary` or `danger`. The bot can edit the message (new text and buttons, or none) when an interaction comes in.
 - Buttons and the action menu are drawn in a subtle translucent "glass" style that follows the active theme, in light and dark.
 
@@ -175,7 +176,7 @@ Button presses and action-menu keys arrive the same way with `type: "button"` (p
 
 | `type` | Effect |
 |---|---|
-| `message` | post a new message (`text`, `buttons`) |
+| `message` | post a new message (`text`, `buttons`, `format`) |
 | `update_message` | edit the message the button was on |
 | `ack` | acknowledge silently; one follow-up `message` may come later |
 

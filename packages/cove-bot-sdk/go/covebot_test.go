@@ -55,3 +55,45 @@ func TestHostErrorsAreTyped(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestFormatOptionIsSentOnlyWhenAsked(t *testing.T) {
+	var calls []map[string]any
+	var names []string
+	restore := SetTestHost(func(name string, req map[string]any) (any, *Error) {
+		names = append(names, name)
+		calls = append(calls, req)
+		return map[string]any{"message_id": "m1"}, nil
+	})
+	defer restore()
+
+	if _, err := SendMessage("c1", "plain default"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := calls[0]["format"]; ok {
+		t.Fatalf("no option must send no format: %+v", calls[0])
+	}
+	if _, err := SendMessage("c1", "**raw**", Plain()); err != nil {
+		t.Fatal(err)
+	}
+	if calls[1]["format"] != "plain" {
+		t.Fatalf("Plain() must send format plain: %+v", calls[1])
+	}
+	if _, err := Reply(&Event{ChannelID: "c1", Message: &Message{ID: "m0"}}, "x", Markdown()); err != nil {
+		t.Fatal(err)
+	}
+	if calls[2]["format"] != "markdown" || calls[2]["reply_to"] != "m0" {
+		t.Fatalf("Reply with Markdown(): %+v", calls[2])
+	}
+	if err := EditMessage("c1", "m1", "y", Plain()); err != nil {
+		t.Fatal(err)
+	}
+	if names[3] != "edit_message" || calls[3]["format"] != "plain" || calls[3]["message_id"] != "m1" {
+		t.Fatalf("EditMessage with Plain(): %s %+v", names[3], calls[3])
+	}
+	if err := EditMessage("c1", "m1", "z"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := calls[4]["format"]; ok {
+		t.Fatalf("no option must send no format on edit: %+v", calls[4])
+	}
+}

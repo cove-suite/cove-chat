@@ -98,7 +98,7 @@ description: رباتی بنویسید که مدیران سرور آن را به
 
 | Import | درخواست | لازم است |
 | --- | --- | --- |
-| `send_message` | `channel_id`، `text`، `reply_to?` | `send_message` |
+| `send_message` | `channel_id`، `text`، `reply_to?`، `format?` | `send_message` |
 | `edit_message`، `delete_message` | `channel_id`، `message_id`، `text?` | `edit_own_messages`، `delete_own_messages` |
 | `react` | `channel_id`، `message_id`، `emoji`، `remove?` | `react` |
 | `pin_message` | `channel_id`، `message_id`، `unpin?` | `manage_pins` |
