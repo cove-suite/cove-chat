@@ -30,6 +30,9 @@ import { senderFrom } from '@/domains/desktop/utils/sender-avatar';
 import { playNotificationSound, showBrowserNotification } from '@/utils/notifications';
 import i18n from '@/i18n';
 import { useChannelStore } from './channels.slice';
+import { useWindowVisibilityStore } from '@/domains/desktop/store/window-visibility.store';
+import { shouldNotifyForChannel } from '@/domains/channels/utils/chat-prefs';
+import { isDirectMessage } from '@/utils/channel';
 
 export interface WhisperMessageFile {
 	name: string;
@@ -87,6 +90,10 @@ interface WhisperState {
 	startModalPeer: { id: string; username: string } | null;
 	isConnecting: boolean;
 	errorMessage: string | null;
+	/** Incoming Whisper messages received while the Whisper chat was not being looked at. */
+	unreadCount: number;
+	/** Clears the Whisper unread notice (the chat is on screen and focused). */
+	markWhisperRead: () => void;
 
 	// In-place mode controls
 	enterWhisperMode: (peerId: string) => void;
@@ -162,9 +169,19 @@ export const useWhisperStore = create<WhisperState>((set, get) => {
 		startModalPeer: null,
 		isConnecting: false,
 		errorMessage: null,
+		unreadCount: 0,
+
+		markWhisperRead: () => {
+			if (get().unreadCount) set({ unreadCount: 0 });
+		},
 
 		enterWhisperMode: (peerId) => {
-			set({ isWhisperModeActive: true, whisperPeerId: peerId });
+			const { activeSession } = get();
+			set({
+				isWhisperModeActive: true,
+				whisperPeerId: peerId,
+				...(activeSession?.peerId === peerId ? { unreadCount: 0 } : {}),
+			});
 		},
 
 		exitWhisperMode: () => {
@@ -207,6 +224,7 @@ export const useWhisperStore = create<WhisperState>((set, get) => {
 					startModalPeer: null,
 					isWhisperModeActive: true,
 					whisperPeerId: peerId,
+					unreadCount: 0,
 					activeSession: {
 						sessionId,
 						peerId,
@@ -283,6 +301,7 @@ export const useWhisperStore = create<WhisperState>((set, get) => {
 					isConnecting: false,
 					isWhisperModeActive: true,
 					whisperPeerId: invite.initiatorId,
+					unreadCount: 0,
 					activeSession: {
 						sessionId: invite.sessionId,
 						peerId: invite.initiatorId,
@@ -616,10 +635,11 @@ export const useWhisperStore = create<WhisperState>((set, get) => {
 				for (const m of activeSession.messages) {
 					if (m.file?.blobUrl) URL.revokeObjectURL(m.file.blobUrl);
 				}
-				set({ activeSession: null, isWhisperModeActive: false });
+				set({ activeSession: null, isWhisperModeActive: false, unreadCount: 0 });
 			} else {
 				set({
 					isWhisperModeActive: false,
+					unreadCount: 0,
 					activeSession: {
 						...activeSession,
 						status: 'closed',
@@ -651,6 +671,7 @@ export const useWhisperStore = create<WhisperState>((set, get) => {
 				activeSession: null,
 				isWhisperModeActive: false,
 				isSafetyNumberModalOpen: false,
+				unreadCount: 0,
 			});
 		},
 
@@ -729,6 +750,7 @@ export const useWhisperStore = create<WhisperState>((set, get) => {
 					},
 					isWhisperModeActive: true,
 					whisperPeerId: peerId,
+					unreadCount: 0,
 				});
 				return true;
 			} catch (e) {
@@ -738,6 +760,22 @@ export const useWhisperStore = create<WhisperState>((set, get) => {
 		},
 	};
 });
+
+/** Whether the Whisper conversation with `peerId` is the one actually on screen (Whisper mode in their open DM). */
+export function isWhisperChatOpen(peerId?: string): boolean {
+	const { activeSession, isWhisperModeActive, whisperPeerId } = useWhisperStore.getState();
+	const peer = peerId ?? activeSession?.peerId;
+	if (!activeSession || !peer || !isWhisperModeActive || whisperPeerId !== peer) return false;
+	const { activeChannel } = useChannelStore.getState();
+	return Boolean(activeChannel && isDirectMessage(activeChannel) && activeChannel.members.includes(peer));
+}
+
+/** Clears the Whisper unread notice when the Whisper chat is on screen, the page is visible and the window focused. */
+export function markWhisperReadIfViewing(): void {
+	if (typeof document === 'undefined' || document.visibilityState !== 'visible' || !document.hasFocus()) return;
+	if (useWindowVisibilityStore.getState().hidden) return;
+	if (isWhisperChatOpen()) useWhisperStore.getState().markWhisperRead();
+}
 
 // Attach global WebSocket event listeners
 /** The avatar id of a user as shown in any shared channel, for notifications (a Whisper invite carries none). */
@@ -905,6 +943,22 @@ export function initWhisperListeners() {
 					sentAt: newMsg.sentAt,
 					expiresAt: newMsg.expiresAt,
 				});
+			}
+
+			// Whisper messages only raise the browser-tab icon badge (no sound or popup): count it unread unless the
+			// Whisper chat is on screen and focused, and keep muted DMs silent on the tab too.
+			const dmChannel = useChannelStore
+				.getState()
+				.channels.find((c) => isDirectMessage(c) && c.members.includes(activeSession.peerId));
+			const mutedNow = !shouldNotifyForChannel(dmChannel, false);
+			const windowHidden = useWindowVisibilityStore.getState().hidden;
+			const pageVisible = document.visibilityState === 'visible';
+			const pageFocused = document.hasFocus();
+			const viewing = isWhisperChatOpen(activeSession.peerId) && !windowHidden && pageVisible && pageFocused;
+			if (viewing) {
+				useWhisperStore.getState().markWhisperRead();
+			} else if (!mutedNow) {
+				useWhisperStore.setState((state) => ({ unreadCount: state.unreadCount + 1 }));
 			}
 
 			useWhisperStore.setState({

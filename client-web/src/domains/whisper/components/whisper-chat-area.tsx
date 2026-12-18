@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconChevronDown, IconLoader } from '@cove-suite/icons';
 
@@ -6,7 +6,7 @@ import { ChatBackgroundPattern } from '@/components/Chat/ChatBackgroundPattern';
 import { useFeedScroll } from '@/hooks/use-feed-scroll';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAuthStore, useChannelStore, getChannelDisplayName } from '@/store/store';
-import { useWhisperStore } from '@/store/whisperStore';
+import { useWhisperStore, markWhisperReadIfViewing } from '@/store/whisperStore';
 import { formatCountdown, formatDayLabel } from '@/utils/datetime';
 import { cn } from '@/lib/utils';
 import { useVisibleInterval } from '@/lib/page-activity';
@@ -48,6 +48,11 @@ export const WhisperChatArea: React.FC<WhisperChatAreaProps> = ({ channel }) => 
 	const [now, setNow] = useState(() => Date.now());
 	const messages = activeSession?.messages ?? [];
 	const { feedRef, endRef, isAtBottom, onScroll, scrollToBottom } = useFeedScroll(messages.length);
+
+	// Opening the Whisper chat (or receiving a message while it is already on screen) clears its unread notice.
+	useEffect(() => {
+		markWhisperReadIfViewing();
+	}, [activeSession?.sessionId, messages.length]);
 
 	// Countdown labels are derived from `now`, so ticking it re-renders them.
 	useVisibleInterval(() => setNow(Date.now()), COUNTDOWN_TICK_MS);

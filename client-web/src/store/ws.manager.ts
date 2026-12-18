@@ -182,7 +182,7 @@ export function initWebSocket() {
 
 	onWS('message', async (payload: unknown) => {
 		const msg = payload as Message;
-		const { activeChannel, incrementUnread, bumpLastMessage, channels } = useChannelStore.getState();
+		const { incrementUnread, bumpLastMessage, channels } = useChannelStore.getState();
 		const currentUserId = useAuthStore.getState().user?.id;
 		// A message ends that person's typing.
 		useTypingStore.getState().clear(msg.channel_id, msg.sender_id);
@@ -226,7 +226,8 @@ export function initWebSocket() {
 
 		// 2. If viewing the channel, send read receipt. Otherwise, increment unread.
 		const plan = planMessageNotification({
-			activeChannelId: activeChannel?.id,
+			// Read the open chat fresh: the preview decryption above is async and the user may have switched chats.
+			activeChannelId: useChannelStore.getState().activeChannel?.id,
 			messageChannelId: msg.channel_id,
 			windowHidden: useWindowVisibilityStore.getState().hidden,
 			pageVisible: document.visibilityState === 'visible',

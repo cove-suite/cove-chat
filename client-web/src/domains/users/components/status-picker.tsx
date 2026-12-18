@@ -2,6 +2,7 @@ import { useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconCircle, IconEyeOff, IconMinusCircle, IconMoon, IconSparkles } from '@cove-suite/icons';
 
+import { cancelAutoIdle } from '@/store/auto-presence';
 import { useAuthStore } from '@/store/store';
 import { cn } from '@/lib/utils';
 
@@ -27,13 +28,16 @@ const OPTIONS: StatusOption[] = [
  */
 export const StatusPicker = () => {
 	const { t } = useTranslation();
-	const preference = useAuthStore((s) => s.user?.status_preference) || 'auto';
+	const autoIdle = useAuthStore((s) => s.autoIdle);
+	const storedPreference = useAuthStore((s) => s.user?.status_preference) || 'auto';
+	const preference = autoIdle ? 'auto' : storedPreference;
 	const updateUser = useAuthStore((s) => s.updateUser);
 	const [isUpdating, setIsUpdating] = useState(false);
 
 	const choose = async (id: StatusOption['id']) => {
 		setIsUpdating(true);
 		try {
+			cancelAutoIdle();
 			await updateUser({ status_preference: id });
 		} finally {
 			setIsUpdating(false);

@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { EmojiText } from '@/domains/emoji/components/emoji';
 import { useTranslation } from 'react-i18next';
-import { IconArchive, IconArrowDown, IconArrowUp, IconBell, IconBellOff, IconMessageSquare, IconPin, IconPinOff, IconTrash, IconUnarchive, IconUser, IconVolume } from '@cove-suite/icons';
+import { IconArchive, IconArrowDown, IconArrowUp, IconBell, IconBellOff, IconLock, IconMessageSquare, IconPin, IconPinOff, IconTrash, IconUnarchive, IconUser, IconVolume } from '@cove-suite/icons';
 
 import { Avatar, ChannelInitialsAvatar, SavedAvatar } from '@/components/Avatar';
 import { isDirectMessage, isSavedChannel } from '@/utils/channel';
@@ -13,6 +13,7 @@ import { normalizeStatus } from '@/domains/users/utils/status';
 import { getFileUrl } from '@/api/client';
 import { useVoiceStore } from '@/store/voiceStore';
 import { useTypingStore } from '@/store/typingStore';
+import { useWhisperStore } from '@/store/whisperStore';
 import { activeTypers } from '@/lib/typing';
 import { getChannelDisplayName } from '@/store/store';
 import { cn } from '@/lib/utils';
@@ -102,6 +103,9 @@ export const ChannelRow = memo(
 		const unreadCount = !isActive ? (ch.unread_count ?? 0) : 0;
 		// The "@" badge shows even in a muted chat: a mention of you is worth seeing.
 		const mentionCount = !isActive ? (ch.unread_mentions ?? 0) : 0;
+		// Whisper messages only badge the tab, so mark the peer's DM row with an icon while they are unread.
+		const whisperPeerId = useWhisperStore((s) => (s.unreadCount > 0 ? s.activeSession?.peerId : null));
+		const hasUnreadWhisper = isDirectMessage(ch) && whisperPeerId === otherMemberId;
 
 		const someoneTyping = useTypingStore((s) => activeTypers(s.typing, ch.id, Date.now(), user?.id).length > 0);
 
@@ -150,6 +154,15 @@ export const ChannelRow = memo(
 					</>
 				)}
 				<RowBadges hasVoice={hasVoice} isCollapsed={isCollapsed} unreadCount={unreadCount} muted={muted} mentioned={mentionCount > 0} />
+				{hasUnreadWhisper && (
+					<span
+						aria-hidden="true"
+						data-testid="whisper-unread-indicator"
+						className="pointer-events-none absolute -bottom-1 -start-1 z-10 grid h-4 w-4 animate-pulse place-items-center rounded-full border-2 border-secondary bg-primary text-primary-foreground shadow-sm"
+					>
+						<IconLock size={8} strokeWidth={2.5} />
+					</span>
+				)}
 			</div>
 		);
 

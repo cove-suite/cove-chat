@@ -34,6 +34,9 @@ function clearDesktopToken() {
 
 export interface AuthSlice {
 	user: AuthUser | null;
+	/** Set while the Idle preference was applied automatically by the web client's Auto status. */
+	autoIdle: boolean;
+	setAutoIdle: (autoIdle: boolean) => void;
 	isAuthLoading: boolean;
 	relationships: RelationshipResponse[];
 	incomingRequests: RelationshipResponse[];
@@ -69,6 +72,8 @@ export const useAuthStore = create<AuthSlice>()(
 	persist(
 		(set, get) => ({
 			user: null,
+			autoIdle: false,
+			setAutoIdle: (autoIdle) => set({ autoIdle }),
 			isAuthLoading: true,
 			relationships: [],
 			incomingRequests: [],
@@ -149,7 +154,7 @@ export const useAuthStore = create<AuthSlice>()(
 
 			login: async (u, p) => {
 				const user = await apiLogin(u, p);
-				set({ user });
+				set({ user, autoIdle: false });
 
 				// Desktop only: the token is otherwise carried by the httpOnly
 				// session cookie the backend just set, invisible to this code.
@@ -178,7 +183,7 @@ export const useAuthStore = create<AuthSlice>()(
 				// Nothing decrypted may outlive the session on this device.
 				await wipeLocalData();
 
-				set({ user: null, relationships: [], incomingRequests: [] });
+				set({ user: null, autoIdle: false, relationships: [], incomingRequests: [] });
 			},
 
 			fetchRelationships: async () => {
@@ -243,7 +248,7 @@ export const useAuthStore = create<AuthSlice>()(
 				await apiDeleteAccount(password);
 				disconnectWS();
 				useChannelStore.getState().resetChannels();
-				set({ user: null, relationships: [], incomingRequests: [] });
+				set({ user: null, autoIdle: false, relationships: [], incomingRequests: [] });
 			},
 		}),
 		{
