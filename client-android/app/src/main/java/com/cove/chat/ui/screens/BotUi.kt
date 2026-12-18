@@ -190,7 +190,10 @@ fun BotMessageView(
         return
     }
     Column(modifier) {
-        if (body.text.isNotBlank()) {
+        if (body.text.isNotBlank() && body.plain) {
+            // format "plain": shown exactly as the bot sent it (no Markdown, no translation of the text itself).
+            androidx.compose.material3.Text(body.text, color = c.textPrimary, fontSize = CoveType.body.fontSize)
+        } else if (body.text.isNotBlank()) {
             MessageText(
                 body.text, color = c.textPrimary, fontSize = CoveType.body.fontSize, linkColor = CoveTheme.extendedColors.link,
                 onMention = {}, onInvite = {}, onLongPress = onLongPress

@@ -35,6 +35,18 @@ class BotLogicTest {
         assertEquals("y", body.buttons[0][0].customId)
     }
 
+    @Test fun readsTheFormatField() {
+        assertEquals(false, BotLogic.parseBotMessage("""{"v":1,"text":"a"}""")!!.plain)
+        assertEquals(false, BotLogic.parseBotMessage("""{"v":1,"text":"a","format":"markdown"}""")!!.plain)
+        assertEquals(true, BotLogic.parseBotMessage("""{"v":1,"text":"a","format":"plain"}""")!!.plain)
+        assertEquals(false, BotLogic.parseBotMessage("""{"v":1,"text":"a","format":5}""")!!.plain)
+    }
+
+    @Test fun previewShowsMarkdownAsPlainTextUnlessPlain() {
+        assertEquals("hi code", BotLogic.preview("""{"v":1,"text":"**hi** `code`"}"""))
+        assertEquals("**hi** `code`", BotLogic.preview("""{"v":1,"text":"**hi** `code`","format":"plain"}"""))
+    }
+
     @Test fun rejectsBodiesThatAreNotBotMessages() {
         for (bad in listOf(null, "", "plain text", "[1,2]", """{"v":1}""", """{"text":5}""")) assertNull(bad.toString(), BotLogic.parseBotMessage(bad))
     }

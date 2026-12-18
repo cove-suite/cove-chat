@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cove.chat.ui.screens.InviteLinks
 import com.cove.chat.ui.theme.CoveTheme
+import com.cove.chat.ui.theme.codeColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 
 /** Appends [nodes] to this builder with the shared Markdown styling (see client-web `components/markdown-text.tsx`). */
@@ -58,7 +62,9 @@ fun AnnotatedString.Builder.appendInlines(
     onInvite: ((code: String) -> Unit)? = null,
     emoji: com.cove.chat.emoji.EmojiInline? = null,
     /** Lower-case names (without `@`) that mean the reader (their username, everyone, here): drawn stronger. */
-    strongMentions: Set<String> = emptySet()
+    strongMentions: Set<String> = emptySet(),
+    /** Draws formulas as inline content; without it a formula is shown as its source in monospace. */
+    math: MathInline? = null
 ) {
     val underline = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
     fun link(href: String): LinkAnnotation {
@@ -75,9 +81,12 @@ fun AnnotatedString.Builder.appendInlines(
                 MdInline.Kind.Italic -> SpanStyle(fontStyle = FontStyle.Italic)
                 MdInline.Kind.Strike -> SpanStyle(textDecoration = TextDecoration.LineThrough)
             }
-            withStyle(style) { appendInlines(n.children, linkColor, codeBackground, onMention, onInvite, emoji, strongMentions) }
+            withStyle(style) { appendInlines(n.children, linkColor, codeBackground, onMention, onInvite, emoji, strongMentions, math) }
         }
         is MdInline.Link -> withLink(link(n.href)) { appendInlines(n.children, linkColor, codeBackground, null, null, emoji) }
+        is MdInline.Math ->
+            if (math != null) with(math) { appendMath(n.value, n.display) }
+            else withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground)) { append(if (n.display) "$$" + n.value + "$$" else "$" + n.value + "$") }
         is MdInline.Auto -> withLink(link(n.href)) { append(n.value) }
         is MdInline.Mention -> {
             val strong = n.value.removePrefix("@").lowercase() in strongMentions
@@ -92,32 +101,74 @@ fun AnnotatedString.Builder.appendInlines(
     }
 }
 
-/** Fenced code block with a copy button; the code itself is selectable. */
+/** Longest a code block grows before it collapses to a "Show all N lines" row (the same 15 as the web client). */
+private const val COLLAPSE_LINES = 15
+
+/**
+ * Fenced code block: a header with the language and a copy button, the coloured code (plain first, coloured as soon as
+ * the tokens are ready; tokens are cached), and a collapse to 15 lines for long blocks. The code itself is selectable.
+ */
 @Composable
 fun MdCodeBlock(code: String, lang: String, textColor: Color, fontSize: TextUnit, modifier: Modifier = Modifier) {
     val c = CoveTheme.extendedColors
+    val cc = codeColors()
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
+    var expanded by remember(code) { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) { delay(1400); copied = false }
     }
     val shape = RoundedCornerShape(6.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(c.card).border(1.dp, c.border, shape)) {
-        Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(lang, color = c.textMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-            Row(
-                Modifier.clip(RoundedCornerShape(4.dp)).clickable { clipboard.setText(AnnotatedString(code)); copied = true }.padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+    val lines = remember(code) { code.count { it == '\n' } + 1 }
+    val collapsible = lines > COLLAPSE_LINES
+    val tokens by produceState<List<CodeToken>?>(null, code, lang) {
+        value = withContext(Dispatchers.Default) { highlightCode(lang, code) }
+    }
+    val shown = remember(tokens, cc, code) {
+        val toks = tokens
+        if (toks == null) AnnotatedString(code) else buildAnnotatedString {
+            for (t in toks) {
+                val color = when (t.kind) {
+                    TokenKind.Keyword -> cc.keyword
+                    TokenKind.String -> cc.string
+                    TokenKind.Comment -> cc.comment
+                    TokenKind.Number -> cc.number
+                    TokenKind.Type -> cc.type
+                    TokenKind.Function -> cc.function
+                    null -> null
+                }
+                if (color == null) append(t.text)
+                else withStyle(SpanStyle(color = color, fontStyle = if (t.kind == TokenKind.Comment) FontStyle.Italic else null)) { append(t.text) }
+            }
+        }
+    }
+    val codeSize = fontSize * 0.9f
+    Column(modifier.fillMaxWidth().clip(shape).background(cc.bg).border(1.dp, c.border, shape)) {
+        Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (lang.isBlank()) t("Code") else lang, color = cc.comment, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            val label = t(if (copied) "Copied" else "Copy code")
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable(onClickLabel = label) { clipboard.setText(AnnotatedString(code)); copied = true },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(if (copied) CoveStyledIcons.Check else CoveStyledIcons.Copy, null, tint = if (copied) c.success else c.textMuted, modifier = Modifier.size(13.dp))
-                Text(if (copied) "Copied" else "Copy code", color = c.textMuted, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+                Icon(if (copied) CoveStyledIcons.Check else CoveStyledIcons.Copy, label, tint = if (copied) c.success else cc.comment, modifier = Modifier.size(16.dp))
             }
         }
         SelectionContainer {
-            Text(
-                code, color = textColor, fontSize = fontSize * 0.9f, fontFamily = FontFamily.Monospace,
-                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = 8.dp, top = 2.dp)
+            androidx.compose.material3.Text(
+                shown, color = textColor, fontSize = codeSize, fontFamily = FontFamily.Monospace, lineHeight = codeSize * 1.4f,
+                softWrap = false,
+                maxLines = if (collapsible && !expanded) COLLAPSE_LINES else Int.MAX_VALUE,
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
             )
+        }
+        if (collapsible) {
+            Row(
+                Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(if (expanded) t("Show less") else t("Show all %d lines").format(lines), color = c.textMuted, fontSize = 12.sp)
+            }
         }
     }
 }
@@ -152,6 +203,7 @@ internal fun MdBlockView(block: MdBlock, color: Color, linkColor: Color, fontSiz
             Text(body, color = if (block.level >= 6) c.textMuted else c.textPrimary, fontSize = fontSize * scale, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
         }
         is MdBlock.Code -> MdCodeBlock(block.value, block.lang, color, fontSize)
+        is MdBlock.Math -> MathBlockView(block.value, color, fontSize, codeBg)
         is MdBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(linkColor.copy(alpha = 0.6f)))
             Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

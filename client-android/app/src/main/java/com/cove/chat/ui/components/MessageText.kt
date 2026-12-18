@@ -116,6 +116,7 @@ private fun MessageBlocks(
         for (b in blocks) when (b) {
             is MdBlock.Text -> MessageTextBody(text, b.children, color, fontSize, linkColor, Modifier, lineHeight, onMention, onInvite, onLongPress, strongMentions = strongMentions, highlightTerm = highlightTerm)
             is MdBlock.Code -> MdCodeBlock(b.value, b.lang, color, fontSize)
+            is MdBlock.Math -> MathBlockView(b.value, color, fontSize, c.card)
             is MdBlock.Quote -> Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
                 Box(Modifier.width(3.dp).fillMaxHeight().background(linkColor.copy(alpha = 0.6f)))
                 MessageBlocks(b.children, text, color.copy(alpha = 0.85f), fontSize, linkColor, Modifier.padding(start = 10.dp), lineHeight, onMention, onInvite, onLongPress, strongMentions = strongMentions, highlightTerm = highlightTerm)
@@ -159,10 +160,13 @@ private fun MessageTextBody(
     val emojiEpoch = com.cove.chat.emoji.EmojiEngine.epoch
     val inline = remember(text, fontSize, emojiEpoch) { com.cove.chat.emoji.EmojiInline(fontSize, com.cove.chat.emoji.EmojiText.SCALE_MESSAGE) }
     val codeBackground = c.card
+    val mathCtx = rememberMathCtx(fontSize)
+    // Formulas become inline content too (laid out once, cached); at most 50 are drawn per message.
+    val math = remember(text, mathCtx, color) { MathInline(mathCtx, color, codeBackground) }
     val hasBadge = endBadge != null
-    val body = remember(nodes, linkColor, onInvite != null, inline, hasBadge, strongMentions) {
+    val body = remember(nodes, linkColor, onInvite != null, inline, hasBadge, strongMentions, math) {
         buildAnnotatedString {
-            appendInlines(nodes, linkColor, codeBackground, { onMentionState.value(it) }, if (onInvite != null) ({ code -> onInviteState.value?.invoke(code) }) else null, inline, strongMentions)
+            appendInlines(nodes, linkColor, codeBackground, { onMentionState.value(it) }, if (onInvite != null) ({ code -> onInviteState.value?.invoke(code) }) else null, inline, strongMentions, math)
             // The end badge (delivery tick) rides along after two non-breaking spaces so it hugs the last glyph.
             if (endBadge != null) {
                 append("\u00A0\u00A0")
@@ -182,10 +186,10 @@ private fun MessageTextBody(
         }
     }
     val inlineContent = if (endBadge != null) {
-        inline.content + (END_BADGE_ID to androidx.compose.foundation.text.InlineTextContent(
+        inline.content + math.content + (END_BADGE_ID to androidx.compose.foundation.text.InlineTextContent(
             androidx.compose.ui.text.Placeholder(12.sp, 12.sp, androidx.compose.ui.text.PlaceholderVerticalAlign.TextBottom)
         ) { _ -> endBadge() })
-    } else inline.content
+    } else inline.content + math.content
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current

@@ -132,4 +132,49 @@ class MarkdownParserTest {
         assertEquals("hi code x z", stripMarkdown("**hi** `code` [x](https://a.b) ~~z~~"))
         assertEquals("quoted block", stripMarkdown("> quoted\n```\nblock\n```"))
     }
+
+    // ── maths (mirrors client-web markdown.test.ts) ──
+
+    private fun maths(s: String) = parseInline(s).filterIsInstance<MdInline.Math>()
+
+    @Test
+    fun parsesInlineAndDisplayMathsInALine() {
+        assertEquals(listOf(t("so "), MdInline.Math("x^2", false), t(" here")), parseInline("so \$x^2\$ here"))
+        assertEquals(listOf(MdInline.Math("\\frac{1}{n}", true)), maths("a \$\$\\frac{1}{n}\$\$ b"))
+    }
+
+    @Test
+    fun keepsPricesAsText() {
+        assertEquals(listOf(t("it costs \$5 and \$10")), parseInline("it costs \$5 and \$10"))
+        assertEquals(listOf(t("\$5, then "), MdInline.Math("x", false)), parseInline("\$5, then \$x\$"))
+        assertTrue(maths("pay \$20 or \$30.").isEmpty())
+        assertTrue(maths("\$ x \$").isEmpty())
+        assertTrue(maths("\$x \$").isEmpty())
+        assertTrue(maths("\$x\$5").isEmpty())
+    }
+
+    @Test
+    fun escapedDollarIsLiteral() {
+        assertEquals(listOf(t("\$x\$")), parseInline("\\\$x\\\$"))
+    }
+
+    @Test
+    fun noMathsInCode() {
+        assertTrue(maths("`\$x\$`").isEmpty())
+        assertEquals(listOf<MdBlock>(MdBlock.Code("\$\$\nx\n\$\$", "")), parseMarkdown("```\n\$\$\nx\n\$\$\n```"))
+        assertTrue(maths("\$a\nb\$").isEmpty())
+    }
+
+    @Test
+    fun displayMathsBlocks() {
+        val blocks = parseMarkdown("before\n\$\$\\frac{1}{n}\$\$\nafter")
+        assertEquals(3, blocks.size)
+        assertEquals(MdBlock.Math("\\frac{1}{n}"), blocks[1])
+        assertEquals(listOf<MdBlock>(MdBlock.Math("a = b\n+ c")), parseMarkdown("\$\$\na = b\n+ c\n\$\$"))
+    }
+
+    @Test
+    fun mathsInPreviewsAreTheirSource() {
+        assertEquals("so x^2 ok", stripMarkdown("so \$x^2\$ ok"))
+    }
 }

@@ -13,6 +13,8 @@ sealed interface MdInline {
     /** A bare URL or email found in the text. */
     data class Auto(val value: String, val href: String) : MdInline
     data class Mention(val value: String) : MdInline
+    /** Maths between `$...$` (inline) or `$$...$$` (display); [value] is the LaTeX source. */
+    data class Math(val value: String, val display: Boolean) : MdInline
 
     enum class Kind { Bold, Italic, Strike }
 }
@@ -20,6 +22,8 @@ sealed interface MdInline {
 sealed interface MdBlock {
     data class Text(val children: List<MdInline>) : MdBlock
     data class Code(val value: String, val lang: String) : MdBlock
+    /** Display maths on its own lines (`$$` ... `$$`). */
+    data class Math(val value: String) : MdBlock
     data class Quote(val children: List<MdBlock>) : MdBlock
     data class Heading(val level: Int, val children: List<MdInline>) : MdBlock
     data class ListBlock(val ordered: Boolean, val start: Int, val items: List<List<MdBlock>>) : MdBlock
@@ -109,6 +113,34 @@ private fun findClosing(s: String, from: Int, delim: String): Int {
     return -1
 }
 
+private class InlineMath(val value: String, val display: Boolean, val end: Int)
+
+/**
+ * Maths that opens at [i] (`$` or `$$`), with Pandoc's rules: the opener is followed by a non-space, the closer follows a
+ * non-space and is not followed by a digit (so "it costs $5 and $10" stays text), `\$` inside is skipped, and maths never
+ * spans a line break.
+ */
+private fun matchInlineMath(s: String, i: Int): InlineMath? {
+    val display = s.getOrNull(i + 1) == '$'
+    val delim = if (display) "$$" else "$"
+    val start = i + delim.length
+    if (isSpace(s.getOrNull(start)) || (!display && s.getOrNull(start) == '$')) return null
+    var j = start
+    while (j < s.length) {
+        val c = s[j]
+        if (c == '\\') { j += 2; continue }
+        if (c == '\n') return null
+        if (!s.startsWith(delim, j) || j == start || isSpace(s[j - 1])) { j++; continue }
+        if (!display && s.getOrNull(j + 1) == '$') { j++; continue }
+        if (s.getOrNull(j + delim.length)?.isDigit() == true) { j++; continue }
+        val value = s.substring(start, j)
+        // "$5, then $x$": a formula that opens on a digit must not contain spaces, or it is just two prices.
+        if (value.first().isDigit() && value.any { it.isWhitespace() }) return null
+        return InlineMath(value, display, j + delim.length)
+    }
+    return null
+}
+
 /** Parses inline Markdown; [inLink] is true inside a link label (no auto-links or nested links). */
 fun parseInline(s: String, inLink: Boolean = false, depth: Int = 0): List<MdInline> {
     val out = ArrayList<MdInline>()
@@ -140,6 +172,17 @@ fun parseInline(s: String, inLink: Boolean = false, depth: Int = 0): List<MdInli
                 i = end + run; continue
             }
             buf.append(fence); i += run; continue
+        }
+
+        if (c == '$') {
+            val m = matchInlineMath(s, i)
+            if (m != null) {
+                flush(); out.add(MdInline.Math(m.value, m.display))
+                i = m.end; continue
+            }
+            // A failed `$$` is one literal run, so it is not retried as two single dollars.
+            val run = if (s.getOrNull(i + 1) == '$') 2 else 1
+            buf.append("$".repeat(run)); i += run; continue
         }
 
         if (!inLink && !isWord(s.getOrNull(i - 1)) && c != '_' && c != '*' && c != '~' && c != '[' && c != '!') {
@@ -225,6 +268,32 @@ private fun indentOf(s: String) = s.length - s.trimStart().length
 fun parseMarkdown(source: String, mode: MdMode = MdMode.Chat): List<MdBlock> =
     parseBlocks(source.replace("\r\n", "\n").replace('\r', '\n').split('\n'), mode, 0)
 
+private const val MAX_MATH_LINES = 40
+
+/** Display maths that fills whole lines: `$$x$$`, or `$$` ... `$$` over several lines. Returns the source and the next line. */
+private fun matchBlockMath(lines: List<String>, start: Int): Pair<String, Int>? {
+    val first = lines[start].trim()
+    if (!first.startsWith("$$")) return null
+    fun closes(t: String) = t.endsWith("$$") && !t.endsWith("\\$$")
+    val body = first.substring(2)
+    if (body.length >= 2 && closes(body)) {
+        val value = body.dropLast(2).trim()
+        return if (value.isEmpty()) null else value to start + 1
+    }
+    val parts = arrayListOf(body)
+    var j = start + 1
+    while (j < lines.size && j - start <= MAX_MATH_LINES) {
+        val t = lines[j].trim()
+        if (closes(t)) {
+            parts.add(t.dropLast(2))
+            val value = parts.joinToString("\n").trim()
+            return if (value.isEmpty()) null else value to j + 1
+        }
+        parts.add(lines[j]); j++
+    }
+    return null
+}
+
 private fun parseBlocks(lines: List<String>, mode: MdMode, depth: Int): List<MdBlock> {
     val doc = mode == MdMode.Document
     val blocks = ArrayList<MdBlock>()
@@ -250,6 +319,13 @@ private fun parseBlocks(lines: List<String>, mode: MdMode, depth: Int): List<MdB
     var i = 0
     while (i < lines.size) {
         val line = lines[i]
+
+        val math = matchBlockMath(lines, i)
+        if (math != null) {
+            flushText()
+            blocks.add(MdBlock.Math(math.first))
+            i = math.second; continue
+        }
 
         val fence = FENCE_OPEN.find(line)
         if (fence != null) {
@@ -338,6 +414,7 @@ private fun inlineToPlain(nodes: List<MdInline>): String = nodes.joinToString(""
         is MdInline.Code -> it.value
         is MdInline.Auto -> it.value
         is MdInline.Mention -> it.value
+        is MdInline.Math -> it.value
         is MdInline.Styled -> inlineToPlain(it.children)
         is MdInline.Link -> inlineToPlain(it.children)
     }
@@ -347,6 +424,7 @@ private fun blockToPlain(b: MdBlock): String = when (b) {
     is MdBlock.Text -> inlineToPlain(b.children)
     is MdBlock.Heading -> inlineToPlain(b.children)
     is MdBlock.Code -> b.value
+    is MdBlock.Math -> b.value
     is MdBlock.Quote -> b.children.joinToString(" ") { blockToPlain(it) }
     is MdBlock.ListBlock -> b.items.joinToString(" ") { item -> item.joinToString(" ") { blockToPlain(it) } }
     MdBlock.Rule -> ""

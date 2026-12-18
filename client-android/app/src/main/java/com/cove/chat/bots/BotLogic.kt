@@ -54,11 +54,15 @@ object BotLogic {
         val rows = ((root["buttons"] as? JsonArray) ?: JsonArray(emptyList())).take(5).mapNotNull { row ->
             (row as? JsonArray)?.take(5)?.mapNotNull(::parseButton)?.takeIf { it.isNotEmpty() }
         }
-        return BotMessageBody(body, rows)
+        val plain = (root["format"] as? JsonPrimitive)?.takeIf { it.isString }?.content == "plain"
+        return BotMessageBody(body, rows, plain)
     }
 
     /** Plain text of a bot message for previews and quotes. */
-    fun preview(text: String?): String = parseBotMessage(text)?.text.orEmpty()
+    fun preview(text: String?): String {
+        val body = parseBotMessage(text) ?: return ""
+        return if (body.plain) body.text else com.cove.chat.ui.components.stripMarkdown(body.text)
+    }
 
     private val botName = Regex("^[a-z0-9][a-z0-9_.-]{1,31}$")
 
