@@ -188,6 +188,14 @@ When the server runs with `server.dev = true`, an interactive Swagger UI is serv
 | --- | --- | --- | --- |
 | `POST` | `/api/link-preview` | Fetch a link preview for the browser client | Authenticated. |
 
+## maps
+
+| Method | Path | Summary | Access |
+| --- | --- | --- | --- |
+| `GET` | `/api/maps/reverse` | Name the place at a position | Authenticated. |
+| `GET` | `/api/maps/search` | Search for a place | Authenticated. |
+| `GET` | `/api/maps/tiles/{z}/{x}/{y}.png` | Get a map tile | Authenticated. |
+
 ## marketplace
 
 | Method | Path | Summary | Access |

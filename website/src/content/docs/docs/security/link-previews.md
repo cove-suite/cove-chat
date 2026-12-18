@@ -39,3 +39,7 @@ rate_per_minute = 20
 
 - **Settings > Privacy > Generate link previews** (on by default) switches previews off for that device. Nothing is fetched while it is off.
 - The small **x** on the preview chip above the message box drops the preview for that one message.
+
+## Map tiles and place search
+
+Location messages follow the same idea. Map pictures and place search go through your server (`/api/maps/...`), so a member's device never contacts the map provider and the provider never sees who looks at which place. The server does not log coordinates or searches, and it caches tiles on disk. Admins can turn maps off or point them at their own tile server; see `[maps]` in the [configuration reference](../../configuration/reference/#maps).

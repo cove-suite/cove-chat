@@ -327,7 +327,11 @@ mode = "open"
 # turns maps off: location messages then show coordinates and an "Open in maps" link.
 [maps]
 # enabled = true
-# tile_url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"   # your own tile host on a busy server (see OSM's tile usage policy)
+# The default is the public OpenStreetMap tile server. Its usage policy (https://operations.osmfoundation.org/policies/tiles/)
+# allows light use only, and requires a proper User-Agent and credit line, which this server sends. This server caches
+# tiles so a small server stays within the policy. For a busy server, point tile_url at your own tile server or a
+# commercial provider: any URL with {z}, {x} and {y} in it works, and the credit line below should name that provider.
+# tile_url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 # attribution = "© OpenStreetMap"
 # search_enabled = true         # place search and "name this place"; false: the picker is drag-the-map only
 # search_url = "https://nominatim.openstreetmap.org"            # a Nominatim-compatible server

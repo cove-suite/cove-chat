@@ -701,7 +701,10 @@ Default: `true` (commented out in the example; optional)
 
 Default: `"https://tile.openstreetmap.org/{z}/{x}/{y}.png"` (commented out in the example; optional)
 
-your own tile host on a busy server (see OSM's tile usage policy)
+The default is the public OpenStreetMap tile server. Its usage policy (https://operations.osmfoundation.org/policies/tiles/)
+allows light use only, and requires a proper User-Agent and credit line, which this server sends. This server caches
+tiles so a small server stays within the policy. For a busy server, point tile_url at your own tile server or a
+commercial provider: any URL with {z}, {x} and {y} in it works, and the credit line below should name that provider.
 
 ### `maps.attribution`
 

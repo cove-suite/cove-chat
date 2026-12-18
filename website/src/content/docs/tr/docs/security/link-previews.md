@@ -39,3 +39,7 @@ rate_per_minute = 20
 
 - **Ayarlar > Gizlilik > Bağlantı önizlemeleri oluştur** (varsayılan açık) o cihazda önizlemeleri kapatır. Kapalıyken hiçbir şey getirilmez.
 - Mesaj kutusunun üstündeki önizleme çipindeki küçük **x**, o tek mesaj için önizlemeyi kaldırır.
+
+## Harita karoları ve yer arama
+
+Konum mesajları da aynı mantıkla çalışır. Harita görüntüleri ve yer araması sunucunuzdan (`/api/maps/...`) geçer; böylece üyenin cihazı harita sağlayıcısına hiç bağlanmaz, sağlayıcı da kimin hangi yere baktığını görmez. Sunucu koordinatları ve aramaları günlüğe yazmaz, harita karolarını diskte önbelleğe alır. Yöneticiler haritaları kapatabilir ya da kendi karo sunucularını kullanabilir; [yapılandırma başvurusundaki](/docs/configuration/reference/#maps) `[maps]` bölümüne bakın (İngilizce).

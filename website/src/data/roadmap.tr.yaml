@@ -70,3 +70,7 @@ items:
   federation: { title: "Sunucu federasyonu", note: "Birbirine güvenen ve mesaj aktaran bağımsız Cove sunucuları." }
   relay-mode: { title: "Aktarıcı sunucu modu", note: "Ağları birbirine bağlayan hafif aktarım sunucuları." }
   ui-redesign: { title: "Arayüz yeniden tasarımı", note: "Tüm istemcilerde yenilenmiş arayüz." }
+  code-maths: { title: "Kod renklendirme ve matematik", note: "Web, masaüstü ve Android'de yaklaşık 15 dilde renklendirilmiş kod blokları ve LaTeX tarzı matematik; yalnızca bir mesaj gerektirdiğinde yüklenir. Botlar da kullanabilir." }
+  location: { title: "Konum paylaşma", note: "Bir yer, mevcut konumunuz veya 8 saate kadar canlı konum gönderin. Haritalar sunucunuz üzerinden gelir." }
+  contacts: { title: "Kişi kartları", note: "Kendi Cove hesabınızı ya da başkasının hesabını paylaşın. Telefonunuz veya e-postanız yalnızca işaretlerseniz eklenir. Botlar bir düğmeyle kişi bilginizi isteyebilir." }
+  sos: { title: "SOS", note: "Seçtiğiniz kişilerden canlı konumunuz ve bir notla yardım isteyin. Sohbet sessize alınmış olsa bile onlara ulaşır. Acil servisleri aramaz." }

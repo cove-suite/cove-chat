@@ -261,12 +261,32 @@ phases:
         title: "Encrypted UDP for closed networks"
         note: "AES-256-GCM sessions with replay protection and key rotation for calls on networks without internet access."
         date: "2026-11-25"
+      - id: code-maths
+        area: chat
+        title: "Code highlighting and maths"
+        note: "Highlighted code blocks in about 15 languages and LaTeX-style maths on web, desktop and Android, loaded only when a message needs them. Bots can use it too."
+        date: "2026-12-18"
+      - id: location
+        area: chat
+        title: "Location sharing"
+        note: "Send a place, your current location or a live location for up to 8 hours. Maps come through your server."
+        date: "2026-12-18"
 
   - id: now
     title: In progress
     subtitle: Being worked on right now
     status: progress
-    items: []
+    items:
+      - id: contacts
+        area: chat
+        title: "Contact cards"
+        note: "Share your own Cove account or someone else's. Your phone or email is added only if you tick them. Bots can ask for your contact with a button."
+        date: "2027-01-02"
+      - id: sos
+        area: privacy
+        title: "SOS"
+        note: "Ask the people you chose for help with your live location and a note. It reaches them even when the chat is muted. It does not call emergency services."
+        date: "2027-01-02"
 
   - id: next
     title: Next
