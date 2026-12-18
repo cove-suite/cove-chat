@@ -24,6 +24,8 @@ type SettingsInit struct {
 	Bots config.BotsConfig
 	// Marketplace is the live Bot Marketplace configuration (zero value means the defaults).
 	Marketplace config.MarketplaceConfig
+	// Maps is the live maps proxy configuration (zero value means the defaults).
+	Maps config.MapsConfig
 	// WhisperDisabled switches Whisper off (the zero value keeps it on, so older callers are unaffected).
 	WhisperDisabled bool
 }
@@ -45,7 +47,38 @@ func NewSettings(init SettingsInit) *Settings {
 	default:
 		init.RegistrationMode = config.RegistrationOpen
 	}
+	if init.Maps.TileURL == "" {
+		init.Maps = config.DefaultMaps()
+	}
 	return &Settings{init: init}
+}
+
+// Maps returns the live maps proxy configuration.
+func (s *Settings) Maps() config.MapsConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.init.Maps
+}
+
+// SetMaps replaces the maps configuration and reports whether it was turned on or off by the change. An invalid
+// configuration is ignored.
+func (s *Settings) SetMaps(m config.MapsConfig) (toggled bool) {
+	if config.ValidateMaps(m) != nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	toggled = s.init.Maps.Enabled != m.Enabled
+	s.init.Maps = m
+	return toggled
+}
+
+// maps is the maps configuration the handlers use; a Handler built without live settings gets the defaults.
+func (h *Handler) maps() config.MapsConfig {
+	if h.Settings == nil {
+		return config.DefaultMaps()
+	}
+	return h.Settings.Maps()
 }
 
 // RegistrationMode returns "open", "invite_only" or "closed".

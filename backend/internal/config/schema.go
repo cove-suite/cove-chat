@@ -94,6 +94,21 @@ var schema = []Setting{
 		get: func(c *Config) any { return c.Packs.MaxUserStorageMB }},
 	{Key: "whisper.enabled", Group: "whisper", Type: "bool",
 		get: func(c *Config) any { return c.Whisper.Enabled }},
+	{Key: "maps.enabled", Group: "maps", Type: "bool",
+		get: func(c *Config) any { return c.Maps.Enabled }},
+	// The upstream addresses are what this server contacts on behalf of everyone, so only the owner sets them.
+	{Key: "maps.tile_url", Group: "maps", Type: "string", OwnerOnly: true,
+		get: func(c *Config) any { return c.Maps.TileURL }},
+	{Key: "maps.attribution", Group: "maps", Type: "string",
+		get: func(c *Config) any { return c.Maps.Attribution }},
+	{Key: "maps.search_enabled", Group: "maps", Type: "bool",
+		get: func(c *Config) any { return c.Maps.SearchEnabled }},
+	{Key: "maps.search_url", Group: "maps", Type: "string", OwnerOnly: true,
+		get: func(c *Config) any { return c.Maps.SearchURL }},
+	{Key: "maps.cache_mb", Group: "maps", Type: "int", Min: 1, Max: 100000,
+		get: func(c *Config) any { return c.Maps.CacheMB }},
+	{Key: "maps.cache_days", Group: "maps", Type: "int", Min: 1, Max: 3650,
+		get: func(c *Config) any { return c.Maps.CacheDays }},
 	{Key: "bots.enabled", Group: "bots", Type: "bool",
 		get: func(c *Config) any { return c.Bots.Enabled }},
 	{Key: "bots.creation", Group: "bots", Type: "enum", Options: []string{BotCreationAdmins, BotCreationUsers, BotCreationDisabled},
@@ -293,6 +308,18 @@ func coerce(s Setting, v any) (any, error) {
 		}
 		if len(str) > 512 {
 			return nil, fmt.Errorf("is too long")
+		}
+		if s.Key == "maps.tile_url" || s.Key == "maps.search_url" {
+			// A bad address would make the whole file fail validation on the next read.
+			probe := DefaultMaps()
+			if s.Key == "maps.tile_url" {
+				probe.TileURL = str
+			} else {
+				probe.SearchURL = str
+			}
+			if err := ValidateMaps(probe); err != nil {
+				return nil, fmt.Errorf("must be an http or https address (the tile address needs {z}, {x} and {y})")
+			}
 		}
 		if s.Key == "marketplace.url" {
 			// A bad address would make the whole file fail validation on the next read.

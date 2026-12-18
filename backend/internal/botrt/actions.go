@@ -152,6 +152,21 @@ func (a *Actions) Send(botID, channelID, text, replyTo, format string) (string, 
 	if err != nil {
 		return "", err
 	}
+	return a.post(botID, channelID, typ, plain, replyTo)
+}
+
+// SendLocation posts a place as the bot (never a live location).
+func (a *Actions) SendLocation(botID, channelID string, loc Location, replyTo string) (string, error) {
+	lat, lng := loc.Lat, loc.Lng
+	plain, _ := json.Marshal(store.LocationBody{V: 1, Lat: &lat, Lng: &lng, Name: loc.Name, Address: loc.Address})
+	if _, err := store.ParseLocationBody(plain, a.now()); err != nil {
+		return "", herr(ErrInvalid, "a location needs a latitude from -90 to 90, a longitude from -180 to 180, a name up to %d and an address up to %d characters", store.MaxLocationName, store.MaxLocationAddress)
+	}
+	return a.post(botID, channelID, models.MessageTypeLocation, plain, replyTo)
+}
+
+// post checks the channel and the DM rules, seals the body and stores and announces the message.
+func (a *Actions) post(botID, channelID string, typ models.MessageType, plain []byte, replyTo string) (string, error) {
 	ch, err := a.channelFor(botID, channelID)
 	if err != nil {
 		return "", err

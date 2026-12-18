@@ -104,6 +104,14 @@ type ConfigChanges struct {
 
 	WhisperEnabled *bool `json:"whisper.enabled,omitempty"`
 
+	MapsEnabled       *bool   `json:"maps.enabled,omitempty"`
+	MapsTileURL       *string `json:"maps.tile_url,omitempty"`
+	MapsAttribution   *string `json:"maps.attribution,omitempty"`
+	MapsSearchEnabled *bool   `json:"maps.search_enabled,omitempty"`
+	MapsSearchURL     *string `json:"maps.search_url,omitempty"`
+	MapsCacheMB       *int    `json:"maps.cache_mb,omitempty"`
+	MapsCacheDays     *int    `json:"maps.cache_days,omitempty"`
+
 	BotsEnabled                       *bool   `json:"bots.enabled,omitempty"`
 	BotsCreation                      *string `json:"bots.creation,omitempty" enums:"admins,users,disabled"`
 	BotsMaxPerUser                    *int    `json:"bots.max_per_user,omitempty"`
@@ -480,6 +488,9 @@ func (h *Handler) applyLiveSettings() {
 	oldBots := h.Settings.Bots()
 	h.Settings.SetBots(cfg.Bots)
 	if h.Hub != nil && (oldBots.Enabled != cfg.Bots.Enabled || oldBots.Uploads.Enabled != cfg.Bots.Uploads.Enabled || oldBots.Uploads.CodeEnabled != cfg.Bots.Uploads.CodeEnabled) {
+		h.Hub.BroadcastCapabilities()
+	}
+	if h.Settings.SetMaps(cfg.Maps) && h.Hub != nil {
 		h.Hub.BroadcastCapabilities()
 	}
 	h.Settings.SetMarketplace(cfg.Marketplace)

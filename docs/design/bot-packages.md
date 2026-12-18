@@ -197,6 +197,7 @@ return value means a pointer was out of range.
 | Import | Request | Result | Needs |
 | --- | --- | --- | --- |
 | `send_message` | `channel_id`, `text`, `reply_to?`, `format?` | `message_id` | action `send_message` |
+| `send_location` | `channel_id`, `lat`, `lng`, `name?`, `address?`, `reply_to?` | `message_id` | action `send_message` (a place, never a live location; latitude -90..90, longitude -180..180) |
 | `edit_message` | `channel_id`, `message_id`, `text`, `format?` | | `edit_own_messages` |
 | `delete_message` | `channel_id`, `message_id` | | `delete_own_messages` |
 | `react` | `channel_id`, `message_id`, `emoji`, `remove?` | | `react` |
@@ -230,6 +231,7 @@ Messages go through a per bot and chat rate limit (burst 5, 2 a second).
 | --- | --- | --- |
 | `command` | `command: {name,args,options?}`, `message: {id,text,reply_to?,mentioned?}` | `commands` |
 | `message` | `message` | `messages`, or `mentions` when the bot is mentioned |
+| `message.location` | `message: {id,reply_to?,mentioned?}`, `location: {lat,lng,acc?,name?,address?,live?}` | `messages`, or `mentions` when the bot is mentioned (a person sent a place; `live` is true when it is shared live, only the first position is delivered) |
 | `member_join` | | `member_join` |
 | `reaction` | `reaction: {message_id,emoji,added}` | `reactions` |
 | `schedule` | `schedule: {name,payload}` | `schedule` |

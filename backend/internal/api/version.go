@@ -47,6 +47,9 @@ func (h *Handler) capabilities() []string {
 	if !h.whisperEnabled() {
 		caps = apistd.WithoutCapability(caps, apistd.CapWhisper)
 	}
+	if h.maps().Enabled {
+		caps = append(caps, apistd.CapMaps)
+	}
 	if h.Federation.Enabled() {
 		caps = append(caps, apistd.CapFederation)
 	}

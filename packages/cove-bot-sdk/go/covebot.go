@@ -25,8 +25,8 @@ import (
 // ABIVersion is the host API version this SDK speaks (the import module is named cove_v1).
 const ABIVersion = 1
 
-// Event is what the server delivers to the bot. Type is "message", "command", "member_join", "reaction" or
-// "schedule"; the fields that go with the type are set, the others are nil.
+// Event is what the server delivers to the bot. Type is "message", "message.location", "command", "member_join",
+// "reaction" or "schedule"; the fields that go with the type are set, the others are nil.
 type Event struct {
 	V         int       `json:"v"`
 	Type      string    `json:"type"`
@@ -34,6 +34,7 @@ type Event struct {
 	ChannelID string    `json:"channel_id"`
 	User      *User     `json:"user"`
 	Message   *Message  `json:"message"`
+	Location  *Location `json:"location"`
 	Command   *Command  `json:"command"`
 	Reaction  *Reaction `json:"reaction"`
 	Schedule  *Schedule `json:"schedule"`
@@ -58,6 +59,17 @@ type Message struct {
 	Text      string `json:"text"`
 	ReplyTo   string `json:"reply_to"`
 	Mentioned bool   `json:"mentioned"`
+}
+
+// Location is a place a person sent (Event.Type "message.location"), or a place the bot sends with [SendLocation].
+// Acc (metres) and Live are only set on received locations; a live location is delivered with its first position only.
+type Location struct {
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	Acc     float64 `json:"acc,omitempty"`
+	Name    string  `json:"name,omitempty"`
+	Address string  `json:"address,omitempty"`
+	Live    bool    `json:"live,omitempty"`
 }
 
 // Command is a slash command (or a typed !name) addressed to the bot.
@@ -214,6 +226,30 @@ func send(channelID, text, replyTo string, opts []MessageOption) (string, error)
 		req["format"] = f
 	}
 	err := call("send_message", req, &out)
+	return out.MessageID, err
+}
+
+// SendLocation posts a place (latitude -90..90, longitude -180..180, optional name and address) in a channel the bot is
+// in and returns the new message's id. It needs the send_message permission.
+func SendLocation(channelID string, loc Location) (string, error) {
+	return sendLocation(channelID, "", loc)
+}
+
+// ReplyLocation posts a place in the event's channel as a reply to the event's message (when it has one).
+func ReplyLocation(ev *Event, loc Location) (string, error) {
+	to := ""
+	if ev.Message != nil {
+		to = ev.Message.ID
+	}
+	return sendLocation(ev.ChannelID, to, loc)
+}
+
+func sendLocation(channelID, replyTo string, loc Location) (string, error) {
+	var out struct {
+		MessageID string `json:"message_id"`
+	}
+	req := map[string]any{"channel_id": channelID, "reply_to": replyTo, "lat": loc.Lat, "lng": loc.Lng, "name": loc.Name, "address": loc.Address}
+	err := call("send_location", req, &out)
 	return out.MessageID, err
 }
 

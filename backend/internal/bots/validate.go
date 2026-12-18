@@ -153,10 +153,19 @@ func ValidateButtons(rows [][]models.Button, maxRows, maxCols int, urlAllowed bo
 				return nil, bad("a button label must be 1 to %d characters", MaxLabelRunes)
 			}
 			hasID, hasURL := b.CustomID != "", b.URL != ""
-			if hasID == hasURL {
+			if b.Request != "" {
+				if !models.ValidButtonRequest(b.Request) {
+					return nil, bad("a button request must be one of %s", strings.Join(models.ButtonRequests, ", "))
+				}
+				if hasID || hasURL {
+					return nil, bad("a request button cannot have a custom_id or a url")
+				}
+			} else if hasID == hasURL {
 				return nil, bad("a button needs exactly one of custom_id or url")
 			}
-			if hasURL {
+			if b.Request != "" {
+				// nothing else to check
+			} else if hasURL {
 				if !urlAllowed || !validSafeURL(b.URL) {
 					return nil, bad("a button url must be an http or https address")
 				}

@@ -111,6 +111,8 @@ Verify the signature over the **raw body** with a constant-time compare and reje
 | `bot_install` / `bot_uninstall` | `{channel_id, scopes?}` | the bot that was added or removed |
 | `bot_start` | `{channel_id, user{id,username}}` | the bot a person just started from Explore; `channel_id` is the DM, where the bot may write at once |
 
+For a `location` message `content` is empty and the event carries `location: {lat, lng, acc?, name?, address?, live?}` instead. `live: true` means the person shares their position live; the bot only gets the first position, never the moving updates.
+
 A bot never receives its own messages. `content` is the plaintext for `text` and `bot` messages and empty for files, voice, video, stickers and invites (the `type` still tells you what it was). `mentioned` is true when the message mentions the receiving bot or replies to one of its messages. Events for one channel arrive in order. Unknown events must be ignored (a newer server may send more).
 
 ## 6. REST endpoints for bots
@@ -144,7 +146,9 @@ POST /api/bots/me/channels/{id}/messages
 
 - Without `buttons` the message is a normal `text` message. With buttons it is a message of type **`bot`**: an encrypted JSON body `{"v":1,"text":"…","buttons":[[…]]}`. Older clients show their "needs a newer version" placeholder for it. People cannot send the `bot` type.
 - `format` is `markdown` (the default) or `plain`. Markdown text renders like a person's message: `**bold**`, `*italic*`, `` `code` ``, fenced code blocks with a language (`` ```go ``, coloured by the client), inline maths `$x^2$`, display maths `$$\frac{1}{n}$$` and `> quotes`. Write `\$` for a literal dollar sign; prices like "$5 and $10" stay text. Formulas use a LaTeX subset (fractions, scripts, roots, Greek letters, sums and integrals with limits, matrices); a formula outside it is shown as its source. `plain` is shown exactly as sent, and is stored as a `bot` message with `"format":"plain"` even without buttons. The field exists on edits too, and on interaction callbacks (`message` and `update_message`). An unknown value is a `400`.
+- A button can also **ask for something**: `request: "location"` with a `label` and nothing else (no `custom_id`, no `url`; the request values are an enum that will grow). Pressing it opens a consent dialog, "Share your location with <bot>?", with "Send my current location" and Cancel. Confirming sends a normal, visible `location` message into the chat, so everyone sees exactly what was shared; Cancel sends nothing. The bot then receives that message like any other (see the `location` object below). Request buttons work in messages and in the action menu.
 - A button is a **callback** (`custom_id`; pressing it creates an interaction for the bot) or a **link** (`url`, http/https only, opens in a new tab with `noopener`). `style` is `primary`, `secondary` or `danger`. The bot can edit the message (new text and buttons, or none) when an interaction comes in.
+- To send a place, use `location` instead of `text`: `{ "location": { "lat": 41.0082, "lng": 28.9784, "name": "Galata Tower", "address": "Istanbul" } }` (`name` and `address` are optional; latitude -90..90, longitude -180..180, name at most 200 and address at most 300 characters). Send exactly one of `text` and `location`; buttons and `format` are not allowed with a location. It is stored as a message of type `location` that clients draw as a map. Bots cannot send a live location. A `location` is refused in channels shared with another server (`federation_unsupported_type`).
 - Buttons and the action menu are drawn in a subtle translucent "glass" style that follows the active theme, in light and dark.
 
 ## 8. Slash commands

@@ -144,6 +144,10 @@ type Handler struct {
 	// cluster is nil on a single server; set by JoinCluster.
 	cluster *cluster.Node
 
+	// MapsCacheDir is where the maps proxy keeps its tile cache; empty means a temporary directory.
+	MapsCacheDir string
+	mapsSt       mapsState
+
 	// Packs overrides the built-in emoji and sticker assets (tests); nil means the ones embedded in the binary.
 	Packs *packs.Catalog
 }
@@ -372,6 +376,9 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/bots/me/dm", protectBot(h.OpenBotDM))
 	mux.Handle("POST /api/interactions/{id}/{token}/callback", protectBot(h.InteractionCallback))
 
+	mux.Handle("GET /api/maps/tiles/{z}/{x}/{y}", protect(h.MapTile))
+	mux.Handle("GET /api/maps/search", protect(h.MapSearch))
+	mux.Handle("GET /api/maps/reverse", protect(h.MapReverse))
 	mux.Handle("POST /api/link-preview", protect(h.LinkPreview))
 	mux.Handle("GET /api/gifs/trending", protect(h.GifsTrending))
 	mux.Handle("GET /api/gifs/search", protect(h.GifsSearch))

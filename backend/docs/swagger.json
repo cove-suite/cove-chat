@@ -3880,7 +3880,7 @@
                         "BotAuth": []
                     }
                 ],
-                "description": "Posts text (up to 4000 characters) and optionally up to 5x5 buttons. The text is Markdown by default\n(bold, italic, code, fenced code blocks with a language, `$x^2$` and `$$...$$` maths, quotes); send\n`format: \"plain\"` to show it exactly as typed. With buttons or plain format the message type is\n`bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only\nwrite to a user who interacted with it. At most 5 messages per second per channel.\n**Access:** Bot with the `messages.send` scope in the channel.",
+                "description": "Posts text (up to 4000 characters) and optionally up to 5x5 buttons, or a place instead of text:\n`location: {lat, lng, name?, address?}` (exactly one of text and location; no buttons with a location). The text is Markdown by default\n(bold, italic, code, fenced code blocks with a language, `$x^2$` and `$$...$$` maths, quotes); send\n`format: \"plain\"` to show it exactly as typed. With buttons or plain format the message type is\n`bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only\nwrite to a user who interacted with it. At most 5 messages per second per channel.\n**Access:** Bot with the `messages.send` scope in the channel.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6865,7 +6865,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paged (`{items, next_cursor}`), **newest first**: the first page is the latest messages and\n`next_cursor` points at the next older page (it encodes the position of the oldest message returned).\n`next_cursor` is empty when the start of the conversation was reached. A malformed `cursor` or an\nout-of-range `limit` is rejected with 400 `validation_failed`.\nEach message that has emoji reactions carries `reactions`: `[{emoji, count, me, user_ids}]` (emoji in the order\nfirst used, `me` for the caller, `user_ids` the first 10 reactors; `count` is complete). Reactions are added and\nremoved over the WebSocket (`reaction_add` / `reaction_remove`, announced as `reaction_update`).\nA `poll` message carries its plaintext settings as `poll` (`{options, multiple, anonymous, closes_at}`) and its\ntally as `poll_state`: `{counts, total_voters, closed, my_votes, voters}`; `voters` (per option, the first 100\nuser ids) is present only for a non-anonymous poll, an anonymous poll never lists voters.\n**Access:** Channel Member.",
+                "description": "Paged (`{items, next_cursor}`), **newest first**: the first page is the latest messages and\n`next_cursor` points at the next older page (it encodes the position of the oldest message returned).\n`next_cursor` is empty when the start of the conversation was reached. A malformed `cursor` or an\nout-of-range `limit` is rejected with 400 `validation_failed`.\nEach message that has emoji reactions carries `reactions`: `[{emoji, count, me, user_ids}]` (emoji in the order\nfirst used, `me` for the caller, `user_ids` the first 10 reactors; `count` is complete). Reactions are added and\nremoved over the WebSocket (`reaction_add` / `reaction_remove`, announced as `reaction_update`).\nA `poll` message carries its plaintext settings as `poll` (`{options, multiple, anonymous, closes_at}`) and its\ntally as `poll_state`: `{counts, total_voters, closed, my_votes, voters}`; `voters` (per option, the first 100\nuser ids) is present only for a non-anonymous poll, an anonymous poll never lists voters.\nA `location` message that is shared live carries `live_state`: `{lat, lng, acc, updated_at, until, ended}`, the last\nposition the sender reported. `ended` is true once the sender stopped sharing or `until` passed. Positions arrive\nas `location_live` events (docs/api-standard.md).\n**Access:** Channel Member.",
                 "produces": [
                     "application/json"
                 ],
@@ -8438,6 +8438,234 @@
                     },
                     "429": {
                         "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/maps/reverse": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns `{name, address}` for the position (reverse geocoding at the configured search host). Cached for a day, with the\nposition rounded to about 10 metres. 404 `maps_disabled` when maps or search are off, 404 `not_found` when nothing is\nthere. Shares the search rate limit. The position is never logged.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "maps"
+                ],
+                "summary": "Name the place at a position",
+                "parameters": [
+                    {
+                        "type": "number",
+                        "description": "Latitude",
+                        "name": "lat",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "number",
+                        "description": "Longitude",
+                        "name": "lng",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.MapReverseResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/maps/search": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Looks the text up at the search host the admin configured (`[maps] search_url`, Nominatim by default) and returns at\nmost 8 places `[{name, address, lat, lng}]`. `lat` and `lng`, when given, rank nearer places higher. Cached for a day.\n404 `maps_disabled` when maps or search are off. Rate limited per account (1 per second). The text is never logged.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "maps"
+                ],
+                "summary": "Search for a place",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "What to look for (at most 200 characters)",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "number",
+                        "description": "Map centre latitude",
+                        "name": "lat",
+                        "in": "query"
+                    },
+                    {
+                        "type": "number",
+                        "description": "Map centre longitude",
+                        "name": "lng",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_api.MapPlace"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/maps/tiles/{z}/{x}/{y}.png": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A 256 px PNG tile of the world map (z 0-19), fetched from the tile host the admin configured (`[maps] tile_url`) and\ncached on this server, so devices never contact the tile host. The response is `Cache-Control: private,\nmax-age=86400`. 404 `maps_disabled` when maps are off, 400 for a tile out of range, 502 when the tile host fails\nand nothing is cached. Rate limited per account (about 60 per second). Tile coordinates are never logged.\n**Access:** Authenticated.",
+                "produces": [
+                    "image/png"
+                ],
+                "tags": [
+                    "maps"
+                ],
+                "summary": "Get a map tile",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Zoom (0-19)",
+                        "name": "z",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Tile column",
+                        "name": "x",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Tile row",
+                        "name": "y",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -11050,6 +11278,30 @@
                 }
             }
         },
+        "cove_backend_internal_bots.LocationDTO": {
+            "type": "object",
+            "properties": {
+                "acc": {
+                    "type": "number"
+                },
+                "address": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "live": {
+                    "description": "Live is true when the person shares their position live; the bot gets the first position only.",
+                    "type": "boolean"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "cove_backend_internal_bots.MessageDTO": {
             "type": "object",
             "properties": {
@@ -11076,6 +11328,14 @@
                 },
                 "id": {
                     "type": "string"
+                },
+                "location": {
+                    "description": "Location is the place of a `location` message (never a live share's moving position).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/cove_backend_internal_bots.LocationDTO"
+                        }
+                    ]
                 },
                 "mentioned": {
                     "description": "Mentioned is true when the message mentions the receiving bot by @username or replies to one of its messages.",
@@ -11372,6 +11632,10 @@
                 "label": {
                     "type": "string"
                 },
+                "request": {
+                    "description": "Request, when set, makes the button ask the person for something instead of calling the bot: pressing it opens\na consent dialog and, on confirm, sends a normal visible message into the chat (see ButtonRequests). Such a\nbutton has a label and nothing else: no custom_id and no url.",
+                    "type": "string"
+                },
                 "style": {
                     "type": "string"
                 },
@@ -11418,6 +11682,29 @@
                 }
             }
         },
+        "cove_backend_internal_models.LiveState": {
+            "type": "object",
+            "properties": {
+                "acc": {
+                    "type": "number"
+                },
+                "ended": {
+                    "type": "boolean"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "until": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
         "cove_backend_internal_models.Message": {
             "type": "object",
             "properties": {
@@ -11447,6 +11734,14 @@
                 },
                 "id": {
                     "type": "string"
+                },
+                "live_state": {
+                    "description": "LiveState is the current position of a live location message, filled in only when messages are listed (the\nposition lives under its own key, see internal/db/location.go).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/cove_backend_internal_models.LiveState"
+                        }
+                    ]
                 },
                 "mention_everyone": {
                     "type": "boolean"
@@ -11522,6 +11817,7 @@
         "cove_backend_internal_models.MessageType": {
             "type": "string",
             "enum": [
+                "bot",
                 "text",
                 "file",
                 "voice",
@@ -11529,9 +11825,10 @@
                 "invite",
                 "sticker",
                 "poll",
-                "bot"
+                "location"
             ],
             "x-enum-varnames": [
+                "MessageTypeBot",
                 "MessageTypeText",
                 "MessageTypeFile",
                 "MessageTypeVoice",
@@ -11539,7 +11836,7 @@
                 "MessageTypeInvite",
                 "MessageTypeSticker",
                 "MessageTypePoll",
-                "MessageTypeBot"
+                "MessageTypeLocation"
             ]
         },
         "cove_backend_internal_models.PollSettings": {
@@ -12046,6 +12343,23 @@
                 }
             }
         },
+        "internal_api.BotLocationRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.BotMemberPageResponse": {
             "type": "object",
             "properties": {
@@ -12106,6 +12420,14 @@
                     "enum": [
                         "markdown",
                         "plain"
+                    ]
+                },
+                "location": {
+                    "description": "Location sends a place instead of text (exactly one of text and location; no buttons or format with it).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.BotLocationRequest"
+                        }
                     ]
                 },
                 "reply_to_id": {
@@ -13178,6 +13500,27 @@
                         "open"
                     ]
                 },
+                "maps.attribution": {
+                    "type": "string"
+                },
+                "maps.cache_days": {
+                    "type": "integer"
+                },
+                "maps.cache_mb": {
+                    "type": "integer"
+                },
+                "maps.enabled": {
+                    "type": "boolean"
+                },
+                "maps.search_enabled": {
+                    "type": "boolean"
+                },
+                "maps.search_url": {
+                    "type": "string"
+                },
+                "maps.tile_url": {
+                    "type": "string"
+                },
                 "marketplace.enabled": {
                     "type": "boolean"
                 },
@@ -14195,6 +14538,34 @@
                 "username": {
                     "type": "string",
                     "example": "alice"
+                }
+            }
+        },
+        "internal_api.MapPlace": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "lat": {
+                    "type": "number"
+                },
+                "lng": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.MapReverseResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },

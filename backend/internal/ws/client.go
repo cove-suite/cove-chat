@@ -113,6 +113,10 @@ func (c *Client) handleMessage(ctx context.Context, msg *models.WSMessage) error
 		return c.handlePollVote(msg)
 	case "poll_close":
 		return c.handlePollClose(msg)
+	case "location_update":
+		return c.handleLocationUpdate(msg)
+	case "location_stop":
+		return c.handleLocationStop(msg)
 	case "typing", "typing_stop":
 		return c.handleTyping(msg)
 	case "read_receipt":

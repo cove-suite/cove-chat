@@ -162,6 +162,16 @@ type BotMessageRequest struct {
 	ReplyToID string            `json:"reply_to_id,omitempty"`
 	// Format is "markdown" (default) or "plain". Plain text is shown exactly as sent, without formatting.
 	Format string `json:"format,omitempty" enums:"markdown,plain"`
+	// Location sends a place instead of text (exactly one of text and location; no buttons or format with it).
+	Location *BotLocationRequest `json:"location,omitempty"`
+}
+
+// BotLocationRequest is a place a bot sends: a latitude and longitude with an optional name and address.
+type BotLocationRequest struct {
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	Name    string  `json:"name,omitempty"`
+	Address string  `json:"address,omitempty"`
 }
 
 // BotMessagePageResponse is a page of channel history for a bot, newest first, with plaintext.

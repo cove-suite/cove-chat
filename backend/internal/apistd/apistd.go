@@ -54,6 +54,11 @@ const (
 	CodeImageInvalid = "image_invalid"
 	// CodeStickerInvalid means a sticker message points at a pack, sticker or file that does not match.
 	CodeStickerInvalid = "sticker_invalid"
+	// CodeLocationInvalid means a location message body is malformed or out of range (coordinates, accuracy, text
+	// length, live end time).
+	CodeLocationInvalid = "location_invalid"
+	// CodeMapsDisabled means the admin switched the maps proxy off.
+	CodeMapsDisabled = "maps_disabled"
 	// CodeBotsDisabled means the admin switched the Bot API off (or, for creation, to a policy that excludes the caller).
 	CodeBotsDisabled = "bots_disabled"
 	// CodeBotLimitReached means the owner already has the most bots the admin allows.
@@ -118,6 +123,11 @@ const (
 	// CapBots means the Bot API exists: bot accounts, slash commands, interactive messages and the bot gateway
 	// (docs/bots-api.md). Clients hide bot UI without it.
 	CapBots = "bots"
+	// CapLocation means the `location` message type (a place, the current position or a live position) is supported.
+	CapLocation = "location"
+	// CapMaps means the maps proxy is on (/api/maps/*): clients can draw maps and search places. Without it a location
+	// message is shown as coordinates and an "Open in maps" link.
+	CapMaps = "maps"
 	// CapFederation means federation is switched on: users can write to "name@domain" addresses.
 	CapFederation = "federation"
 	// CapBotUploads means server admins can upload bot packages (.covebot) in the admin panel (bots.uploads.enabled).
@@ -159,7 +169,7 @@ func CodeForStatus(status int) string {
 // Capabilities lists what this server supports. webrtc reports whether the in-process SFU is running; otherwise
 // calls fall back to the audio-only UDP router.
 func Capabilities(webrtc bool) []string {
-	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots}
+	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation}
 	if webrtc {
 		caps = append(caps, CapWebRTCSFU)
 	} else {

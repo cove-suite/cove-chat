@@ -57,6 +57,14 @@ func herr(code, format string, args ...any) *HostError {
 	return &HostError{Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
+// Location is a place a bot sends.
+type Location struct {
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	Name    string  `json:"name"`
+	Address string  `json:"address"`
+}
+
 // SubBot is the result of create_sub_bot.
 type SubBot struct {
 	ID       string `json:"id"`
@@ -69,6 +77,8 @@ type SubBot struct {
 type Services interface {
 	// format is "" or "markdown" (the default) or "plain".
 	Send(botID, channelID, text, replyTo, format string) (messageID string, err error)
+	// SendLocation posts a place (a latitude and longitude with an optional name and address).
+	SendLocation(botID, channelID string, loc Location, replyTo string) (messageID string, err error)
 	Edit(botID, channelID, messageID, text, format string) error
 	Delete(botID, channelID, messageID string) error
 	React(botID, channelID, messageID, emoji string, add bool) error
@@ -112,6 +122,7 @@ type handler func(ctx context.Context, st *hostState, req []byte) (any, *HostErr
 
 var handlers = map[string]handler{
 	"send_message":   hSend,
+	"send_location":  hSendLocation,
 	"edit_message":   hEdit,
 	"delete_message": hDelete,
 	"react":          hReact,
@@ -287,6 +298,27 @@ func hSend(_ context.Context, st *hostState, req []byte) (any, *HostError) {
 		return nil, he
 	}
 	id, err := st.svc.Send(st.botID, r.ChannelID, r.Text, r.ReplyTo, r.Format)
+	if err != nil {
+		return nil, classify(err)
+	}
+	return map[string]string{"message_id": id}, nil
+}
+
+type sendLocationReq struct {
+	ChannelID string `json:"channel_id"`
+	ReplyTo   string `json:"reply_to"`
+	Location
+}
+
+func hSendLocation(_ context.Context, st *hostState, req []byte) (any, *HostError) {
+	var r sendLocationReq
+	if he := decode(req, &r); he != nil {
+		return nil, he
+	}
+	if he := st.can(botpkg.ActionSendMessage); he != nil {
+		return nil, he
+	}
+	id, err := st.svc.SendLocation(st.botID, r.ChannelID, r.Location, r.ReplyTo)
 	if err != nil {
 		return nil, classify(err)
 	}

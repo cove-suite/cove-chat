@@ -47,8 +47,18 @@ var testCache = NewCompilationCache()
 type sent struct{ channel, text, replyTo, format string }
 
 type fakeServices struct {
-	mu   sync.Mutex
-	sent []sent
+	mu        sync.Mutex
+	sent      []sent
+	locations []Location
+	locReply  []string
+}
+
+func (f *fakeServices) SendLocation(_, _ string, loc Location, replyTo string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.locations = append(f.locations, loc)
+	f.locReply = append(f.locReply, replyTo)
+	return "m2", nil
 }
 
 func (f *fakeServices) Send(_, channelID, text, replyTo, format string) (string, error) {
@@ -123,6 +133,50 @@ func TestSandbox_BotRepliesThroughHostAPI(t *testing.T) {
 	}
 	if got := svc.last(t); got != "hello there" {
 		t.Fatalf("reply = %q", got)
+	}
+}
+
+func TestSandbox_BotSendsALocation(t *testing.T) {
+	svc := &fakeServices{}
+	inst := newTestInstance(t, svc, nil, sendPerm, defaultLimits)
+	if _, err := inst.Call(context.Background(), cmdEvent("where", "Galata Tower"), 2*time.Second); err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if len(svc.locations) != 1 || svc.locations[0].Lat != 41.0082 || svc.locations[0].Lng != 28.9784 || svc.locations[0].Name != "Galata Tower" {
+		t.Fatalf("locations = %+v", svc.locations)
+	}
+	// Without the send_message permission the same call is refused before it reaches the chat.
+	svc2 := &fakeServices{}
+	denied := newTestInstance(t, svc2, nil, models.BotPermissions{Events: []string{"commands"}}, defaultLimits)
+	_, _ = denied.Call(context.Background(), cmdEvent("where", "x"), 2*time.Second)
+	if len(svc2.locations) != 0 {
+		t.Fatalf("a bot without send_message sent a location: %+v", svc2.locations)
+	}
+}
+
+func TestSandbox_LocationEventReachesTheGuest(t *testing.T) {
+	svc := &fakeServices{}
+	perm := models.BotPermissions{Events: []string{"messages"}, Actions: []string{"send_message"}}
+	tr := newTranslator("b1", "testbot", perm, nil)
+	payload := []byte(`{"id":"m9","channel_id":"c1","author":{"id":"u1","username":"ali"},"type":"location","reply_to_id":"","location":{"lat":41.5,"lng":29.25,"name":"Cafe"}}`)
+	ev, ok := tr.translate("message_create", payload)
+	if !ok {
+		t.Fatal("a location message was not delivered to a bot that asked for messages")
+	}
+	if !strings.Contains(string(ev), `"type":"message.location"`) || !strings.Contains(string(ev), `"lat":41.5`) {
+		t.Fatalf("event = %s", ev)
+	}
+	// A bot that asked only for commands gets nothing.
+	other := newTranslator("b1", "testbot", models.BotPermissions{Events: []string{"commands"}}, nil)
+	if _, ok := other.translate("message_create", payload); ok {
+		t.Fatal("a location was delivered to a bot that did not ask for messages")
+	}
+	inst := newTestInstance(t, svc, nil, perm, defaultLimits)
+	if _, err := inst.Call(context.Background(), ev, 2*time.Second); err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if len(svc.locations) != 1 || svc.locations[0].Lat != 42.5 || svc.locReply[0] != "m9" {
+		t.Fatalf("answer = %+v reply to %v", svc.locations, svc.locReply)
 	}
 }
 

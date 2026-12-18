@@ -57,8 +57,21 @@ type MessageDTO struct {
 	ReplyToID string            `json:"reply_to_id,omitempty"`
 	SentAt    time.Time         `json:"sent_at"`
 	EditedAt  *time.Time        `json:"edited_at,omitempty"`
+	// Location is the place of a `location` message (never a live share's moving position).
+	Location *LocationDTO `json:"location,omitempty"`
 	// Mentioned is true when the message mentions the receiving bot by @username or replies to one of its messages.
 	Mentioned bool `json:"mentioned,omitempty"`
+}
+
+// LocationDTO is a `location` message as a bot sees it.
+type LocationDTO struct {
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	Acc     float64 `json:"acc,omitempty"`
+	Name    string  `json:"name,omitempty"`
+	Address string  `json:"address,omitempty"`
+	// Live is true when the person shares their position live; the bot gets the first position only.
+	Live bool `json:"live,omitempty"`
 }
 
 // MemberEvent is the payload of member_join and member_leave.
@@ -159,6 +172,11 @@ func BuildMessageDTO(s *store.Store, kek []byte, msg *models.Message, mentionBot
 			}
 		}
 	}
+	if msg.Type == models.MessageTypeLocation {
+		if plain, ok := Open(s, kek, msg); ok {
+			dto.Location = locationDTO(plain)
+		}
+	}
 	if mentionBot != nil {
 		dto.Mentioned = mentions(dto.Content, mentionBot.Username)
 		if !dto.Mentioned && msg.ReplyToID != "" {
@@ -168,6 +186,15 @@ func BuildMessageDTO(s *store.Store, kek []byte, msg *models.Message, mentionBot
 		}
 	}
 	return dto
+}
+
+// locationDTO reads a location body without the end-time check (a live share's end time passes).
+func locationDTO(plain string) *LocationDTO {
+	var b store.LocationBody
+	if json.Unmarshal([]byte(plain), &b) != nil || b.Lat == nil || b.Lng == nil || !store.ValidLatLng(*b.Lat, *b.Lng) {
+		return nil
+	}
+	return &LocationDTO{Lat: *b.Lat, Lng: *b.Lng, Acc: b.Acc, Name: b.Name, Address: b.Address, Live: b.Live != nil}
 }
 
 // mentions reports whether text contains @name as a whole word (case-insensitive).

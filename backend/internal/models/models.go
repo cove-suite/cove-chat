@@ -349,12 +349,16 @@ const (
 	// `{q, o:[...]}` the server never reads); the settings the server must validate votes against travel as plaintext
 	// `poll` metadata next to the ciphertext. It cannot be edited.
 	MessageTypePoll MessageType = "poll"
+	// MessageTypeLocation carries a place, the sender's position or a live position (an encrypted JSON body
+	// `{v:1, lat, lng, acc?, name?, address?, live?:{until}}` the server validates). A live location's moving
+	// position is kept in a side record (internal/db/location.go). It cannot be edited and stays on this server.
+	MessageTypeLocation MessageType = "location"
 )
 
 // Valid reports whether t is one of the message types clients may send.
 func (t MessageType) Valid() bool {
 	switch t {
-	case MessageTypeText, MessageTypeFile, MessageTypeVoice, MessageTypeVideo, MessageTypeInvite, MessageTypeSticker, MessageTypePoll:
+	case MessageTypeText, MessageTypeFile, MessageTypeVoice, MessageTypeVideo, MessageTypeInvite, MessageTypeSticker, MessageTypePoll, MessageTypeLocation:
 		return true
 	}
 	return false
@@ -385,6 +389,9 @@ type Message struct {
 	// only when messages are listed, for the one reading them; votes live under their own key (internal/db/polls.go).
 	Poll      *PollSettings `json:"poll,omitempty"`
 	PollState *PollState    `json:"poll_state,omitempty"`
+	// LiveState is the current position of a live location message, filled in only when messages are listed (the
+	// position lives under its own key, see internal/db/location.go).
+	LiveState *LiveState `json:"live_state,omitempty"`
 	// Mentions, MentionEveryone and MentionHere say who the message mentions. They are plaintext metadata sent by the
 	// author's client next to the ciphertext, validated by the server (members only, @everyone / @here only when the
 	// sender may). The server therefore knows WHO is mentioned, like it knows the sender and the recipients, but still
@@ -472,6 +479,27 @@ type PollState struct {
 	Closed      bool       `json:"closed"`
 	MyVotes     []int      `json:"my_votes"`
 	Voters      [][]string `json:"voters,omitempty"`
+}
+
+// Live location limits, enforced by the server.
+const (
+	// MinLiveDuration and MaxLiveDuration bound how far ahead a live location's end time may be.
+	MinLiveDuration = time.Minute
+	MaxLiveDuration = 8 * time.Hour
+	// LiveUpdateInterval is the least time between two accepted position updates of one live location.
+	LiveUpdateInterval = 5 * time.Second
+)
+
+// LiveState is where a live location message is now: the last position the sender reported, when, until when the
+// share runs and whether it has ended (stopped by the sender or past its end time). Ended is always computed at read
+// time, so a share nobody swept still reads as ended.
+type LiveState struct {
+	Lat       float64   `json:"lat"`
+	Lng       float64   `json:"lng"`
+	Acc       float64   `json:"acc,omitempty"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Until     time.Time `json:"until"`
+	Ended     bool      `json:"ended"`
 }
 
 // Delivery states of a message sent to another server.

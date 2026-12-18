@@ -40,6 +40,23 @@ definitions:
       username:
         type: string
     type: object
+  cove_backend_internal_bots.LocationDTO:
+    properties:
+      acc:
+        type: number
+      address:
+        type: string
+      lat:
+        type: number
+      live:
+        description: Live is true when the person shares their position live; the
+          bot gets the first position only.
+        type: boolean
+      lng:
+        type: number
+      name:
+        type: string
+    type: object
   cove_backend_internal_bots.MessageDTO:
     properties:
       author:
@@ -58,6 +75,11 @@ definitions:
         type: string
       id:
         type: string
+      location:
+        allOf:
+        - $ref: '#/definitions/cove_backend_internal_bots.LocationDTO'
+        description: Location is the place of a `location` message (never a live share's
+          moving position).
       mentioned:
         description: Mentioned is true when the message mentions the receiving bot
           by @username or replies to one of its messages.
@@ -258,6 +280,12 @@ definitions:
         type: boolean
       label:
         type: string
+      request:
+        description: |-
+          Request, when set, makes the button ask the person for something instead of calling the bot: pressing it opens
+          a consent dialog and, on confirm, sends a normal visible message into the chat (see ButtonRequests). Such a
+          button has a label and nothing else: no custom_id and no url.
+        type: string
       style:
         type: string
       url:
@@ -289,6 +317,21 @@ definitions:
       type:
         type: string
     type: object
+  cove_backend_internal_models.LiveState:
+    properties:
+      acc:
+        type: number
+      ended:
+        type: boolean
+      lat:
+        type: number
+      lng:
+        type: number
+      until:
+        type: string
+      updated_at:
+        type: string
+    type: object
   cove_backend_internal_models.Message:
     properties:
       channel_id:
@@ -312,6 +355,12 @@ definitions:
         type: string
       id:
         type: string
+      live_state:
+        allOf:
+        - $ref: '#/definitions/cove_backend_internal_models.LiveState'
+        description: |-
+          LiveState is the current position of a live location message, filled in only when messages are listed (the
+          position lives under its own key, see internal/db/location.go).
       mention_everyone:
         type: boolean
       mention_here:
@@ -371,6 +420,7 @@ definitions:
     type: object
   cove_backend_internal_models.MessageType:
     enum:
+    - bot
     - text
     - file
     - voice
@@ -378,9 +428,10 @@ definitions:
     - invite
     - sticker
     - poll
-    - bot
+    - location
     type: string
     x-enum-varnames:
+    - MessageTypeBot
     - MessageTypeText
     - MessageTypeFile
     - MessageTypeVoice
@@ -388,7 +439,7 @@ definitions:
     - MessageTypeInvite
     - MessageTypeSticker
     - MessageTypePoll
-    - MessageTypeBot
+    - MessageTypeLocation
   cove_backend_internal_models.PollSettings:
     properties:
       anonymous:
@@ -744,6 +795,17 @@ definitions:
       channel_id:
         type: string
     type: object
+  internal_api.BotLocationRequest:
+    properties:
+      address:
+        type: string
+      lat:
+        type: number
+      lng:
+        type: number
+      name:
+        type: string
+    type: object
   internal_api.BotMemberPageResponse:
     properties:
       items:
@@ -786,6 +848,11 @@ definitions:
         - markdown
         - plain
         type: string
+      location:
+        allOf:
+        - $ref: '#/definitions/internal_api.BotLocationRequest'
+        description: Location sends a place instead of text (exactly one of text and
+          location; no buttons or format with it).
       reply_to_id:
         type: string
       text:
@@ -1562,6 +1629,20 @@ definitions:
         - allowlist
         - open
         type: string
+      maps.attribution:
+        type: string
+      maps.cache_days:
+        type: integer
+      maps.cache_mb:
+        type: integer
+      maps.enabled:
+        type: boolean
+      maps.search_enabled:
+        type: boolean
+      maps.search_url:
+        type: string
+      maps.tile_url:
+        type: string
       marketplace.enabled:
         type: boolean
       marketplace.public_key:
@@ -2276,6 +2357,24 @@ definitions:
         type: string
       username:
         example: alice
+        type: string
+    type: object
+  internal_api.MapPlace:
+    properties:
+      address:
+        type: string
+      lat:
+        type: number
+      lng:
+        type: number
+      name:
+        type: string
+    type: object
+  internal_api.MapReverseResponse:
+    properties:
+      address:
+        type: string
+      name:
         type: string
     type: object
   internal_api.MarketplaceCommand:
@@ -6501,7 +6600,8 @@ paths:
       consumes:
       - application/json
       description: |-
-        Posts text (up to 4000 characters) and optionally up to 5x5 buttons. The text is Markdown by default
+        Posts text (up to 4000 characters) and optionally up to 5x5 buttons, or a place instead of text:
+        `location: {lat, lng, name?, address?}` (exactly one of text and location; no buttons with a location). The text is Markdown by default
         (bold, italic, code, fenced code blocks with a language, `$x^2$` and `$$...$$` maths, quotes); send
         `format: "plain"` to show it exactly as typed. With buttons or plain format the message type is
         `bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only
@@ -8226,6 +8326,9 @@ paths:
         A `poll` message carries its plaintext settings as `poll` (`{options, multiple, anonymous, closes_at}`) and its
         tally as `poll_state`: `{counts, total_voters, closed, my_votes, voters}`; `voters` (per option, the first 100
         user ids) is present only for a non-anonymous poll, an anonymous poll never lists voters.
+        A `location` message that is shared live carries `live_state`: `{lat, lng, acc, updated_at, until, ended}`, the last
+        position the sender reported. `ended` is true once the sender stopped sharing or `until` passed. Positions arrive
+        as `location_live` events (docs/api-standard.md).
         **Access:** Channel Member.
       parameters:
       - description: Channel ID
@@ -9425,6 +9528,167 @@ paths:
       summary: Log out and invalidate session
       tags:
       - auth
+  /api/maps/reverse:
+    get:
+      description: |-
+        Returns `{name, address}` for the position (reverse geocoding at the configured search host). Cached for a day, with the
+        position rounded to about 10 metres. 404 `maps_disabled` when maps or search are off, 404 `not_found` when nothing is
+        there. Shares the search rate limit. The position is never logged.
+        **Access:** Authenticated.
+      parameters:
+      - description: Latitude
+        in: query
+        name: lat
+        required: true
+        type: number
+      - description: Longitude
+        in: query
+        name: lng
+        required: true
+        type: number
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.MapReverseResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Name the place at a position
+      tags:
+      - maps
+  /api/maps/search:
+    get:
+      description: |-
+        Looks the text up at the search host the admin configured (`[maps] search_url`, Nominatim by default) and returns at
+        most 8 places `[{name, address, lat, lng}]`. `lat` and `lng`, when given, rank nearer places higher. Cached for a day.
+        404 `maps_disabled` when maps or search are off. Rate limited per account (1 per second). The text is never logged.
+        **Access:** Authenticated.
+      parameters:
+      - description: What to look for (at most 200 characters)
+        in: query
+        name: q
+        required: true
+        type: string
+      - description: Map centre latitude
+        in: query
+        name: lat
+        type: number
+      - description: Map centre longitude
+        in: query
+        name: lng
+        type: number
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/internal_api.MapPlace'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Search for a place
+      tags:
+      - maps
+  /api/maps/tiles/{z}/{x}/{y}.png:
+    get:
+      description: |-
+        A 256 px PNG tile of the world map (z 0-19), fetched from the tile host the admin configured (`[maps] tile_url`) and
+        cached on this server, so devices never contact the tile host. The response is `Cache-Control: private,
+        max-age=86400`. 404 `maps_disabled` when maps are off, 400 for a tile out of range, 502 when the tile host fails
+        and nothing is cached. Rate limited per account (about 60 per second). Tile coordinates are never logged.
+        **Access:** Authenticated.
+      parameters:
+      - description: Zoom (0-19)
+        in: path
+        name: z
+        required: true
+        type: integer
+      - description: Tile column
+        in: path
+        name: x
+        required: true
+        type: integer
+      - description: Tile row
+        in: path
+        name: "y"
+        required: true
+        type: integer
+      produces:
+      - image/png
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a map tile
+      tags:
+      - maps
   /api/me:
     get:
       description: '**Access:** Authenticated.'

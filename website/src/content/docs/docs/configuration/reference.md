@@ -687,6 +687,50 @@ Whisper in every client and makes the server refuse whisper requests; nothing is
 
 Default: `true` (commented out in the example; optional)
 
+## `[maps]`
+
+Maps for location messages. Map tiles and place search go through this server, so people's devices never contact the
+tile host and it never learns who looks at which place. Every key can be changed live from the admin panel. false
+turns maps off: location messages then show coordinates and an "Open in maps" link.
+
+### `maps.enabled`
+
+Default: `true` (commented out in the example; optional)
+
+### `maps.tile_url`
+
+Default: `"https://tile.openstreetmap.org/{z}/{x}/{y}.png"` (commented out in the example; optional)
+
+your own tile host on a busy server (see OSM's tile usage policy)
+
+### `maps.attribution`
+
+Default: `"© OpenStreetMap"` (commented out in the example; optional)
+
+### `maps.search_enabled`
+
+Default: `true` (commented out in the example; optional)
+
+place search and "name this place"; false: the picker is drag-the-map only
+
+### `maps.search_url`
+
+Default: `"https://nominatim.openstreetmap.org"` (commented out in the example; optional)
+
+a Nominatim-compatible server
+
+### `maps.cache_mb`
+
+Default: `200` (commented out in the example; optional)
+
+tile cache on disk (under the data directory); least recently used tiles go first
+
+### `maps.cache_days`
+
+Default: `7` (commented out in the example; optional)
+
+how long a cached tile is used before it is fetched again
+
 ## `[bots]`
 
 Bot API (docs/bots-api.md). Bots are accounts run by a person's own program; once installed in a channel they can read

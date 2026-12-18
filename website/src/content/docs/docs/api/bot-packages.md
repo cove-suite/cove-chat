@@ -85,6 +85,7 @@ Your `cove_on_event(ptr, len)` gets one JSON event:
 | --- | --- | --- |
 | `command` | `command`, `message` | `commands` |
 | `message` | `message` | `messages` (or `mentions` when mentioned) |
+| `message.location` | `message`, `location: {lat,lng,acc?,name?,address?,live?}` | `messages` (or `mentions` when mentioned) |
 | `member_join` | | `member_join` |
 | `reaction` | `reaction` | `reactions` |
 | `schedule` | `schedule: {name, payload}` | `schedule` |
@@ -99,6 +100,7 @@ Every import takes `(req_ptr, req_len, out_ptr, out_cap)` and returns a length. 
 | Import | Request | Needs |
 | --- | --- | --- |
 | `send_message` | `channel_id`, `text`, `reply_to?`, `format?` | `send_message` |
+| `send_location` | `channel_id`, `lat`, `lng`, `name?`, `address?`, `reply_to?` | `send_message` |
 | `edit_message`, `delete_message` | `channel_id`, `message_id`, `text?`, `format?` (edit only) | `edit_own_messages`, `delete_own_messages` |
 | `react` | `channel_id`, `message_id`, `emoji`, `remove?` | `react` |
 | `pin_message` | `channel_id`, `message_id`, `unpin?` | `manage_pins` |

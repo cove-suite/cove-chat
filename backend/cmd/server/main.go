@@ -309,12 +309,14 @@ func main() {
 			Bots:                  cfg.Bots,
 			Marketplace:           cfg.Marketplace,
 			WhisperDisabled:       !cfg.Whisper.Enabled,
+			Maps:                  cfg.Maps,
 			RetentionMessagesDays: cfg.Retention.MessagesDays,
 		}),
 		Demo:               cfg.Demo,
 		LoginNotifications: cfg.Sessions.LoginNotifications,
 		ConfigPath:         config.Path(),
 		DataDir:            cfg.Database.Path,
+		MapsCacheDir:       api.MapsCacheDirFor(cfg.Database.Path),
 		ServerDomain:       cfg.Server.Domain,
 		StartedAt:          time.Now(),
 		Shutdown:           func() { quit <- syscall.SIGTERM },
@@ -334,11 +336,15 @@ func main() {
 	hub.SetMinClientVersion(cfg.Server.MinClientVersion)
 	hub.SetWhisperEnabled(apiHandler.Settings.WhisperEnabled)
 	hub.SetExtraCapabilities(func() []string {
+		var caps []string
+		if apiHandler.Settings.Maps().Enabled {
+			caps = append(caps, apistd.CapMaps)
+		}
 		cfg := apiHandler.Settings.Bots()
 		if !cfg.Enabled || !cfg.Uploads.Enabled {
-			return nil
+			return caps
 		}
-		caps := []string{apistd.CapBotUploads}
+		caps = append(caps, apistd.CapBotUploads)
 		if cfg.Uploads.CodeEnabled {
 			caps = append(caps, apistd.CapBotCode)
 		}
@@ -606,6 +612,8 @@ func main() {
 		run(func() { purger.Run(ctx, time.Hour) })
 		// Send scheduled messages when they are due (and those that came due while the server was down).
 		run(func() { hub.RunScheduledSender(ctx, 5*time.Second) })
+		// End live locations whose time ran out and tell their chats.
+		run(func() { every(ctx, 20*time.Second, hub.SweepLiveLocations) })
 		// Marketplace bots that post on a schedule or from a feed.
 		run(func() { marketEngine.Run(ctx, 30*time.Second) })
 		// Code bots of uploaded packages run on this node only while it leads.

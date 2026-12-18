@@ -97,3 +97,31 @@ func TestFormatOptionIsSentOnlyWhenAsked(t *testing.T) {
 		t.Fatalf("no option must send no format on edit: %+v", calls[4])
 	}
 }
+
+func TestLocationEventAndSendLocation(t *testing.T) {
+	var sent []map[string]any
+	restore := SetTestHost(func(name string, req map[string]any) (any, *Error) {
+		if name == "send_location" {
+			sent = append(sent, req)
+			return map[string]any{"message_id": "m2"}, nil
+		}
+		return nil, &Error{Code: "invalid_request", Message: "unknown " + name}
+	})
+	defer restore()
+
+	OnEvent(func(ev *Event) error {
+		if ev.Type != "message.location" || ev.Location == nil {
+			t.Errorf("event = %+v", ev)
+			return nil
+		}
+		_, err := ReplyLocation(ev, Location{Lat: ev.Location.Lat + 1, Lng: ev.Location.Lng, Name: "Meet here"})
+		return err
+	})
+	rc := Dispatch([]byte(`{"v":1,"type":"message.location","channel_id":"c1","message":{"id":"m0"},"location":{"lat":41.5,"lng":29,"live":true}}`))
+	if rc != 0 {
+		t.Fatalf("handler returned %d", rc)
+	}
+	if len(sent) != 1 || sent[0]["lat"] != 42.5 || sent[0]["name"] != "Meet here" || sent[0]["reply_to"] != "m0" || sent[0]["channel_id"] != "c1" {
+		t.Fatalf("sent = %+v", sent)
+	}
+}

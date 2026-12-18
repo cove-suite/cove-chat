@@ -11,6 +11,7 @@ import (
 
 	"cove/backend/internal/apistd"
 	"cove/backend/internal/crypto"
+	"cove/backend/internal/logger"
 	"cove/backend/internal/models"
 	"cove/backend/internal/store"
 )
@@ -142,6 +143,17 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 			return nil, s.reject(body.ChannelID, &messageRejection{Code: pollErrInvalid, Err: "poll needs 2 to 10 options and a close time in the future"})
 		}
 	}
+	var location *store.LocationBody
+	if body.Type == models.MessageTypeLocation {
+		// A live position is not relayed to the other server, so a location stays on its own server like a poll.
+		if federated {
+			return nil, s.reject(body.ChannelID, &messageRejection{Code: locationErrUnsupportedFD, Err: "locations are not available in shared channels"})
+		}
+		var rej *messageRejection
+		if location, rej = h.validateLocationMessage(body.ChannelID, body.Compression, body.Nonce, body.Ciphertext, presetID != ""); rej != nil {
+			return nil, s.reject(body.ChannelID, rej)
+		}
+	}
 	if federated {
 		if rej := h.checkFederatedSend(ch, body.Type); rej != nil {
 			return nil, s.reject(body.ChannelID, rej)
@@ -232,6 +244,11 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 	if err := h.store.SaveMessage(msg); err != nil {
 		h.store.ReleaseSlowModeSlot(slot)
 		return nil, fmt.Errorf("persist message: %w", err)
+	}
+	if location != nil && location.Live != nil {
+		if err := h.store.StartLiveLocation(body.ChannelID, msg.ID, location); err != nil {
+			logger.Warnf("location: start live %s: %v", msg.ID, err)
+		}
 	}
 	if s.client != nil {
 		h.clearDraftOnSend(s.userID, body.ChannelID)
@@ -354,6 +371,9 @@ func (c *Client) handleEditMessage(raw *models.WSMessage) error {
 	}
 	if msg.Type == models.MessageTypePoll {
 		return fmt.Errorf("poll messages cannot be edited")
+	}
+	if msg.Type == models.MessageTypeLocation {
+		return fmt.Errorf("location messages cannot be edited")
 	}
 
 	ch, err := c.hub.store.GetChannel(body.ChannelID)

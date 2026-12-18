@@ -17,6 +17,11 @@ func main() {}
 var hog [][]byte
 
 func handle(ev *covebot.Event) error {
+	if ev.Type == "message.location" && ev.Location != nil {
+		// Answers with a place one degree north, so a test can see the event arrived with its coordinates.
+		_, err := covebot.ReplyLocation(ev, covebot.Location{Lat: ev.Location.Lat + 1, Lng: ev.Location.Lng, Name: "north"})
+		return err
+	}
 	if ev.Type != "command" {
 		return nil
 	}
@@ -55,6 +60,9 @@ func handle(ev *covebot.Event) error {
 		}
 		_, e := covebot.Reply(ev, fmt.Sprintf("status %d len %d b64 %d truncated %v", resp.Status, len(resp.Body), len(resp.BodyBase64), resp.Truncated))
 		return e
+	case "where":
+		_, err := covebot.SendLocation(ev.ChannelID, covebot.Location{Lat: 41.0082, Lng: 28.9784, Name: arg})
+		return err
 	case "say":
 		_, err := covebot.Reply(ev, arg)
 		return err

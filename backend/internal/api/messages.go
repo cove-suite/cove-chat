@@ -30,6 +30,9 @@ const msgCursorKind = "msg"
 //	@Description A `poll` message carries its plaintext settings as `poll` (`{options, multiple, anonymous, closes_at}`) and its
 //	@Description tally as `poll_state`: `{counts, total_voters, closed, my_votes, voters}`; `voters` (per option, the first 100
 //	@Description user ids) is present only for a non-anonymous poll, an anonymous poll never lists voters.
+//	@Description A `location` message that is shared live carries `live_state`: `{lat, lng, acc, updated_at, until, ended}`, the last
+//	@Description position the sender reported. `ended` is true once the sender stopped sharing or `until` passed. Positions arrive
+//	@Description as `location_live` events (docs/api-standard.md).
 //	@Description **Access:** Channel Member.
 //	@Tags        messages
 //	@Produce     json
@@ -95,6 +98,9 @@ func (h *Handler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := h.Store.AttachPolls(ch.ID, session.UserID, msgs); err != nil {
 			logger.Warnf("api: polls of channel %s: %v", ch.ID, err)
+		}
+		if err := h.Store.AttachLive(ch.ID, msgs); err != nil {
+			logger.Warnf("api: live locations of channel %s: %v", ch.ID, err)
 		}
 	}
 

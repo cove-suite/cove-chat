@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"sort"
@@ -84,6 +85,22 @@ func (h *Handler) sendBotMessage(ch *models.Channel, bot *models.User, text stri
 	if fail != nil {
 		return nil, fail
 	}
+	return h.postBotBody(ch, bot, typ, plain, replyTo)
+}
+
+// sealBotLocation validates a place a bot wants to send and returns the plaintext body to encrypt.
+func sealBotLocation(l *BotLocationRequest) ([]byte, *botFail) {
+	lat, lng := l.Lat, l.Lng
+	plain, _ := json.Marshal(store.LocationBody{V: 1, Lat: &lat, Lng: &lng, Name: l.Name, Address: l.Address})
+	if _, err := store.ParseLocationBody(plain, time.Now().UTC()); err != nil {
+		return nil, &botFail{http.StatusBadRequest, apistd.CodeLocationInvalid, "a location needs a latitude from -90 to 90, a longitude from -180 to 180, a name up to 200 and an address up to 300 characters"}
+	}
+	return plain, nil
+}
+
+// postBotBody stores and announces a message whose plaintext body is already validated: it applies the DM rules, checks
+// the reply target, encrypts with the channel key, saves, broadcasts and tells the other bots.
+func (h *Handler) postBotBody(ch *models.Channel, bot *models.User, typ models.MessageType, plain []byte, replyTo string) (*models.Message, *botFail) {
 	if fail := h.canBotSpeakIn(ch, bot); fail != nil {
 		return nil, fail
 	}
@@ -334,7 +351,8 @@ func (h *Handler) SetChannelCommands(w http.ResponseWriter, r *http.Request) {
 // PostBotMessage godoc
 //
 //	@Summary     Send a message
-//	@Description Posts text (up to 4000 characters) and optionally up to 5x5 buttons. The text is Markdown by default
+//	@Description Posts text (up to 4000 characters) and optionally up to 5x5 buttons, or a place instead of text:
+//	@Description `location: {lat, lng, name?, address?}` (exactly one of text and location; no buttons with a location). The text is Markdown by default
 //	@Description (bold, italic, code, fenced code blocks with a language, `$x^2$` and `$$...$$` maths, quotes); send
 //	@Description `format: "plain"` to show it exactly as typed. With buttons or plain format the message type is
 //	@Description `bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only
@@ -363,7 +381,22 @@ func (h *Handler) PostBotMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Invalid requests are refused before they use up the posting budget.
-	if _, _, _, fail := sealBotMessage(body.Text, body.Buttons, body.Format); fail != nil {
+	var locPlain []byte
+	if body.Location != nil {
+		if strings.TrimSpace(body.Text) != "" || len(body.Buttons) > 0 || body.Format != "" {
+			(&botFail{http.StatusBadRequest, apistd.CodeValidationFailed, "send either text or a location, not both"}).write(w)
+			return
+		}
+		if ch.IsFederated() {
+			(&botFail{http.StatusBadRequest, "federation_unsupported_type", "locations are not available in shared channels"}).write(w)
+			return
+		}
+		var fail *botFail
+		if locPlain, fail = sealBotLocation(body.Location); fail != nil {
+			fail.write(w)
+			return
+		}
+	} else if _, _, _, fail := sealBotMessage(body.Text, body.Buttons, body.Format); fail != nil {
 		fail.write(w)
 		return
 	}
@@ -371,7 +404,13 @@ func (h *Handler) PostBotMessage(w http.ResponseWriter, r *http.Request) {
 		tooManyRequests(w)
 		return
 	}
-	msg, fail := h.sendBotMessage(ch, u, body.Text, body.Buttons, body.ReplyToID, body.Format)
+	var msg *models.Message
+	var fail *botFail
+	if body.Location != nil {
+		msg, fail = h.postBotBody(ch, u, models.MessageTypeLocation, locPlain, body.ReplyToID)
+	} else {
+		msg, fail = h.sendBotMessage(ch, u, body.Text, body.Buttons, body.ReplyToID, body.Format)
+	}
 	if fail != nil {
 		fail.write(w)
 		return
