@@ -17,6 +17,8 @@ type VersionResponse struct {
 	MinClientVersion string `json:"min_client_version" example:"0.9.0"`
 	// Capabilities names the optional features this server supports; clients gate UI on these, not on versions.
 	Capabilities []string `json:"capabilities" example:"invite_messages,whisper,webrtc_sfu"`
+	// MapsAttribution is the credit line clients draw on every map; present only while the `maps` capability is.
+	MapsAttribution string `json:"maps_attribution,omitempty" example:"© OpenStreetMap"`
 }
 
 // GetVersion godoc
@@ -32,13 +34,17 @@ type VersionResponse struct {
 //	@Success     200 {object} VersionResponse
 //	@Router      /api/version [get]
 func (h *Handler) GetVersion(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, VersionResponse{
+	res := VersionResponse{
 		Version:          appVersion,
 		UDPPort:          h.UDPPort,
 		APIVersion:       apistd.APIVersion,
 		MinClientVersion: h.MinClientVersion,
 		Capabilities:     h.capabilities(),
-	})
+	}
+	if m := h.maps(); m.Enabled {
+		res.MapsAttribution = m.Attribution
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 // capabilities lists the optional features switched on right now.

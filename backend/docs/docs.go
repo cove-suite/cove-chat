@@ -11823,7 +11823,6 @@ const docTemplate = `{
         "cove_backend_internal_models.MessageType": {
             "type": "string",
             "enum": [
-                "bot",
                 "text",
                 "file",
                 "voice",
@@ -11831,10 +11830,10 @@ const docTemplate = `{
                 "invite",
                 "sticker",
                 "poll",
-                "location"
+                "location",
+                "bot"
             ],
             "x-enum-varnames": [
-                "MessageTypeBot",
                 "MessageTypeText",
                 "MessageTypeFile",
                 "MessageTypeVoice",
@@ -11842,7 +11841,8 @@ const docTemplate = `{
                 "MessageTypeInvite",
                 "MessageTypeSticker",
                 "MessageTypePoll",
-                "MessageTypeLocation"
+                "MessageTypeLocation",
+                "MessageTypeBot"
             ]
         },
         "cove_backend_internal_models.PollSettings": {
@@ -16397,6 +16397,11 @@ const docTemplate = `{
                         "whisper",
                         "webrtc_sfu"
                     ]
+                },
+                "maps_attribution": {
+                    "description": "MapsAttribution is the credit line clients draw on every map; present only while the ` + "`" + `maps` + "`" + ` capability is.",
+                    "type": "string",
+                    "example": "© OpenStreetMap"
                 },
                 "min_client_version": {
                     "description": "MinClientVersion is the oldest client semver the admin supports; empty when none is set.",

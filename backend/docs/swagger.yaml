@@ -420,7 +420,6 @@ definitions:
     type: object
   cove_backend_internal_models.MessageType:
     enum:
-    - bot
     - text
     - file
     - voice
@@ -429,9 +428,9 @@ definitions:
     - sticker
     - poll
     - location
+    - bot
     type: string
     x-enum-varnames:
-    - MessageTypeBot
     - MessageTypeText
     - MessageTypeFile
     - MessageTypeVoice
@@ -440,6 +439,7 @@ definitions:
     - MessageTypeSticker
     - MessageTypePoll
     - MessageTypeLocation
+    - MessageTypeBot
   cove_backend_internal_models.PollSettings:
     properties:
       anonymous:
@@ -3693,6 +3693,11 @@ definitions:
         items:
           type: string
         type: array
+      maps_attribution:
+        description: MapsAttribution is the credit line clients draw on every map;
+          present only while the `maps` capability is.
+        example: © OpenStreetMap
+        type: string
       min_client_version:
         description: MinClientVersion is the oldest client semver the admin supports;
           empty when none is set.
