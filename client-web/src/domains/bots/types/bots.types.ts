@@ -17,6 +17,8 @@ export interface BotMessageBody {
 	v: number;
 	text: string;
 	buttons?: BotButton[][];
+	/** `markdown` (the default) renders like a person's message; `plain` shows the text exactly as sent. */
+	format?: 'markdown' | 'plain';
 }
 
 export type CommandOptionType = 'string' | 'integer' | 'number' | 'boolean' | 'user';

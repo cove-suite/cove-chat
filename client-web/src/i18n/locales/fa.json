@@ -186,6 +186,17 @@
   "chat": {
     "copied": "کپی شد",
     "copy_code": "کپی کد",
+    "show_all_lines": "نمایش هر {{count}} خط",
+    "format_help": {
+      "title": "قالب‌بندی",
+      "bold": "پررنگ",
+      "italic": "کج",
+      "code": "کد",
+      "code_block": "بلوک کد رنگی",
+      "math_block": "فرمول در یک خط جدا",
+      "quote": "نقل قول",
+      "dollar_note": "برای علامت دلار <code>\\$</code> بنویسید. قیمت‌هایی مثل $5 همان‌طور می‌مانند."
+    },
     "message_placeholder": "پیام…",
     "today": "امروز",
     "yesterday": "دیروز",

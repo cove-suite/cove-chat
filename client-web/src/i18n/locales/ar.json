@@ -190,6 +190,17 @@
   "chat": {
     "copied": "تم النسخ",
     "copy_code": "نسخ الشيفرة",
+    "show_all_lines": "عرض كل الأسطر ({{count}})",
+    "format_help": {
+      "title": "التنسيق",
+      "bold": "غامق",
+      "italic": "مائل",
+      "code": "شيفرة",
+      "code_block": "كتلة شيفرة بالألوان",
+      "math_block": "معادلة في سطر مستقل",
+      "quote": "اقتباس",
+      "dollar_note": "اكتب <code>\\$</code> لعلامة الدولار. الأسعار مثل $5 تبقى كما هي."
+    },
     "message_placeholder": "رسالة…",
     "today": "اليوم",
     "yesterday": "أمس",

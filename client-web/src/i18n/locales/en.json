@@ -213,6 +213,17 @@
 	"chat": {
 		"copied": "Copied",
 		"copy_code": "Copy code",
+		"show_all_lines": "Show all {{count}} lines",
+		"format_help": {
+			"title": "Formatting",
+			"bold": "bold",
+			"italic": "italic",
+			"code": "code",
+			"code_block": "code block with colours",
+			"math_block": "formula on its own line",
+			"quote": "quote",
+			"dollar_note": "Write <code>\\$</code> for a dollar sign. Prices like $5 stay as they are."
+		},
 		"message_placeholder": "Message…",
 		"today": "Today",
 		"yesterday": "Yesterday",

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- map_pin: local copy until it moves into @cove-suite/icons; 24-unit stroke line art like the kit's standard icons. Tint it from Compose. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,21.2 c-0.4,0 -6.6,-6.4 -6.6,-11.3 A6.6,6.6 0 0 1 12,3.3 a6.6,6.6 0 0 1 6.7,6.6 c0,4.9 -6.3,11.3 -6.7,11.3 z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M9.6,9.9 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

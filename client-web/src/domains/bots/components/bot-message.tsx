@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, type Key } from 'react';
 
+import { MarkdownText } from '@/components/markdown-text';
 import { EmojiText } from '@/domains/emoji/components/emoji';
 import { useBotInteraction } from '../hooks/use-bot-interaction';
 import { parseBotMessage } from '../utils/bot-message';
@@ -15,6 +16,8 @@ interface BotMessageProps {
 	pending?: boolean;
 }
 
+const renderPlain = (value: string, key: Key) => <EmojiText key={key} text={value} em={1.25} />;
+
 /** Renders a `bot` message: its text and its glass button grid. Callback buttons become interactions for the bot. */
 export function BotMessage({ text, messageId, channelId, botId, botName, pending }: BotMessageProps) {
 	const body = useMemo(() => parseBotMessage(text), [text]);
@@ -24,7 +27,11 @@ export function BotMessage({ text, messageId, channelId, botId, botName, pending
 		<div className={pending ? 'opacity-60' : ''}>
 			{body.text && (
 				<div className="align-ui-start whitespace-pre-wrap break-words text-[15px] leading-[22px] text-foreground/90" dir="auto">
-					<EmojiText text={body.text} em={1.25} />
+					{body.format === 'plain' ? (
+						<EmojiText text={body.text} em={1.25} />
+					) : (
+						<MarkdownText text={body.text} renderPlain={renderPlain} cacheKey={messageId} />
+					)}
 				</div>
 			)}
 			{body.buttons && body.buttons.length > 0 && (

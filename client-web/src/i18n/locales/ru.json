@@ -216,6 +216,21 @@
 	"chat": {
 		"copied": "Скопировано",
 		"copy_code": "Копировать код",
+		"show_all_lines": "Показать все строки: {{count}}",
+		"show_all_lines_one": "Показать все {{count}} строку",
+		"show_all_lines_few": "Показать все {{count}} строки",
+		"show_all_lines_many": "Показать все {{count}} строк",
+		"show_all_lines_other": "Показать все {{count}} строки",
+		"format_help": {
+			"title": "Форматирование",
+			"bold": "жирный",
+			"italic": "курсив",
+			"code": "код",
+			"code_block": "блок кода с подсветкой",
+			"math_block": "формула на отдельной строке",
+			"quote": "цитата",
+			"dollar_note": "Пишите <code>\\$</code>, чтобы поставить знак доллара. Цены вроде $5 остаются как есть."
+		},
 		"message_placeholder": "Сообщение…",
 		"today": "Сегодня",
 		"yesterday": "Вчера",

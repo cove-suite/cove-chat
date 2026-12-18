@@ -291,7 +291,7 @@ export const MessageItem = memo(
 		// with lists and headings; everything a person types stays chat markdown. Parsing stays memoized per text
 		// in MarkdownText, so this costs nothing on the message-list render path.
 		const renderText = (text: string, mode: 'chat' | 'document' = channel.member_system?.[msg.sender_id] ? 'document' : 'chat') => (
-			<MarkdownText text={text} mode={mode} renderPlain={renderPlain} renderMention={renderMention} />
+			<MarkdownText text={text} mode={mode} renderPlain={renderPlain} renderMention={renderMention} cacheKey={`${msg.id}:${msg.edited_at ?? ''}`} />
 		);
 
 		// A message saved to Saved Messages starts with a one-line attribution (see saved-attribution.ts). The arrow

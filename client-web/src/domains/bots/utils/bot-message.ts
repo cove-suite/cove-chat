@@ -1,3 +1,4 @@
+import { stripMarkdown } from '@/lib/markdown';
 import type { BotButton, BotButtonStyle, BotMessageBody } from '../types/bots.types';
 
 const STYLES: readonly BotButtonStyle[] = ['primary', 'secondary', 'danger'];
@@ -50,10 +51,12 @@ export function parseBotMessage(text: string | undefined): BotMessageBody | null
 			if (buttons.length > 0) rows.push(buttons);
 		}
 	}
-	return { v: typeof raw.v === 'number' ? raw.v : 1, text: raw.text, buttons: rows };
+	return { v: typeof raw.v === 'number' ? raw.v : 1, text: raw.text, buttons: rows, format: raw.format === 'plain' ? 'plain' : 'markdown' };
 }
 
 /** Plain-text form of a bot message for previews and quoting. */
 export function botMessagePreview(text: string | undefined): string {
-	return parseBotMessage(text)?.text ?? '';
+	const body = parseBotMessage(text);
+	if (!body) return '';
+	return body.format === 'plain' ? body.text : stripMarkdown(body.text);
 }

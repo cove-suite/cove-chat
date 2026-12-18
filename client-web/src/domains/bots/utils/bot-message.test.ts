@@ -68,3 +68,16 @@ describe('botMessagePreview', () => {
 		expect(botMessagePreview('garbage')).toBe('');
 	});
 });
+
+describe('bot message format', () => {
+  it('defaults to markdown and keeps plain', () => {
+    expect(parseBotMessage(JSON.stringify({ text: 'x' }))?.format).toBe('markdown');
+    expect(parseBotMessage(JSON.stringify({ text: 'x', format: 'plain' }))?.format).toBe('plain');
+    expect(parseBotMessage(JSON.stringify({ text: 'x', format: 'bogus' }))?.format).toBe('markdown');
+  });
+
+  it('previews markdown without markers and plain as sent', () => {
+    expect(botMessagePreview(JSON.stringify({ text: '**hi** $x^2$' }))).toBe('hi x^2');
+    expect(botMessagePreview(JSON.stringify({ text: '**hi**', format: 'plain' }))).toBe('**hi**');
+  });
+});

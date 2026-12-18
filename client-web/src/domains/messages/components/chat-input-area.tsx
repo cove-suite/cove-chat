@@ -37,6 +37,7 @@ import { isWails } from '@/utils/wails';
 import { useTypingSender } from '../hooks/use-typing-sender';
 import { TypingIndicator } from './typing-indicator';
 import { AttachMenu } from '@/components/attach-menu';
+import { FormattingHelp } from './formatting-help';
 import { useFilePicker } from '@/hooks/use-file-picker';
 import { AttachmentPreviews } from './attachment-previews';
 import { ReplyPreview, SendErrorBanner } from './composer-banners';
@@ -467,6 +468,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 <CountBadge count={scheduled.length} className="pointer-events-none absolute -end-0.5 top-0 h-4 min-w-4 text-[10px]" />
 							</button>
 						)}
+						<FormattingHelp buttonClass={iconButtonClass} iconSize={iconSize} />
 						<button
 								type="button"
 								data-emoji-toggle

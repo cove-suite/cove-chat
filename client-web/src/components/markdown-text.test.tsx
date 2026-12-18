@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import '@/i18n';
 import { MarkdownText } from './markdown-text';
 
 describe('MarkdownText', () => {
@@ -60,5 +61,64 @@ describe('MarkdownText', () => {
 		render(<MarkdownText text={'```js\nlet a = 1;\n```'} />);
 		fireEvent.click(screen.getByRole('button'));
 		await waitFor(() => expect(writeText).toHaveBeenCalledWith('let a = 1;'));
+	});
+});
+
+describe('MarkdownText rich format', () => {
+	it('shows a labelled code block plain at first, then coloured in the same box', async () => {
+		const { container } = render(<MarkdownText text={'```go\nfunc main() {}\n```'} />);
+		const code = container.querySelector('pre code')!;
+		expect(code.textContent).toBe('func main() {}');
+		expect(screen.getByText('go')).toBeTruthy();
+		await waitFor(() => expect(container.querySelector('pre code .tok-keyword')?.textContent).toBe('func'));
+		// colouring never changes the text, so the box keeps its size
+		expect(container.querySelector('pre code')!.textContent).toBe('func main() {}');
+	});
+
+	it('collapses blocks over 15 lines and expands them', () => {
+		const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n');
+		const { container } = render(<MarkdownText text={'```\n' + lines + '\n```'} />);
+		const pre = container.querySelector('pre') as HTMLElement;
+		expect(pre.style.maxHeight).toBe(`${15 * 18 + 20}px`);
+		fireEvent.click(screen.getByRole('button', { name: /Show all 40 lines/ }));
+		expect(pre.style.maxHeight).toBe('');
+		expect(screen.queryByRole('button', { name: /Show all 40 lines/ })).toBeNull();
+	});
+
+	it('does not collapse a short block', () => {
+		const { container } = render(<MarkdownText text={'```py\nprint(1)\n```'} />);
+		expect((container.querySelector('pre') as HTMLElement).style.maxHeight).toBe('');
+		expect(screen.getAllByRole('button')).toHaveLength(1);
+	});
+
+	it('draws inline and display maths as MathML', async () => {
+		const { container } = render(<MarkdownText text={'so $x^2$ and\n$$\\frac{1}{n}$$\ndone'} />);
+		await waitFor(() => expect(container.querySelectorAll('math')).toHaveLength(2));
+		expect(container.querySelector('math[display="block"] mfrac')).not.toBeNull();
+		expect(container.querySelector('math[display="inline"] msup')).not.toBeNull();
+	});
+
+	it('keeps prices as text and unsupported maths as its source in code style', async () => {
+		const { container } = render(<MarkdownText text={'it costs $5 and $10 but $\\foo$ is odd'} />);
+		await waitFor(() => expect(container.querySelector('code')?.textContent).toBe('$\\foo$'));
+		expect(container.querySelector('math')).toBeNull();
+		expect(container.textContent).toContain('it costs $5 and $10 but');
+	});
+
+	it('stops drawing formulas after 50 in one message', async () => {
+		const text = Array.from({ length: 52 }, (_, i) => `$a_${i}$`).join(' ');
+		const { container } = render(<MarkdownText text={text} />);
+		await waitFor(() => expect(container.querySelectorAll('math').length).toBe(50));
+		expect(container.querySelectorAll('code')).toHaveLength(2);
+	});
+
+	it('parses a message once per cache key', async () => {
+		const markdown = await import('@/lib/markdown');
+		const spy = vi.spyOn(markdown, 'parseMarkdown');
+		const view = render(<MarkdownText text="stable text" cacheKey="m1:" />);
+		view.unmount();
+		render(<MarkdownText text="stable text" cacheKey="m1:" />);
+		expect(spy).toHaveBeenCalledTimes(1);
+		spy.mockRestore();
 	});
 });

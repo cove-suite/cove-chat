@@ -213,6 +213,17 @@
 	"chat": {
 		"copied": "Kopyalandı",
 		"copy_code": "Kodu kopyala",
+		"show_all_lines": "{{count}} satırın tamamını göster",
+		"format_help": {
+			"title": "Biçimlendirme",
+			"bold": "kalın",
+			"italic": "eğik",
+			"code": "kod",
+			"code_block": "renkli kod bloğu",
+			"math_block": "ayrı satırda formül",
+			"quote": "alıntı",
+			"dollar_note": "Dolar işareti için <code>\\$</code> yazın. $5 gibi fiyatlar olduğu gibi kalır."
+		},
 		"message_placeholder": "Mesaj…",
 		"today": "Bugün",
 		"yesterday": "Dün",

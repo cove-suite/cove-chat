@@ -87,6 +87,46 @@
 }
 
 /*
+ * Code colours. They are not part of the theme token list on purpose: the code surface is a fixed dark or light panel
+ * per mode, so every theme (built-in or imported) gets readable syntax colours. Each colour is at least 4.5:1 on
+ * --code-bg (checked by code-tokens.test.ts).
+ */
+:root,
+.dark,
+.whisper-mode,
+.light .whisper-mode {
+  --code-bg: #0a1017;
+  --code-keyword: #c9a3f2;
+  --code-string: #9fd3a6;
+  --code-comment: #8793a5;
+  --code-number: #f2b880;
+  --code-type: #8ec5f0;
+  --code-function: #f0d48a;
+}
+.light {
+  --code-bg: #efe8db;
+  --code-keyword: #7a3e9d;
+  --code-string: #2f6b3a;
+  --code-comment: #675f53;
+  --code-number: #9a4a0b;
+  --code-type: #1f5d8c;
+  --code-function: #7a5a00;
+}
+.tok-keyword { color: var(--code-keyword); }
+.tok-string { color: var(--code-string); }
+.tok-comment { color: var(--code-comment); font-style: italic; }
+.tok-number { color: var(--code-number); }
+.tok-type { color: var(--code-type); }
+.tok-function { color: var(--code-function); }
+
+/* Native MathML: use the system's maths fonts; nothing is downloaded. */
+.cove-math math {
+  font-family: 'Latin Modern Math', 'STIX Two Math', 'Cambria Math', 'Noto Sans Math', math, serif;
+  font-size: 1.1em;
+}
+.cove-math math[display='block'] { font-size: 1.25em; }
+
+/*
  * Hover and selected fills (--hover, --selected-card, ...) are derived from the live theme tokens in @cove-suite/tokens.
  * A custom property is resolved where it is declared, so whisper mode re-declares them to pick up its own palette.
  * The mix shares are set per mode and checked by hover-tokens.test.ts (at least 1.15:1 against the surface).

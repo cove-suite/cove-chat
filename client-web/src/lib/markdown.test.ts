@@ -189,3 +189,53 @@ describe('mentions next to Cyrillic text', () => {
 		expect(JSON.stringify(parseMarkdown('почта@иван', 'chat'))).not.toContain('"mention"');
 	});
 });
+
+describe('maths', () => {
+	const math = (s: string) => parseInline(s).filter((n) => n.type === 'math');
+
+	it('parses inline and display maths in a line', () => {
+		expect(parseInline('so $x^2$ here')).toEqual([
+			{ type: 'text', value: 'so ' },
+			{ type: 'math', value: 'x^2', display: false },
+			{ type: 'text', value: ' here' },
+		]);
+		expect(math('a $$\\frac{1}{n}$$ b')).toEqual([{ type: 'math', value: '\\frac{1}{n}', display: true }]);
+	});
+
+	it('keeps prices as text', () => {
+		expect(parseInline('it costs $5 and $10')).toEqual([{ type: 'text', value: 'it costs $5 and $10' }]);
+		expect(parseInline('$5, then $x$')).toEqual([{ type: 'text', value: '$5, then ' }, { type: 'math', value: 'x', display: false }]);
+		expect(math('pay $20 or $30.')).toEqual([]);
+		expect(math('$ x $')).toEqual([]);
+		expect(math('$x $')).toEqual([]);
+		expect(math('$x$5')).toEqual([]);
+	});
+
+	it('treats an escaped dollar as a literal dollar', () => {
+		expect(parseInline('\\$x\\$')).toEqual([{ type: 'text', value: '$x$' }]);
+		expect(math('$a\\$b$')).toEqual([{ type: 'math', value: 'a\\$b', display: false }]);
+	});
+
+	it('does not parse maths inside code spans or code blocks', () => {
+		expect(math('`$x$`')).toEqual([]);
+		expect(parseMarkdown('```\n$$\nx\n$$\n```')).toEqual([{ type: 'code', value: '$$\nx\n$$', lang: '' }]);
+	});
+
+	it('does not span lines for inline maths', () => {
+		expect(math('$a\nb$')).toEqual([]);
+	});
+
+	it('parses display maths blocks on their own lines', () => {
+		expect(parseMarkdown('before\n$$\\frac{1}{n}$$\nafter')).toEqual([
+			{ type: 'text', children: [{ type: 'text', value: 'before' }] },
+			{ type: 'math', value: '\\frac{1}{n}' },
+			{ type: 'text', children: [{ type: 'text', value: 'after' }] },
+		]);
+		expect(parseMarkdown('$$\na = b\n+ c\n$$')).toEqual([{ type: 'math', value: 'a = b\n+ c' }]);
+		expect(parseMarkdown('$$ x')).toEqual([{ type: 'text', children: [{ type: 'text', value: '$$ x' }] }]);
+	});
+
+	it('puts maths into previews as its source', () => {
+		expect(stripMarkdown('so $x^2$ ok')).toBe('so x^2 ok');
+	});
+});

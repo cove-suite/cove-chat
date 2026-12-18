@@ -15,12 +15,16 @@ export type InlineNode =
 	| { type: 'bold' | 'italic' | 'strike'; children: InlineNode[] }
 	| { type: 'link'; href: string; children: InlineNode[] }
 	| { type: 'url' | 'email'; value: string; href: string }
-	| { type: 'mention'; value: string };
+	| { type: 'mention'; value: string }
+	/** Maths between `$...$` (inline) or `$$...$$` (display). `value` is the LaTeX source. */
+	| { type: 'math'; value: string; display: boolean };
 
 /** Block node. */
 export type BlockNode =
 	| { type: 'text'; children: InlineNode[] }
 	| { type: 'code'; value: string; lang: string }
+	/** Display maths on its own lines (`$$` ... `$$`). */
+	| { type: 'math'; value: string }
 	| { type: 'quote'; children: BlockNode[] }
 	| { type: 'heading'; level: number; children: InlineNode[] }
 	| { type: 'list'; ordered: boolean; start: number; items: BlockNode[][] }
@@ -118,6 +122,36 @@ function findClosing(s: string, from: number, delim: string): number {
 }
 
 /**
+ * Matches maths that opens at [i] (`$` or `$$`). Like Pandoc: the opener must be followed by a non-space, the closer
+ * must follow a non-space and must not be followed by a digit, so "it costs $5 and $10" stays text. `\$` inside the
+ * formula is skipped. Maths never spans a line break.
+ *
+ * @returns The LaTeX source, whether it is display maths and the index after the closing marker, or null.
+ */
+function matchInlineMath(s: string, i: number): { value: string; display: boolean; end: number } | null {
+	const display = s[i + 1] === '$';
+	const delim = display ? '$$' : '$';
+	const start = i + delim.length;
+	if (isSpace(s[start]) || (!display && s[start] === '$')) return null;
+	for (let j = start; j < s.length; j++) {
+		const c = s[j];
+		if (c === '\\') {
+			j++;
+			continue;
+		}
+		if (c === '\n') return null;
+		if (!s.startsWith(delim, j) || j === start || isSpace(s[j - 1])) continue;
+		if (!display && s[j + 1] === '$') continue;
+		if (/\d/.test(s[j + delim.length] ?? '')) continue;
+		const value = s.slice(start, j);
+		// "$5, then $x$": a formula that opens on a digit must not contain spaces, or it is just two prices.
+		if (/^\d/.test(value) && /\s/.test(value)) return null;
+		return { value, display, end: j + delim.length };
+	}
+	return null;
+}
+
+/**
  * Parses inline Markdown.
  *
  * @param s - Source text (may contain newlines, which stay inside text nodes).
@@ -160,6 +194,21 @@ export function parseInline(s: string, inLink = false, depth = 0): InlineNode[] 
 				continue;
 			}
 			buf += fence;
+			i += run;
+			continue;
+		}
+
+		if (c === '$') {
+			const m = matchInlineMath(s, i);
+			if (m) {
+				flush();
+				out.push({ type: 'math', value: m.value, display: m.display });
+				i = m.end;
+				continue;
+			}
+			// A failed `$$` is one literal run, so it is not retried as two single dollars.
+			const run = s[i + 1] === '$' ? 2 : 1;
+			buf += '$'.repeat(run);
 			i += run;
 			continue;
 		}
@@ -258,6 +307,31 @@ export function parseMarkdown(source: string, mode: MarkdownMode = 'chat'): Bloc
 	return parseBlocks(source.replace(/\r\n?/g, '\n').split('\n'), mode, 0);
 }
 
+const MAX_MATH_LINES = 40;
+
+/** Display maths that fills whole lines: `$$x$$`, or `$$` ... `$$` over several lines. */
+function matchBlockMath(lines: string[], start: number): { value: string; next: number } | null {
+	const first = lines[start].trim();
+	if (!first.startsWith('$$')) return null;
+	const closes = (t: string) => t.endsWith('$$') && !t.endsWith('\\$$');
+	const body = first.slice(2);
+	if (body.length >= 2 && closes(body)) {
+		const value = body.slice(0, -2).trim();
+		return value ? { value, next: start + 1 } : null;
+	}
+	const parts = [body];
+	for (let j = start + 1; j < lines.length && j - start <= MAX_MATH_LINES; j++) {
+		const t = lines[j].trim();
+		if (closes(t)) {
+			parts.push(t.slice(0, -2));
+			const value = parts.join('\n').trim();
+			return value ? { value, next: j + 1 } : null;
+		}
+		parts.push(lines[j]);
+	}
+	return null;
+}
+
 function parseBlocks(lines: string[], mode: MarkdownMode, depth: number): BlockNode[] {
 	const doc = mode === 'document';
 	const blocks: BlockNode[] = [];
@@ -288,6 +362,14 @@ function parseBlocks(lines: string[], mode: MarkdownMode, depth: number): BlockN
 	let i = 0;
 	while (i < lines.length) {
 		const line = lines[i];
+
+		const math = matchBlockMath(lines, i);
+		if (math) {
+			flushText();
+			blocks.push({ type: 'math', value: math.value });
+			i = math.next;
+			continue;
+		}
 
 		const fence = FENCE_OPEN.exec(line);
 		if (fence) {
@@ -403,6 +485,7 @@ function inlineToPlain(nodes: InlineNode[]): string {
 				case 'url':
 				case 'email':
 				case 'mention':
+				case 'math':
 					return n.value;
 				default:
 					return inlineToPlain(n.children);
@@ -417,6 +500,7 @@ function blockToPlain(b: BlockNode): string {
 		case 'heading':
 			return inlineToPlain(b.children);
 		case 'code':
+		case 'math':
 			return b.value;
 		case 'quote':
 			return b.children.map(blockToPlain).join(' ');

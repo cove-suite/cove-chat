@@ -31,7 +31,7 @@ const trKeys = new Set(flattenKeys(tr));
 const RU_PLURAL_SUFFIX = /_(one|few|many|other)$/;
 
 /** Keys whose `{{count}}` is followed by a noun, so Russian needs all four forms. */
-const RU_PLURAL_KEYS = ['sidebar.members_count', 'chat.members', 'chat.forward.members', 'channel.invite.preview.members', 'chat.selection.delete_title', 'typing.people', 'seen.seen_by_count', 'seen.new_messages'];
+const RU_PLURAL_KEYS = ['sidebar.members_count', 'chat.members', 'chat.forward.members', 'channel.invite.preview.members', 'chat.selection.delete_title', 'typing.people', 'seen.seen_by_count', 'seen.new_messages', 'chat.show_all_lines'];
 
 // Only English is bundled; the tests below read the other languages directly.
 beforeAll(async () => {
