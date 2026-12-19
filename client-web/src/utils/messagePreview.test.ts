@@ -7,6 +7,9 @@ vi.mock('@/ws', () => ({
 	decryptText: vi.fn(async (_channelId: string, ciphertext: string) => (ciphertext.startsWith('{') ? ciphertext : `decrypted:${ciphertext}`)),
 }));
 
+const getUser = vi.fn();
+vi.mock('@/api/client', () => ({ apiGetUser: (id: string) => getUser(id) }));
+
 describe('buildMessagePreview', () => {
 	const currentUserId = 'user-me';
 
@@ -142,5 +145,20 @@ describe('buildMessagePreview', () => {
 		} finally {
 			await i18n.changeLanguage('en');
 		}
+	});
+
+	it('a card of a deleted account previews as "Deleted account", not the saved name', async () => {
+		getUser.mockRejectedValue(new Error('not found'));
+		const body = JSON.stringify({ v: 1, user_id: 'ghost-id', username: 'ghost', domain: 'x' });
+		const preview = await buildMessagePreview(dmChannel, 'user-other', 'contact', body, 'n', currentUserId);
+		expect(preview).toContain(i18n.t('contacts.deleted'));
+		expect(preview).not.toContain('ghost');
+	});
+
+	it('a card of a live account previews with its name', async () => {
+		getUser.mockResolvedValue({ status: 'active', username: 'deniz' });
+		const body = JSON.stringify({ v: 1, user_id: 'live-id', username: 'deniz', domain: 'x' });
+		const preview = await buildMessagePreview(dmChannel, 'user-other', 'contact', body, 'n', currentUserId);
+		expect(preview).toContain('deniz');
 	});
 });

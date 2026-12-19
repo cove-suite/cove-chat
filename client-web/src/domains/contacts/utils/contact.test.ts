@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { filterCandidates, pickerCandidates } from './candidates';
-import { buildContactBody, contactSummary, mailHref, offeredFields, parseContactBody, shownAddress, telHref, validEmail, validPhone } from './contact';
+import { buildContactBody, cardSubline, contactSummary, mailHref, offeredFields, parseContactBody, shownAddress, telHref, validEmail, validPhone } from './contact';
 
 const target = { id: 'u1', username: 'deniz', domain: 'cove.example.org' };
 const body = (o: Record<string, unknown>) => JSON.stringify({ v: 1, user_id: 'u1', username: 'deniz', domain: 'cove.example.org', ...o });
@@ -98,5 +98,19 @@ describe('picker candidates', () => {
 		expect(filterCandidates(list, 'SA').map((c) => c.username)).toEqual(['sara']);
 		expect(filterCandidates(list, 'talk.example').map((c) => c.username)).toEqual(['jonas']);
 		expect(filterCandidates(list, '  ')).toHaveLength(3);
+	});
+});
+
+describe('cardSubline', () => {
+	const base = { deleted: false, remote: false, domain: 'cove.example.org', ownDomain: 'cove.example.org', mine: false, received: false };
+	it('prefers the other server, then a received phone, then "Your card", else nothing', () => {
+		expect(cardSubline({ ...base, remote: true, domain: 'talk.example.org', received: true, phone: '+1 555 0100' })).toEqual({ kind: 'server', value: 'talk.example.org' });
+		expect(cardSubline({ ...base, received: true, phone: '+1 555 0100' })).toEqual({ kind: 'phone', value: '+1 555 0100' });
+		expect(cardSubline({ ...base, mine: true })).toEqual({ kind: 'self' });
+		expect(cardSubline(base)).toBeNull();
+	});
+	it('never shows this server or anything for a deleted account', () => {
+		expect(cardSubline({ ...base, remote: true })).toBeNull();
+		expect(cardSubline({ ...base, deleted: true, mine: true })).toBeNull();
 	});
 });
