@@ -134,11 +134,36 @@ private fun freshness(state: SosState?, now: Long): String {
     return t(LocationLogic.updatedText(at, now)) + if (acc.isNotEmpty()) " · " + t(acc) else ""
 }
 
-/** The people on their way, by name; empty when none (or none known). */
+/**
+ * Names for the people on their way: the chat's member names first, then a profile lookup by id for anyone who is not a
+ * member (for example an emergency contact who is not in this direct chat). An id stays "Someone" only until the lookup
+ * answers, or if it fails.
+ */
+@Composable
+private fun rememberOnTheWayNames(ids: List<String>, known: Map<String, String>): Map<String, String> {
+    val looked = remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val missing = ids.filter { known[it].isNullOrBlank() && looked.value[it].isNullOrBlank() }.distinct()
+    LaunchedEffect(missing) {
+        val found = mutableMapOf<String, String>()
+        for (id in missing) CoveApp.instance.apiClient.getUserById(id).onSuccess { u -> if (u.username.isNotBlank()) found[id] = u.username }
+        if (found.isNotEmpty()) looked.value = looked.value + found
+    }
+    return looked.value + known.filterValues { it.isNotBlank() }
+}
+
+/**
+ * "You're on the way", "Bob is on the way", "Bob and Ali are on the way", "Bob and 2 others are on the way".
+ * Empty when nobody is coming. Me comes first, and a known id is never shown as "Someone".
+ */
 private fun onTheWayLine(state: SosState?, names: Map<String, String>, me: String): String {
-    val list = SosLogic.onTheWay(state?.onMyWay.orEmpty(), names, me).toMutableList()
-    if (SosLogic.iAmComing(state, me)) list += t("You")
-    return if (list.isEmpty()) "" else t("On the way: {names}").replace("{names}", list.joinToString(", "))
+    val list = SosLogic.comingNames(state?.onMyWay.orEmpty(), names, me, t("You"), t("Someone"))
+    return when {
+        list.isEmpty() -> ""
+        list.size == 1 && SosLogic.iAmComing(state, me) -> t("You're on the way")
+        list.size == 1 -> t("{names} is on the way").replace("{names}", list[0])
+        list.size == 2 -> t("{names} are on the way").replace("{names}", t("{a} and {b}").replace("{a}", list[0]).replace("{b}", list[1]))
+        else -> t("{name} and {count} others are on the way").replace("{name}", list[0]).replace("{count}", (list.size - 1).toString())
+    }
 }
 
 @Composable
@@ -202,6 +227,7 @@ internal fun SosBubble(
     var override by remember(state) { mutableStateOf<SosState?>(null) }
     var busy by remember { mutableStateOf(false) }
     val eff = override ?: state
+    val comingNames = rememberOnTheWayNames(eff?.onMyWay.orEmpty(), memberNames)
     val card = SosLogic.card(body, eff, now)
     LaunchedEffect(card) { while (card == SosCard.Active) { delay(15_000); now = System.currentTimeMillis() } }
     val from = startedMs(body, eff, sentAtMs)
@@ -300,7 +326,7 @@ internal fun SosBubble(
                         if (!own && SosLogic.callUri(body) != null) ActionButton(CoveStyledIcons.Phone, "Call", Modifier.fillMaxWidth()) { dial(context, SosLogic.callUri(body)!!) }
                     }
                 }
-                onTheWayLine(eff, memberNames, me).takeIf { it.isNotEmpty() }?.let {
+                onTheWayLine(eff, comingNames, me).takeIf { it.isNotEmpty() }?.let {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(CoveStyledIcons.UserCheck, null, tint = c.textMuted, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(6.dp))
@@ -322,7 +348,7 @@ internal fun SosBubble(
                     SosMap(eff, ghost = true, mapsOn = mapsOn, attribution = attribution, height = 110.dp)
                     Text("Location sharing stopped.", color = c.textMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                 }
-                onTheWayLine(eff, memberNames, me).takeIf { it.isNotEmpty() && card == SosCard.Safe }?.let { Text(it, color = c.textMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp)) }
+                onTheWayLine(eff, comingNames, me).takeIf { it.isNotEmpty() && card == SosCard.Safe }?.let { Text(it, color = c.textMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp)) }
             }
         }
         if (bubble != null && bubble.overlayTime) {
@@ -367,6 +393,7 @@ private fun SosAlertScreen(alert: SosAlert, onDismiss: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var busy by remember { mutableStateOf(false) }
     var names by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val comingNames = rememberOnTheWayNames(state?.onMyWay.orEmpty(), names)
     val body = remember(alert) { SosBody(note = alert.note, startedAt = alert.startedAt, phone = alert.phone) }
 
     // The newest state (the alert may have been raised before the first position), then every change.
@@ -423,7 +450,7 @@ private fun SosAlertScreen(alert: SosAlert, onDismiss: () -> Unit) {
                         val lng = state?.lng
                         if (lat != null && lng != null) ActionButton(CoveStyledIcons.ArrowUpRight, "Maps", Modifier.weight(1f)) { openInMaps(context, lat, lng, alert.senderName) }
                     }
-                    onTheWayLine(state, names, me).takeIf { it.isNotEmpty() }?.let { Text(it, color = c.textMuted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+                    onTheWayLine(state, comingNames, me).takeIf { it.isNotEmpty() }?.let { Text(it, color = c.textMuted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
                 }
             } else {
                 Text("Location sharing stopped.", color = c.textMuted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(16.dp))

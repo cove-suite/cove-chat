@@ -12,6 +12,10 @@ vi.mock('@/domains/location/hooks/use-maps-info', () => ({ useMapsInfo: () => ({
 vi.mock('@/domains/channels/hooks/use-open-direct-message', () => ({ useOpenDirectMessage: () => async () => undefined }));
 vi.mock('@/lib/page-activity', () => ({ useVisibleInterval: () => undefined }));
 vi.mock('@/store/store', () => ({ useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: { id: 'me' } }) }));
+const lookup = vi.hoisted(() => ({ names: {} as Record<string, string> }));
+vi.mock('../hooks/use-user-names', () => ({
+	useUserNames: (ids: string[], known: Record<string, string> = {}) => Object.fromEntries(ids.flatMap((id) => (known[id] || lookup.names[id] ? [[id, known[id] || lookup.names[id]]] : []))),
+}));
 vi.mock('../api/sos.api', () => ({ apiOnMyWay: vi.fn() }));
 vi.mock('./sos-request-card', () => ({ SosRequestCard: () => <div data-testid="request-card" /> }));
 
@@ -62,6 +66,32 @@ describe('SosMessage', () => {
 		expect(screen.getByTestId('sos-coming').textContent).toContain('sos.card.are_coming');
 		const btn = screen.getByRole('button', { name: /sos.card.you_coming/ }) as HTMLButtonElement;
 		expect(btn.disabled).toBe(true);
+	});
+
+	it('names people who are not in this chat from the profile lookup, never "Someone" for a known id', () => {
+		lookup.names = { zed: 'zed' };
+		render(<SosMessage msg={msg(state({ on_my_way: ['zed'] }))} channel={channel} />);
+		expect(screen.getByTestId('sos-coming').textContent).toContain('"names":"zed"');
+		expect(screen.getByTestId('sos-coming').textContent).not.toContain('chat.someone');
+		lookup.names = {};
+	});
+
+	it('falls back to "someone" only while the name is unknown', () => {
+		render(<SosMessage msg={msg(state({ on_my_way: ['zed'] }))} channel={channel} />);
+		expect(screen.getByTestId('sos-coming').textContent).toContain('chat.someone');
+	});
+
+	it('says "You are on the way" when only I am coming', () => {
+		render(<SosMessage msg={msg(state({ on_my_way: ['me'] }))} channel={channel} />);
+		expect(screen.getByTestId('sos-coming').textContent).toBe('sos.card.you_on_way');
+	});
+
+	it('with three or more it says the first name and how many others', () => {
+		render(<SosMessage msg={msg(state({ on_my_way: ['ali', 'me', 'deniz2', 'x'] }))} channel={channel} />);
+		const text = screen.getByTestId('sos-coming').textContent ?? '';
+		expect(text).toContain('sos.card.coming_others');
+		expect(text).toContain('"name":"sos.card.you"');
+		expect(text).toContain('"count":3');
 	});
 
 	it('safe turns calm: grey map, no actions, no note', () => {

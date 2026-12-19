@@ -104,6 +104,16 @@ object SosLogic {
     fun onTheWay(ids: List<String>, names: Map<String, String>, me: String): List<String> =
         ids.filter { it != me }.mapNotNull { names[it]?.takeIf { n -> n.isNotBlank() } }
 
+    /**
+     * Everyone who is coming, me first (as [you]); a known id shows its name, and only an id nobody could name shows
+     * [someone].
+     */
+    fun comingNames(ids: List<String>, names: Map<String, String>, me: String, you: String, someone: String): List<String> {
+        val all = ids.distinct()
+        val ordered = if (me in all) listOf(me) + all.filter { it != me } else all
+        return ordered.map { if (it == me) you else names[it]?.takeIf { n -> n.isNotBlank() } ?: someone }
+    }
+
     fun iAmComing(state: SosState?, me: String): Boolean = state?.onMyWay?.contains(me) == true
 
     // ── Updates ───────────────────────────────────────────────────────────────────────────────────────────────

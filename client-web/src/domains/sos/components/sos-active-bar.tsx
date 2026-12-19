@@ -15,9 +15,12 @@ function names(list: string[], and: string): string {
 	return list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} ${and} ${list[list.length - 1]}`;
 }
 
+const btn = 'min-w-0 whitespace-nowrap px-2 text-xs sm:px-3 sm:text-sm';
+const outlined = 'border-destructive-foreground/70 bg-transparent text-destructive-foreground hover:bg-black/15 hover:text-destructive-foreground';
+
 /**
  * The bar across the top of every screen while my SOS is running: what is being shared, who with, how long is left,
- * and "I'm safe", "Sent by mistake" and "Add 1 hour". It is a plain (non-sticky) row above the app, so nothing it
+ * and one row of three equal buttons: "I'm safe" (filled), "+1 hour" and "Sent by mistake" (outlined). It is a plain (non-sticky) row above the app, so nothing it
  * covers is out of reach.
  */
 export function SosActiveBar() {
@@ -52,25 +55,29 @@ export function SosActiveBar() {
 			role="region"
 			aria-label={t('sos.bar.title')}
 			data-testid="sos-active-bar"
-			className="relative z-40 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 bg-destructive px-4 py-2 text-destructive-foreground pt-[max(0.5rem,var(--titlebar-h,0px))]"
+			className="relative z-40 flex shrink-0 flex-col gap-2 bg-destructive px-3 py-2 text-destructive-foreground pt-[max(0.5rem,var(--titlebar-h,0px))] sm:flex-row sm:items-center sm:gap-4 sm:px-4"
 		>
-			<IconLifeBuoy size={22} className="shrink-0" />
-			<div className="min-w-0 flex-1 basis-56">
-				<p className="text-sm font-bold leading-5">{t('sos.bar.title')}</p>
-				<p className="text-[12.5px] leading-4 opacity-95" aria-live="polite">
-					{sharing} · {timeLeft}
-				</p>
+			<div className="flex min-w-0 items-center gap-2.5 sm:flex-1">
+				<IconLifeBuoy size={22} className="shrink-0" />
+				<div className="min-w-0 flex-1">
+					<p className="truncate text-sm font-bold leading-5" aria-live="polite" data-testid="sos-bar-title">
+						{t('sos.bar.title')} · {timeLeft}
+					</p>
+					<p className="truncate text-[12.5px] leading-4 opacity-95" title={sharing} data-testid="sos-bar-sharing">
+						{sharing}
+					</p>
+				</div>
 			</div>
-			<div className="flex flex-wrap items-center gap-2">
-				{canExtend(sos) && (
-					<Button variant="ghost" size="sm" className="text-destructive-foreground hover:bg-black/15 hover:text-destructive-foreground" disabled={busy} onClick={run(addHour)}>
-						{t('sos.bar.add_hour')}
-					</Button>
-				)}
-				<Button size="sm" className="bg-background font-bold text-foreground hover:bg-background/90" disabled={busy} onClick={run(markSafe, t('sos.bar.safe_done'))}>
+			<div className="grid auto-cols-fr grid-flow-col gap-2 sm:w-auto sm:shrink-0" data-testid="sos-bar-actions">
+				<Button size="sm" className={`${btn} bg-background font-bold text-foreground hover:bg-background/90`} disabled={busy} onClick={run(markSafe, t('sos.bar.safe_done'))} data-testid="sos-bar-safe">
 					{t('sos.bar.safe')}
 				</Button>
-				<Button variant="outline" size="sm" className="border-destructive-foreground/70 bg-transparent text-destructive-foreground hover:bg-black/15 hover:text-destructive-foreground" disabled={busy} onClick={run(markMistake, t('sos.bar.mistake_done'))}>
+				{canExtend(sos) && (
+					<Button variant="outline" size="sm" className={`${btn} ${outlined}`} disabled={busy} onClick={run(addHour)} data-testid="sos-bar-add-hour">
+						{t('sos.bar.add_hour_short')}
+					</Button>
+				)}
+				<Button variant="outline" size="sm" className={`${btn} ${outlined}`} disabled={busy} onClick={run(markMistake, t('sos.bar.mistake_done'))} data-testid="sos-bar-mistake">
 					{t('sos.bar.mistake')}
 				</Button>
 			</div>

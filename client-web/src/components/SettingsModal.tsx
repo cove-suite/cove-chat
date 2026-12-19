@@ -115,6 +115,9 @@ export default function SettingsModal({ onClose, initialTab = 'account' }: Setti
 							<div
 								className={`flex-1 overflow-y-auto custom-scrollbar pb-20 ${
 									isMobile ? 'p-6' : 'p-10 pt-12'
+								} ${
+									// The floating close button sits in the top corner; keep admin content clear of it.
+									!isMobile && activeTab === 'admin' ? 'pe-24' : ''
 								}`}
 							>
 								{activeTab === 'account' && <AccountTab />}

@@ -11,6 +11,7 @@
 			"safe": "I'm safe",
 			"mistake": "Sent by mistake",
 			"add_hour": "Add 1 hour",
+			"add_hour_short": "+1 hour",
 			"safe_done": "Marked as safe. Sharing has stopped.",
 			"mistake_done": "SOS cancelled. Your contacts were told it was a mistake.",
 			"failed": "That did not work. Try again."
@@ -47,6 +48,9 @@
 			"copied": "Number copied",
 			"is_coming": "{{names}} is on the way",
 			"are_coming": "{{names}} are on the way",
+			"you_on_way": "You're on the way",
+			"coming_others_one": "{{name}} and {{count}} other are on the way",
+			"coming_others_other": "{{name}} and {{count}} others are on the way",
 			"failed": "That did not work. Try again."
 		},
 		"request": {

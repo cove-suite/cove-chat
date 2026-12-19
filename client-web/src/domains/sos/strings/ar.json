@@ -11,6 +11,7 @@
 			"safe": "أنا بأمان",
 			"mistake": "أُرسل بالخطأ",
 			"add_hour": "إضافة ساعة",
+			"add_hour_short": "ساعة إضافية",
 			"safe_done": "تم تحديدك بأمان. توقفت المشاركة.",
 			"mistake_done": "أُلغي SOS. أُبلغت جهات اتصالك أنه كان خطأ.",
 			"failed": "لم ينجح ذلك. حاول مرة أخرى."
@@ -47,6 +48,13 @@
 			"copied": "تم نسخ الرقم",
 			"is_coming": "{{names}} في الطريق",
 			"are_coming": "{{names}} في الطريق",
+			"you_on_way": "أنت في الطريق",
+			"coming_others_zero": "{{name}} و{{count}} شخصًا آخر في الطريق",
+			"coming_others_one": "{{name}} وشخص آخر في الطريق",
+			"coming_others_two": "{{name}} وشخصان آخران في الطريق",
+			"coming_others_few": "{{name}} و{{count}} أشخاص آخرين في الطريق",
+			"coming_others_many": "{{name}} و{{count}} شخصًا آخر في الطريق",
+			"coming_others_other": "{{name}} و{{count}} شخصًا آخر في الطريق",
 			"failed": "لم ينجح ذلك. حاول مرة أخرى."
 		},
 		"request": {

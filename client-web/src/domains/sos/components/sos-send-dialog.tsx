@@ -52,7 +52,9 @@ function CountdownRing({ onDone }: { onDone: () => void }) {
 export function SosSendDialog({ open, onOpenChange }: SosSendDialogProps) {
 	const { t } = useTranslation();
 	const [step, setStep] = useState<'hold' | 'countdown' | 'sending'>('hold');
-	const [note, setNote] = useState(() => readSavedNote());
+	const defaultNote = t('sos.send.note_placeholder');
+	// Real text, not a placeholder: what is shown (and counted) is exactly what is sent.
+	const [note, setNote] = useState(() => readSavedNote() || defaultNote);
 	const contacts = useSafetyContacts(open);
 	const settings = useSafetySettings(open);
 	const active = useActiveSos((s) => s.sos);
@@ -67,7 +69,7 @@ export function SosSendDialog({ open, onOpenChange }: SosSendDialogProps) {
 		setStep('sending');
 		const position = fix.current ? await Promise.race([fix.current, new Promise<null>((r) => setTimeout(() => r(null), 2_500))]) : null;
 		try {
-			saveNote(note);
+			saveNote(note === defaultNote ? '' : note);
 			const r = await launchSos(note, position);
 			onOpenChange(false);
 			if (!r.located) toast.warning(t(geolocationAvailable() ? 'sos.send.sent_no_location' : 'sos.send.sent_no_location_device'));
@@ -139,7 +141,7 @@ export function SosSendDialog({ open, onOpenChange }: SosSendDialogProps) {
 					<label htmlFor="sos-note" className="mb-1 block text-xs font-semibold text-muted-foreground">
 						{t('sos.send.note_label')}
 					</label>
-					<Textarea id="sos-note" value={note} maxLength={MAX_NOTE} rows={2} dir="auto" placeholder={t('sos.send.note_placeholder')} onChange={(e) => setNote(e.target.value)} />
+					<Textarea id="sos-note" value={note} maxLength={MAX_NOTE} rows={2} dir="auto" onChange={(e) => setNote(e.target.value)} />
 					<p className="mt-1 text-end text-xs text-muted-foreground tabular-nums">
 						{note.length}/{MAX_NOTE}
 					</p>

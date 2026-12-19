@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/store';
 import type { Channel, Message } from '@/types/api';
 import { apiOnMyWay } from '../api/sos.api';
+import { useUserNames } from '../hooks/use-user-names';
 import {
 	effectiveStatus,
 	hasPosition,
@@ -40,6 +41,9 @@ const clock = (iso: string | undefined, lang: string) => (iso ? new Intl.DateTim
 function joinNames(list: string[], and: string): string {
 	return list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} ${and} ${list[list.length - 1]}`;
 }
+
+/** Me first, so "You and 2 others" reads right. */
+const meFirst = (ids: string[], me: string | undefined) => (me && ids.includes(me) ? [me, ...ids.filter((id) => id !== me)] : ids);
 
 /**
  * The body of an `sos` message. A contact request in a direct chat is its own card (Not now, Agree). An alert shows
@@ -75,8 +79,9 @@ function SosAlertCard({ msg, channel, state }: { msg: Message & { text?: string 
 
 	const own = msg.sender_id === me;
 	const name = own ? t('sos.card.you') : channel.member_names?.[msg.sender_id] || t('chat.someone');
-	const nameOf = (id: string) => (id === me ? t('sos.card.you') : channel.member_names?.[id] || t('chat.someone'));
 	const coming = state.on_my_way.filter((id) => id !== msg.sender_id);
+	const resolved = useUserNames(coming.filter((id) => id !== me), channel.member_names);
+	const nameOf = (id: string) => (id === me ? t('sos.card.you') : resolved[id] || t('chat.someone'));
 	const iAmComing = !!me && state.on_my_way.includes(me);
 	const active = status === 'active';
 	const pos = hasPosition(state) ? state : null;
@@ -100,6 +105,13 @@ function SosAlertCard({ msg, channel, state }: { msg: Message & { text?: string 
 				: status === 'cancelled'
 					? { icon: <IconClose size={20} />, title: own ? t('sos.card.you_cancelled') : t('sos.card.cancelled', { name }), sub: t('sos.card.by_mistake') }
 					: { icon: <IconClose size={20} />, title: own ? t('sos.card.you_ended') : t('sos.card.ended', { name }), sub: t('sos.card.from_to', { from: started, to: ended }) };
+
+	const comingLine = () => {
+		const ordered = meFirst(coming, me);
+		if (ordered.length === 1) return ordered[0] === me ? t('sos.card.you_on_way') : t('sos.card.is_coming', { names: nameOf(ordered[0]) });
+		if (ordered.length === 2) return t('sos.card.are_coming', { names: joinNames(ordered.map(nameOf), t('sos.and')) });
+		return t('sos.card.coming_others', { name: nameOf(ordered[0]), count: ordered.length - 1 });
+	};
 
 	const dial = telTarget(body?.phone);
 	const onMyWay = async () => {
@@ -226,7 +238,7 @@ function SosAlertCard({ msg, channel, state }: { msg: Message & { text?: string 
 				{coming.length > 0 && (
 					<p className="flex items-center gap-1.5 text-[13px] text-muted-foreground" data-testid="sos-coming">
 						<IconNavigation size={13} className="shrink-0" />
-						{coming.length === 1 ? t('sos.card.is_coming', { names: nameOf(coming[0]) }) : t('sos.card.are_coming', { names: joinNames(coming.map(nameOf), t('sos.and')) })}
+						{comingLine()}
 					</p>
 				)}
 				<span className="self-end text-[11px] text-muted-foreground">{bubble?.time}</span>

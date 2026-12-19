@@ -49,6 +49,17 @@ describe('SosActiveBar', () => {
 		expect(bar.textContent).toContain('"minutes":52');
 	});
 
+	it('has one row of three buttons: only I\'m safe is filled', () => {
+		setActiveSos(alert());
+		render(<SosActiveBar />);
+		const row = screen.getByTestId('sos-bar-actions');
+		expect(Array.from(row.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['sos.bar.safe', 'sos.bar.add_hour_short', 'sos.bar.mistake']);
+		expect(screen.getByTestId('sos-bar-safe').className).toContain('bg-background');
+		expect(screen.getByTestId('sos-bar-add-hour').className).toContain('bg-transparent');
+		expect(screen.getByTestId('sos-bar-mistake').className).toContain('bg-transparent');
+		expect(screen.getByTestId('sos-bar-title').textContent).toContain('"minutes":52');
+	});
+
 	it('says so when the location is not being shared', () => {
 		setActiveSos(alert());
 		act(() => useActiveSos.setState({ noLocation: true }));
@@ -77,12 +88,12 @@ describe('SosActiveBar', () => {
 		setActiveSos(alert());
 		api.apiExtendSos.mockResolvedValueOnce(alert({ expires_at: new Date(Date.now() + 112 * 60_000).toISOString() }));
 		const { unmount } = render(<SosActiveBar />);
-		fireEvent.click(screen.getByRole('button', { name: 'sos.bar.add_hour' }));
+		fireEvent.click(screen.getByRole('button', { name: 'sos.bar.add_hour_short' }));
 		await waitFor(() => expect(api.apiExtendSos).toHaveBeenCalledWith('s1'));
 		unmount();
 		resetActiveSos();
 		setActiveSos(alert({ started_at: new Date(Date.now() - 60_000).toISOString(), expires_at: new Date(Date.now() + 8 * 3_600_000 - 60_000).toISOString() }));
 		render(<SosActiveBar />);
-		expect(screen.queryByRole('button', { name: 'sos.bar.add_hour' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'sos.bar.add_hour_short' })).toBeNull();
 	});
 });

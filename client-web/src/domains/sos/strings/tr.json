@@ -11,6 +11,7 @@
 			"safe": "Güvendeyim",
 			"mistake": "Yanlışlıkla gönderildi",
 			"add_hour": "1 saat ekle",
+			"add_hour_short": "+1 saat",
 			"safe_done": "Güvende olarak işaretlendi. Paylaşım durdu.",
 			"mistake_done": "SOS iptal edildi. Kişilerinize bunun bir hata olduğu bildirildi.",
 			"failed": "Olmadı. Tekrar deneyin."
@@ -47,6 +48,9 @@
 			"copied": "Numara kopyalandı",
 			"is_coming": "{{names}} yolda",
 			"are_coming": "{{names}} yolda",
+			"you_on_way": "Yoldasınız",
+			"coming_others_one": "{{name}} ve {{count}} kişi daha yolda",
+			"coming_others_other": "{{name}} ve {{count}} kişi daha yolda",
 			"failed": "Olmadı. Tekrar deneyin."
 		},
 		"request": {

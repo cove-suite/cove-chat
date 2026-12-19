@@ -131,6 +131,13 @@ class SosLogicTest {
         assertFalse(SosLogic.iAmComing(null, "me"))
     }
 
+    @Test fun `people on the way are named, me first, and a known id is never someone`() {
+        val names = mapOf("a" to "mina", "b" to "ali")
+        assertEquals(listOf("You", "mina", "Someone"), SosLogic.comingNames(listOf("a", "me", "zzz"), names, "me", "You", "Someone"))
+        assertEquals(listOf("ali"), SosLogic.comingNames(listOf("b"), names, "me", "You", "Someone"))
+        assertEquals(emptyList<String>(), SosLogic.comingNames(emptyList(), names, "me", "You", "Someone"))
+    }
+
     // ── Updates ────────────────────────────────────────────────────────────────────────────────────────────────
     private fun message(id: String) = Message(id = id, channelId = "c", senderId = "u1", type = "sos", ciphertext = "", nonce = "")
 

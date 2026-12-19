@@ -14,8 +14,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -66,6 +64,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cove.chat.CoveApp
@@ -110,10 +109,9 @@ internal fun clockText(ms: Long): String = java.text.DateFormat.getTimeInstance(
 // ── The active bar ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * "SOS is on" on every screen while my SOS runs: who it goes to, how long is left, and "I'm safe", "Sent by mistake"
- * and "Add 1 hour". Draws nothing when no SOS is on. Handles the status bar itself, so the screen under it does not.
+ * "SOS is on" on every screen while my SOS runs: who it goes to, how long is left, and "I'm safe", "+1 hour"
+ * and "Sent by mistake". Draws nothing when no SOS is on. Handles the status bar itself, so the screen under it does not.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SosActiveBar(modifier: Modifier = Modifier) {
     val state by SosManager.active.collectAsState()
@@ -139,40 +137,41 @@ internal fun SosActiveBar(modifier: Modifier = Modifier) {
             BuoyIcon(onRed, 24.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("SOS is on", color = onRed, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                // Line 1: "SOS is on · 59 min left". Line 2: who it goes to, on one line.
+                Text(t("SOS is on") + " · " + t(LocationLogic.leftText(bar.untilMs, now)), color = onRed, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val who = SosLogic.recipients(contacts)
                 val line = if (locationOff) t("No location is shared: location access is off.")
                 else if (who.isBlank()) t("Sharing your live location with your emergency contacts.")
                 else t("Sharing your live location with {names}").replace("{names}", who)
-                Text(line, color = onRed, fontSize = 13.sp)
-                Text(LocationLogic.leftText(bar.untilMs, now), color = onRed, fontSize = 13.sp)
+                Text(line, color = onRed, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            BarButton("I'm safe", filled = true, red = red, onRed = onRed, enabled = !busy) {
+        // One row, three equal buttons: "I'm safe" is the only filled one.
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BarButton("I'm safe", filled = true, red = red, onRed = onRed, enabled = !busy, modifier = Modifier.weight(1f)) {
                 busy = true
                 SosManager.safe(context) { ok -> busy = false; if (!ok) toast("Couldn't end the SOS. Try again.") }
             }
-            BarButton("Sent by mistake", filled = false, red = red, onRed = onRed, enabled = !busy) {
+            if (bar.canExtend) BarButton("+1 hour", filled = false, red = red, onRed = onRed, enabled = !busy, modifier = Modifier.weight(1f)) {
+                SosManager.extend { r -> r.onFailure { toast(it.message ?: "Couldn't add an hour.") } }
+            }
+            BarButton("Sent by mistake", filled = false, red = red, onRed = onRed, enabled = !busy, modifier = Modifier.weight(1f)) {
                 busy = true
                 SosManager.cancel(context) { ok -> busy = false; if (!ok) toast("Couldn't end the SOS. Try again.") }
-            }
-            if (bar.canExtend) BarButton("Add 1 hour", filled = false, red = red, onRed = onRed, enabled = !busy) {
-                SosManager.extend { r -> r.onFailure { toast(it.message ?: "Couldn't add an hour.") } }
             }
         }
     }
 }
 
 @Composable
-private fun BarButton(label: String, filled: Boolean, red: Color, onRed: Color, enabled: Boolean, onClick: () -> Unit) {
+private fun BarButton(label: String, filled: Boolean, red: Color, onRed: Color, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Box(
-        Modifier.heightIn(min = 40.dp).clip(shape)
+        modifier.heightIn(min = 40.dp).clip(shape)
             .then(if (filled) Modifier.background(onRed) else Modifier.border(1.dp, onRed, shape))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
-    ) { Text(label, color = if (filled) red else onRed, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+    ) { Text(label, color = if (filled) red else onRed, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
 }
 
 // ── The send flow ───────────────────────────────────────────────────────────────────────────────────────────────
