@@ -9,10 +9,14 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +31,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -72,7 +78,6 @@ import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.UserAvatar
 import com.cove.chat.ui.components.bubblePalette
 import com.cove.chat.ui.components.t
-import com.cove.chat.ui.icons.CoveContactIcons
 import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.CoveType
 import com.cove.chat.ui.theme.Spacing
@@ -172,91 +177,97 @@ internal fun ContactBubble(
     val canAdd = ready != null && !mine && !remote && !ready.isBot && known != null && body.userId !in known.orEmpty()
     var requested by remember(body.userId) { mutableStateOf(false) }
 
-    Column(modifier.width(280.dp)) {
-        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    LaunchedEffect(deleted) { if (deleted) ContactLogic.markDeleted(body.userId) }
+    val subline = ContactLogic.subline(deleted, remote, domain, me?.domain, mine, received = showDetails && !mine, phone = body.phone)
+    val phoneInLine = subline is ContactLogic.Subline.Phone
+
+    Column(modifier.width(272.dp)) {
+        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
             if (deleted) {
-                Box(Modifier.size(44.dp).clip(CircleShape).background(muted.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).clip(CircleShape).background(muted.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                     Icon(CoveStyledIcons.User, null, tint = muted, modifier = Modifier.size(22.dp))
                 }
-            } else UserAvatar(body.userId, size = 44.dp, avatarId = ready?.avatarId)
+            } else UserAvatar(body.userId, size = 42.dp, avatarId = ready?.avatarId)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    if (deleted) "Deleted account" else name, color = textColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                if (!deleted) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (remote) { Icon(CoveStyledIcons.Globe, null, tint = muted, modifier = Modifier.size(13.dp)); Spacer(Modifier.width(4.dp)) }
-                        Text(
-                            if (remote) ContactLogic.shownAddress(name, domain, me?.domain) else domain,
-                            color = muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (deleted) "Deleted account" else name, color = if (deleted) muted else textColor, fontWeight = FontWeight.Medium, fontSize = 15.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                    )
+                    if (bubble != null && bubble.overlayTime) {
+                        Spacer(Modifier.width(8.dp))
+                        androidx.compose.runtime.CompositionLocalProvider(LocalBubbleMeta provides pal.muted) { bubble.time() }
                     }
                 }
+                val line = when (subline) {
+                    is ContactLogic.Subline.Server -> subline.name
+                    is ContactLogic.Subline.Phone -> subline.number
+                    ContactLogic.Subline.YourCard -> "Your card"
+                    null -> null
+                }
+                if (line != null) Text(line, color = muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Icon(CoveContactIcons.Contact, null, tint = muted, modifier = Modifier.size(18.dp))
         }
 
-        if (showDetails && !deleted && (body.phone.isNotEmpty() || body.email.isNotEmpty())) {
-            Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (body.phone.isNotEmpty()) DetailLine(
-                    CoveStyledIcons.Phone, body.phone, textColor, muted, "Copy phone number",
+        if (showDetails && !deleted && ((body.phone.isNotEmpty() && !phoneInLine) || body.email.isNotEmpty())) {
+            Column(Modifier.padding(start = 66.dp, end = 12.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (body.phone.isNotEmpty() && !phoneInLine) DetailLine(
+                    CoveStyledIcons.Phone, body.phone, accent, muted, "Copy phone number",
                     onOpen = { openLink(context, Intent.ACTION_DIAL, ContactLogic.telUri(body.phone)) },
                     onCopy = { copyToClipboard(context, "Phone", body.phone) }
                 )
                 if (body.email.isNotEmpty()) DetailLine(
-                    CoveStyledIcons.AtSign, body.email, textColor, muted, "Copy email address",
+                    CoveStyledIcons.AtSign, body.email, accent, muted, "Copy email address",
                     onOpen = { openLink(context, Intent.ACTION_SENDTO, ContactLogic.mailUri(body.email)) },
                     onCopy = { copyToClipboard(context, "Email", body.email) }
                 )
             }
         }
 
-        if (ready != null) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(muted.copy(alpha = 0.25f)))
-            Row(Modifier.fillMaxWidth()) {
-                if (!mine) CardAction(CoveStyledIcons.Chat, "Message", accent, Modifier.weight(1f)) { onMessage(body.userId, name) }
-                if (canAdd && !requested) CardAction(CoveStyledIcons.UserPlus, "Add friend", accent, Modifier.weight(1f)) {
+        if (ready != null && !mine) {
+            Box(Modifier.fillMaxWidth().height(0.5.dp).background(muted.copy(alpha = 0.3f)))
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                CardAction("Message", accent, Modifier.weight(1f)) { onMessage(body.userId, name) }
+                Box(Modifier.width(0.5.dp).fillMaxHeight().background(muted.copy(alpha = 0.3f)))
+                if (canAdd && !requested) CardAction("Add friend", accent, Modifier.weight(1f)) {
                     scope.launch {
                         CoveApp.instance.apiClient.relationshipAction(body.userId, "request").fold(
                             onSuccess = { requested = true; CardFriends.add(body.userId); I18nToast.make(context, "Friend request sent", Toast.LENGTH_SHORT).show() },
                             onFailure = { I18nToast.make(context, it.message ?: "Couldn't send the request.", Toast.LENGTH_SHORT).show() }
                         )
                     }
-                } else CardAction(CoveStyledIcons.User, "View profile", accent, Modifier.weight(1f)) { onViewProfile(body.userId, name, ready.avatarId) }
+                } else CardAction("View profile", accent, Modifier.weight(1f)) { onViewProfile(body.userId, name, ready.avatarId) }
             }
+        } else if (ready == null || mine) Spacer(Modifier.height(if (subline == null && !deleted) 0.dp else 4.dp))
+    }
+}
+
+/** A phone or email line: muted leading icon, the value in the link colour; tap opens it, long-press offers Copy. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DetailLine(icon: ImageVector, value: String, linkColor: Color, muted: Color, copyLabel: String, onOpen: () -> Unit, onCopy: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 32.dp).combinedClickable(onClick = onOpen, onLongClick = { menu = true }),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, tint = muted, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(value, color = linkColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (bubble != null && bubble.overlayTime) {
-            Row(Modifier.fillMaxWidth().padding(end = 12.dp, top = 2.dp, bottom = 6.dp), horizontalArrangement = Arrangement.End) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalBubbleMeta provides pal.muted) { bubble.time() }
-            }
-        } else Spacer(Modifier.height(4.dp))
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(copyLabel) }, onClick = { menu = false; onCopy() })
+        }
     }
 }
 
+/** A text-only action of the flat row at the bottom of a card. */
 @Composable
-private fun DetailLine(icon: ImageVector, value: String, textColor: Color, muted: Color, copyLabel: String, onOpen: () -> Unit, onCopy: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = muted, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(
-            value, color = textColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).clickable(onClick = onOpen).padding(vertical = 6.dp)
-        )
-        CoveIconButton(CoveStyledIcons.Copy, copyLabel, onCopy, size = 36.dp, iconSize = 16.dp)
-    }
-}
-
-@Composable
-private fun CardAction(icon: ImageVector, label: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.heightIn(min = 44.dp).clickable(onClick = onClick, role = Role.Button).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = color, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
+private fun CardAction(label: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.heightIn(min = 44.dp).clickable(onClick = onClick, role = Role.Button).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = color, fontWeight = FontWeight.Medium, fontSize = 14.sp, maxLines = 1)
     }
 }
 

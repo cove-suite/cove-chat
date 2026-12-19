@@ -95,7 +95,33 @@ object ContactLogic {
     fun mailUri(email: String): String = "mailto:$email"
 
     /** One line for the chat list, notifications and reply quotes. */
-    fun previewText(text: String?): String = parseBody(text)?.let { "Contact: ${it.username}" } ?: "Sent a contact"
+    fun previewText(text: String?): String =
+        parseBody(text)?.let { if (it.userId in deletedIds.value) "Contact: Deleted account" else "Contact: ${it.username}" } ?: "Sent a contact"
+
+    /** Accounts a card names that no longer exist, learned when a bubble or the chat list looked them up; previews then say "Deleted account". */
+    val deletedIds = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+
+    /** Remembers that [userId] was deleted (or cannot be found). */
+    fun markDeleted(userId: String) { if (userId !in deletedIds.value) deletedIds.value = deletedIds.value + userId }
+
+    /** Which muted line a card bubble shows under the name. */
+    sealed interface Subline {
+        data class Server(val name: String) : Subline
+        data class Phone(val number: String) : Subline
+        data object YourCard : Subline
+    }
+
+    /**
+     * The one muted line of a card bubble: the other server's name, else a received card's shared phone, else "Your
+     * card", else nothing. This server's own name is never shown, and a deleted account has no line.
+     */
+    fun subline(deleted: Boolean, remote: Boolean, domain: String, ownDomain: String?, mine: Boolean, received: Boolean, phone: String): Subline? = when {
+        deleted -> null
+        remote && domain.isNotEmpty() && domain != ownDomain -> Subline.Server(domain)
+        received && phone.isNotEmpty() -> Subline.Phone(phone)
+        mine -> Subline.YourCard
+        else -> null
+    }
 
     /** Whether a phone number is acceptable: 5 to 20 characters of digits, spaces, `+` (first only), `-` and brackets, 4 to 15 digits. Empty is fine. */
     fun validPhone(raw: String): Boolean {

@@ -72,7 +72,7 @@ internal fun previewFor(ch: Channel, me: String?): String {
     val cipher = ch.lastMessageCiphertext ?: return ""
     val nonce = ch.lastMessageNonce ?: return ""
     val type = ch.lastMessageType ?: "text"
-    val body = when (type) { "text" -> CryptoManager.decryptMessage(ch.id, cipher, nonce); "bot" -> com.cove.chat.bots.BotLogic.preview(CryptoManager.decryptMessage(ch.id, cipher, nonce)).ifBlank { "Sent a bot message" }; "invite" -> "Sent an invitation"; "file" -> com.cove.chat.data.model.filePreviewText(runCatching { com.cove.chat.data.model.parseFileMeta(CryptoManager.decryptMessage(ch.id, cipher, nonce)) }.getOrNull()); "voice" -> "Sent a voice message"; "video" -> "Sent a video message"; "sticker" -> "Sent a sticker"; "poll" -> com.cove.chat.polls.PollLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce)); else -> "Sent a $type" }
+    val body = when (type) { "text" -> CryptoManager.decryptMessage(ch.id, cipher, nonce); "bot" -> com.cove.chat.bots.BotLogic.preview(CryptoManager.decryptMessage(ch.id, cipher, nonce)).ifBlank { "Sent a bot message" }; "invite" -> "Sent an invitation"; "file" -> com.cove.chat.data.model.filePreviewText(runCatching { com.cove.chat.data.model.parseFileMeta(CryptoManager.decryptMessage(ch.id, cipher, nonce)) }.getOrNull()); "voice" -> "Sent a voice message"; "video" -> "Sent a video message"; "sticker" -> "Sent a sticker"; "poll" -> com.cove.chat.polls.PollLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce)); "contact" -> com.cove.chat.ui.components.t(com.cove.chat.contacts.ContactLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce))); else -> "Sent a $type" }
     val sender = ch.lastMessageSenderId
     val prefix = when {
         sender == null -> ""
@@ -115,6 +115,7 @@ fun ChannelListScreen(
     val typingState by ws.typingState.collectAsState()
     val typingNow = rememberTypingNow(ws, typingState)
     val keyVersion by CryptoManager.keyVersion.collectAsState()
+    val deletedCards by com.cove.chat.contacts.ContactLogic.deletedIds.collectAsState()
     var refreshTick by remember { mutableStateOf(0) }
 
     LaunchedEffect(refreshTick) {
@@ -261,7 +262,7 @@ fun ChannelListScreen(
                 // keyVersion read here so previews re-compute once a channel key arrives
                 ArchivedListView(
                     archived = archivedChats, me = me, now = now,
-                    previewOf = { ch -> keyVersion.let { previewFor(ch, me) } },
+                    previewOf = { ch -> keyVersion.let { deletedCards.size; previewFor(ch, me) } },
                     ctl = ctl, onOpen = onChannelSelected, onBack = { showArchived = false }
                 )
             } else {
@@ -280,7 +281,7 @@ fun ChannelListScreen(
                     }
                     items(visible, key = { it.id }) { ch ->
                         // keyVersion in the key re-computes previews once a channel key arrives
-                        val chatPreview = remember(ch, keyVersion) { previewFor(ch, me) }
+                        val chatPreview = remember(ch, keyVersion, deletedCards) { previewFor(ch, me) }
                         val someoneTyping = TypingLogic.active(typingState, ch.id, typingNow).any { it != me }
                         val preview = if (someoneTyping) "typing…" else chatPreview
                         ChatListItem(ch, me, preview, now, pinnedIds, ctl, onChannelSelected, typing = someoneTyping)

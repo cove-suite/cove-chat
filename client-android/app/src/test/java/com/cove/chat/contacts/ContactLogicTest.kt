@@ -127,4 +127,24 @@ class ContactLogicTest {
         assertEquals(listOf("jonas"), ContactLogic.filter(list, "talk.example").map { it.username })
         assertEquals(3, ContactLogic.filter(list, "  ").size)
     }
+
+    @Test fun `picks the muted line of a card bubble`() {
+        val own = "cove.example.org"
+        assertEquals(ContactLogic.Subline.Server("talk.example.org"), ContactLogic.subline(false, true, "talk.example.org", own, false, true, "+1 555 0100"))
+        assertEquals(ContactLogic.Subline.Phone("+1 555 0100"), ContactLogic.subline(false, false, own, own, false, true, "+1 555 0100"))
+        assertEquals(ContactLogic.Subline.YourCard, ContactLogic.subline(false, false, own, own, true, false, "+1 555 0100"))
+        assertNull(ContactLogic.subline(false, false, own, own, false, false, ""))
+        assertNull(ContactLogic.subline(false, true, own, own, false, false, ""))
+    }
+
+    @Test fun `a deleted account has no line and previews as Deleted account`() {
+        assertNull(ContactLogic.subline(true, true, "talk.example.org", "cove.example.org", true, true, "+1 555 0100"))
+        assertEquals("Contact: deniz", ContactLogic.previewText(body()))
+        ContactLogic.markDeleted("u1")
+        try {
+            assertEquals("Contact: Deleted account", ContactLogic.previewText(body()))
+        } finally {
+            ContactLogic.deletedIds.value = emptySet()
+        }
+    }
 }

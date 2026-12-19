@@ -7,6 +7,8 @@ package com.cove.chat.ui.components
  */
 
 internal val ContactsFa: Map<String, String> = mapOf(
+    "Your card" to "کارت شما",
+    "Contact: Deleted account" to "مخاطب: حساب حذف‌شده",
     "Contact" to "مخاطب",
     "Share a contact" to "اشتراک‌گذاری مخاطب",
     "Share my contact" to "اشتراک‌گذاری مخاطب من",
@@ -44,6 +46,8 @@ internal val ContactsFa: Map<String, String> = mapOf(
 )
 
 internal val ContactsAr: Map<String, String> = mapOf(
+    "Your card" to "بطاقتك",
+    "Contact: Deleted account" to "جهة اتصال: حساب محذوف",
     "Contact" to "جهة اتصال",
     "Share a contact" to "مشاركة جهة اتصال",
     "Share my contact" to "مشاركة جهة اتصالي",
@@ -81,6 +85,8 @@ internal val ContactsAr: Map<String, String> = mapOf(
 )
 
 internal val ContactsRu: Map<String, String> = mapOf(
+    "Your card" to "Ваша карточка",
+    "Contact: Deleted account" to "Контакт: Удалённая учётная запись",
     "Contact" to "Контакт",
     "Share a contact" to "Поделиться контактом",
     "Share my contact" to "Поделиться моим контактом",
@@ -118,6 +124,8 @@ internal val ContactsRu: Map<String, String> = mapOf(
 )
 
 internal val ContactsTr: Map<String, String> = mapOf(
+    "Your card" to "Kartın",
+    "Contact: Deleted account" to "Kişi: Silinmiş hesap",
     "Contact" to "Kişi",
     "Share a contact" to "Kişi paylaş",
     "Share my contact" to "Kişi kartımı paylaş",
