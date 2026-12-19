@@ -146,7 +146,7 @@ function DetailLine({ icon, href, value, copyLabel, onCopy }: DetailLineProps) {
 			<ContextMenuTrigger asChild>
 				<div className="flex items-center gap-2 text-[14px]">
 					<span className="shrink-0 opacity-60">{icon}</span>
-					<a href={href} className="min-w-0 flex-1 truncate text-link" dir="ltr">
+					<a href={href} className="min-w-0 flex-1 truncate text-link no-underline contact-detail-link" dir="ltr">
 						{value}
 					</a>
 				</div>

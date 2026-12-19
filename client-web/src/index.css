@@ -494,6 +494,11 @@ html[data-app-idle] :is(.animate-spin, .animate-pulse, .animate-bounce, .animate
 [data-bubble='own'] a {
   text-decoration: underline;
 }
+/* Phone and email lines of a contact card: no underline, even on an own bubble. */
+[data-bubble='own'] a.contact-detail-link {
+  text-decoration: none;
+  font-weight: 500;
+}
 [data-bubble='own'] .text-foreground,
 [data-bubble='own'] .text-muted-foreground {
   color: inherit;
