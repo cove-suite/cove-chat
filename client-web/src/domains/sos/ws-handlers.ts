@@ -53,7 +53,7 @@ async function isAcceptedContactOf(senderId: string): Promise<boolean> {
  * or an alert from a help channel) follows the chat's mute like any message. `showPopup` says the window is not in
  * front, as for ordinary messages.
  */
-export async function onIncomingSos(msg: Message, showPopup: boolean): Promise<void> {
+export async function onIncomingSos(msg: Message, showPopup: boolean, viewing = false): Promise<void> {
 	await sosStringsReady();
 	const channels = useChannelStore.getState().channels;
 	const channel = channels.find((c) => c.id === msg.channel_id);
@@ -62,6 +62,8 @@ export async function onIncomingSos(msg: Message, showPopup: boolean): Promise<v
 	const name = channel.member_names?.[msg.sender_id] || i18n.t('chat.someone');
 	const alert = isAlert(msg.sos_state);
 	const urgent = alert && (await isAcceptedContactOf(msg.sender_id));
+	// In the chat I am looking at, only an urgent alert adds a sound and a toast (the card itself is already on screen).
+	if (viewing && !urgent) return;
 	if (!urgent && !shouldNotifyForChannel(channel, false)) return;
 
 	if (urgent) {
@@ -70,6 +72,7 @@ export async function onIncomingSos(msg: Message, showPopup: boolean): Promise<v
 	} else {
 		playNotificationSound('message');
 	}
+	if (viewing) return;
 	if (!showPopup && !urgent) return;
 	const body = alert ? (parseSosBody(await decryptMessage(msg))?.note ?? i18n.t('sos.notify.body')) : i18n.t('sos.notify.request');
 	showBrowserNotification(alert ? i18n.t('sos.notify.title', { name }) : i18n.t('sos.notify.request_title', { name }), urgent ? i18n.t('sos.notify.body') : body, {

@@ -251,6 +251,8 @@ export function initWebSocket() {
 			void sos().then((m) => m.onIncomingSos(msg, plan.showPopup));
 			return;
 		}
+		// An alert from someone whose emergency contact I am sounds and pops up even in the chat I am looking at.
+		if (msg.type === 'sos' && plan.viewing) void sos().then((m) => m.onIncomingSos(msg, plan.showPopup, true));
 		if (plan.viewing) {
 			// A mention that arrives in the open chat joins the "jump to next mention" list.
 			if (mention !== 'none') useMentionStore.getState().add(msg.channel_id, [msg.id]);

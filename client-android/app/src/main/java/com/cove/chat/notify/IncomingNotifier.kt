@@ -14,8 +14,9 @@ import com.cove.chat.ui.screens.MentionLogic
 suspend fun CoveApp.notifyIncoming(m: Message) {
     val me = preferencesManager.userId
     val watching = ActiveChat.foreground && ActiveChat.channelId == m.channelId
-    if (m.senderId == me || watching) return
-    // Someone I agreed to help sent an SOS: it rings through mute, as its own alert.
+    if (m.senderId == me) return
+    // Someone I agreed to help sent an SOS: it rings through mute, as its own alert, and it alerts even while I am
+    // looking at that very chat (the card appearing in the open chat is not enough for an emergency).
     if (m.type == "sos") {
         val body = com.cove.chat.sos.SosLogic.parseBody(com.cove.chat.crypto.CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce))
         if (com.cove.chat.sos.SosLogic.ringsThroughMute(body, m.senderId, me.orEmpty(), com.cove.chat.sos.SosManager.acceptedAskers())) {
@@ -23,6 +24,7 @@ suspend fun CoveApp.notifyIncoming(m: Message) {
             return
         }
     }
+    if (watching) return
     // The channel list gives the display name (DM partner or channel name).
     val channel = apiClient.getChannels().getOrNull()?.firstOrNull { it.id == m.channelId }
     // Muted chats stay silent (no notification, no sound), except a direct @mention of me; @everyone / @here
