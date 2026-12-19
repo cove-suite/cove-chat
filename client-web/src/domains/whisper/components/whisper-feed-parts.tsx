@@ -58,7 +58,7 @@ export const WhisperStatusBanner = ({ message, busy }: { message: string; busy: 
 
 /** Day divider between messages from different days. */
 export const DateDivider = ({ label }: { label: string }) => (
-	<div className="relative my-6 flex select-none items-center justify-center">
+	<div className="relative my-3 flex select-none items-center justify-center">
 		<div className="absolute inset-0 flex items-center">
 			<div className="w-full border-t border-border/50" />
 		</div>

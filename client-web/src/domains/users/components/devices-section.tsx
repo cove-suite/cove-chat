@@ -42,6 +42,8 @@ export function DevicesSection() {
 		return unit === 'now' ? t('devices.activeNow') : t(`devices.ago.${unit}`, { n: value });
 	};
 
+	const locationCredit = sessions?.find((s) => s.location_credit)?.location_credit;
+
 	const subtitle = (s: SessionInfo) => formatSessionSubtitleParts(s).join(' · ');
 
 	return (
@@ -120,6 +122,20 @@ export function DevicesSection() {
 						))}
 					</ul>
 				</div>
+			)}
+
+			{locationCredit && (
+				<p className="text-xs text-muted-foreground">
+					{t('devices.locationCredit')}{' '}
+					<a
+						href="https://db-ip.com"
+						target="_blank"
+						rel="noopener noreferrer"
+						className="underline underline-offset-2 hover:text-foreground"
+					>
+						{locationCredit}
+					</a>
+				</p>
 			)}
 
 			<ConfirmModal

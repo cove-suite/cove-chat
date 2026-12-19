@@ -1712,7 +1712,7 @@ internal fun DaySeparator(label: String) {
     val bubbles = com.cove.chat.ui.components.MessageLayoutSettings.bubbles
     // Web: a 1px border-border/50 rule with a bg-background pill (border-border/50) centred on it.
     val hairline = c.border.copy(alpha = 0.5f)
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
         if (!bubbles) Box(Modifier.fillMaxWidth().height(1.dp).background(hairline))
         Text(
             label, color = if (bubbles) c.textPrimary.copy(alpha = 0.7f) else c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.SemiBold,

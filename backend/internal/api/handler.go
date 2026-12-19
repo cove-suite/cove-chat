@@ -61,6 +61,9 @@ type Handler struct {
 	Hub                  ChannelBroadcaster
 	// Geo resolves login IPs to a city/country for the active-devices list. Optional: nil means IP only.
 	Geo geoip.Resolver
+	// GeoManager is the built-in DB-IP database behind Geo (nil when an operator-supplied database file is used).
+	// The admin panel switches its mode live.
+	GeoManager *geoip.Manager
 	// LoginNotifications makes the Cove account message a user when they sign in from a new device.
 	LoginNotifications  bool
 	KEK                 []byte

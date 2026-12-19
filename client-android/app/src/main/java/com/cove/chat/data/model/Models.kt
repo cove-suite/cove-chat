@@ -449,6 +449,8 @@ data class SessionInfo(
     val ip: String = "",
     val city: String = "",
     val country: String = "",
+    /** "DB-IP" while locations come from the built-in database; the licence asks for a credit. */
+    @SerialName("location_credit") val locationCredit: String = "",
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("last_active_at") val lastActiveAt: String = "",
     /** True for the session that made the request, i.e. this phone. */

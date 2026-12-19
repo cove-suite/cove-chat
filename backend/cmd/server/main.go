@@ -35,6 +35,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"strings"
@@ -326,12 +327,21 @@ func main() {
 		NotifyUpdates:      cfg.Update.NotifyAdmins,
 	}
 	if cfg.Sessions.GeoIPDBPath != "" {
+		// An operator-supplied database (for example MaxMind GeoLite2) wins over the built-in one.
 		if geo, err := geoip.Open(cfg.Sessions.GeoIPDBPath); err != nil {
 			logger.Warnf("GeoIP disabled: %v", err)
 		} else {
 			defer func() { _ = geo.Close() }()
 			apiHandler.Geo = geo
 		}
+	} else {
+		// The built-in DB-IP Lite database: loaded from the data directory at once, downloaded and refreshed in the
+		// background, switched live from the admin panel. Startup never waits for the network.
+		geoMgr := geoip.NewManager(filepath.Join(filepath.Dir(cfg.Database.Path), "geoip"))
+		defer func() { _ = geoMgr.Close() }()
+		geoMgr.SetMode(cfg.Sessions.GeoIP)
+		apiHandler.Geo = geoMgr
+		apiHandler.GeoManager = geoMgr
 	}
 	hub := ws.NewHub(dataStore, sessions, kek, cfg.Server.Dev, cfg.Server.FrontendOrigin)
 	apiHandler.Hub = hub

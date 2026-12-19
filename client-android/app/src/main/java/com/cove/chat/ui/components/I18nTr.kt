@@ -180,6 +180,7 @@ internal val ExtraTr: Map<String, String> = mapOf(
     "Online now" to "Şimdi çevrimiçi",
     "this device" to "bu cihaz",
     "Every device signed in to your account. Terminate any session you don't recognize." to "Hesabınıza giriş yapmış tüm cihazlar. Tanımadığınız herhangi bir oturumu sonlandırın.",
+    "IP location by" to "IP konumu:",
     "Local passcode" to "Yerel parola",
     "Lock Cove on this phone. You'll enter the passcode when you open the app or after it has been in the background. Screenshots are blocked while a passcode is set." to "Bu telefonda Cove'u kilitleyin. Uygulamayı açtığınızda veya arka planda kaldıktan sonra parolayı gireceksiniz. Parola ayarlandığında ekran görüntüleri engellenir.",
     "Set passcode" to "Parola belirle",

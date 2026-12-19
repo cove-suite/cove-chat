@@ -1202,7 +1202,8 @@
 				"whisper": "Whisper",
 				"marketplace": "Marketplace",
 				"maps": "Maps",
-				"safety": "Safety (SOS)"
+				"safety": "Safety (SOS)",
+				"location": "IP location"
 			},
 			"keys": {
 				"server": {
@@ -1298,6 +1299,9 @@
 					"cache_mb": "Tile cache size (MB)",
 					"cache_days": "Keep tiles for (days)"
 				},
+				"sessions": {
+					"geoip": "IP location database"
+				},
 				"safety": {
 					"sos_enabled": "SOS and emergency contacts",
 					"help_channel_id": "Help channel (ID)"
@@ -1307,6 +1311,7 @@
 			"hint_maps_enabled": "Lets people send places and live locations and see them on a map. Turning it off keeps sent locations readable as coordinates.",
 			"hint_maps_tile_url": "Where the server fetches map tiles from, with {z}, {x} and {y}. People never contact this address; the server does, and caches the tiles. Check the provider allows it.",
 			"hint_maps_search_url": "A Nominatim-compatible search address. Search words and map positions go to it from the server, never from people directly.",
+			"hint_sessions_geoip": "Used for the place shown next to each device and in login notices. Off, country (about 4 MB download) or city (about 60 MB download, about 130 MB on disk). The server downloads the free DB-IP Lite file into its data folder and refreshes it monthly; looking an address up never leaves the server. IP location by DB-IP (db-ip.com, CC BY 4.0). Ignored when geoip_db_path is set in config.toml.",
 			"hint_safety_sos_enabled": "Lets people add emergency contacts and send an SOS. SOS never calls emergency services. Turning it off hides it for everyone.",
 			"hint_safety_help_channel_id": "Optional. The ID of a channel that also gets every SOS, for example a campus safety team. Its members see the SOS like a normal message; it does not ring through mute."
 		},
@@ -1829,7 +1834,8 @@
 			"day": "{{n}} d ago"
 		},
 		"keysTitle": "Your devices hold the keys",
-		"keysHint": "Messages are encrypted on this device. Add another device to read them there too."
+		"keysHint": "Messages are encrypted on this device. Add another device to read them there too.",
+		"locationCredit": "IP location by"
 	},
 	"systemChat": {
 		"readOnly": "This is an automated account. Replies aren't delivered."

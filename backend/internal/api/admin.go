@@ -89,6 +89,7 @@ type ConfigChanges struct {
 	ServerDev              *bool   `json:"server.dev,omitempty"`
 	CaptchaEnabled         *bool   `json:"captcha.enabled,omitempty"`
 	CaptchaDifficulty      *string `json:"captcha.difficulty,omitempty" enums:"low,medium,high"`
+	SessionsGeoIP          *string `json:"sessions.geoip,omitempty" enums:"off,country,city"`
 	UpdateManifestURL      *string `json:"update.manifest_url,omitempty"`
 	UpdateGitHubFallback   *bool   `json:"update.github_fallback,omitempty"`
 	UpdateNotifyAdmins     *bool   `json:"update.notify_admins,omitempty"`
@@ -486,6 +487,9 @@ func (h *Handler) applyLiveSettings() {
 	h.Settings.SetRegistrationMode(cfg.Registration.Mode)
 	h.Settings.SetLimits(cfg.Server.MaxFileSizeMB, cfg.Server.MaxVideoSizeMB, cfg.Server.MaxVideoDurationSec)
 	h.Settings.SetCaptcha(cfg.Captcha.Enabled, cfg.Captcha.Difficulty)
+	if h.GeoManager != nil {
+		h.GeoManager.SetMode(cfg.Sessions.GeoIP)
+	}
 	h.Settings.SetEmoji(cfg.Emoji)
 	h.Settings.SetPacks(cfg.Packs)
 	oldBots := h.Settings.Bots()

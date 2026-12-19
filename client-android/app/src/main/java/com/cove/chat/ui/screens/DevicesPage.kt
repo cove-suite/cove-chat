@@ -3,7 +3,9 @@ package com.cove.chat.ui.screens
 import android.widget.Toast
 import dev.cove.kit.icons.CoveStyledIcons
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -138,6 +140,19 @@ fun DevicesPage() {
                         contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md)
                     )
                 }
+            }
+        }
+        list?.firstOrNull { it.locationCredit.isNotBlank() }?.let { credited ->
+            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("IP location by", color = c.textMuted, fontSize = CoveType.label.fontSize)
+                androidx.compose.material3.Text(
+                    credited.locationCredit,
+                    color = c.textMuted,
+                    fontSize = CoveType.label.fontSize,
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                    modifier = Modifier.clickable { uriHandler.openUri("https://db-ip.com") }
+                )
             }
         }
         Spacer(Modifier.height(Spacing.xl))

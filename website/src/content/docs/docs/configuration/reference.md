@@ -387,12 +387,23 @@ low | medium | high (about 12k, 50k and 200k hashes on average)
 
 ## `[sessions]`
 
-Users can see and terminate their signed-in devices (Settings > Privacy). A city/country needs a MaxMind
-GeoLite2-City database (free download from maxmind.com); lookups are offline, IPs never leave this server.
+Users can see and terminate their signed-in devices (Settings > Privacy), and get a "new login" message with
+the place. The place comes from the free DB-IP Lite database (CC BY 4.0, credited as "IP location by DB-IP"):
+the server downloads it into its data folder in the background and refreshes it monthly. Lookups are offline,
+so IPs never leave this server. Changeable live from the admin panel.
+
+### `sessions.geoip`
+
+Default: `"country"` (commented out in the example; optional)
+
+off | country (about 4 MB download) | city (about 60 MB download, 130 MB on disk)
 
 ### `sessions.geoip_db_path`
 
 Default: `"/etc/cove/GeoLite2-City.mmdb"` (commented out in the example; optional)
+
+To use your own MaxMind GeoLite2-City database instead (free download from maxmind.com), set its path here;
+it wins over the built-in one and geoip is then ignored.
 
 ### `sessions.login_notifications`
 

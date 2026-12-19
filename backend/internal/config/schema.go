@@ -74,6 +74,9 @@ var schema = []Setting{
 		get: func(c *Config) any { return c.Captcha.Enabled }},
 	{Key: "captcha.difficulty", Group: "security", Type: "enum", Options: []string{"low", "medium", "high"},
 		get: func(c *Config) any { return c.Captcha.Difficulty }},
+	// Applied live. The setting is the choice of file; the admin panel shows the download sizes.
+	{Key: "sessions.geoip", Group: "location", Type: "enum", Options: []string{GeoIPOff, GeoIPCountry, GeoIPCity},
+		get: func(c *Config) any { return c.Sessions.GeoIP }},
 	{Key: "update.manifest_url", Group: "updates", Type: "string", OwnerOnly: true, RestartRequired: true,
 		get: func(c *Config) any { return c.Update.ManifestURL }},
 	{Key: "update.github_fallback", Group: "updates", Type: "bool", OwnerOnly: true, RestartRequired: true,

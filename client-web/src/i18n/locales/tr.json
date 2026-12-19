@@ -1202,7 +1202,8 @@
 				"whisper": "Whisper",
 				"marketplace": "Pazar yeri",
 				"maps": "Haritalar",
-				"safety": "Güvenlik (SOS)"
+				"safety": "Güvenlik (SOS)",
+				"location": "IP konumu"
 			},
 			"keys": {
 				"server": {
@@ -1298,6 +1299,9 @@
 					"cache_mb": "Karo önbellek boyutu (MB)",
 					"cache_days": "Karoları sakla (gün)"
 				},
+				"sessions": {
+					"geoip": "IP konum veritabanı"
+				},
 				"safety": {
 					"sos_enabled": "SOS ve acil durum kişileri",
 					"help_channel_id": "Yardım kanalı (kimlik)"
@@ -1307,6 +1311,7 @@
 			"hint_maps_enabled": "İnsanların yer ve canlı konum göndermesini ve haritada görmesini sağlar. Kapatırsanız gönderilmiş konumlar koordinat olarak okunur kalır.",
 			"hint_maps_tile_url": "Sunucunun harita karolarını aldığı adres; {z}, {x} ve {y} ile. İnsanlar bu adrese bağlanmaz; sunucu bağlanır ve karoları önbelleğe alır. Sağlayıcının buna izin verdiğinden emin olun.",
 			"hint_maps_search_url": "Nominatim uyumlu bir arama adresi. Arama sözcükleri ve harita konumları ona sunucudan gider, insanlardan doğrudan gitmez.",
+			"hint_sessions_geoip": "Her cihazın yanında ve giriş bildirimlerinde gösterilen yer için kullanılır. Kapalı, ülke (yaklaşık 4 MB indirme) veya şehir (yaklaşık 60 MB indirme, diskte yaklaşık 130 MB). Sunucu ücretsiz DB-IP Lite dosyasını veri klasörüne indirir ve her ay yeniler; adres sorgusu sunucudan dışarı çıkmaz. IP konumu DB-IP tarafından (db-ip.com, CC BY 4.0). config.toml içinde geoip_db_path ayarlıysa yok sayılır.",
 			"hint_safety_sos_enabled": "İnsanların acil durum kişisi eklemesine ve SOS göndermesine izin verir. SOS hiçbir zaman acil durum hizmetlerini aramaz. Kapatmak herkes için gizler.",
 			"hint_safety_help_channel_id": "İsteğe bağlı. Her SOS'un ayrıca gönderildiği kanalın kimliği, örneğin kampüs güvenlik ekibi. Üyeler SOS'u normal bir mesaj gibi görür; sessizdeyken çalmaz."
 		},
@@ -1829,7 +1834,8 @@
 			"day": "{{n}} g önce"
 		},
 		"keysTitle": "Anahtarlar cihazlarınızda",
-		"keysHint": "Mesajlar bu cihazda şifrelenir. Onları orada da okumak için başka bir cihaz ekleyin."
+		"keysHint": "Mesajlar bu cihazda şifrelenir. Onları orada da okumak için başka bir cihaz ekleyin.",
+		"locationCredit": "IP konumu:"
 	},
 	"systemChat": {
 		"readOnly": "Bu otomatik bir hesaptır. Yanıtlar iletilmez."

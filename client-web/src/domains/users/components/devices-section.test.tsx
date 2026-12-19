@@ -74,4 +74,17 @@ describe('DevicesSection', () => {
 		expect(screen.queryByText('devices.terminateOthers')).toBeNull();
 		expect(screen.getByText('devices.keysTitle')).toBeTruthy();
 	});
+
+	it('credits DB-IP under the list only while the built-in location database is in use', () => {
+		sessions = [session({ id: 'me', current: true, city: 'Tehran', country: 'Iran', location_credit: 'DB-IP' })];
+		const { unmount } = render(<DevicesSection />);
+		const link = screen.getByRole('link', { name: 'DB-IP' });
+		expect(link.getAttribute('href')).toBe('https://db-ip.com');
+		expect(screen.getByText(/devices.locationCredit/)).toBeTruthy();
+		unmount();
+
+		sessions = [session({ id: 'me', current: true })];
+		render(<DevicesSection />);
+		expect(screen.queryByText(/devices.locationCredit/)).toBeNull();
+	});
 });

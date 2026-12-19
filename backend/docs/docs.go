@@ -12981,7 +12981,6 @@ const docTemplate = `{
         "cove_backend_internal_models.MessageType": {
             "type": "string",
             "enum": [
-                "bot",
                 "text",
                 "file",
                 "voice",
@@ -12991,10 +12990,10 @@ const docTemplate = `{
                 "poll",
                 "location",
                 "contact",
-                "sos"
+                "sos",
+                "bot"
             ],
             "x-enum-varnames": [
-                "MessageTypeBot",
                 "MessageTypeText",
                 "MessageTypeFile",
                 "MessageTypeVoice",
@@ -13004,7 +13003,8 @@ const docTemplate = `{
                 "MessageTypePoll",
                 "MessageTypeLocation",
                 "MessageTypeContact",
-                "MessageTypeSOS"
+                "MessageTypeSOS",
+                "MessageTypeBot"
             ]
         },
         "cove_backend_internal_models.PollSettings": {
@@ -14822,6 +14822,14 @@ const docTemplate = `{
                 },
                 "server.trust_proxy_headers": {
                     "type": "boolean"
+                },
+                "sessions.geoip": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "country",
+                        "city"
+                    ]
                 },
                 "update.github_fallback": {
                     "type": "boolean"
@@ -17118,6 +17126,11 @@ const docTemplate = `{
                 },
                 "last_active_at": {
                     "type": "string"
+                },
+                "location_credit": {
+                    "description": "LocationCredit names the data source that must be credited next to locations (\"DB-IP\" while the built-in\ndatabase is in use; empty otherwise). Clients show \"IP location by \u003cname\u003e\" with a link to https://db-ip.com.",
+                    "type": "string",
+                    "example": "DB-IP"
                 },
                 "platform": {
                     "type": "string",
