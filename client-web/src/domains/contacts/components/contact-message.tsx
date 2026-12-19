@@ -75,7 +75,7 @@ export function ContactMessage({ msg }: ContactMessageProps) {
 
 	return (
 		<div className="flex w-[272px] max-w-full min-w-0 flex-col" data-testid="contact-bubble">
-			<div className="flex items-start gap-3">
+			<div className="flex items-center gap-3">
 				{deleted ? (
 					<span className="flex size-[42px] shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,currentColor_12%,transparent)] opacity-70" aria-hidden>
 						<IconUser size={20} />
@@ -146,7 +146,7 @@ function DetailLine({ icon, href, value, copyLabel, onCopy }: DetailLineProps) {
 			<ContextMenuTrigger asChild>
 				<div className="flex items-center gap-2 text-[14px]">
 					<span className="shrink-0 opacity-60">{icon}</span>
-					<a href={href} className="min-w-0 flex-1 truncate text-link no-underline contact-detail-link" dir="ltr">
+					<a href={href} className="min-w-0 truncate text-link no-underline contact-detail-link" dir="ltr">
 						{value}
 					</a>
 				</div>

@@ -182,7 +182,7 @@ internal fun ContactBubble(
     val phoneInLine = subline is ContactLogic.Subline.Phone
 
     Column(modifier.width(272.dp)) {
-        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (deleted) {
                 Box(Modifier.size(42.dp).clip(CircleShape).background(muted.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                     Icon(CoveStyledIcons.User, null, tint = muted, modifier = Modifier.size(22.dp))
