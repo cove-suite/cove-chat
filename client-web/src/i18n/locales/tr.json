@@ -648,6 +648,12 @@
 		"cached_voices": "Sesli notlar",
 		"cached_files": "Diğer dosyalar",
 		"cached_messages": "Önbelleğe alınan mesajlar",
+		"maps_title": "Haritalar",
+		"maps_used": "Bu cihazda {{size}} harita karosu saklanıyor",
+		"maps_offline": "Haritaları çevrimdışı sakla",
+		"maps_offline_hint": "Sizinle paylaşılan yerlerin ve SOS'lerin çevresindeki haritayı (her birinin yaklaşık {{km}} km çevresi) saklar, böylece bağlantı olmadan da görünür. Aşağıdaki alanı kullanır.",
+		"maps_offline_unavailable": "Bu sunucu çevrimdışı alanları açmadı. Açtığınız haritalar yine de bir süre saklanır.",
+		"maps_limit": "Harita depolama sınırı",
 		"clear": "Temizle",
 		"notifications_desktop": "Masaüstü bildirimlerini etkinleştir",
 		"notifications_desktop_desc": "Sekme etkin değilken yeni mesajlar için tarayıcı uyarıları alın.",
@@ -1296,7 +1302,10 @@
 					"search_enabled": "Yer arama",
 					"search_url": "Yer arama adresi",
 					"cache_mb": "Karo önbellek boyutu (MB)",
-					"cache_days": "Karoları sakla (gün)"
+					"cache_days": "Karoları sakla (gün)",
+					"area_cache": "Çevrimdışı harita alanları",
+					"area_radius_km": "Çevrimdışı alan yarıçapı (km)",
+					"area_max_zoom": "Alanın en derin yakınlaştırması"
 				},
 				"safety": {
 					"sos_enabled": "SOS ve acil durum kişileri",
@@ -1307,6 +1316,10 @@
 			"hint_maps_enabled": "İnsanların yer ve canlı konum göndermesini ve haritada görmesini sağlar. Kapatırsanız gönderilmiş konumlar koordinat olarak okunur kalır.",
 			"hint_maps_tile_url": "Sunucunun harita karolarını aldığı adres; {z}, {x} ve {y} ile. İnsanlar bu adrese bağlanmaz; sunucu bağlanır ve karoları önbelleğe alır. Sağlayıcının buna izin verdiğinden emin olun.",
 			"hint_maps_search_url": "Nominatim uyumlu bir arama adresi. Arama sözcükleri ve harita konumları ona sunucudan gider, insanlardan doğrudan gitmez.",
+			"hint_maps_area_cache": "Sunucu, insanların paylaştığı yerlerin ve SOS'lerin çevresinde harita önbelleğini yavaşça (saniyede 2 karo) ve yukarıdaki önbellek boyutu içinde ısıtır. Yalnızca kendi karo sunucunuz için: herkese açık OpenStreetMap sunucusu buna izin vermez.",
+			"hint_maps_area_radius_km": "Paylaşılan yerin çevresinde alanın ne kadar uzağa uzandığı, 1 ile 10 arası.",
+			"hint_maps_area_max_zoom": "Alan için saklanan en ayrıntılı harita düzeyi, 10 ile 19 arası. Yüksek düzeyler çok daha fazla yer ister.",
+			"area_cache_needs_host": "Kendi karo sunucunuz gerekir: herkese açık OpenStreetMap sunucusu toplu indirmeye izin vermez.",
 			"hint_safety_sos_enabled": "İnsanların acil durum kişisi eklemesine ve SOS göndermesine izin verir. SOS hiçbir zaman acil durum hizmetlerini aramaz. Kapatmak herkes için gizler.",
 			"hint_safety_help_channel_id": "İsteğe bağlı. Her SOS'un ayrıca gönderildiği kanalın kimliği, örneğin kampüs güvenlik ekibi. Üyeler SOS'u normal bir mesaj gibi görür; sessizdeyken çalmaz."
 		},

@@ -17,6 +17,12 @@ export const TILE_SIZE = 256;
 export const MIN_ZOOM = 2;
 export const MAX_ZOOM = 18;
 
+/**
+ * Message bubbles and SOS cards load tiles one level lower than they used to (place 14, live 15) and draw them scaled up
+ * to these display zooms: the street level still reads well, with more of the surroundings around the pin.
+ */
+export const PLACE_PREVIEW_ZOOM = 14.5;
+export const LIVE_PREVIEW_ZOOM = 15.5;
 
 
 /** Input for {@link buildLocationBody}. */
@@ -143,40 +149,127 @@ export interface TilePlacement {
 	y: number;
 	left: number;
 	top: number;
+	/** Drawn size in pixels: 256 at a whole zoom, larger when the map is drawn at a fractional zoom. */
+	size: number;
+}
+
+/** The tile level that serves a display zoom: tiles of `floor(zoom)` drawn scaled up by `2^(zoom - floor(zoom))`. */
+export function tileLevel(zoom: number): number {
+	return Math.max(0, Math.floor(zoom + 1e-9));
 }
 
 /**
- * The tiles that cover a viewport centred on a position. Tile x wraps around the date line; tiles above or below the
- * world are left out.
+ * The tiles that cover a viewport centred on a position, optionally with extra rings of tiles around it. The display
+ * zoom may be fractional: the tiles of `floor(zoom)` are drawn at `256 * 2^(zoom - floor(zoom))` pixels (14.5 draws the
+ * tiles of level 14 at about 362 px, so more of the street level shows than at 15 and it still reads well). Tile x
+ * wraps around the date line; tiles above or below the world are left out.
  *
  * @param centre - Map centre.
- * @param zoom - Whole zoom level.
+ * @param zoom - Display zoom, whole or fractional.
  * @param width - Viewport width in pixels.
  * @param height - Viewport height in pixels.
+ * @param ring - How many extra tiles to include around the viewport on every side (0 = only what is visible).
  */
-export function visibleTiles(centre: { lat: number; lng: number }, zoom: number, width: number, height: number): TilePlacement[] {
+export function tilePlacements(centre: { lat: number; lng: number }, zoom: number, width: number, height: number, ring = 0): TilePlacement[] {
+	const z = tileLevel(zoom);
+	const size = TILE_SIZE * 2 ** (zoom - z);
 	const c = project(centre.lat, centre.lng, zoom);
 	const originX = c.x - width / 2;
 	const originY = c.y - height / 2;
-	const n = 2 ** zoom;
-	const x0 = Math.floor(originX / TILE_SIZE);
-	const x1 = Math.floor((originX + width - 1) / TILE_SIZE);
-	const y0 = Math.floor(originY / TILE_SIZE);
-	const y1 = Math.floor((originY + height - 1) / TILE_SIZE);
+	const n = 2 ** z;
+	const x0 = Math.floor(originX / size) - ring;
+	const x1 = Math.floor((originX + width - 1) / size) + ring;
+	const y0 = Math.floor(originY / size) - ring;
+	const y1 = Math.floor((originY + height - 1) / size) + ring;
 	const out: TilePlacement[] = [];
+	const seen = new Set<number>();
 	for (let ty = y0; ty <= y1; ty++) {
 		if (ty < 0 || ty >= n) continue;
 		for (let tx = x0; tx <= x1; tx++) {
-			out.push({
-				z: zoom,
-				x: ((tx % n) + n) % n,
-				y: ty,
-				left: Math.round(tx * TILE_SIZE - originX),
-				top: Math.round(ty * TILE_SIZE - originY),
-			});
+			const x = ((tx % n) + n) % n;
+			// A world narrower than the viewport repeats; each tile is listed once (the first place it is drawn).
+			const id = ty * n + x;
+			const left = Math.round(tx * size - originX);
+			const top = Math.round(ty * size - originY);
+			if (n <= x1 - x0 && seen.has(id)) continue;
+			seen.add(id);
+			out.push({ z, x, y: ty, left, top, size: Math.round((tx + 1) * size - originX) - left });
 		}
 	}
 	return out;
+}
+
+/** The tiles that cover a viewport at a whole zoom (the picker); see {@link tilePlacements}. */
+export function visibleTiles(centre: { lat: number; lng: number }, zoom: number, width: number, height: number): TilePlacement[] {
+	return tilePlacements(centre, zoom, width, height, 0);
+}
+
+/** The most tiles one map prefetches around itself (the server allows 60 per second per person, with a burst of 120). */
+export const MAX_PREFETCH_TILES = 40;
+
+/** A tile to load ahead of time. */
+export interface TileRef {
+	z: number;
+	x: number;
+	y: number;
+}
+
+/**
+ * The tiles to fetch quietly after the visible ones: first what a one-step zoom-out shows (the same viewport one level
+ * up), then one ring of neighbours around the visible area at this level, then the same viewport two levels up. A tile
+ * that is already visible or listed is left out, and the list never passes {@link MAX_PREFETCH_TILES}.
+ */
+export function prefetchTiles(centre: { lat: number; lng: number }, zoom: number, width: number, height: number, minZoom = MIN_ZOOM): TileRef[] {
+	const visible = tilePlacements(centre, zoom, width, height, 0);
+	const taken = new Set(visible.map((t) => `${t.z}/${t.x}/${t.y}`));
+	const out: TileRef[] = [];
+	const add = (list: TilePlacement[]) => {
+		for (const t of list) {
+			const key = `${t.z}/${t.x}/${t.y}`;
+			if (taken.has(key) || out.length >= MAX_PREFETCH_TILES) continue;
+			taken.add(key);
+			out.push({ z: t.z, x: t.x, y: t.y });
+		}
+	};
+	if (zoom - 1 >= minZoom) add(tilePlacements(centre, zoom - 1, width, height, 0));
+	add(tilePlacements(centre, zoom, width, height, 1));
+	if (zoom - 2 >= minZoom) add(tilePlacements(centre, zoom - 2, width, height, 0));
+	return out;
+}
+
+/** An already loaded tile of a lower zoom standing in for one that is still loading, and where to draw it. */
+export interface ParentPlacement {
+	z: number;
+	x: number;
+	y: number;
+	/** Position and size of the whole parent tile relative to the map; it is clipped to the child's square. */
+	left: number;
+	top: number;
+	size: number;
+}
+
+/**
+ * Picks the nearest lower-zoom tile (up to `maxUp` levels) that [has] says is available, and works out how to draw it
+ * so the part covering [tile] lines up with the square the real tile will fill. Null when no parent is loaded.
+ */
+export function parentFallback(tile: TilePlacement, has: (path: string) => boolean, maxUp = 3): ParentPlacement | null {
+	for (let k = 1; k <= maxUp && tile.z - k >= 0; k++) {
+		const z = tile.z - k;
+		const x = tile.x >> k;
+		const y = tile.y >> k;
+		if (!has(tilePath(z, x, y))) continue;
+		const scale = 2 ** k;
+		const size = tile.size * scale;
+		return {
+			z,
+			x,
+			y,
+			size,
+			left: tile.left - (tile.x - x * scale) * tile.size,
+			top: tile.top - (tile.y - y * scale) * tile.size,
+		};
+	}
+	return null;
 }
 
 /** API path of one tile. */

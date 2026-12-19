@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 
 import { IconMapPin } from '@/components/icons/cove-extra-icons';
 import { cn } from '@/lib/utils';
-import { loadTile } from '../store/tile-cache';
-import { MAX_ZOOM, MIN_ZOOM, TILE_SIZE, project, tilePath, unproject, visibleTiles } from '../utils/location';
+import { useMapsInfo } from '../hooks/use-maps-info';
+import { noteSharedArea } from '../store/offline-areas';
+import { loadTile, peekTile, prefetchTile } from '../store/tile-cache';
+import { MAX_ZOOM, MIN_ZOOM, parentFallback, prefetchTiles, project, tilePath, tilePlacements, unproject } from '../utils/location';
 
 /** A point drawn on the map. */
 export interface MapMarker {
@@ -29,6 +31,8 @@ export interface TileMapProps {
 	centerPin?: boolean;
 	/** Draws the tiles in grey (a share that ended). The grey is put on the tiles, not on the whole map, so the map keeps filling its box exactly. */
 	grey?: boolean;
+	/** Marks the map as showing a shared place or SOS: when it is on screen the app may keep the area around it (see `noteSharedArea`). */
+	sharedPlace?: boolean;
 	/** Controls drawn in the top and bottom corners (zoom buttons, locate button). */
 	children?: React.ReactNode;
 	className?: string;
@@ -36,15 +40,21 @@ export interface TileMapProps {
 }
 
 /**
- * A small slippy map made of 256 px tiles the server proxies. It draws only what is on screen, loads tiles through
- * the API client, and supports drag, wheel and pinch zoom and the keyboard (arrows pan, + and - zoom). The credit line
+ * A small slippy map made of 256 px tiles the server proxies. It draws what is on screen, loads tiles through the API
+ * client (memory, then the persistent cache, then the server), quietly prefetches a ring of neighbours and the same view
+ * one and two levels up while it is on screen so a zoom-out shows at once, and draws a lower-zoom tile in place of one that
+ * is still loading, so there is never a blank grid. A non-interactive map may use a fractional zoom (tiles of
+ * `floor(zoom)` drawn scaled up). It supports drag, wheel and pinch zoom and the keyboard (arrows pan, + and - zoom). The credit line
  * is always drawn. It is always left-to-right, also in a right-to-left app.
  */
-export function TileMap({ center, zoom, markers = [], interactive, onMove, attribution, centerPin, grey, children, className, ...rest }: TileMapProps) {
+export function TileMap({ center, zoom, markers = [], interactive, onMove, attribution, centerPin, grey, sharedPlace, children, className, ...rest }: TileMapProps) {
 	const { t } = useTranslation();
 	const ref = useRef<HTMLDivElement>(null);
 	const [size, setSize] = useState({ w: 320, h: 180 });
 	const [urls, setUrls] = useState<Record<string, string | null>>({});
+	const [tick, setTick] = useState(0);
+	const [inView, setInView] = useState(true);
+	const { area } = useMapsInfo();
 
 	useLayoutEffect(() => {
 		const el = ref.current;
@@ -57,21 +67,51 @@ export function TileMap({ center, zoom, markers = [], interactive, onMove, attri
 		return () => ro.disconnect();
 	}, []);
 
-	const z = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(zoom)));
-	const tiles = useMemo(() => visibleTiles(center, z, size.w, size.h), [center, z, size.w, size.h]);
+	// The picker and the full map step by whole levels; a preview may sit between two (14.5 draws level 14 tiles scaled up).
+	const z = interactive ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(zoom))) : Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
+	const { lat: clat, lng: clng } = center;
+	const tiles = useMemo(() => tilePlacements({ lat: clat, lng: clng }, z, size.w, size.h), [clat, clng, z, size.w, size.h]);
+
+	// Prefetch only while the map is on screen, and never for a map nobody can see.
+	useEffect(() => {
+		const el = ref.current;
+		if (!el || typeof IntersectionObserver === 'undefined') return;
+		const io = new IntersectionObserver((entries) => setInView(entries.some((e) => e.isIntersecting)), { rootMargin: '120px' });
+		io.observe(el);
+		return () => io.disconnect();
+	}, []);
 
 	useEffect(() => {
 		let alive = true;
-		for (const tile of tiles) {
+		const loads = tiles.map((tile) => {
 			const path = tilePath(tile.z, tile.x, tile.y);
-			void loadTile(path).then((url) => {
+			return loadTile(path).then((url) => {
 				if (alive) setUrls((prev) => (prev[path] === url ? prev : { ...prev, [path]: url }));
 			});
+		});
+		if (!inView) {
+			return () => {
+				alive = false;
+			};
 		}
+		// After the visible tiles: one ring of neighbours and the same view one and two levels up, a few at a time.
+		void Promise.allSettled(loads).then(() => {
+			if (!alive) return;
+			for (const t of prefetchTiles({ lat: clat, lng: clng }, z, size.w, size.h)) {
+				void prefetchTile(tilePath(t.z, t.x, t.y), () => alive).then(() => {
+					// Only worth a redraw while a tile on screen still waits (it may now get a lower-zoom stand-in).
+					if (alive && tiles.some((v) => !peekTile(tilePath(v.z, v.x, v.y)))) setTick((n) => n + 1);
+				});
+			}
+		});
 		return () => {
 			alive = false;
 		};
-	}, [tiles]);
+	}, [tiles, inView, clat, clng, z, size.w, size.h]);
+
+	useEffect(() => {
+		if (sharedPlace && inView) noteSharedArea(clat, clng, area);
+	}, [sharedPlace, inView, clat, clng, area]);
 
 	// ── Gestures ──
 	const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -189,6 +229,7 @@ export function TileMap({ center, zoom, markers = [], interactive, onMove, attri
 		e.preventDefault();
 	};
 
+	void tick;
 	const c = project(center.lat, center.lng, z);
 	const mercatorScale = Math.cos((center.lat * Math.PI) / 180);
 	const metersPerPixel = (156543.03392 * mercatorScale) / 2 ** z;
@@ -213,19 +254,43 @@ export function TileMap({ center, zoom, markers = [], interactive, onMove, attri
 		>
 			{tiles.map((tile) => {
 				const path = tilePath(tile.z, tile.x, tile.y);
-				const url = urls[path];
-				return url ? (
-					<img
-						key={`${tile.z}/${tile.x}/${tile.y}/${tile.left}`}
-						src={url}
-						alt=""
-						draggable={false}
-						width={TILE_SIZE}
-						height={TILE_SIZE}
-						className={cn('pointer-events-none absolute max-w-none', grey ? '[filter:grayscale(1)] dark:[filter:invert(1)_hue-rotate(180deg)_brightness(.9)_contrast(.9)_grayscale(1)]' : 'dark:[filter:invert(1)_hue-rotate(180deg)_brightness(.9)_contrast(.9)]')}
-						style={{ left: tile.left, top: tile.top, width: TILE_SIZE, height: TILE_SIZE }}
-					/>
-				) : null;
+				// A tile already in memory draws at once (a zoom-out lands on prefetched tiles, no blank frame).
+				const url = peekTile(path) ?? urls[path];
+				const filter = grey ? '[filter:grayscale(1)] dark:[filter:invert(1)_hue-rotate(180deg)_brightness(.9)_contrast(.9)_grayscale(1)]' : 'dark:[filter:invert(1)_hue-rotate(180deg)_brightness(.9)_contrast(.9)]';
+				if (url) {
+					return (
+						<img
+							key={`${tile.z}/${tile.x}/${tile.y}/${tile.left}`}
+							src={url}
+							alt=""
+							draggable={false}
+							width={tile.size}
+							height={tile.size}
+							className={cn('pointer-events-none absolute max-w-none', filter)}
+							style={{ left: tile.left, top: tile.top, width: tile.size, height: tile.size }}
+						/>
+					);
+				}
+				// Still loading: the same square from a lower zoom tile (scaled up and clipped), never an empty hole.
+				const parent = parentFallback(tile, (p) => peekTile(p) !== null);
+				const parentUrl = parent ? peekTile(tilePath(parent.z, parent.x, parent.y)) : null;
+				if (!parent || !parentUrl) return null;
+				return (
+					<span
+						key={`p${tile.z}/${tile.x}/${tile.y}/${tile.left}`}
+						className="pointer-events-none absolute overflow-hidden"
+						style={{ left: tile.left, top: tile.top, width: tile.size, height: tile.size }}
+						data-placeholder="true"
+					>
+						<img
+							src={parentUrl}
+							alt=""
+							draggable={false}
+							className={cn('absolute max-w-none', filter)}
+							style={{ left: parent.left - tile.left, top: parent.top - tile.top, width: parent.size, height: parent.size }}
+						/>
+					</span>
+				);
 			})}
 
 			{markers.map((m, i) => {

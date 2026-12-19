@@ -18,6 +18,13 @@ import {
 	validLatLng,
 	visibleTiles,
 	shortAddress,
+	tilePlacements,
+	tileLevel,
+	prefetchTiles,
+	parentFallback,
+	MAX_PREFETCH_TILES,
+	PLACE_PREVIEW_ZOOM,
+	LIVE_PREVIEW_ZOOM,
 } from './location';
 
 const NOW = new Date('2026-12-18T12:00:00Z');
@@ -138,6 +145,105 @@ describe('tile maths', () => {
 	});
 	it('builds the proxy path', () => {
 		expect(tilePath(3, 4, 5)).toBe('/api/maps/tiles/3/4/5.png');
+	});
+});
+
+describe('fractional tile placement', () => {
+	it('draws the tiles of floor(zoom) scaled up by 2^fraction', () => {
+		expect(tileLevel(14.5)).toBe(14);
+		expect(tileLevel(15)).toBe(15);
+		const tiles = tilePlacements({ lat: 41.0256, lng: 28.9744 }, PLACE_PREVIEW_ZOOM, 320, 112);
+		expect(tiles.every((t) => t.z === 14)).toBe(true);
+		// 256 * 2^0.5 is about 362 px.
+		expect(tiles.every((t) => Math.abs(t.size - 362) <= 1)).toBe(true);
+		expect(LIVE_PREVIEW_ZOOM).toBe(15.5);
+	});
+	it('shows more area than the old whole zoom and covers the viewport without gaps', () => {
+		const centre = { lat: 41.0256, lng: 28.9744 };
+		const world = (zoom: number) => 256 * 2 ** zoom;
+		// The same 320 px wide box spans twice the ground at 14.5 compared with 15.5 and 1.41x compared with 15.
+		expect(world(15) / world(14.5)).toBeCloseTo(Math.SQRT2, 5);
+		for (const zoom of [14.5, 15.5, 14.2]) {
+			const tiles = tilePlacements(centre, zoom, 320, 112);
+			const minLeft = Math.min(...tiles.map((t) => t.left));
+			const maxRight = Math.max(...tiles.map((t) => t.left + t.size));
+			const minTop = Math.min(...tiles.map((t) => t.top));
+			const maxBottom = Math.max(...tiles.map((t) => t.top + t.size));
+			expect(minLeft).toBeLessThanOrEqual(0);
+			expect(maxRight).toBeGreaterThanOrEqual(320);
+			expect(minTop).toBeLessThanOrEqual(0);
+			expect(maxBottom).toBeGreaterThanOrEqual(112);
+		}
+	});
+	it('keeps neighbouring tiles edge to edge (no seams from rounding)', () => {
+		const tiles = tilePlacements({ lat: 10, lng: 20 }, 14.5, 700, 300);
+		const row = tiles.filter((t) => t.y === tiles[0].y).sort((a, b) => a.x - b.x);
+		for (let i = 1; i < row.length; i++) expect(row[i].left).toBe(row[i - 1].left + row[i - 1].size);
+	});
+	it('adds a ring of neighbours', () => {
+		const centre = { lat: 41, lng: 29 };
+		const plain = tilePlacements(centre, 15, 320, 112);
+		const ringed = tilePlacements(centre, 15, 320, 112, 1);
+		expect(ringed.length).toBeGreaterThan(plain.length);
+		const cols = new Set(plain.map((t) => t.x)).size;
+		const rows = new Set(plain.map((t) => t.y)).size;
+		expect(ringed.length).toBe((cols + 2) * (rows + 2));
+	});
+});
+
+describe('prefetchTiles', () => {
+	const centre = { lat: 41.0256, lng: 28.9744 };
+	it('lists the ring and the zoom-out levels, never a visible tile, and stays under the cap', () => {
+		for (const [zoom, w, h] of [[14.5, 320, 112], [15.5, 320, 160], [15, 640, 480], [16, 1200, 800]] as const) {
+			const visible = new Set(tilePlacements(centre, zoom, w, h).map((t) => `${t.z}/${t.x}/${t.y}`));
+			const list = prefetchTiles(centre, zoom, w, h);
+			const keys = list.map((t) => `${t.z}/${t.x}/${t.y}`);
+			expect(new Set(keys).size).toBe(keys.length);
+			expect(keys.some((k) => visible.has(k))).toBe(false);
+			expect(list.length).toBeLessThanOrEqual(MAX_PREFETCH_TILES);
+			expect(list.length).toBeGreaterThan(0);
+		}
+	});
+	it('a bubble needs only a handful of tiles', () => {
+		expect(prefetchTiles(centre, PLACE_PREVIEW_ZOOM, 320, 112).length).toBeLessThanOrEqual(25);
+	});
+	it('includes the tiles a one-step zoom-out shows, first', () => {
+		const list = prefetchTiles(centre, 15, 320, 200);
+		const out = tilePlacements(centre, 14, 320, 200);
+		expect(list.slice(0, out.length).map((t) => `${t.z}/${t.x}/${t.y}`).sort()).toEqual(out.map((t) => `${t.z}/${t.x}/${t.y}`).sort());
+		expect(list.some((t) => t.z === 13)).toBe(true);
+	});
+	it('does not go below the lowest zoom', () => {
+		expect(prefetchTiles(centre, 2, 300, 200).every((t) => t.z >= 2)).toBe(true);
+		expect(prefetchTiles(centre, 3, 300, 200).every((t) => t.z >= 2)).toBe(true);
+	});
+});
+
+describe('parentFallback', () => {
+	const tile = { z: 15, x: 19000, y: 12000, left: 40, top: 10, size: 256 };
+	it('is null when no parent is loaded', () => {
+		expect(parentFallback(tile, () => false)).toBeNull();
+	});
+	it('picks the nearest loaded ancestor and scales it so the child square lines up', () => {
+		const loaded = new Set([tilePath(14, 9500, 6000), tilePath(13, 4750, 3000)]);
+		const p = parentFallback(tile, (path) => loaded.has(path))!;
+		expect(p).toMatchObject({ z: 14, x: 9500, y: 6000, size: 512 });
+		// x 19000 is the even child (offset 0) and y 12000 too: the parent starts where the child starts.
+		expect(p.left).toBe(40);
+		expect(p.top).toBe(10);
+		const odd = parentFallback({ ...tile, x: 19001, y: 12001, left: 296, top: 266 }, (path) => loaded.has(path))!;
+		expect(odd.left).toBe(296 - 256);
+		expect(odd.top).toBe(266 - 256);
+	});
+	it('falls back further up when only a grandparent exists', () => {
+		const loaded = new Set([tilePath(13, 4750, 3000)]);
+		const p = parentFallback({ ...tile, x: 19003, y: 12002 }, (path) => loaded.has(path))!;
+		expect(p).toMatchObject({ z: 13, x: 4750, y: 3000, size: 1024 });
+		expect(p.left).toBe(40 - 3 * 256);
+		expect(p.top).toBe(10 - 2 * 256);
+	});
+	it('stops after maxUp levels', () => {
+		expect(parentFallback(tile, (path) => path === tilePath(11, 1187, 750), 3)).toBeNull();
 	});
 });
 

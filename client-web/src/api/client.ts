@@ -666,6 +666,12 @@ export interface VersionInfo {
 	capabilities?: string[];
 	/** The credit line to draw on every map; present while the server's `maps` capability is. */
 	maps_attribution?: string;
+	/** True while the server keeps the area around shared places cached (`[maps] area_cache`), with its radius (km) and deepest zoom. */
+	maps_area_cache?: boolean;
+	maps_area_radius_km?: number;
+	maps_area_max_zoom?: number;
+	/** Days a tile stays valid on the server. */
+	maps_cache_days?: number;
 }
 
 /** The page data `POST /api/link-preview` returns (only when the admin enabled it; 404 otherwise). */

@@ -10,7 +10,7 @@ import { BOT_SETTINGS_PREFIX, canInstallBots, isOwnerRole } from '../lib/roles';
 import { useAdminConfig, useUpdateAdminConfig } from '../api/use-admin';
 import { adminErrorMessage } from '../utils/admin-errors';
 import type { ConfigSetting, ConfigValue } from '../types/admin.types';
-import { parseDomains, sameValue } from '../utils/config-values';
+import { isPublicOsmTileUrl, parseDomains, sameValue } from '../utils/config-values';
 import { ServerRestartControl } from './server-restart-control';
 import { StepUpDialog } from './step-up-dialog';
 
@@ -133,7 +133,10 @@ export function ConfigPanel() {
 	const settings = (config.data?.settings ?? []).filter((s) => s.key !== 'registration.mode' && s.group !== 'emoji');
 	const dirty = settings.filter((s) => s.key in draft && !sameValue(draft[s.key], s.value));
 	const needsOwner = dirty.some((s) => s.owner_only);
-	const invalid = dirty.some((s) => draft[s.key] === '');
+	const valueOf = (key: string) => (key in draft ? draft[key] : settings.find((s) => s.key === key)?.value);
+	// Offline areas need a tile host that allows bulk prefetching; the public OpenStreetMap server does not.
+	const osmBlocksAreas = isPublicOsmTileUrl(valueOf('maps.tile_url'));
+	const invalid = dirty.some((s) => draft[s.key] === '') || (osmBlocksAreas && valueOf('maps.area_cache') === true);
 
 	const changes = (): Draft => Object.fromEntries(dirty.map((s) => [s.key, draft[s.key]]));
 
@@ -171,6 +174,7 @@ export function ConfigPanel() {
 										s.owner_only ? t('admin.config.owner_only') : '',
 										isBotSetting(s.key) && !canInstallBots(role) ? t('admin.config.admins_only') : '',
 										s.restart_required ? t('admin.config.needs_restart') : '',
+										s.key === 'maps.area_cache' && osmBlocksAreas ? t('admin.config.area_cache_needs_host') : '',
 									]
 										.filter(Boolean)
 										.join(' · ')}
@@ -178,7 +182,12 @@ export function ConfigPanel() {
 									<SettingControl
 										setting={s}
 										value={s.key in draft ? draft[s.key] : s.value}
-										disabled={(s.owner_only && !isOwnerRole(role)) || (isBotSetting(s.key) && !canInstallBots(role))}
+										disabled={
+											(s.owner_only && !isOwnerRole(role)) ||
+											(isBotSetting(s.key) && !canInstallBots(role)) ||
+											// Off stays reachable (a server that moved back to the public host can turn it off); on does not.
+											(s.key === 'maps.area_cache' && osmBlocksAreas && valueOf(s.key) !== true)
+										}
 										onChange={(v) => setDraft((d) => ({ ...d, [s.key]: v }))}
 									/>
 								</SettingRow>

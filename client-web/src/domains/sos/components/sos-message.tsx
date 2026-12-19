@@ -9,7 +9,7 @@ import { IconNavigation } from '@/components/icons/cove-extra-icons';
 import { OpenInMaps } from '@/domains/location/components/open-in-maps';
 import { TileMap } from '@/domains/location/components/tile-map';
 import { useMapsInfo } from '@/domains/location/hooks/use-maps-info';
-import { formatCoords } from '@/domains/location/utils/location';
+import { formatCoords, LIVE_PREVIEW_ZOOM } from '@/domains/location/utils/location';
 import { useOpenDirectMessage } from '@/domains/channels/hooks/use-open-direct-message';
 import { useBubble, useClaimBubble } from '@/domains/messages/components/bubble-context';
 import { useVisibleInterval } from '@/lib/page-activity';
@@ -157,7 +157,8 @@ function SosAlertCard({ msg, channel, state }: { msg: Message & { text?: string 
 			{pos && mapsEnabled && (
 				<TileMap
 					center={{ lat: pos.lat, lng: pos.lng }}
-					zoom={16}
+					zoom={LIVE_PREVIEW_ZOOM}
+					sharedPlace
 					markers={[{ lat: pos.lat, lng: pos.lng, kind: active ? 'dot' : 'ghost', accuracy: active ? state.acc : undefined }]}
 					attribution={attribution}
 					grey={!active}

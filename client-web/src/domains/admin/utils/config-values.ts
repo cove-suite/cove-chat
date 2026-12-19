@@ -13,3 +13,14 @@ export function sameValue(a: ConfigValue, b: ConfigValue): boolean {
 	if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => v === b[i]);
 	return a === b;
 }
+
+/** Whether a tile address points at the public OpenStreetMap servers, whose usage policy forbids bulk prefetching. */
+export function isPublicOsmTileUrl(url: unknown): boolean {
+	if (typeof url !== 'string') return false;
+	try {
+		const host = new URL(url.replace(/\{[zxys]\}/g, '0')).hostname.toLowerCase();
+		return host === 'openstreetmap.org' || host.endsWith('.openstreetmap.org');
+	} catch {
+		return false;
+	}
+}

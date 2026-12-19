@@ -11,7 +11,7 @@ import { isWails } from '@/utils/wails';
 import type { Channel, Message } from '@/types/api';
 import { useMapsInfo } from '../hooks/use-maps-info';
 import { stopRemoteShare, useLiveShares } from '../store/live-shares';
-import { formatCoords, liveView, minutesLeft, parseLocationBody, secondsAgo } from '../utils/location';
+import { formatCoords, liveView, LIVE_PREVIEW_ZOOM, minutesLeft, parseLocationBody, PLACE_PREVIEW_ZOOM, secondsAgo } from '../utils/location';
 import { OpenInMaps } from './open-in-maps';
 import { TileMap, type MapMarker } from './tile-map';
 
@@ -108,7 +108,8 @@ export function LocationMessage({ msg, channel }: LocationMessageProps) {
 			{mapsEnabled ? (
 				<TileMap
 					center={{ lat: pos.lat, lng: pos.lng }}
-					zoom={view.kind === 'place' ? 15 : 16}
+					zoom={view.kind === 'place' ? PLACE_PREVIEW_ZOOM : LIVE_PREVIEW_ZOOM}
+					sharedPlace
 					markers={[marker]}
 					attribution={attribution}
 					grey={view.kind === 'ended'}

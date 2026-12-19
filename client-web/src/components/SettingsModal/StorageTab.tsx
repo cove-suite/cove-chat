@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { IconFileText, IconFilm, IconHardDrive, IconImage, IconLoader, IconMessageSquare, IconMic, IconRefresh, IconTrash } from '@cove-suite/icons';
 import { storageService, type StorageStats, type StorageCategory } from '@/lib/db';
 import { ConfirmModal } from '../ConfirmModal';
+import { MapStorageCard } from './MapStorageCard';
 
 function formatBytes(bytes: number): string {
 	if (bytes === 0) return '0 B';
@@ -161,6 +162,8 @@ export const StorageTab = () => {
 					</div>
 				)}
 			</div>
+
+			<MapStorageCard />
 
 			{/* Categories List */}
 			<div className="space-y-2.5">
