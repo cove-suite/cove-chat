@@ -540,7 +540,7 @@ func TestSafety_PositionRateExtendSafeCancel(t *testing.T) {
 	if first.Accepted == nil || !*first.Accepted || first.State.Lat == nil || *first.State.Lat != 41.0082 || *first.State.Lng != 28.9784 || first.State.Acc != 12.5 || first.State.UpdatedAt == nil {
 		t.Fatalf("first position = %+v", first)
 	}
-	upd := wsWait(t, ctx, cb, "sos_update")
+	upd := wsWaitSOS(t, ctx, cb)
 	st, _ := upd["sos_state"].(map[string]any)
 	if upd["channel_id"] != sos.Messages[0].ChannelID || upd["message_id"] != sos.Messages[0].MessageID || st["lat"] != 41.0082 || st["status"] != "active" {
 		t.Fatalf("position update = %v", upd)
@@ -555,7 +555,7 @@ func TestSafety_PositionRateExtendSafeCancel(t *testing.T) {
 	if third.Accepted == nil || !*third.Accepted || *third.State.Lat != 43 {
 		t.Fatalf("a position after 5 s = %+v", third)
 	}
-	wsWait(t, ctx, cb, "sos_update")
+	wsWaitSOS(t, ctx, cb)
 
 	// Extend: +1 hour each time, 8 hours in all, then refused.
 	started, expires := sos.State.StartedAt, *sos.State.ExpiresAt
@@ -571,7 +571,7 @@ func TestSafety_PositionRateExtendSafeCancel(t *testing.T) {
 	}
 	r.wantCode(t, "POST", "/api/safety/sos/"+id+"/extend", alice.tok, nil, 409, "sos_max_duration")
 	r.want(t, "POST", "/api/safety/sos/"+id+"/extend", bob.tok, nil, 403)
-	if upd := wsWait(t, ctx, cb, "sos_update"); upd["sos_state"] == nil {
+	if upd := wsWaitSOS(t, ctx, cb); upd["sos_state"] == nil {
 		t.Fatalf("extension update = %v", upd)
 	}
 
@@ -583,7 +583,7 @@ func TestSafety_PositionRateExtendSafeCancel(t *testing.T) {
 	}
 	var seen map[string]any
 	for {
-		seen = wsWait(t, ctx, cb, "sos_update")
+		seen = wsWaitSOS(t, ctx, cb)
 		if s, _ := seen["sos_state"].(map[string]any); s["status"] == "safe" {
 			break
 		}
@@ -643,7 +643,7 @@ func TestSafety_ExpirySweepAndListing(t *testing.T) {
 		t.Fatal("an expired SOS counts as active")
 	}
 	r.hub.SweepSOS()
-	upd := wsWait(t, ctx, cb, "sos_update")
+	upd := wsWaitSOS(t, ctx, cb)
 	if st, _ := upd["sos_state"].(map[string]any); upd["message_id"] != msg.ID || st["status"] != "ended" {
 		t.Fatalf("sweep event = %v", upd)
 	}
@@ -703,7 +703,7 @@ func TestSafety_OnMyWayAndHelpChannel(t *testing.T) {
 	if len(got.State.OnMyWay) != 1 || got.State.OnMyWay[0] != bob.id {
 		t.Fatalf("on my way = %+v", got.State.OnMyWay)
 	}
-	if upd := wsWait(t, ctx, ch, "sos_update"); upd["channel_id"] != help {
+	if upd := wsWaitSOS(t, ctx, ch); upd["channel_id"] != help {
 		t.Fatalf("help channel update = %v", upd)
 	}
 	got = r.sosCall(t, bob, sos.State.ID, "on-my-way", nil, 200) // idempotent
@@ -755,7 +755,7 @@ func TestSafety_NobodyToTellStillWorks(t *testing.T) {
 	// Her own devices still follow it.
 	r.sosCall(t, alice, sos.State.ID, "position", map[string]any{"lat": 1, "lng": 2}, 200)
 	for {
-		upd := wsWait(t, ctx, ca, "sos_update")
+		upd := wsWaitSOS(t, ctx, ca)
 		st, _ := upd["sos_state"].(map[string]any)
 		if st["id"] != sos.State.ID {
 			t.Fatalf("own update = %v", upd)
@@ -1165,5 +1165,18 @@ func TestSafety_ConfigDefaultsAndExample(t *testing.T) {
 	raw, err := os.ReadFile("../config.toml.example")
 	if err != nil || !strings.Contains(string(raw), "[safety]") || !strings.Contains(string(raw), "sos_enabled") || !strings.Contains(string(raw), "help_channel_id") {
 		t.Fatalf("config.toml.example has no [safety] section: %v", err)
+	}
+}
+
+// wsWaitSOS waits for the next sos_update about a real SOS, skipping the late updates of
+// contact-request lines that setting up emergency contacts leaves behind.
+func wsWaitSOS(t *testing.T, ctx context.Context, c *websocket.Conn) map[string]any {
+	t.Helper()
+	for {
+		upd := wsWait(t, ctx, c, "sos_update")
+		if st, _ := upd["sos_state"].(map[string]any); st != nil && st["kind"] == "contact_request" {
+			continue
+		}
+		return upd
 	}
 }
