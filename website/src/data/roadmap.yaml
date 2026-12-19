@@ -276,17 +276,17 @@ phases:
         title: "Contact cards"
         note: "Share your own Cove account or someone else's. Your phone or email is added only if you tick them. Bots can ask for your contact with a button."
         date: "2026-12-19"
+      - id: sos
+        area: privacy
+        title: "SOS"
+        note: "Ask the people you chose for help with your live location and a note. It reaches them even when the chat is muted. It does not call emergency services."
+        date: "2026-12-19"
 
   - id: now
     title: In progress
     subtitle: Being worked on right now
     status: progress
-    items:
-      - id: sos
-        area: privacy
-        title: "SOS"
-        note: "Ask the people you chose for help with your live location and a note. It reaches them even when the chat is muted. It does not call emergency services."
-        date: "2027-01-02"
+    items: []
 
   - id: next
     title: Next

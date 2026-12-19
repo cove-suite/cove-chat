@@ -269,6 +269,27 @@ When the server runs with `server.dev = true`, an interactive Swagger UI is serv
 | `POST` | `/api/reports` | Report a message or a user | Authenticated (message reports: Channel Member). |
 | `POST` | `/api/reports/{rid}/close` | Handle a report | Server Admin, or owner/admin of the report's group channel. |
 
+## safety
+
+| Method | Path | Summary | Access |
+| --- | --- | --- | --- |
+| `GET` | `/api/safety/contacts` | List my emergency contacts | Authenticated. |
+| `PUT` | `/api/safety/contacts/{user_id}` | Ask someone to be my emergency contact | Authenticated. |
+| `DELETE` | `/api/safety/contacts/{user_id}` | Remove an emergency contact | Authenticated. |
+| `GET` | `/api/safety/requests` | List who asked me to be their emergency contact | Authenticated. |
+| `DELETE` | `/api/safety/requests/{user_id}` | Stop being someone's emergency contact | Authenticated. |
+| `POST` | `/api/safety/requests/{user_id}/accept` | Accept an emergency contact request | Authenticated. |
+| `POST` | `/api/safety/requests/{user_id}/decline` | Decline an emergency contact request | Authenticated. |
+| `GET` | `/api/safety/settings` | Get my safety settings | Authenticated (self only). |
+| `PUT` | `/api/safety/settings` | Save my safety settings | Authenticated (self only). |
+| `POST` | `/api/safety/sos` | Send an SOS | Authenticated. |
+| `GET` | `/api/safety/sos/active` | Get my running SOS | Authenticated. |
+| `POST` | `/api/safety/sos/{id}/cancel` | Sent by mistake | Authenticated (the person who sent the SOS). |
+| `POST` | `/api/safety/sos/{id}/extend` | Add an hour to the SOS | Authenticated (the person who sent the SOS). |
+| `POST` | `/api/safety/sos/{id}/on-my-way` | On my way | Authenticated. |
+| `POST` | `/api/safety/sos/{id}/position` | Report the SOS position | Authenticated (the person who sent the SOS). |
+| `POST` | `/api/safety/sos/{id}/safe` | I'm safe | Authenticated (the person who sent the SOS). |
+
 ## sessions
 
 | Method | Path | Summary | Access |
@@ -292,6 +313,8 @@ When the server runs with `server.dev = true`, an interactive Swagger UI is serv
 | Method | Path | Summary | Access |
 | --- | --- | --- | --- |
 | `GET` | `/api/me` | Get current authenticated user | Authenticated. |
+| `GET` | `/api/me/contact-details` | Get my private contact details | Authenticated (self only). |
+| `PUT` | `/api/me/contact-details` | Save my private contact details | Authenticated (self only). Bots cannot have contact details. |
 | `GET` | `/api/users` | Search globally for users by username | Authenticated. |
 | `GET` | `/api/users/lookup` | Find an account by its exact username | Authenticated. |
 | `PATCH` | `/api/users/me` | Update current user profile | Authenticated (self only). |
