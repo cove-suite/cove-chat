@@ -43,15 +43,21 @@ import kotlin.math.max
  * height above the baseline and the depth below it, and how to draw itself with its left edge and baseline at a given
  * point. Boxes are measured once per formula and size, cached, and drawn on a Canvas, so scrolling costs nothing.
  */
-class MBox(val w: Float, val asc: Float, val desc: Float, val draw: DrawScope.(x: Float, baseline: Float, color: Color) -> Unit) {
+class MBox(
+    val w: Float,
+    val asc: Float,
+    val desc: Float,
+    /** How far the glyph ink really reaches above and below the baseline (the font's [asc] and [desc] are larger). */
+    val inkAsc: Float = asc,
+    val inkDesc: Float = desc,
+    val draw: DrawScope.(x: Float, baseline: Float, color: Color) -> Unit,
+) {
     val height: Float get() = asc + desc
 }
 
 /** What the layout needs: the text measurer, the density for sp conversion and the base size in pixels. */
-class MathCtx(val measurer: TextMeasurer, val density: Density, val basePx: Float)
+class MathCtx(val measurer: TextMeasurer, val density: Density, val basePx: Float, val display: Boolean = false)
 
-private val RELATIONS = "=<>≤≥≠≈≡∼≃≅∝≪≫→←↔⇒⇐⇔⟹⟺↦∈∉∋⊂⊆⊃⊇∣∥⊥".toSet()
-private val BINARY = "+−±∓×÷⋅∗⋆∘•⊕⊗∪∩∖∧∨".toSet()
 private const val SCRIPT_SCALE = 0.7f
 private const val MIN_SCALE = 0.5f
 
@@ -68,17 +74,40 @@ private fun textBox(st: LayoutState, text: String, size: Float, italic: Boolean,
     )
     val r = st.ctx.measurer.measure(AnnotatedString(text), style)
     val base = r.firstBaseline
-    return MBox(r.size.width.toFloat(), base, r.size.height - base) { x, b, color ->
+    return MBox(r.size.width.toFloat(), base, r.size.height - base, inkAscOf(text) * size, inkDescOf(text) * size) { x, b, color ->
         drawText(r, color = color, topLeft = Offset(x, b - base))
     }
 }
+
+private const val X_HEIGHT_LETTERS = "acemnorsuvwxzαεινοπστυωϵ"
+private const val FLAT_SYMBOLS = "+−=<>±∓×÷⋅∗∘•≤≥≠≈≡"
+
+/** Rough height of a text's ink above the baseline, in em: the font box is taller than any glyph in it. */
+private fun inkAscOf(text: String): Float = text.maxOfOrNull {
+    when (it) {
+        in X_HEIGHT_LETTERS -> 0.45f
+        in FLAT_SYMBOLS -> 0.58f
+        ',', ';', '.' -> 0.12f
+        else -> 0.69f
+    }
+} ?: 0f
+
+/** Rough depth of a text's ink below the baseline, in em. */
+private fun inkDescOf(text: String): Float = text.maxOfOrNull {
+    when (it) {
+        in "gjpqyβγζημξρςφχψ", ',', ';' -> 0.2f
+        in "()[]{}|∣" -> 0.25f
+        in FLAT_SYMBOLS -> 0.08f
+        else -> 0f
+    }
+} ?: 0f
 
 private fun hbox(boxes: List<MBox>): MBox {
     if (boxes.size == 1) return boxes[0]
     val w = boxes.sumOf { it.w.toDouble() }.toFloat()
     val asc = boxes.maxOfOrNull { it.asc } ?: 0f
     val desc = boxes.maxOfOrNull { it.desc } ?: 0f
-    return MBox(w, asc, desc) { x, b, color ->
+    return MBox(w, asc, desc, boxes.maxOfOrNull { it.inkAsc } ?: 0f, boxes.maxOfOrNull { it.inkDesc } ?: 0f) { x, b, color ->
         var cx = x
         for (box in boxes) { box.draw(this, cx, b, color); cx += box.w }
     }
@@ -128,32 +157,37 @@ private fun stretchyDelimiter(ch: String, asc: Float, desc: Float, size: Float):
     }
 }
 
+/** The TeX atom class of a node: what decides the space around it (see [MathSpacing]). */
+internal fun mathClassOf(n: MathNode): MathClass = when (n.tag) {
+    "mo" -> if (n.attrs["largeop"] == "true") MathClass.OP else MathSpacing.classOfSymbol(n.text ?: "")
+    "mi" -> {
+        val t = n.text ?: ""
+        // A function name such as sin or lim is an operator: "sin x" gets a thin space, "2 sin x" too.
+        if (t.length > 1 && t.all { it.isLetter() }) MathClass.OP else MathClass.ORD
+    }
+    "msub", "msup", "msubsup", "munder", "mover", "munderover" -> n.children.firstOrNull()?.let { mathClassOf(it) } ?: MathClass.ORD
+    "mfrac" -> MathClass.INNER
+    "mrow", "mstyle" -> if (n.children.any { it.tag == "mo" && it.attrs["fence"] == "true" }) MathClass.INNER else MathClass.ORD
+    else -> MathClass.ORD
+}
+
 private fun layoutRow(st: LayoutState, nodes: List<MathNode>, size: Float, scale: Float): MBox {
     val boxes = ArrayList<MBox>()
     val fences = ArrayList<Pair<Int, String>>()
-    var prevOperand = false
-    for (n in nodes) {
+    // TeX spacing between neighbouring atoms; fences and explicit spaces are not atoms.
+    val atoms = nodes.indices.filter { i -> nodes[i].tag != "mspace" && !(nodes[i].tag == "mo" && nodes[i].attrs["fence"] == "true") }
+    val gapBefore = HashMap<Int, Float>()
+    val gaps = MathSpacing.gaps(atoms.map { mathClassOf(nodes[it]) }, script = scale < 1f)
+    atoms.forEachIndexed { k, i -> gapBefore[i] = gaps[k] * size }
+    for ((i, n) in nodes.withIndex()) {
         if (++st.count > 6000) break
         if (n.tag == "mo" && n.attrs["fence"] == "true") {
             fences.add(boxes.size to (n.text ?: ""))
-            boxes.add(spaceBox(0f)); prevOperand = false
+            boxes.add(spaceBox(0f))
             continue
         }
-        if (n.tag == "mo") {
-            val ch = n.text ?: ""
-            val pad = when {
-                ch.length == 1 && ch[0] in RELATIONS -> 0.28f
-                ch.length == 1 && ch[0] in BINARY && prevOperand -> 0.22f
-                else -> 0f
-            } * size
-            val after = if (ch == "," || ch == ";") 0.17f * size else 0f
-            val box = layoutNode(st, n, size, scale)
-            boxes.add(if (pad > 0 || after > 0) hbox(listOf(spaceBox(pad), box, spaceBox(maxOf(pad, after)))) else box)
-            prevOperand = false
-        } else {
-            boxes.add(layoutNode(st, n, size, scale))
-            prevOperand = n.tag != "mspace"
-        }
+        gapBefore[i]?.takeIf { it > 0f }?.let { boxes.add(spaceBox(it)) }
+        boxes.add(layoutNode(st, n, size, scale))
     }
     if (fences.isEmpty()) return hbox(boxes.ifEmpty { listOf(spaceBox(0f)) })
     val inner = boxes.filterIndexed { i, _ -> fences.none { it.first == i } }
@@ -204,20 +238,23 @@ private fun layoutNode(st: LayoutState, n: MathNode, size: Float, scale: Float):
 }
 
 private fun layoutFrac(st: LayoutState, kids: List<MathNode>, n: MathNode, size: Float, scale: Float): MBox {
-    val s = max(size * 0.9f, size * MIN_SCALE)
-    val num = layoutNode(st, kids[0], s, scale)
-    val den = layoutNode(st, kids[1], s, scale)
-    val bar = if (n.attrs["linethickness"] == "0") 0f else max(1f, size * 0.06f)
-    val axis = size * 0.25f
-    val gap = size * 0.18f
-    val w = max(num.w, den.w) + size * 0.2f
-    val asc = axis + bar / 2 + gap + num.height
-    val desc = den.height + gap + bar / 2 - axis
-    return MBox(w, asc, max(desc, 0f)) { x, b, color ->
-        val ay = b - axis
-        num.draw(this, x + (w - num.w) / 2, ay - bar / 2 - gap - num.desc, color)
-        den.draw(this, x + (w - den.w) / 2, ay + bar / 2 + gap + den.asc, color)
-        if (bar > 0) drawLine(color, Offset(x + size * 0.05f, ay), Offset(x + w - size * 0.05f, ay), strokeWidth = bar)
+    // TeX: display style keeps the size and sits further from the bar; text style sets both parts in script size.
+    val display = st.ctx.display && scale >= 1f
+    val s = if (display) size else max(size * SCRIPT_SCALE, size * MIN_SCALE)
+    val sc = if (display) scale else max(scale * SCRIPT_SCALE, MIN_SCALE)
+    val num = layoutNode(st, kids[0], s, sc)
+    val den = layoutNode(st, kids[1], s, sc)
+    val bar = if (n.attrs["linethickness"] == "0") 0f else max(1f, size * MathSpacing.RULE)
+    val axis = size * MathSpacing.AXIS
+    val (up, down) = MathSpacing.fractionShifts(size, display, bar, num.inkDesc, den.inkAsc)
+    val pad = size * 0.056f // the null delimiter space on each side of the bar
+    val w = max(num.w, den.w) + 2 * pad
+    val asc = up + num.asc
+    val desc = down + den.desc
+    return MBox(w, max(asc, axis + bar), desc, up + num.inkAsc, down + den.inkDesc) { x, b, color ->
+        num.draw(this, x + (w - num.w) / 2, b - up, color)
+        den.draw(this, x + (w - den.w) / 2, b + down, color)
+        if (bar > 0) drawLine(color, Offset(x + pad / 2, b - axis), Offset(x + w - pad / 2, b - axis), strokeWidth = bar)
     }
 }
 
@@ -250,23 +287,32 @@ private fun layoutSqrt(st: LayoutState, body: MBox, index: MBox?, size: Float): 
 private fun layoutScripts(st: LayoutState, n: MathNode, size: Float, scale: Float): MBox {
     val s = max(scale * SCRIPT_SCALE, MIN_SCALE)
     val ss = size * (s / scale)
-    val base = layoutNode(st, n.children[0], size, scale)
+    val baseNode = n.children[0]
+    val base = layoutNode(st, baseNode, size, scale)
     val sub = if (n.tag == "msup") null else layoutNode(st, n.children[1], ss, s)
     val sup = when (n.tag) {
         "msup" -> layoutNode(st, n.children[1], ss, s)
         "msubsup" -> layoutNode(st, n.children[2], ss, s)
         else -> null
     }
-    val gapX = size * 0.04f
-    val supShift = sup?.let { max(base.asc * 0.62f, it.desc + size * 0.25f) } ?: 0f
-    val subShift = sub?.let { max(base.desc + size * 0.1f, it.asc - size * 0.3f) } ?: 0f
-    val sw = max(sup?.w ?: 0f, sub?.w ?: 0f)
+    val text = baseNode.text.orEmpty()
+    val single = baseNode.tag in setOf("mi", "mn", "mo", "mtext") && text.codePointCount(0, text.length) == 1 && baseNode.attrs["largeop"] != "true"
+    // The slanted top of an italic letter overhangs its advance: a superscript starts after that, a subscript does not.
+    val italic = single && baseNode.tag == "mi" && baseNode.attrs["mathvariant"] != "normal" && text.first().isLetter()
+    val ic = if (italic) MathSpacing.italicCorrection(text.first()) * size else 0f
+    val scriptSpace = size * 0.05f
+    val (supShift, subShift) = MathSpacing.scriptShifts(
+        size, ss, st.ctx.display && scale >= 1f, !single, base.inkAsc, base.inkDesc, sup?.inkDesc, sub?.inkAsc,
+    )
+    val sw = max(sup?.let { ic + it.w } ?: 0f, sub?.w ?: 0f)
     val asc = max(base.asc, (sup?.let { supShift + it.asc } ?: 0f))
     val desc = max(base.desc, (sub?.let { subShift + it.desc } ?: 0f))
-    return MBox(base.w + gapX + sw, asc, desc) { x, b, color ->
+    val inkAsc = max(base.inkAsc, sup?.let { supShift + it.inkAsc } ?: 0f)
+    val inkDesc = max(base.inkDesc, sub?.let { subShift + it.inkDesc } ?: 0f)
+    return MBox(base.w + sw + scriptSpace, asc, desc, inkAsc, inkDesc) { x, b, color ->
         base.draw(this, x, b, color)
-        sup?.draw(this, x + base.w + gapX, b - supShift, color)
-        sub?.draw(this, x + base.w + gapX, b + subShift, color)
+        sup?.draw(this, x + base.w + ic, b - supShift, color)
+        sub?.draw(this, x + base.w, b + subShift, color)
     }
 }
 
@@ -342,7 +388,7 @@ private val FAILED = MBox(-1f, 0f, 0f) { _, _, _ -> }
  * Cached per source and size (500 entries) so recomposition and scrolling never lay out twice.
  */
 fun mathBox(latex: String, ctx: MathCtx): MBox? {
-    val key = "${ctx.basePx}\u0000$latex"
+    val key = "${ctx.basePx}\u0000${ctx.display}\u0000$latex"
     BOX_CACHE.get(key)?.let { return if (it === FAILED) null else it }
     val nodes = parseLatex(latex)
     val box = nodes?.let { runCatching { layoutMath(it, ctx) }.getOrNull() }
@@ -359,13 +405,14 @@ class MathInline(private val ctx: MathCtx, private val color: Color, private val
     private var used = 0
 
     fun AnnotatedString.Builder.appendMath(latex: String, display: Boolean) {
-        val box = if (used < MAX_FORMULAS_PER_MESSAGE) mathBox(latex, ctx) else null
+        val boxCtx = if (display && !ctx.display) MathCtx(ctx.measurer, ctx.density, ctx.basePx, display = true) else ctx
+        val box = if (used < MAX_FORMULAS_PER_MESSAGE) mathBox(latex, boxCtx) else null
         if (box == null) {
             val delim = if (display) "$$" else "$"
             withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground)) { append("$delim$latex$delim") }
             return
         }
-        val id = "m:$latex"
+        val id = "m:$display:$latex"
         if (!content.containsKey(id)) {
             used++
             val density = ctx.density
@@ -391,7 +438,8 @@ fun rememberMathCtx(fontSize: TextUnit): MathCtx {
 /** A display formula on its own line: centred when it fits, scrolls sideways when it is wider than the bubble. */
 @Composable
 fun MathBlockView(latex: String, color: Color, fontSize: TextUnit, codeBackground: Color, modifier: Modifier = Modifier) {
-    val ctx = rememberMathCtx(fontSize * 1.1f)
+    val base = rememberMathCtx(fontSize * 1.1f)
+    val ctx = remember(base) { MathCtx(base.measurer, base.density, base.basePx, display = true) }
     val box = remember(latex, ctx) { mathBox(latex, ctx) }
     if (box == null) {
         Text("$$$latex$$", fontFamily = FontFamily.Monospace, fontSize = fontSize * 0.9f, color = color, modifier = modifier)
