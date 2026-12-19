@@ -1,9 +1,6 @@
 import '../strings/register';
 import { useMemo, useState } from 'react';
-import { IconCopy, IconExternalLink } from '@cove-suite/icons';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@cove-suite/ui';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import { IconMapPin, IconNavigation } from '@/components/icons/cove-extra-icons';
 import { useBubble, useClaimBubble } from '@/domains/messages/components/bubble-context';
@@ -14,7 +11,8 @@ import { isWails } from '@/utils/wails';
 import type { Channel, Message } from '@/types/api';
 import { useMapsInfo } from '../hooks/use-maps-info';
 import { stopRemoteShare, useLiveShares } from '../store/live-shares';
-import { formatCoords, liveView, mapLinks, minutesLeft, parseLocationBody, secondsAgo } from '../utils/location';
+import { formatCoords, liveView, minutesLeft, parseLocationBody, secondsAgo } from '../utils/location';
+import { OpenInMaps } from './open-in-maps';
 import { TileMap, type MapMarker } from './tile-map';
 
 interface LocationMessageProps {
@@ -66,36 +64,7 @@ export function LocationMessage({ msg, channel }: LocationMessageProps) {
 		return m < 60 ? t('location.updated_minutes', { minutes: m }) : t('location.updated_hours', { hours: Math.floor(m / 60) });
 	};
 
-	const links = mapLinks(pos.lat, pos.lng, body.name);
-	const openMenu = (
-		<DropdownMenu>
-			<DropdownMenuTrigger asChild>
-				<button type="button" className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-link hover:underline">
-					<IconExternalLink size={14} />
-					{t('location.open_in_maps')}
-				</button>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="start" className="min-w-44 rounded-xl bg-popover p-1">
-				{(['osm', 'google', 'apple'] as const).map((k) => (
-					<DropdownMenuItem key={k} asChild className="cursor-pointer rounded-lg px-3 py-2 text-sm">
-						<a href={links[k]} target="_blank" rel="noopener noreferrer">
-							{t(`location.${k}`)}
-						</a>
-					</DropdownMenuItem>
-				))}
-				<DropdownMenuSeparator />
-				<DropdownMenuItem
-					className="cursor-pointer gap-2 rounded-lg px-3 py-2 text-sm"
-					onClick={() => {
-						void navigator.clipboard?.writeText(formatCoords(pos.lat, pos.lng)).then(() => toast.success(t('location.copied')));
-					}}
-				>
-					<IconCopy size={14} />
-					{t('location.copy')}
-				</DropdownMenuItem>
-			</DropdownMenuContent>
-		</DropdownMenu>
-	);
+	const openMenu = <OpenInMaps lat={pos.lat} lng={pos.lng} name={body.name} />;
 
 	const title =
 		view.kind === 'place' ? (

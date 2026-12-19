@@ -171,6 +171,14 @@ export function toExportMessage(
 		} catch {
 			out.text = '';
 		}
+	} else if (src.type === 'sos') {
+		try {
+			const sos = JSON.parse(text ?? '') as { kind?: string; note?: string };
+			// "SOS" is the same word in every language the app has; the note is the sender's own words.
+			out.text = sos.kind === 'contact_request' ? 'SOS' : ['SOS', sos.note].filter(Boolean).join(': ');
+		} catch {
+			out.text = '';
+		}
 	} else if (src.type === 'location') {
 		try {
 			const loc = JSON.parse(text ?? '') as { name?: string; address?: string; lat: number; lng: number };

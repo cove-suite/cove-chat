@@ -673,7 +673,8 @@
 		"chat_bg_memphis": "Memphis",
 		"chat_bg_city": "Şehir",
 		"chat_bg_studio": "Stüdyo",
-		"chat_bg_science": "Bilim"
+		"chat_bg_science": "Bilim",
+		"safety": "Güvenlik"
 	},
 	"image_editor": {
 		"title": "Fotoğrafı düzenle",
@@ -1200,7 +1201,8 @@
 				"federation": "Federasyon",
 				"whisper": "Whisper",
 				"marketplace": "Pazar yeri",
-				"maps": "Haritalar"
+				"maps": "Haritalar",
+				"safety": "Güvenlik (SOS)"
 			},
 			"keys": {
 				"server": {
@@ -1295,12 +1297,18 @@
 					"search_url": "Yer arama adresi",
 					"cache_mb": "Karo önbellek boyutu (MB)",
 					"cache_days": "Karoları sakla (gün)"
+				},
+				"safety": {
+					"sos_enabled": "SOS ve acil durum kişileri",
+					"help_channel_id": "Yardım kanalı (kimlik)"
 				}
 			},
 			"admins_only": "Yalnızca yöneticiler ve sahip",
 			"hint_maps_enabled": "İnsanların yer ve canlı konum göndermesini ve haritada görmesini sağlar. Kapatırsanız gönderilmiş konumlar koordinat olarak okunur kalır.",
 			"hint_maps_tile_url": "Sunucunun harita karolarını aldığı adres; {z}, {x} ve {y} ile. İnsanlar bu adrese bağlanmaz; sunucu bağlanır ve karoları önbelleğe alır. Sağlayıcının buna izin verdiğinden emin olun.",
-			"hint_maps_search_url": "Nominatim uyumlu bir arama adresi. Arama sözcükleri ve harita konumları ona sunucudan gider, insanlardan doğrudan gitmez."
+			"hint_maps_search_url": "Nominatim uyumlu bir arama adresi. Arama sözcükleri ve harita konumları ona sunucudan gider, insanlardan doğrudan gitmez.",
+			"hint_safety_sos_enabled": "İnsanların acil durum kişisi eklemesine ve SOS göndermesine izin verir. SOS hiçbir zaman acil durum hizmetlerini aramaz. Kapatmak herkes için gizler.",
+			"hint_safety_help_channel_id": "İsteğe bağlı. Her SOS'un ayrıca gönderildiği kanalın kimliği, örneğin kampüs güvenlik ekibi. Üyeler SOS'u normal bir mesaj gibi görür; sessizdeyken çalmaz."
 		},
 		"team": {
 			"description": "Ekip bu paneli açabilir. Moderatörler şikayetler, davetler ve günlük moderasyonla ilgilenir. Yöneticiler ayrıca bot kurabilir ve bot ayarlarını değiştirebilir. Yalnızca sahip yönetici ekleyebilir, yedek alabilir veya sunucuyu silebilir.",
@@ -2167,7 +2175,13 @@
 		"map_place_not_found": "Orada bir yer bulunamadı.",
 		"contact_invalid": "Bu kişi geçerli değil.",
 		"contact_details_invalid": "Bu telefon numarası veya e-posta geçerli değil.",
-		"contact_not_allowed": "Bir bot yalnızca kendi kartını, bu sohbetin bir üyesini veya botu kullanmış birini gönderebilir."
+		"contact_not_allowed": "Bir bot yalnızca kendi kartını, bu sohbetin bir üyesini veya botu kullanmış birini gönderebilir.",
+		"sos_disabled": "SOS bu sunucuda kapalı.",
+		"sos_invalid": "SOS notu veya acil durum numarası geçerli değil.",
+		"sos_contact_limit": "En fazla 5 acil durum kişisi ekleyebilirsiniz.",
+		"sos_ended": "Bu SOS zaten sona erdi.",
+		"sos_max_duration": "Bir SOS en fazla 8 saat sürebilir.",
+		"sos_contact_invalid": "Bu kişi acil durum kişisi olamaz."
 	},
 	"drafts": {
 		"prefix": "Taslak:"
@@ -3129,5 +3143,10 @@
 	"contacts": {
 		"attach": "Kişi",
 		"label": "Kişi"
+	},
+	"sos": {
+		"label": "SOS",
+		"menu": "SOS",
+		"request_label": "Acil durum kişisi isteği"
 	}
 }

@@ -31,9 +31,13 @@ import { fetchMessagePage } from '@/hooks/useMessages';
 import { applyPollMe, applyPollUpdate, mapPollMessage, markPollClosed, pollErrorKey, type PollMe, type PollUpdate } from '@/domains/polls/utils/polls';
 import type { LocationLiveEvent } from '@/domains/location/utils/location-core';
 import { stopLiveSharesIfLoaded } from '@/domains/location/store/live-stop';
+import { resetActiveSos } from '@/domains/sos/store/active-sos';
+import type { SosUpdateEvent } from '@/domains/sos/utils/sos-core';
 
 // Live location handling (geolocation watch, throttle, bubbles) loads on the first location event, not with the app.
 const location = () => import('@/domains/location/ws-handlers');
+// SOS handling (cards, notifications, the contact lists) loads on the first SOS event or message.
+const sos = () => import('@/domains/sos/ws-handlers');
 import { applyReactionToPages, reactionErrorKey, type ReactionUpdate } from '@/domains/reactions/utils/reactions';
 import { mergeLatestPage } from '@/domains/messages/utils/catch-up';
 import { applyPinUpdate, removePinOf, type DecryptedPin, type PinsUpdate } from '@/domains/pins/utils/pins';
@@ -240,6 +244,13 @@ export function initWebSocket() {
 			pageFocused: document.hasFocus(),
 		});
 		const mention = mentionKindFor(msg, currentUserId);
+		// An SOS message decides for itself whether it rings through a muted chat (only an alert from someone whose
+		// emergency contact I am does), so the ordinary notification below stays out of its way.
+		if (msg.type === 'sos' && !plan.viewing) {
+			incrementUnread(msg.channel_id);
+			void sos().then((m) => m.onIncomingSos(msg, plan.showPopup));
+			return;
+		}
 		if (plan.viewing) {
 			// A mention that arrives in the open chat joins the "jump to next mention" list.
 			if (mention !== 'none') useMentionStore.getState().add(msg.channel_id, [msg.id]);
@@ -478,6 +489,10 @@ export function initWebSocket() {
 	// Someone's live location moved, or ended. Every loaded chat is updated, not just the open one.
 	onWS('location_live', (payload: unknown) => void location().then((m) => m.onLocationLive(payload as LocationLiveEvent)));
 
+	// An SOS changed (a position, "I'm safe", someone on the way), or an emergency-contact request was answered.
+	onWS('sos_update', (payload: unknown) => void sos().then((m) => m.onSosUpdate(payload as SosUpdateEvent)));
+	onWS('safety_contact', () => void sos().then((m) => m.onSafetyContact()));
+
 	// A poll's tally changed (anyone voted, or it was closed). Every loaded chat is updated, not just the open one.
 	onWS('poll_update', (payload: unknown) => {
 		const u = payload as PollUpdate;
@@ -648,6 +663,8 @@ export function connectWS(token?: string) {
 export function disconnectWS() {
 	// Signing out (or losing the session) ends every live location this tab was sharing.
 	stopLiveSharesIfLoaded();
+	// Signing out stops sending positions for a running SOS; it is picked up again from the server at the next sign-in.
+	resetActiveSos();
 	wsDisconnect();
 	useScheduledStore.getState().reset();
 	useSlowModeStore.getState().reset();

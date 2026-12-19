@@ -59,6 +59,13 @@ export const API_ERROR_CODES = [
 	'report_closed',
 	'slow_mode',
 	'draft_limit_reached',
+	// SOS and emergency contacts (docs/api-standard.md).
+	'sos_disabled',
+	'sos_invalid',
+	'sos_contact_limit',
+	'sos_ended',
+	'sos_max_duration',
+	'sos_contact_invalid',
 ] as const;
 
 /** One of the registered error codes. */
@@ -81,7 +88,8 @@ export type Capability =
 	| 'bot_code'
 	| 'location'
 	| 'maps'
-	| 'contacts';
+	| 'contacts'
+	| 'sos';
 
 /** Payload of {@link CLIENT_OUTDATED_EVENT}. */
 export interface ClientOutdatedDetail {

@@ -9,6 +9,8 @@ vi.mock('react-i18next', async (importOriginal) => ({
 	useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
 }));
 vi.mock('@/domains/bots/hooks/use-bots', () => ({ useBotsSupported: () => true }));
+const sos = vi.hoisted(() => ({ supported: false, pending: 0 }));
+vi.mock('@/domains/sos/hooks/use-safety', () => ({ useSosSupported: () => sos.supported, usePendingSafetyRequests: () => sos.pending }));
 
 import { Sidebar } from './Sidebar';
 
@@ -31,4 +33,22 @@ describe('Settings sidebar admin entry', () => {
 			expect(screen.queryByText('admin.title')).not.toBeInTheDocument();
 		});
 	}
+});
+
+describe('Settings sidebar Safety entry', () => {
+	it('is hidden while the server has SOS off', () => {
+		sos.supported = false;
+		show();
+		expect(screen.queryByText('settings.safety')).not.toBeInTheDocument();
+	});
+
+	it('is shown with the number of requests waiting for an answer', () => {
+		sos.supported = true;
+		sos.pending = 2;
+		show();
+		expect(screen.getByText('settings.safety')).toBeInTheDocument();
+		expect(screen.getByText('2')).toBeInTheDocument();
+		sos.supported = false;
+		sos.pending = 0;
+	});
 });

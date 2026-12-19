@@ -55,6 +55,8 @@ export type WSEventType =
 	| 'reaction_error'
 	| 'poll_update'
 	| 'location_live'
+	| 'sos_update'
+	| 'safety_contact'
 	| 'poll_me'
 	| 'poll_error'
 	| 'pins_update'
@@ -421,6 +423,8 @@ function handleInbound(msg: { type: string; payload: unknown }) {
 		case 'reaction_error':
 		case 'poll_update':
 		case 'location_live':
+		case 'sos_update':
+		case 'safety_contact':
 		case 'poll_me':
 		case 'poll_error':
 		case 'pins_update':

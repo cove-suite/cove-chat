@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useSosSupported } from '@/domains/sos/hooks/use-safety';
+import { openSosDialog } from '@/domains/sos/store/sos-ui';
 import { IconArchive, IconChevronLeft } from '@cove-suite/icons';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -55,6 +57,7 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 
 	const user = useAuthStore((s) => s.user);
 	const logout = useAuthStore((s) => s.logout);
+	const sosSupported = useSosSupported();
 	const relationships = useAuthStore((s) => s.relationships);
 	const channels = useChannelStore((s) => s.channels);
 	const activeChannelId = useChannelStore((s) => s.activeChannel?.id);
@@ -273,6 +276,7 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 						toast.error(t('savedMessages.failed'));
 					});
 				}}
+				onOpenSos={sosSupported ? openSosDialog : undefined}
 				onLogout={logout}
 				collapsedExtra={
 					isVoiceActive ? (

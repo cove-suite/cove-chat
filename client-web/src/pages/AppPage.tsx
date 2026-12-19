@@ -33,6 +33,7 @@ import { VoiceChatController } from '@/components/Voice/VoiceChatController';
 import { IncomingCallModal } from '@/components/Voice/IncomingCallModal';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
+import { SosHost } from '@/domains/sos/components/sos-host';
 import { useServerFeature } from '@/domains/system/hooks/use-server-feature';
 import { WhisperIncomingToast } from '@/components/WhisperIncomingToast';
 import { WhisperStartModal } from '@/components/Chat/WhisperStartModal';
@@ -212,6 +213,7 @@ export default function AppPage() {
 	return (
 		<div className="h-screen w-full bg-background flex flex-col overflow-hidden relative">
 			<ConnectionBanner />
+			<SosHost />
 			<EmojiPrewarm />
 			{isMobile ? (
 				<>

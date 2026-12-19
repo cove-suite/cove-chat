@@ -8,6 +8,7 @@ import { BOTTOM_BAR_HEIGHT_CLASS } from '@/lib/layout';
 import { cn } from '@/lib/utils';
 import type { AuthUser } from '@/types/api';
 import { normalizeStatus } from '../utils/status';
+import { IconLifeBuoy } from '@/components/icons/cove-extra-icons';
 import { StatusDot } from './status-dot';
 
 interface SidebarUserFooterProps {
@@ -17,6 +18,8 @@ interface SidebarUserFooterProps {
 	onOpenSettings: () => void;
 	/** Opens the Saved Messages chat. */
 	onOpenSaved?: () => void;
+	/** Opens the send-SOS dialog; absent when the server has SOS off. */
+	onOpenSos?: () => void;
 	onLogout: () => void;
 	/** Rendered above the user controls in the collapsed rail (the voice disconnect button). */
 	collapsedExtra?: React.ReactNode;
@@ -47,6 +50,7 @@ export const SidebarUserFooter = ({
 	onViewProfile,
 	onOpenSettings,
 	onOpenSaved,
+	onOpenSos,
 	onLogout,
 	collapsedExtra,
 }: SidebarUserFooterProps) => {
@@ -66,6 +70,12 @@ export const SidebarUserFooter = ({
 		<DropdownMenuItem onClick={onOpenSaved} className="cursor-pointer gap-2">
 			<IconBookmark className="pointer-events-none h-4 w-4" />
 			<span>{t('savedMessages.menu')}</span>
+		</DropdownMenuItem>
+	);
+	const sosItem = onOpenSos && (
+		<DropdownMenuItem onClick={onOpenSos} className="cursor-pointer gap-2" data-testid="menu-sos">
+			<IconLifeBuoy className="pointer-events-none h-4 w-4 text-destructive" />
+			<span>{t('sos.menu')}</span>
 		</DropdownMenuItem>
 	);
 	const logoutItem = (
@@ -105,6 +115,7 @@ export const SidebarUserFooter = ({
 							{/* The same two items as the expanded menu: Settings has its own button below. */}
 							{profileItem}
 							{savedItem}
+							{sosItem}
 							{logoutItem}
 						</DropdownMenuContent>
 					</DropdownMenu>
@@ -150,6 +161,7 @@ export const SidebarUserFooter = ({
 				<DropdownMenuContent align="start" className="w-48 border-border bg-popover text-foreground">
 					{profileItem}
 					{savedItem}
+					{sosItem}
 					{logoutItem}
 				</DropdownMenuContent>
 			</DropdownMenu>

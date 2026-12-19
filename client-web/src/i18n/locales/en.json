@@ -673,7 +673,8 @@
 		"chat_bg_memphis": "Memphis",
 		"chat_bg_city": "City",
 		"chat_bg_studio": "Studio",
-		"chat_bg_science": "Science"
+		"chat_bg_science": "Science",
+		"safety": "Safety"
 	},
 	"image_editor": {
 		"title": "Edit photo",
@@ -1200,7 +1201,8 @@
 				"federation": "Federation",
 				"whisper": "Whisper",
 				"marketplace": "Marketplace",
-				"maps": "Maps"
+				"maps": "Maps",
+				"safety": "Safety (SOS)"
 			},
 			"keys": {
 				"server": {
@@ -1295,12 +1297,18 @@
 					"search_url": "Place search URL",
 					"cache_mb": "Tile cache size (MB)",
 					"cache_days": "Keep tiles for (days)"
+				},
+				"safety": {
+					"sos_enabled": "SOS and emergency contacts",
+					"help_channel_id": "Help channel (ID)"
 				}
 			},
 			"admins_only": "Admins and the owner only",
 			"hint_maps_enabled": "Lets people send places and live locations and see them on a map. Turning it off keeps sent locations readable as coordinates.",
 			"hint_maps_tile_url": "Where the server fetches map tiles from, with {z}, {x} and {y}. People never contact this address; the server does, and caches the tiles. Check the provider allows it.",
-			"hint_maps_search_url": "A Nominatim-compatible search address. Search words and map positions go to it from the server, never from people directly."
+			"hint_maps_search_url": "A Nominatim-compatible search address. Search words and map positions go to it from the server, never from people directly.",
+			"hint_safety_sos_enabled": "Lets people add emergency contacts and send an SOS. SOS never calls emergency services. Turning it off hides it for everyone.",
+			"hint_safety_help_channel_id": "Optional. The ID of a channel that also gets every SOS, for example a campus safety team. Its members see the SOS like a normal message; it does not ring through mute."
 		},
 		"team": {
 			"description": "The team can open this panel. Moderators handle reports, invites and day-to-day moderation. Admins can also install bots and change bot settings. Only the owner can add admins, back up or wipe the server.",
@@ -2167,7 +2175,13 @@
 		"map_place_not_found": "No place was found there.",
 		"contact_invalid": "That contact is not valid.",
 		"contact_details_invalid": "That phone number or email is not valid.",
-		"contact_not_allowed": "A bot can only send a card for itself, a member of this chat or someone who used the bot."
+		"contact_not_allowed": "A bot can only send a card for itself, a member of this chat or someone who used the bot.",
+		"sos_disabled": "SOS is turned off on this server.",
+		"sos_invalid": "That SOS note or emergency number is not valid.",
+		"sos_contact_limit": "You can have up to 5 emergency contacts.",
+		"sos_ended": "This SOS has already ended.",
+		"sos_max_duration": "An SOS can last 8 hours at most.",
+		"sos_contact_invalid": "That person can't be an emergency contact."
 	},
 	"drafts": {
 		"prefix": "Draft:"
@@ -3129,5 +3143,10 @@
 	"contacts": {
 		"attach": "Contact",
 		"label": "Contact"
+	},
+	"sos": {
+		"label": "SOS",
+		"menu": "SOS",
+		"request_label": "Emergency contact request"
 	}
 }

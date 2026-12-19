@@ -40,6 +40,8 @@ import { PollMessage } from '@/domains/polls/components/poll-message';
 
 // The map is drawn by its own chunk, loaded when the first location message scrolls in.
 const LocationMessage = lazyLocation(() => import('@/domains/location/components/location-message'));
+// The SOS card and the emergency-contact request line have their own chunk and words.
+const SosMessage = lazySos(() => import('@/domains/sos/components/sos-message'));
 // The contact card is drawn by its own chunk, loaded when the first one scrolls in.
 const ContactMessage = lazyContacts(() => import('@/domains/contacts/components/contact-message'));
 import { PackShareCard } from '@/domains/stickers/components/pack-share-card';
@@ -52,6 +54,7 @@ import type { SeenInfo } from '@/domains/messages/utils/seen';
 import { RemoteBadge } from '@/domains/federation/components/remote-badge';
 import { otherServers } from '@/domains/federation/utils/federation';
 import { lazyLocation } from '@/domains/location/lazy';
+import { lazySos } from '@/domains/sos/lazy';
 import { lazyContacts } from '@/domains/contacts/lazy';
 import { BotMessage } from '@/domains/bots/components/bot-message';
 import { parsePackShare } from '@/domains/stickers/utils/pack-share';
@@ -509,6 +512,11 @@ export const MessageItem = memo(
 				{msg.type === 'location' && (
 					<Suspense fallback={<div className="h-28 w-full" />}>
 						<LocationMessage msg={msg} channel={channel} />
+					</Suspense>
+				)}
+				{msg.type === 'sos' && (
+					<Suspense fallback={<div className="h-28 w-full" />}>
+						<SosMessage msg={msg} channel={channel} />
 					</Suspense>
 				)}
 				{msg.type === 'bot' && (

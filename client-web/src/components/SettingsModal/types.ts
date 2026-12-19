@@ -5,6 +5,7 @@ export type SettingsTab =
 	| 'emoji'
 	| 'bots'
 	| 'privacy'
+	| 'safety'
 	| 'notifications'
 	| 'voice'
 	| 'storage'

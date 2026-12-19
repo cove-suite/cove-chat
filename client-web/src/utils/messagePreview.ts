@@ -60,6 +60,16 @@ function bodyForType(type: string, text: string): string {
 		})();
 		return truncate(name ? `${i18n.t('contacts.label')}: ${name}` : i18n.t('contacts.label'));
 	}
+	if (type === 'sos') {
+		const kind = (() => {
+			try {
+				return (JSON.parse(text ?? '') as { kind?: string }).kind;
+			} catch {
+				return undefined;
+			}
+		})();
+		return truncate(kind === 'contact_request' ? i18n.t('sos.request_label') : i18n.t('sos.label'));
+	}
 	return `[${type}]`;
 }
 
@@ -73,7 +83,7 @@ export async function buildMessagePreview(
 	nonce: string,
 	currentUserId: string,
 ): Promise<string> {
-	const text = type === 'text' || type === 'bot' || type === 'poll' || type === 'location' || type === 'contact' || type === 'file' ? await decryptText(channel.id, ciphertext, nonce) : '';
+	const text = type === 'text' || type === 'bot' || type === 'poll' || type === 'location' || type === 'contact' || type === 'sos' || type === 'file' ? await decryptText(channel.id, ciphertext, nonce) : '';
 	const body = bodyForType(type, text);
 
 	const prefix =
