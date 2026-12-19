@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"cove/backend/internal/auth"
+	"cove/backend/internal/geoip"
 	"cove/backend/internal/middleware"
 )
 
@@ -125,9 +126,15 @@ func toSessionResponse(s auth.Session, currentID string) SessionResponse {
 func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	cur := auth.SessionFromContext(r.Context())
 	list := h.Sessions.ListByUser(cur.UserID)
+	credit := ""
+	if a, ok := h.Geo.(geoip.Attributed); ok {
+		credit = a.Attribution()
+	}
 	out := make([]SessionResponse, 0, len(list))
 	for _, s := range list {
-		out = append(out, toSessionResponse(s, cur.ID))
+		resp := toSessionResponse(s, cur.ID)
+		resp.LocationCredit = credit
+		out = append(out, resp)
 	}
 	writeJSON(w, http.StatusOK, out)
 }

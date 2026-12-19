@@ -221,16 +221,19 @@ type StatusResponse struct {
 
 // SessionResponse is one signed-in device in the active-devices list. It never carries the bearer token.
 type SessionResponse struct {
-	ID           string    `json:"id"`
-	DeviceName   string    `json:"device_name" example:"Chrome on Windows"`
-	AppName      string    `json:"app_name" example:"Cove Desktop 0.9.0"`
-	Platform     string    `json:"platform" example:"Windows"`
-	IP           string    `json:"ip" example:"203.0.113.7"`
-	City         string    `json:"city,omitempty" example:"Tehran"`
-	Country      string    `json:"country,omitempty" example:"Iran"`
-	CreatedAt    time.Time `json:"created_at"`
-	LastActiveAt time.Time `json:"last_active_at"`
-	Current      bool      `json:"current"`
+	ID         string `json:"id"`
+	DeviceName string `json:"device_name" example:"Chrome on Windows"`
+	AppName    string `json:"app_name" example:"Cove Desktop 0.9.0"`
+	Platform   string `json:"platform" example:"Windows"`
+	IP         string `json:"ip" example:"203.0.113.7"`
+	City       string `json:"city,omitempty" example:"Tehran"`
+	Country    string `json:"country,omitempty" example:"Iran"`
+	// LocationCredit names the data source that must be credited next to locations ("DB-IP" while the built-in
+	// database is in use; empty otherwise). Clients show "IP location by <name>" with a link to https://db-ip.com.
+	LocationCredit string    `json:"location_credit,omitempty" example:"DB-IP"`
+	CreatedAt      time.Time `json:"created_at"`
+	LastActiveAt   time.Time `json:"last_active_at"`
+	Current        bool      `json:"current"`
 }
 
 type CreateChannelRequest struct {

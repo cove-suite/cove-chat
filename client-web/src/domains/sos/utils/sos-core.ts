@@ -117,6 +117,23 @@ export function sosMinutesLeft(st: SosAlertState, now: Date): number {
 	return Math.max(0, Math.ceil((Date.parse(st.expires_at) - now.getTime()) / 60_000));
 }
 
+/** A number written with the digits the app language uses: Persian digits for Persian, Latin everywhere else. */
+export function localDigits(value: number, lang: string): string {
+	const text = String(value);
+	return lang.split('-')[0] === 'fa' ? text.replace(/\d/g, (d) => String.fromCharCode(0x06f0 + Number(d))) : text;
+}
+
+/**
+ * Which "time left" line to show and its numbers: zero parts are dropped ("1 h left", "45 min left", "1 h 5 min left"),
+ * and every number uses the language's own digits.
+ */
+export function timeLeftText(minutes: number, lang: string): { key: 'left_minutes' | 'left_hours' | 'left_hours_only'; values: { hours: string; minutes: string } } {
+	const h = Math.floor(minutes / 60);
+	const m = minutes % 60;
+	const values = { hours: localDigits(h, lang), minutes: localDigits(h > 0 ? m : minutes, lang) };
+	return { key: h === 0 ? 'left_minutes' : m === 0 ? 'left_hours_only' : 'left_hours', values };
+}
+
 /** Total length of an SOS so far, in milliseconds, from its start to its expiry. */
 export function sosTotalMs(st: SosAlertState): number {
 	return st.expires_at ? Date.parse(st.expires_at) - Date.parse(st.started_at) : 0;

@@ -47,6 +47,8 @@
 		"to": "Bitiş",
 		"attachments": "Ekleri dahil et",
 		"attachments_hint": "Fotoğrafları, dosyaları, sesli ve görüntülü iletileri sohbetin yanında bir ZIP arşivine ekler.",
+		"contact": "İletişim bilgilerimi ekle",
+		"contact_hint": "Ayarlar > Hesap > İletişim bilgileri bölümünde kayıtlı telefon ve e-postayı dosyaya ekler.",
 		"size_warning": "Ekler dışa aktarma başına {{size}} ile sınırlıdır. Fazlası kesilir: kalan dosyalar sohbette listelenir ama dahil edilmez.",
 		"start": "Dışa aktar",
 		"again": "Yeniden dışa aktar",
@@ -68,6 +70,9 @@
 			"range": "Aralık",
 			"from_start": "başlangıç",
 			"until_now": "şimdi",
+			"exported_by": "Dışa aktaran",
+			"phone": "Telefon",
+			"email": "E-posta",
 			"messages": "İletiler",
 			"edited": "düzenlendi",
 			"reply_to": "Yanıt",
@@ -1208,7 +1213,8 @@
 				"whisper": "Whisper",
 				"marketplace": "Pazar yeri",
 				"maps": "Haritalar",
-				"safety": "Güvenlik (SOS)"
+				"safety": "Güvenlik (SOS)",
+				"location": "IP konumu"
 			},
 			"keys": {
 				"server": {
@@ -1307,6 +1313,9 @@
 					"area_radius_km": "Çevrimdışı alan yarıçapı (km)",
 					"area_max_zoom": "Alanın en derin yakınlaştırması"
 				},
+				"sessions": {
+					"geoip": "IP konum veritabanı"
+				},
 				"safety": {
 					"sos_enabled": "SOS ve acil durum kişileri",
 					"help_channel_id": "Yardım kanalı (kimlik)"
@@ -1320,6 +1329,7 @@
 			"hint_maps_area_radius_km": "Paylaşılan yerin çevresinde alanın ne kadar uzağa uzandığı, 1 ile 10 arası.",
 			"hint_maps_area_max_zoom": "Alan için saklanan en ayrıntılı harita düzeyi, 10 ile 19 arası. Yüksek düzeyler çok daha fazla yer ister.",
 			"area_cache_needs_host": "Kendi karo sunucunuz gerekir: herkese açık OpenStreetMap sunucusu toplu indirmeye izin vermez.",
+			"hint_sessions_geoip": "Her cihazın yanında ve giriş bildirimlerinde gösterilen yer için kullanılır. Kapalı, ülke (yaklaşık 4 MB indirme) veya şehir (yaklaşık 60 MB indirme, diskte yaklaşık 130 MB). Sunucu ücretsiz DB-IP Lite dosyasını veri klasörüne indirir ve her ay yeniler; adres sorgusu sunucudan dışarı çıkmaz. IP konumu DB-IP tarafından (db-ip.com, CC BY 4.0). config.toml içinde geoip_db_path ayarlıysa yok sayılır.",
 			"hint_safety_sos_enabled": "İnsanların acil durum kişisi eklemesine ve SOS göndermesine izin verir. SOS hiçbir zaman acil durum hizmetlerini aramaz. Kapatmak herkes için gizler.",
 			"hint_safety_help_channel_id": "İsteğe bağlı. Her SOS'un ayrıca gönderildiği kanalın kimliği, örneğin kampüs güvenlik ekibi. Üyeler SOS'u normal bir mesaj gibi görür; sessizdeyken çalmaz."
 		},
@@ -1709,6 +1719,7 @@
 			"disabled_description": "Bir yönetici bunları Ayarlar sekmesinden açabilir.",
 			"empty_title": "Henüz yüklenen bot yok",
 			"empty_description": "Kendi botunuzu eklemek için bir .covebot dosyası yükleyin.",
+			"empty_description_view": "Henüz kimse bot yüklemedi. Botları yöneticiler ve sunucu sahibi ekleyebilir.",
 			"upload_title": "Bot yükle",
 			"update_title": "Bu botu güncelle",
 			"upload_description": "Bir .covebot dosyası seçin. Siz inceleyene kadar hiçbir şey kurulmaz.",
@@ -1842,7 +1853,8 @@
 			"day": "{{n}} g önce"
 		},
 		"keysTitle": "Anahtarlar cihazlarınızda",
-		"keysHint": "Mesajlar bu cihazda şifrelenir. Onları orada da okumak için başka bir cihaz ekleyin."
+		"keysHint": "Mesajlar bu cihazda şifrelenir. Onları orada da okumak için başka bir cihaz ekleyin.",
+		"locationCredit": "IP konumu:"
 	},
 	"systemChat": {
 		"readOnly": "Bu otomatik bir hesaptır. Yanıtlar iletilmez."

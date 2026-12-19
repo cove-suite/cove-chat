@@ -355,7 +355,7 @@ func defaults() *Config {
 		Maps:    DefaultMaps(),
 		Safety:  DefaultSafety(),
 		Packs:   PacksConfig{UserUploadsEnabled: true, MaxPacksPerUser: 10, MaxStickersPerPack: 60, MaxUserStorageMB: 20},
-		Sessions: SessionsConfig{LoginNotifications: true},
+		Sessions: SessionsConfig{LoginNotifications: true, GeoIP: GeoIPCountry},
 		Update:   UpdateConfig{ManifestURL: "https://covechat.dev/releases/manifest.json", GitHubFallback: true, NotifyAdmins: true},
 		Server: ServerConfig{
 			Domain:              "localhost",
@@ -592,6 +592,9 @@ func (c *Config) Validate() error {
 	if c.Packs.MaxPacksPerUser < 0 || c.Packs.MaxStickersPerPack < 0 || c.Packs.MaxUserStorageMB < 0 {
 		return fmt.Errorf("config: packs limits cannot be negative")
 	}
+	if err := ValidateSessions(c.Sessions); err != nil {
+		return err
+	}
 	if err := ValidateMaps(c.Maps); err != nil {
 		return err
 	}
@@ -693,8 +696,13 @@ type UpdateConfig struct {
 
 // SessionsConfig controls the active-devices list and the login notices sent from the Cove system account.
 type SessionsConfig struct {
-	// GeoIPDBPath is an optional MaxMind GeoLite2-City .mmdb file. When set, devices show a city and country;
-	// lookups are offline so user IPs never leave the server. Empty means IP only.
+	// GeoIP picks the built-in IP location database: "off", "country" (default, about 4 MB download) or "city"
+	// (about 60 MB download, 130 MB on disk). The free DB-IP Lite file is downloaded in the background into the data
+	// directory and refreshed monthly; lookups are offline so user IPs never leave the server. Editable live from
+	// the admin panel. Credit: IP location by DB-IP (CC BY 4.0), shown under the devices list.
+	GeoIP string `toml:"geoip"`
+	// GeoIPDBPath is an optional MaxMind GeoLite2-City .mmdb file. When set it is used instead of the built-in
+	// database (GeoIP is then ignored). Empty means use the built-in one.
 	GeoIPDBPath string `toml:"geoip_db_path"`
 	// LoginNotifications sends a "new login" message from Cove to the user's chat on each new sign-in.
 	LoginNotifications bool `toml:"login_notifications"`

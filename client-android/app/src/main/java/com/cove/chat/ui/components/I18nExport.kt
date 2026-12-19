@@ -41,7 +41,12 @@ internal val ExportFa: Map<String, String> = mapOf(
     "This message could not be decrypted on this device." to "این پیام روی این دستگاه رمزگشایی نشد.",
     "No messages in this range." to "در این بازه پیامی نیست.",
     "beginning" to "ابتدا",
-    "now" to "اکنون"
+    "now" to "اکنون",
+    "Include my contact details" to "افزودن اطلاعات تماس من",
+    "Adds the phone and email saved in Settings > Account > Contact details to the file." to "تلفن و ایمیل ذخیره‌شده در تنظیمات > حساب > اطلاعات تماس را به فایل اضافه می‌کند.",
+    "Exported by" to "صادر شده توسط",
+    "Phone" to "تلفن",
+    "Email" to "ایمیل"
 )
 
 internal val ExportAr: Map<String, String> = mapOf(
@@ -79,7 +84,12 @@ internal val ExportAr: Map<String, String> = mapOf(
     "This message could not be decrypted on this device." to "تعذر فك تشفير هذه الرسالة على هذا الجهاز.",
     "No messages in this range." to "لا توجد رسائل في هذا النطاق.",
     "beginning" to "البداية",
-    "now" to "الآن"
+    "now" to "الآن",
+    "Include my contact details" to "تضمين بيانات الاتصال الخاصة بي",
+    "Adds the phone and email saved in Settings > Account > Contact details to the file." to "يضيف الهاتف والبريد المحفوظين في الإعدادات > الحساب > بيانات الاتصال إلى الملف.",
+    "Exported by" to "صدّره",
+    "Phone" to "الهاتف",
+    "Email" to "البريد الإلكتروني"
 )
 
 internal val ExportRu: Map<String, String> = mapOf(
@@ -117,7 +127,12 @@ internal val ExportRu: Map<String, String> = mapOf(
     "This message could not be decrypted on this device." to "Это сообщение не удалось расшифровать на этом устройстве.",
     "No messages in this range." to "В этом периоде нет сообщений.",
     "beginning" to "с начала",
-    "now" to "по сейчас"
+    "now" to "по сейчас",
+    "Include my contact details" to "Добавить мои контактные данные",
+    "Adds the phone and email saved in Settings > Account > Contact details to the file." to "Добавляет в файл телефон и почту из Настройки > Аккаунт > Контактные данные.",
+    "Exported by" to "Экспортировал",
+    "Phone" to "Телефон",
+    "Email" to "Почта"
 )
 
 internal val ExportTr: Map<String, String> = mapOf(
@@ -155,7 +170,12 @@ internal val ExportTr: Map<String, String> = mapOf(
     "This message could not be decrypted on this device." to "Bu ileti bu cihazda çözülemedi.",
     "No messages in this range." to "Bu aralıkta ileti yok.",
     "beginning" to "başlangıç",
-    "now" to "şimdi"
+    "now" to "şimdi",
+    "Include my contact details" to "İletişim bilgilerimi ekle",
+    "Adds the phone and email saved in Settings > Account > Contact details to the file." to "Ayarlar > Hesap > İletişim bilgileri bölümünde kayıtlı telefon ve e-postayı dosyaya ekler.",
+    "Exported by" to "Dışa aktaran",
+    "Phone" to "Telefon",
+    "Email" to "E-posta"
 )
 
 /** The progress and result lines with numbers in them. */

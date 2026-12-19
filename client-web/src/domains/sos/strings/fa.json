@@ -8,6 +8,7 @@
 			"no_location": "موقعیت شما به اشتراک گذاشته نمی‌شود. پیامتان فرستاده شد",
 			"left_minutes": "{{minutes}} دقیقه مانده",
 			"left_hours": "{{hours}} ساعت و {{minutes}} دقیقه مانده",
+			"left_hours_only": "{{hours}} ساعت مانده",
 			"safe": "من در امانم",
 			"mistake": "اشتباهی فرستاده شد",
 			"add_hour": "افزودن ۱ ساعت",

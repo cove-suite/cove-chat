@@ -8,7 +8,9 @@ import {
 	isAlert,
 	mergeSosState,
 	parseSosBody,
+	localDigits,
 	sosMinutesLeft,
+	timeLeftText,
 	telTarget,
 	type SosAlertState,
 } from './sos-core';
@@ -96,5 +98,21 @@ describe('hold and countdown maths', () => {
 		expect(countdownLeft(0, 1001)).toBe(4);
 		expect(countdownLeft(0, 4001)).toBe(1);
 		expect(countdownLeft(0, 5000)).toBe(0);
+	});
+});
+
+describe('time left text', () => {
+	it('drops zero parts', () => {
+		expect(timeLeftText(45, 'en')).toEqual({ key: 'left_minutes', values: { hours: '0', minutes: '45' } });
+		expect(timeLeftText(60, 'en')).toMatchObject({ key: 'left_hours_only', values: { hours: '1' } });
+		expect(timeLeftText(480, 'en')).toMatchObject({ key: 'left_hours_only', values: { hours: '8' } });
+		expect(timeLeftText(65, 'en')).toEqual({ key: 'left_hours', values: { hours: '1', minutes: '5' } });
+	});
+
+	it('writes Persian digits for Persian and Latin digits for the rest', () => {
+		expect(localDigits(1205, 'fa')).toBe('۱۲۰۵');
+		expect(localDigits(1205, 'fa-IR')).toBe('۱۲۰۵');
+		expect(localDigits(1205, 'ar')).toBe('1205');
+		expect(timeLeftText(65, 'fa').values).toEqual({ hours: '۱', minutes: '۵' });
 	});
 });

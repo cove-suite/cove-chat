@@ -43,6 +43,31 @@ object SosLogic {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    // ── The time left ─────────────────────────────────────────────────────────────────────────────────────────
+
+    /** A number in the digits the language uses: Persian digits for Persian, Latin for everything else. */
+    fun localDigits(value: Int, lang: String): String =
+        if (lang.substringBefore('-') == "fa") value.toString().map { '\u06f0' + (it - '0') }.joinToString("") else value.toString()
+
+    /**
+     * "SOS is on" bar: how long is left, in the app language. Zero parts are dropped ("1 h left", "45 min left",
+     * "1 h 5 min left") and every number uses the language's own digits.
+     */
+    fun leftText(untilMs: Long, nowMs: Long, lang: String): String {
+        val total = max(0L, (untilMs - nowMs + 59_999) / 60_000).toInt()
+        val h = total / 60
+        val m = total % 60
+        val hh = localDigits(h, lang)
+        val mm = localDigits(if (h > 0) m else total, lang)
+        return when (lang.substringBefore('-')) {
+            "fa" -> if (h == 0) "$mm دقیقه مانده" else if (m == 0) "$hh ساعت مانده" else "$hh ساعت و $mm دقیقه مانده"
+            "ar" -> if (h == 0) "متبقٍ $mm دقيقة" else if (m == 0) "متبقٍ $hh س" else "متبقٍ $hh س $mm د"
+            "ru" -> if (h == 0) "осталось $mm мин" else if (m == 0) "осталось $hh ч" else "осталось $hh ч $mm мин"
+            "tr" -> if (h == 0) "$mm dk kaldı" else if (m == 0) "$hh sa kaldı" else "$hh sa $mm dk kaldı"
+            else -> if (h == 0) "$mm min left" else if (m == 0) "$hh h left" else "$hh h $mm min left"
+        }
+    }
+
     // ── The hold and the countdown ────────────────────────────────────────────────────────────────────────────
 
     /** 0..1 while the button is held; a release before 1 sends nothing. */

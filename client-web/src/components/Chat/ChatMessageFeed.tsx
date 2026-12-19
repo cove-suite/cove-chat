@@ -461,7 +461,7 @@ export const ChatMessageFeed = memo(
 							}`}
 						>
 							{item.type === 'date' ? (
-								<div className="flex items-center justify-center my-6 relative select-none">
+								<div className="flex items-center justify-center my-3 relative select-none">
 									{messageLayout !== 'bubbles' && (
 										<div className="absolute inset-0 flex items-center">
 											<div className="w-full border-t border-border/50"></div>

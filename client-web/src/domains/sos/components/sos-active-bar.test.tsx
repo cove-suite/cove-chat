@@ -46,7 +46,7 @@ describe('SosActiveBar', () => {
 		expect(bar.textContent).toContain('sos.bar.title');
 		expect(bar.textContent).toContain('"names":"mina"');
 		expect(bar.textContent).not.toContain('ali');
-		expect(bar.textContent).toContain('"minutes":52');
+		expect(bar.textContent).toContain('"minutes":"52"');
 	});
 
 	it('has one row of three buttons: only I\'m safe is filled', () => {
@@ -57,7 +57,7 @@ describe('SosActiveBar', () => {
 		expect(screen.getByTestId('sos-bar-safe').className).toContain('bg-background');
 		expect(screen.getByTestId('sos-bar-add-hour').className).toContain('bg-transparent');
 		expect(screen.getByTestId('sos-bar-mistake').className).toContain('bg-transparent');
-		expect(screen.getByTestId('sos-bar-title').textContent).toContain('"minutes":52');
+		expect(screen.getByTestId('sos-bar-title').textContent).toContain('"minutes":"52"');
 	});
 
 	it('says so when the location is not being shared', () => {

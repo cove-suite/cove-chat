@@ -9,7 +9,8 @@ import { formatLocale } from '@/utils/locale';
 import { isWails } from '@/utils/wails';
 import { AbortExport, AppendExport, BeginExport, EndExport } from '@/wailsjs/go/main/App';
 import { base64ToBytes, decryptMessage, getChannelKey } from '@/ws';
-import type { ExportLabels, ExportOptions, ExportProgress, ExportStats } from '../types/export.types';
+import { apiGetContactDetails } from '@/domains/contacts/api/contact-details.api';
+import type { ExportContact, ExportLabels, ExportOptions, ExportProgress, ExportStats } from '../types/export.types';
 import { exportFileName, runChatExport, type ExportDeps } from './export-runner';
 import { createBlobSink, createRemoteSink, type ExportSink } from './export-sink';
 import { createWriter } from './export-writers';
@@ -23,6 +24,9 @@ export function exportLabels(t: (key: string) => string): ExportLabels {
 	return {
 		title: k('title'),
 		exportedAt: k('exported_at'),
+		exportedBy: k('exported_by'),
+		phone: k('phone'),
+		email: k('email'),
 		range: k('range'),
 		messages: k('messages'),
 		edited: k('edited'),
@@ -105,8 +109,13 @@ export async function exportChat(
 	const writer = createWriter(options.format);
 	const sink = createSink(fileName, options.includeAttachments ? 'application/zip' : writer.mime);
 
+	// A failed lookup only leaves the details out: the chat itself must still export.
+	let contact: ExportContact | undefined;
+	if (options.includeContact) contact = await apiGetContactDetails().catch(() => undefined);
+
 	const deps: ExportDeps = {
 		channel,
+		contact,
 		chatName: getChannelDisplayName(channel, currentUserId),
 		exportedBy: currentUserName,
 		labels: exportLabels((k) => i18n.t(k)),

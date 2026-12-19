@@ -182,7 +182,6 @@ func TestBotHub_NoBotEverSeesWhispersOrKeys(t *testing.T) {
 	e.install(t, ch, b.ID, models.ScopeMessagesRead, models.ScopeMembersRead)
 	bc := mustDialGateway(t, gw, b.Token)
 	defer bc.CloseNow()
-	readEvent(t, bc, "hello")
 
 	// A whisper (zero-persistence E2EE) between two people, and a plain message to flush the pipe.
 	a, c := dialUser(t, wsURL, e.member), dialUser(t, wsURL, e.owner)

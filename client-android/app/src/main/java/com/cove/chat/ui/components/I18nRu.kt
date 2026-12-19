@@ -180,6 +180,7 @@ internal val ExtraRu: Map<String, String> = mapOf(
     "Online now" to "Сейчас в сети",
     "this device" to "это устройство",
     "Every device signed in to your account. Terminate any session you don't recognize." to "Все устройства, на которых выполнен вход в ваш аккаунт. Завершите сеансы, которые вам незнакомы.",
+    "IP location by" to "Местоположение по IP:",
     "Local passcode" to "Локальный код-пароль",
     "Lock Cove on this phone. You'll enter the passcode when you open the app or after it has been in the background. Screenshots are blocked while a passcode is set." to "Заблокируйте Cove на этом телефоне. Код-пароль нужно будет вводить при открытии приложения и после его работы в фоне. Пока код-пароль задан, снимки экрана запрещены.",
     "Set passcode" to "Задать код-пароль",

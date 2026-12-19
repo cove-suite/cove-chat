@@ -1772,6 +1772,12 @@ definitions:
         type: integer
       server.trust_proxy_headers:
         type: boolean
+      sessions.geoip:
+        enum:
+        - "off"
+        - country
+        - city
+        type: string
       update.github_fallback:
         type: boolean
       update.manifest_url:
@@ -3408,6 +3414,12 @@ definitions:
         example: 203.0.113.7
         type: string
       last_active_at:
+        type: string
+      location_credit:
+        description: |-
+          LocationCredit names the data source that must be credited next to locations ("DB-IP" while the built-in
+          database is in use; empty otherwise). Clients show "IP location by <name>" with a link to https://db-ip.com.
+        example: DB-IP
         type: string
       platform:
         example: Windows

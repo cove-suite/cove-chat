@@ -14889,6 +14889,14 @@ const docTemplate = `{
                 "server.trust_proxy_headers": {
                     "type": "boolean"
                 },
+                "sessions.geoip": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "country",
+                        "city"
+                    ]
+                },
                 "update.github_fallback": {
                     "type": "boolean"
                 },
@@ -17197,6 +17205,11 @@ const docTemplate = `{
                 },
                 "last_active_at": {
                     "type": "string"
+                },
+                "location_credit": {
+                    "description": "LocationCredit names the data source that must be credited next to locations (\"DB-IP\" while the built-in\ndatabase is in use; empty otherwise). Clients show \"IP location by \u003cname\u003e\" with a link to https://db-ip.com.",
+                    "type": "string",
+                    "example": "DB-IP"
                 },
                 "platform": {
                     "type": "string",

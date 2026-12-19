@@ -47,6 +47,8 @@
 		"to": "To",
 		"attachments": "Include attachments",
 		"attachments_hint": "Adds photos, files, voice and video messages in a ZIP archive next to the chat.",
+		"contact": "Include my contact details",
+		"contact_hint": "Adds the phone and email saved in Settings > Account > Contact details to the file.",
 		"size_warning": "Attachments are limited to {{size}} per export. Larger totals are cut off: the remaining files are listed in the chat but not included.",
 		"start": "Export",
 		"again": "Export again",
@@ -68,6 +70,9 @@
 			"range": "Range",
 			"from_start": "beginning",
 			"until_now": "now",
+			"exported_by": "Exported by",
+			"phone": "Phone",
+			"email": "Email",
 			"messages": "Messages",
 			"edited": "edited",
 			"reply_to": "Reply to",
@@ -1208,7 +1213,8 @@
 				"whisper": "Whisper",
 				"marketplace": "Marketplace",
 				"maps": "Maps",
-				"safety": "Safety (SOS)"
+				"safety": "Safety (SOS)",
+				"location": "IP location"
 			},
 			"keys": {
 				"server": {
@@ -1307,6 +1313,9 @@
 					"area_radius_km": "Offline area radius (km)",
 					"area_max_zoom": "Offline area deepest zoom"
 				},
+				"sessions": {
+					"geoip": "IP location database"
+				},
 				"safety": {
 					"sos_enabled": "SOS and emergency contacts",
 					"help_channel_id": "Help channel (ID)"
@@ -1320,6 +1329,7 @@
 			"hint_maps_area_radius_km": "How far around a shared place the area reaches, 1 to 10.",
 			"hint_maps_area_max_zoom": "The most detailed map level kept for the area, 10 to 19. Higher levels need much more space.",
 			"area_cache_needs_host": "Needs your own tile host: the public OpenStreetMap server does not allow bulk downloads.",
+			"hint_sessions_geoip": "Used for the place shown next to each device and in login notices. Off, country (about 4 MB download) or city (about 60 MB download, about 130 MB on disk). The server downloads the free DB-IP Lite file into its data folder and refreshes it monthly; looking an address up never leaves the server. IP location by DB-IP (db-ip.com, CC BY 4.0). Ignored when geoip_db_path is set in config.toml.",
 			"hint_safety_sos_enabled": "Lets people add emergency contacts and send an SOS. SOS never calls emergency services. Turning it off hides it for everyone.",
 			"hint_safety_help_channel_id": "Optional. The ID of a channel that also gets every SOS, for example a campus safety team. Its members see the SOS like a normal message; it does not ring through mute."
 		},
@@ -1709,6 +1719,7 @@
 			"disabled_description": "An admin can turn them on in the Config tab.",
 			"empty_title": "No uploaded bots yet",
 			"empty_description": "Upload a .covebot file to add your own bot.",
+			"empty_description_view": "Nobody has uploaded a bot yet. Admins and the server owner can add bots.",
 			"upload_title": "Upload a bot",
 			"update_title": "Update this bot",
 			"upload_description": "Choose a .covebot file. Nothing is installed until you have reviewed it.",
@@ -1842,7 +1853,8 @@
 			"day": "{{n}} d ago"
 		},
 		"keysTitle": "Your devices hold the keys",
-		"keysHint": "Messages are encrypted on this device. Add another device to read them there too."
+		"keysHint": "Messages are encrypted on this device. Add another device to read them there too.",
+		"locationCredit": "IP location by"
 	},
 	"systemChat": {
 		"readOnly": "This is an automated account. Replies aren't delivered."

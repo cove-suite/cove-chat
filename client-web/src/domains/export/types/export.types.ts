@@ -12,6 +12,14 @@ export interface ExportOptions {
 	to?: string;
 	/** Add decrypted attachments: the result is a ZIP with a `files/` folder. */
 	includeAttachments: boolean;
+	/** Add the exporting person's own saved phone and email (Settings > Account > Contact details) to the header. */
+	includeContact?: boolean;
+}
+
+/** The exporting person's saved contact details; an empty string means that field is not saved. */
+export interface ExportContact {
+	phone: string;
+	email: string;
 }
 
 /** Who wrote a message, as the chat itself shows them. */
@@ -149,6 +157,8 @@ export interface ExportDocumentContext {
 	options: ExportOptions;
 	exportedAt: string;
 	exportedBy: string;
+	/** The exporter's own phone and email, present only when they asked for them and at least one is saved. */
+	exportedByContact?: ExportContact;
 	/** `rtl` when the app language is read right to left. */
 	dir: 'ltr' | 'rtl';
 	/** App language code for the HTML `lang` attribute. */
@@ -160,6 +170,9 @@ export interface ExportDocumentContext {
 export interface ExportLabels {
 	title: string;
 	exportedAt: string;
+	exportedBy: string;
+	phone: string;
+	email: string;
 	range: string;
 	messages: string;
 	edited: string;

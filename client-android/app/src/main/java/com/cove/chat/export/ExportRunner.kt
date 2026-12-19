@@ -44,7 +44,9 @@ class ExportDeps(
     val fetchAttachment: suspend (FileMeta) -> ByteArray?,
     val parseFileMeta: (String) -> FileMeta?,
     val maxAttachmentBytes: Long = ChatExportLogic.MAX_ATTACHMENT_BYTES,
-    val sleep: suspend (Long) -> Unit = { delay(it) }
+    val sleep: suspend (Long) -> Unit = { delay(it) },
+    /** The exporter's saved phone and email; written only when the options ask for them and one is saved. */
+    val contact: ExportContact? = null
 )
 
 private const val MAX_RETRIES = 6
@@ -166,6 +168,8 @@ suspend fun runChatExport(
         options = options,
         exportedAt = deps.now.toString(),
         labels = deps.labels,
+        exportedBy = deps.exportedBy,
+        exportedByContact = deps.contact?.takeIf { options.includeContact && (it.phone.isNotEmpty() || it.email.isNotEmpty()) },
         rtl = deps.rtl,
         lang = deps.lang
     )

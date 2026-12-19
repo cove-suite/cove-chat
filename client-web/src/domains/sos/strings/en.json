@@ -8,6 +8,7 @@
 			"no_location": "Your location is not being shared. Your message was sent",
 			"left_minutes": "{{minutes}} min left",
 			"left_hours": "{{hours}} h {{minutes}} min left",
+			"left_hours_only": "{{hours}} h left",
 			"safe": "I'm safe",
 			"mistake": "Sent by mistake",
 			"add_hour": "Add 1 hour",

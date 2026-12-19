@@ -138,6 +138,10 @@ export function createHtmlWriter(): ChatWriter {
 		begin(ctx) {
 			const L = ctx.labels;
 			const range = `${ctx.options.from || L.fromStart} - ${ctx.options.to || L.untilNow}`;
+			const c = ctx.exportedByContact;
+			const by = c
+				? `<p dir="auto">${escapeHtml(L.exportedBy)}: ${[escapeHtml(ctx.exportedBy), c.phone ? `${escapeHtml(L.phone)}: <span dir="ltr">${escapeHtml(c.phone)}</span>` : '', c.email ? `${escapeHtml(L.email)}: <span dir="ltr">${escapeHtml(c.email)}</span>` : ''].filter(Boolean).join(', ')}</p>`
+				: '';
 			return (
 				`<!DOCTYPE html>\n<html lang="${escapeHtml(ctx.lang)}" dir="${ctx.dir}"><head><meta charset="utf-8">` +
 				`<meta http-equiv="Content-Security-Policy" content="${escapeHtml(CSP)}">` +
@@ -146,6 +150,7 @@ export function createHtmlWriter(): ChatWriter {
 				`<header class="top"><h1 dir="auto">${escapeHtml(ctx.chat.name)}</h1>` +
 				(ctx.chat.description ? `<p dir="auto">${escapeHtml(ctx.chat.description)}</p>` : '') +
 				`<p>${escapeHtml(L.exportedAt)}: <time datetime="${escapeHtml(ctx.exportedAt)}">${escapeHtml(ctx.exportedAt)}</time></p>` +
+				by +
 				`<p>${escapeHtml(L.range)}: ${escapeHtml(range)}</p></header><main>\n`
 			);
 		},

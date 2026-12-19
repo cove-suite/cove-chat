@@ -241,6 +241,21 @@ describe('BotPackagesPanel', () => {
 			expect(screen.getByText('admin.bot_packages.perm.action.send_message')).toBeInTheDocument();
 		});
 
+		it('does not tell a moderator to upload when there are no uploaded bots', () => {
+			as('moderator');
+			state.list = { policy: { ...policy, can_install: false }, items: [] };
+			render(<BotPackagesPanel />);
+			expect(screen.getByText('admin.bot_packages.empty_description_view')).toBeInTheDocument();
+			expect(screen.queryByText('admin.bot_packages.empty_description')).not.toBeInTheDocument();
+		});
+
+		it('tells an admin they can upload when there are no uploaded bots', () => {
+			as('admin');
+			state.list = { policy, items: [] };
+			render(<BotPackagesPanel />);
+			expect(screen.getByText('admin.bot_packages.empty_description')).toBeInTheDocument();
+		});
+
 		it('lets a moderator switch a running bot off, without a password', async () => {
 			as('moderator');
 			openEcho();

@@ -8,6 +8,7 @@
 			"no_location": "موقعك غير مشارَك. تم إرسال رسالتك",
 			"left_minutes": "تبقّى {{minutes}} د",
 			"left_hours": "تبقّى {{hours}} س و{{minutes}} د",
+			"left_hours_only": "تبقّى {{hours}} س",
 			"safe": "أنا بأمان",
 			"mistake": "أُرسل بالخطأ",
 			"add_hour": "إضافة ساعة",

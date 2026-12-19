@@ -3,6 +3,7 @@ import type { Channel } from '@/types/api';
 import type {
 	AttachmentMeta,
 	ExportAttachment,
+	ExportContact,
 	ExportDocumentContext,
 	ExportLabels,
 	ExportMessage,
@@ -34,6 +35,8 @@ export interface ExportDeps {
 	chatName: string;
 	/** Name of the person exporting. */
 	exportedBy: string;
+	/** The exporter's saved phone and email; used only when the options ask for them. */
+	contact?: ExportContact;
 	labels: ExportLabels;
 	dir: 'ltr' | 'rtl';
 	lang: string;
@@ -239,6 +242,7 @@ export async function runChatExport(
 			options,
 			exportedAt: now.toISOString(),
 			exportedBy: deps.exportedBy,
+			exportedByContact: options.includeContact && deps.contact && (deps.contact.phone || deps.contact.email) ? deps.contact : undefined,
 			dir: deps.dir,
 			lang: deps.lang,
 			labels: deps.labels,

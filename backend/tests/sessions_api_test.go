@@ -257,3 +257,31 @@ func TestClientIP_HandlesIPv6AndForwardedList(t *testing.T) {
 		t.Errorf("xff = %q, want trimmed first hop", got)
 	}
 }
+
+type creditedGeo struct{ stubGeo }
+
+func (creditedGeo) Attribution() string { return "DB-IP" }
+
+func TestSessions_ListCarriesTheLocationCreditOfTheBuiltInDatabase(t *testing.T) {
+	t.Parallel()
+	credited := testServerWith(t, func(h *api.Handler) { h.Geo = creditedGeo{} })
+	defer credited.Close()
+	plain := testServerWith(t, func(h *api.Handler) { h.Geo = stubGeo{} })
+	defer plain.Close()
+
+	for name, tc := range map[string]struct {
+		srv  *httptest.Server
+		want string
+	}{"built-in database": {credited, "DB-IP"}, "operator database": {plain, ""}} {
+		token := registerAndLogin(t, tc.srv, "credituser", "Password123!")
+		list := listSessions(t, tc.srv, token)
+		if len(list) == 0 {
+			t.Fatalf("%s: no sessions", name)
+		}
+		for _, s := range list {
+			if s.LocationCredit != tc.want {
+				t.Errorf("%s: location_credit = %q, want %q", name, s.LocationCredit, tc.want)
+			}
+		}
+	}
+}

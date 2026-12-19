@@ -79,7 +79,7 @@ export function BotPackagesPanel() {
 				<EmptyState title={t('admin.bot_packages.disabled_title')} description={t('admin.bot_packages.disabled_description')} />
 			)}
 			{data.policy.enabled && data.items.length === 0 && (
-				<EmptyState title={t('admin.bot_packages.empty_title')} description={t('admin.bot_packages.empty_description')} />
+				<EmptyState title={t('admin.bot_packages.empty_title')} description={t(canInstall ? 'admin.bot_packages.empty_description' : 'admin.bot_packages.empty_description_view')} />
 			)}
 			{data.items.length > 0 && (
 				<ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
