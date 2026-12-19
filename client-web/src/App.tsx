@@ -79,7 +79,7 @@ function AppContent() {
               const savedUrl = await wails?.GetServerURL?.();
               if (savedUrl) {
                 setApiBaseUrl(savedUrl);
-                await useAuthStore.getState().initAuth();
+                void useAuthStore.getState().initAuth().catch((e) => console.warn("initAuth failed", e));
               } else {
                 setShouldConnect(true);
                 useAuthStore.setState({ isAuthLoading: false });
@@ -90,7 +90,10 @@ function AppContent() {
               useAuthStore.setState({ isAuthLoading: false });
             }
           } else {
-            await useAuthStore.getState().initAuth();
+            // Not awaited: initAuth shows a returning user the app from what this device already has and verifies the
+            // session in the background (it clears isAuthLoading itself). Waiting for the server's answer here put a
+            // slow /api/me behind the "Connecting" screen and its Retry button.
+            void useAuthStore.getState().initAuth().catch((e) => console.warn("initAuth failed", e));
           }
         })();
 
