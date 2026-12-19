@@ -8,6 +8,7 @@
 			"no_location": "Konumunuz paylaşılmıyor. Mesajınız gönderildi",
 			"left_minutes": "{{minutes}} dk kaldı",
 			"left_hours": "{{hours}} sa {{minutes}} dk kaldı",
+			"left_hours_only": "{{hours}} sa kaldı",
 			"safe": "Güvendeyim",
 			"mistake": "Yanlışlıkla gönderildi",
 			"add_hour": "1 saat ekle",

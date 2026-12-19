@@ -70,11 +70,11 @@ import androidx.compose.ui.unit.sp
 import com.cove.chat.CoveApp
 import com.cove.chat.R
 import com.cove.chat.location.DeviceLocation
-import com.cove.chat.location.LocationLogic
 import com.cove.chat.sos.SendPhase
 import com.cove.chat.sos.SosFlowRequest
 import com.cove.chat.sos.SosLogic
 import com.cove.chat.sos.SosManager
+import com.cove.chat.ui.components.AppLanguage
 import com.cove.chat.ui.components.CoveTextField
 import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.t
@@ -138,7 +138,7 @@ internal fun SosActiveBar(modifier: Modifier = Modifier) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 // Line 1: "SOS is on · 59 min left". Line 2: who it goes to, on one line.
-                Text(t("SOS is on") + " · " + t(LocationLogic.leftText(bar.untilMs, now)), color = onRed, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t("SOS is on") + " · " + SosLogic.leftText(bar.untilMs, now, AppLanguage.code), color = onRed, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val who = SosLogic.recipients(contacts)
                 val line = if (locationOff) t("No location is shared: location access is off.")
                 else if (who.isBlank()) t("Sharing your live location with your emergency contacts.")

@@ -8,7 +8,7 @@ import { IconLifeBuoy } from '@/components/icons/cove-extra-icons';
 import { useVisibleInterval } from '@/lib/page-activity';
 import { addHour, markMistake, markSafe, useActiveSos } from '../store/active-sos';
 import { useSafetyContacts } from '../hooks/use-safety';
-import { acceptedNames, canExtend, effectiveStatus, sosMinutesLeft } from '../utils/sos-core';
+import { acceptedNames, canExtend, effectiveStatus, sosMinutesLeft, timeLeftText } from '../utils/sos-core';
 
 /** "mina", "mina and ali". */
 function names(list: string[], and: string): string {
@@ -24,7 +24,7 @@ const outlined = 'border-destructive-foreground/70 bg-transparent text-destructi
  * covers is out of reach.
  */
 export function SosActiveBar() {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
 	const sos = useActiveSos((s) => s.sos);
 	const noLocation = useActiveSos((s) => s.noLocation);
 	const contacts = useSafetyContacts(!!sos);
@@ -34,7 +34,8 @@ export function SosActiveBar() {
 	if (!sos || effectiveStatus(sos, now) !== 'active') return null;
 
 	const left = sosMinutesLeft(sos, now);
-	const timeLeft = left >= 60 ? t('sos.bar.left_hours', { hours: Math.floor(left / 60), minutes: left % 60 }) : t('sos.bar.left_minutes', { minutes: left });
+	const parts = timeLeftText(left, i18n?.language ?? 'en');
+	const timeLeft = t(`sos.bar.${parts.key}`, parts.values);
 	const who = names(acceptedNames(contacts.data ?? []), t('sos.and'));
 	const sharing = noLocation ? t('sos.bar.no_location') : who ? t('sos.bar.sharing_with', { names: who }) : t('sos.bar.sharing');
 

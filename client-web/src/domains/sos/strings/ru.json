@@ -8,6 +8,7 @@
 			"no_location": "Геопозиция не передаётся. Сообщение отправлено",
 			"left_minutes": "осталось {{minutes}} мин",
 			"left_hours": "осталось {{hours}} ч {{minutes}} мин",
+			"left_hours_only": "осталось {{hours}} ч",
 			"safe": "Я в безопасности",
 			"mistake": "Отправлено по ошибке",
 			"add_hour": "Добавить 1 час",

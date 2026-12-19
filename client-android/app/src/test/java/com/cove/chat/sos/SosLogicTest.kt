@@ -16,6 +16,26 @@ class SosLogicTest {
     private fun state(status: String = "active", start: Long = t0, hours: Long = 1, extra: SosState.() -> SosState = { this }) =
         SosState(id = "s1", userId = "u1", status = status, startedAt = iso(start), expiresAt = iso(start + hours * SosLogic.HOUR_MS)).extra()
 
+    // ── The time left ──────────────────────────────────────────────────────────────────────────────────────────
+    @Test fun `time left drops zero parts`() {
+        fun left(min: Long, lang: String = "en") = SosLogic.leftText(t0 + min * 60_000, t0, lang)
+        assertEquals("45 min left", left(45))
+        assertEquals("1 h left", left(60))
+        assertEquals("8 h left", left(480))
+        assertEquals("1 h 5 min left", left(65))
+        assertEquals("0 min left", left(0))
+    }
+
+    @Test fun `time left uses one digit set per language`() {
+        fun left(min: Long, lang: String) = SosLogic.leftText(t0 + min * 60_000, t0, lang)
+        assertEquals("۱ ساعت مانده", left(60, "fa"))
+        assertEquals("۱ ساعت و ۵ دقیقه مانده", left(65, "fa"))
+        assertEquals("۴۵ دقیقه مانده", left(45, "fa"))
+        assertEquals("متبقٍ 1 س", left(60, "ar"))
+        assertEquals("осталось 1 ч 5 мин", left(65, "ru"))
+        assertEquals("45 dk kaldı", left(45, "tr"))
+    }
+
     // ── The hold ───────────────────────────────────────────────────────────────────────────────────────────────
     @Test fun `the hold fills over two seconds`() {
         assertEquals(0f, SosLogic.holdProgress(t0, t0), 0.0001f)
