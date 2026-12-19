@@ -404,6 +404,12 @@ class MathInline(private val ctx: MathCtx, private val color: Color, private val
     val content = LinkedHashMap<String, InlineTextContent>()
     private var used = 0
 
+    /** How far the body font reaches above the baseline at this size (the line's own ascent). */
+    private val fontAscent: Float = runCatching {
+        val r = ctx.measurer.measure("x", androidx.compose.ui.text.TextStyle(fontSize = with(ctx.density) { ctx.basePx.toSp() }))
+        r.firstBaseline
+    }.getOrDefault(ctx.basePx * 0.9f)
+
     fun AnnotatedString.Builder.appendMath(latex: String, display: Boolean) {
         val boxCtx = if (display && !ctx.display) MathCtx(ctx.measurer, ctx.density, ctx.basePx, display = true) else ctx
         val box = if (used < MAX_FORMULAS_PER_MESSAGE) mathBox(latex, boxCtx) else null
@@ -417,12 +423,18 @@ class MathInline(private val ctx: MathCtx, private val color: Color, private val
             used++
             val density = ctx.density
             val wSp = with(density) { box.w.toSp() }
-            val hSp = with(density) { max(box.asc, 1f).toSp() }
+            val hSp = with(density) { max(box.inkAsc + 2f, 1f).toSp() }
             content[id] = InlineTextContent(Placeholder(wSp, hSp, PlaceholderVerticalAlign.AboveBaseline)) {
                 Canvas(Modifier.fillMaxSize()) { box.draw(this, 0f, size.height, color) }
             }
+            // The visible placeholder only reserves height above the baseline, so a formula that reaches below it
+            // (a fraction's denominator, a sum's limits) would overlap the next line. A hair-wide, top-aligned ghost as
+            // tall as ascent plus depth makes the line tall enough.
+            val ghostH = with(density) { MathReserve.lineHeight(max(box.inkAsc + 2f, fontAscent), box.inkDesc + 2f).toSp() }
+            content["g:$id"] = InlineTextContent(Placeholder(0.1.sp, ghostH, PlaceholderVerticalAlign.Top)) { }
         }
         appendInlineContent(id, latex)
+        appendInlineContent("g:$id", "\u200B")
     }
 }
 
@@ -446,9 +458,49 @@ fun MathBlockView(latex: String, color: Color, fontSize: TextUnit, codeBackgroun
         return
     }
     val density = LocalDensity.current
-    Box(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-        Canvas(Modifier.size(with(density) { box.w.toDp() }, with(density) { box.height.toDp() })) {
-            box.draw(this, 0f, box.asc, color)
+    // Sized to the real ink of the formula, not to the font box (which is a lot taller than the glyphs).
+    val ink = remember(box, density) { measureInk(box, density) }
+    val pad = MathReserve.blockPad(ink.first, ink.second)
+    Box(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+        Canvas(Modifier.size(with(density) { box.w.toDp() }, with(density) { (ink.first + ink.second + 2 * pad).toDp() })) {
+            box.draw(this, 0f, ink.first + pad, color)
         }
     }
 }
+
+/** Pure sizing rules for formulas, kept apart from drawing so they can be tested. */
+object MathReserve {
+    /** Height a top-aligned ghost needs so the line holds [asc] above the baseline and [desc] below it. */
+    fun lineHeight(asc: Float, desc: Float): Float = max(asc, 1f) + max(desc, 0f)
+
+    /** Breathing room around the ink of a display formula, in px. */
+    fun blockPad(inkAsc: Float, inkDesc: Float): Float = ((inkAsc + inkDesc) * 0.06f).coerceIn(2f, 8f)
+}
+
+/**
+ * The real extent of a box's ink as (above baseline, below baseline) in px: draws it once into a bitmap and finds the
+ * first and last rows that hold paint. Falls back to the estimated ink bounds if the box is too big or drawing fails.
+ */
+internal fun measureInk(box: MBox, density: Density): Pair<Float, Float> = runCatching {
+    val padPx = 8
+    val w = Math.ceil(box.w.toDouble()).toInt() + 2 * padPx
+    val up = Math.ceil(box.asc.toDouble()).toInt() + padPx
+    val h = up + Math.ceil(box.desc.toDouble()).toInt() + padPx
+    if (w <= 0 || h <= 0 || w > 4096 || h > 2048) return@runCatching box.inkAsc to box.inkDesc
+    val bmp = androidx.compose.ui.graphics.ImageBitmap(w, h)
+    val canvas = androidx.compose.ui.graphics.Canvas(bmp)
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(density, androidx.compose.ui.unit.LayoutDirection.Ltr, canvas, androidx.compose.ui.geometry.Size(w.toFloat(), h.toFloat())) {
+        box.draw(this, padPx.toFloat(), up.toFloat(), Color.White)
+    }
+    val px = IntArray(w * h)
+    bmp.readPixels(px)
+    var first = -1
+    var last = -1
+    for (y in 0 until h) {
+        var any = false
+        for (x in 0 until w) if ((px[y * w + x] ushr 24) > 24) { any = true; break }
+        if (any) { if (first < 0) first = y; last = y }
+    }
+    if (first < 0) return@runCatching box.inkAsc to box.inkDesc
+    (up - first).toFloat().coerceAtLeast(1f) to (last + 1 - up).toFloat().coerceAtLeast(0f)
+}.getOrDefault(box.inkAsc to box.inkDesc)
