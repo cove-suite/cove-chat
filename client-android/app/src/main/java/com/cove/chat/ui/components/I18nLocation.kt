@@ -7,6 +7,12 @@ package com.cove.chat.ui.components
  */
 
 internal val LocationFa: Map<String, String> = mapOf(
+    "Maps" to "نقشه‌ها",
+    "Keep maps for offline" to "نگه‌داشتن نقشه برای حالت آفلاین",
+    "Keeps the map around places and SOS shared with you, so they still show without a connection. Uses the space below." to "نقشهٔ اطراف مکان‌ها و SOSهای اشتراکی با شما را نگه می‌دارد تا بدون اینترنت هم دیده شوند. از فضای زیر استفاده می‌کند.",
+    "This server has not turned on offline areas. Maps you open are still kept for a while." to "این سرور نواحی آفلاین را روشن نکرده است. نقشه‌هایی که باز می‌کنید همچنان مدتی نگه داشته می‌شوند.",
+    "Map storage limit" to "سقف فضای نقشه",
+    "Map tiles kept on this device" to "قطعه‌های نقشه روی این دستگاه",
     "Location" to "مکان",
     "Share a location" to "اشتراک‌گذاری مکان",
     "Search for a place" to "جستجوی مکان",
@@ -47,6 +53,12 @@ internal val LocationFa: Map<String, String> = mapOf(
 )
 
 internal val LocationAr: Map<String, String> = mapOf(
+    "Maps" to "الخرائط",
+    "Keep maps for offline" to "حفظ الخرائط للاستخدام دون اتصال",
+    "Keeps the map around places and SOS shared with you, so they still show without a connection. Uses the space below." to "تحفظ الخريطة حول الأماكن ورسائل SOS التي تُشارَك معك لتظهر دون اتصال. تستخدم المساحة أدناه.",
+    "This server has not turned on offline areas. Maps you open are still kept for a while." to "لم يفعّل هذا الخادم المناطق دون اتصال. تبقى الخرائط التي تفتحها محفوظة لفترة.",
+    "Map storage limit" to "حد مساحة الخرائط",
+    "Map tiles kept on this device" to "أجزاء الخريطة على هذا الجهاز",
     "Location" to "الموقع",
     "Share a location" to "مشاركة موقع",
     "Search for a place" to "ابحث عن مكان",
@@ -87,6 +99,12 @@ internal val LocationAr: Map<String, String> = mapOf(
 )
 
 internal val LocationRu: Map<String, String> = mapOf(
+    "Maps" to "Карты",
+    "Keep maps for offline" to "Хранить карты для офлайна",
+    "Keeps the map around places and SOS shared with you, so they still show without a connection. Uses the space below." to "Сохраняет карту вокруг мест и SOS, которыми с вами поделились, чтобы они показывались без сети. Занимает место ниже.",
+    "This server has not turned on offline areas. Maps you open are still kept for a while." to "На этом сервере офлайн-области не включены. Открытые вами карты всё равно некоторое время хранятся.",
+    "Map storage limit" to "Лимит места для карт",
+    "Map tiles kept on this device" to "Плитки карты на этом устройстве",
     "Location" to "Местоположение",
     "Share a location" to "Поделиться местоположением",
     "Search for a place" to "Найти место",
@@ -127,6 +145,12 @@ internal val LocationRu: Map<String, String> = mapOf(
 )
 
 internal val LocationTr: Map<String, String> = mapOf(
+    "Maps" to "Haritalar",
+    "Keep maps for offline" to "Haritaları çevrimdışı sakla",
+    "Keeps the map around places and SOS shared with you, so they still show without a connection. Uses the space below." to "Sizinle paylaşılan yerlerin ve SOS'lerin çevresindeki haritayı saklar, böylece bağlantı olmadan da görünür. Aşağıdaki alanı kullanır.",
+    "This server has not turned on offline areas. Maps you open are still kept for a while." to "Bu sunucu çevrimdışı alanları açmadı. Açtığınız haritalar yine de bir süre saklanır.",
+    "Map storage limit" to "Harita depolama sınırı",
+    "Map tiles kept on this device" to "Bu cihazdaki harita karoları",
     "Location" to "Konum",
     "Share a location" to "Konum paylaş",
     "Search for a place" to "Yer ara",

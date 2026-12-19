@@ -117,8 +117,9 @@ private fun SosMap(state: SosState?, ghost: Boolean, mapsOn: Boolean, attributio
     }
     if (mapsOn) {
         TileMapView(
-            lat, lng, 16, attribution, modifier.fillMaxWidth().height(height),
-            listOf(MapMarker(lat, lng, if (ghost) MapMarker.Kind.Ghost else MapMarker.Kind.Dot, state.acc ?: 0.0))
+            lat, lng, com.cove.chat.location.LocationLogic.LIVE_PREVIEW_ZOOM, attribution, modifier.fillMaxWidth().height(height),
+            listOf(MapMarker(lat, lng, if (ghost) MapMarker.Kind.Ghost else MapMarker.Kind.Dot, state.acc ?: 0.0)),
+            sharedPlace = true
         )
     } else {
         Text(LocationLogic.formatCoords(lat, lng), color = c.textMuted, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = modifier.padding(vertical = 6.dp))

@@ -734,6 +734,27 @@ Default: `7` (commented out in the example; optional)
 
 how long a cached tile is used before it is fetched again
 
+### `maps.area_cache`
+
+Default: `false` (commented out in the example; optional)
+
+Offline areas: when on, the server warms its tile cache around the places and SOS people share (every zoom from 10 up to
+area_max_zoom, within area_radius_km), slowly (2 tiles per second) and only inside cache_mb. It is off by default and the
+server refuses to turn it on while tile_url is the public OpenStreetMap server, whose usage policy forbids bulk
+prefetching: use it only with your own tile host or a provider that allows it.
+
+### `maps.area_radius_km`
+
+Default: `2` (commented out in the example; optional)
+
+1 to 10
+
+### `maps.area_max_zoom`
+
+Default: `16` (commented out in the example; optional)
+
+10 to 19
+
 ## `[safety]`
 
 SOS and emergency contacts (Settings > Safety). People ask up to 5 others to be their emergency contacts; an SOS sends

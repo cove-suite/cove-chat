@@ -192,6 +192,7 @@ When the server runs with `server.dev = true`, an interactive Swagger UI is serv
 
 | Method | Path | Summary | Access |
 | --- | --- | --- | --- |
+| `POST` | `/api/maps/area` | Ask the server to keep the map around a shared place | Authenticated. |
 | `GET` | `/api/maps/reverse` | Name the place at a position | Authenticated. |
 | `GET` | `/api/maps/search` | Search for a place | Authenticated. |
 | `GET` | `/api/maps/tiles/{z}/{x}/{y}.png` | Get a map tile | Authenticated. |

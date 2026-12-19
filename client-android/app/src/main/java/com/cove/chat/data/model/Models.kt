@@ -93,7 +93,11 @@ data class ServerVersion(
     @SerialName("min_client_version") val minClientVersion: String = "",
     val capabilities: List<String> = emptyList(),
     /** The credit line to draw on every map; present while the server has maps on. */
-    @SerialName("maps_attribution") val mapsAttribution: String = ""
+    @SerialName("maps_attribution") val mapsAttribution: String = "",
+    /** True while the server keeps the area around shared places cached; with its radius (km) and deepest zoom. */
+    @SerialName("maps_area_cache") val mapsAreaCache: Boolean = false,
+    @SerialName("maps_area_radius_km") val mapsAreaRadiusKm: Int = 0,
+    @SerialName("maps_area_max_zoom") val mapsAreaMaxZoom: Int = 0
 )
 
 /** Mirrors `ChannelResponse`. A DM is a channel with 2 members and an empty name. */

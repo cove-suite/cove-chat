@@ -48,6 +48,17 @@ class ServerFeatures {
     /** Remembers the credit line from `GET /api/version`. */
     fun setMapsAttribution(text: String) { if (text.isNotBlank()) _mapsAttribution.value = text }
 
+    /** How the server keeps the area around shared places (`[maps] area_cache`): the flag, radius in km and deepest zoom. */
+    data class MapsArea(val enabled: Boolean = false, val radiusKm: Int = 2, val maxZoom: Int = 16)
+
+    private val _mapsArea = MutableStateFlow(MapsArea())
+    val mapsArea: StateFlow<MapsArea> = _mapsArea.asStateFlow()
+
+    /** Remembers the offline-area settings from `GET /api/version`. */
+    fun setMapsArea(enabled: Boolean, radiusKm: Int, maxZoom: Int) {
+        _mapsArea.value = if (enabled) MapsArea(true, radiusKm.coerceIn(1, 10), maxZoom.coerceIn(10, 19)) else MapsArea()
+    }
+
     /** Applies a capability list; null or empty (unknown) changes nothing visible. Returns true when Whisper changed. */
     fun update(capabilities: List<String>?): Boolean {
         _botUploads.value = ApiStandard.hasCapability(capabilities, "bot_uploads")
@@ -68,6 +79,7 @@ class ServerFeatures {
         _contacts.value = false
         _sos.value = false
         _maps.value = false
+        _mapsArea.value = MapsArea()
         _whisper.value = true
     }
 }

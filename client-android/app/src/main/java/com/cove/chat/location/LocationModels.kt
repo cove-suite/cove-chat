@@ -69,7 +69,16 @@ sealed interface LiveView {
 }
 
 /** A tile to draw and where, relative to the map's top-left corner (pixels). */
-data class TilePlacement(val z: Int, val x: Int, val y: Int, val left: Int, val top: Int)
+data class TilePlacement(val z: Int, val x: Int, val y: Int, val left: Int, val top: Int, val size: Int = 256)
+
+/** A tile to fetch ahead of time. */
+data class TileRef(val z: Int, val x: Int, val y: Int)
+
+/**
+ * An already loaded tile of a lower zoom standing in for one still loading. [subX] and [subY] say which of the
+ * `2^[up]` by `2^[up]` pieces of the parent covers the child, so the child draws only that piece, scaled up.
+ */
+data class ParentTile(val z: Int, val x: Int, val y: Int, val up: Int, val subX: Int, val subY: Int)
 
 /** The throttle state of one live share. */
 data class ThrottleState(val lastAtMs: Long, val lastLat: Double, val lastLng: Double)

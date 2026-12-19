@@ -107,24 +107,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 // ── The map ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
-/** Map tiles are fetched through the server's proxy with the session, decoded once and kept in memory. */
-internal object TileBitmaps {
-    private val cache = LruCache<String, ImageBitmap>(240)
-
-    suspend fun load(path: String): ImageBitmap? {
-        cache.get(path)?.let { return it }
-        val bytes = CoveApp.instance.apiClient.getBytes(path).getOrNull() ?: return null
-        val bmp = withContext(Dispatchers.Default) {
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        } ?: return null
-        cache.put(path, bmp)
-        return bmp
-    }
-}
 
 /**
  * Dark theme treatment for the map tiles only (never the pin or the controls): the same as the web client's
@@ -148,17 +134,21 @@ internal data class MapMarker(val lat: Double, val lng: Double, val kind: Kind, 
 
 /**
  * A small slippy map of 256 dp tiles from the server's map proxy. Drag and pinch move and zoom it when [onMove] is
- * given; without it the map is a static preview. The credit line is always drawn. It is always left-to-right.
+ * given (whole zoom levels); without it the map is a static preview whose [zoom] may be fractional (the tiles of
+ * `floor(zoom)` drawn scaled up). It prefetches a ring of neighbours and the same view one and two levels up while it
+ * is composed, and draws a lower-zoom tile in place of one still loading, so there is no blank grid. The credit line is
+ * always drawn. It is always left-to-right. [sharedPlace] marks a shared place or SOS (see [AreaKeeper]).
  */
 @Composable
 internal fun TileMapView(
     centerLat: Double,
     centerLng: Double,
-    zoom: Int,
+    zoom: Float,
     attribution: String,
     modifier: Modifier = Modifier,
     markers: List<MapMarker> = emptyList(),
     centerPin: Boolean = false,
+    sharedPlace: Boolean = false,
     onMove: ((lat: Double, lng: Double, zoom: Int) -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {}
 ) {
@@ -168,15 +158,18 @@ internal fun TileMapView(
         BoxWithConstraints(modifier.clipToBounds().background(c.card)) {
             val w = maxWidth.value.roundToInt().coerceAtLeast(1)
             val h = maxHeight.value.roundToInt().coerceAtLeast(1)
-            val z = zoom.coerceIn(LocationLogic.MIN_ZOOM, LocationLogic.MAX_ZOOM)
-            val tiles = remember(centerLat, centerLng, z, w, h) { LocationLogic.visibleTiles(centerLat, centerLng, z, w, h) }
-            val bitmaps = remember { mutableStateMapOf<String, ImageBitmap>() }
+            val zf = if (onMove != null) zoom.roundToInt().toDouble().coerceIn(LocationLogic.MIN_ZOOM.toDouble(), LocationLogic.MAX_ZOOM.toDouble())
+                else zoom.toDouble().coerceIn(LocationLogic.MIN_ZOOM.toDouble(), LocationLogic.MAX_ZOOM.toDouble())
+            val z = zf.roundToInt()
+            val tiles = remember(centerLat, centerLng, zf, w, h) { LocationLogic.tilePlacements(centerLat, centerLng, zf, w, h) }
+            val version = TileBitmaps.version.intValue
             LaunchedEffect(tiles) {
-                tiles.forEach { t ->
-                    val path = LocationLogic.tilePath(t.z, t.x, t.y)
-                    if (path !in bitmaps) launch { TileBitmaps.load(path)?.let { bitmaps[path] = it } }
-                }
+                val loads = tiles.map { t -> launch { TileBitmaps.load(LocationLogic.tilePath(t.z, t.x, t.y)) } }
+                loads.forEach { it.join() }
+                // After the visible tiles: a ring of neighbours and the same view one and two levels up, a few at a time.
+                LocationLogic.prefetchTiles(centerLat, centerLng, zf, w, h).forEach { t -> launch { TileBitmaps.prefetch(LocationLogic.tilePath(t.z, t.x, t.y)) } }
             }
+            if (sharedPlace) LaunchedEffect(centerLat, centerLng) { AreaKeeper.note(centerLat, centerLng) }
             val latest by rememberUpdatedState(Triple(centerLat, centerLng, z))
             var zoomAcc by remember { mutableFloatStateOf(1f) }
             val gestures = if (onMove == null) Modifier else Modifier.pointerInput(Unit) {
@@ -192,21 +185,29 @@ internal fun TileMapView(
                 }
             }
             Canvas(Modifier.fillMaxSize().then(gestures)) {
-                val tile = (LocationLogic.TILE_SIZE * dens.density).roundToInt()
+                @Suppress("UNUSED_EXPRESSION") version // redraw when a tile lands in memory
                 tiles.forEach { t ->
-                    val bmp = bitmaps[LocationLogic.tilePath(t.z, t.x, t.y)] ?: return@forEach
-                    drawImage(
-                        bmp, srcSize = IntSize(bmp.width, bmp.height),
-                        dstOffset = IntOffset((t.left * dens.density).roundToInt(), (t.top * dens.density).roundToInt()),
-                        dstSize = IntSize(tile, tile),
-                        colorFilter = if (c.dark) DarkTileFilter else null
-                    )
+                    val dst = IntOffset((t.left * dens.density).roundToInt(), (t.top * dens.density).roundToInt())
+                    val dstSize = IntSize((t.size * dens.density).roundToInt(), (t.size * dens.density).roundToInt())
+                    val bmp = TileBitmaps.peek(LocationLogic.tilePath(t.z, t.x, t.y))
+                    if (bmp != null) {
+                        drawImage(bmp, srcSize = IntSize(bmp.width, bmp.height), dstOffset = dst, dstSize = dstSize, colorFilter = if (c.dark) DarkTileFilter else null)
+                    } else {
+                        // Still loading: the same square cut out of a lower-zoom tile and scaled up, never an empty hole.
+                        val parent = LocationLogic.parentFallback(t) { TileBitmaps.has(it) } ?: return@forEach
+                        val pb = TileBitmaps.peek(LocationLogic.tilePath(parent.z, parent.x, parent.y)) ?: return@forEach
+                        val piece = pb.width shr parent.up
+                        drawImage(
+                            pb, srcOffset = IntOffset(parent.subX * piece, parent.subY * piece), srcSize = IntSize(piece, piece),
+                            dstOffset = dst, dstSize = dstSize, colorFilter = if (c.dark) DarkTileFilter else null
+                        )
+                    }
                 }
             }
-            val (cx, cy) = LocationLogic.project(centerLat, centerLng, z)
-            val metersPerDp = 156543.03392 * kotlin.math.cos(Math.toRadians(centerLat)) / (1 shl z)
+            val (cx, cy) = LocationLogic.project(centerLat, centerLng, zf)
+            val metersPerDp = 156543.03392 * kotlin.math.cos(Math.toRadians(centerLat)) / 2.0.pow(zf)
             markers.forEach { m ->
-                val (mx, my) = LocationLogic.project(m.lat, m.lng, z)
+                val (mx, my) = LocationLogic.project(m.lat, m.lng, zf)
                 val x = (w / 2.0 + (mx - cx)).toFloat()
                 val y = (h / 2.0 + (my - cy)).toFloat()
                 if (x < -80 || y < -80 || x > w + 80 || y > h + 80) return@forEach
@@ -297,7 +298,10 @@ internal fun LocationBubble(
     val muted = if (bubble != null) pal.muted else c.textMuted
     Column(modifier.width(280.dp)) {
         if (mapsOn) {
-            TileMapView(lat, lng, if (view is LiveView.Place) 15 else 16, attribution, Modifier.fillMaxWidth().height(110.dp), listOf(marker))
+            TileMapView(
+                lat, lng, if (view is LiveView.Place) LocationLogic.PLACE_PREVIEW_ZOOM else LocationLogic.LIVE_PREVIEW_ZOOM, attribution,
+                Modifier.fillMaxWidth().height(110.dp), listOf(marker), sharedPlace = true
+            )
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             when (view) {
@@ -526,7 +530,7 @@ internal fun LocationPickerSheet(mapsOn: Boolean, attribution: String, onSend: (
             }
             if (mapsOn) {
                 TileMapView(
-                    lat, lng, zoom, attribution, Modifier.fillMaxWidth().height(220.dp), centerPin = true,
+                    lat, lng, zoom.toFloat(), attribution, Modifier.fillMaxWidth().height(220.dp), centerPin = true,
                     onMove = { la, lo, z -> lat = la; lng = lo; zoom = z; picked = null }
                 ) {
                     Column(Modifier.align(Alignment.TopEnd).padding(12.dp).clip(RoundedCornerShape(10.dp)).background(c.card).border(1.dp, c.border, RoundedCornerShape(10.dp))) {

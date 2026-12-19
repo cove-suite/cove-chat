@@ -32,6 +32,20 @@ object LocationLogic {
     const val MIN_ZOOM = 2
     const val MAX_ZOOM = 18
 
+    /**
+     * Bubbles and SOS cards load tiles one level lower than they used to (place 14, live 15) and draw them scaled up to
+     * these display zooms: the street level still reads well, with more of the surroundings around the pin.
+     */
+    const val PLACE_PREVIEW_ZOOM = 14.5f
+    const val LIVE_PREVIEW_ZOOM = 15.5f
+
+    /** The most tiles one map prefetches around itself (the server allows 60 per second per person, burst 120). */
+    const val MAX_PREFETCH_TILES = 40
+
+    /** The offline area starts at this zoom; one area keeps at most [MAX_AREA_TILES] tiles (the server's bounds). */
+    const val AREA_MIN_ZOOM = 10
+    const val MAX_AREA_TILES = 2000
+
     /** Live share lengths offered by the picker. */
     val LIVE_DURATIONS_MS = listOf(15 * 60_000L, 60 * 60_000L, 8 * 60 * 60_000L)
 
@@ -142,15 +156,17 @@ object LocationLogic {
 
     // ── Tile maths (Web Mercator, 256 px tiles) ────────────────────────────────────────────────────────────────
 
-    /** World pixels (x, y) of a position at [zoom]. */
-    fun project(lat: Double, lng: Double, zoom: Int): Pair<Double, Double> {
+    /** World pixels (x, y) of a position at [zoom], which may be fractional. */
+    fun project(lat: Double, lng: Double, zoom: Double): Pair<Double, Double> {
         val scale = TILE_SIZE * 2.0.pow(zoom)
         val s = sin(lat.coerceIn(-85.0511, 85.0511) * PI / 180)
         return Pair((lng + 180) / 360 * scale, (0.5 - ln((1 + s) / (1 - s)) / (4 * PI)) * scale)
     }
 
+    fun project(lat: Double, lng: Double, zoom: Int): Pair<Double, Double> = project(lat, lng, zoom.toDouble())
+
     /** The inverse of [project]: (lat, lng). */
-    fun unproject(x: Double, y: Double, zoom: Int): Pair<Double, Double> {
+    fun unproject(x: Double, y: Double, zoom: Double): Pair<Double, Double> {
         val scale = TILE_SIZE * 2.0.pow(zoom)
         val lng = x / scale * 360 - 180
         val n = PI - 2 * PI * y / scale
@@ -158,21 +174,104 @@ object LocationLogic {
         return Pair(lat, ((lng + 180) % 360 + 360) % 360 - 180)
     }
 
-    /** The tiles covering a viewport centred on a position; x wraps at the date line, tiles beyond the poles are left out. */
-    fun visibleTiles(centerLat: Double, centerLng: Double, zoom: Int, width: Int, height: Int): List<TilePlacement> {
+    fun unproject(x: Double, y: Double, zoom: Int): Pair<Double, Double> = unproject(x, y, zoom.toDouble())
+
+    /** The tile level that serves a display zoom: tiles of `floor(zoom)`, drawn scaled up by `2^(zoom - floor(zoom))`. */
+    fun tileLevel(zoom: Double): Int = max(0, floor(zoom + 1e-9).toInt())
+
+    /**
+     * The tiles covering a viewport centred on a position, with [ring] extra tiles around it on every side. The display
+     * [zoom] may be fractional: 14.5 draws the tiles of level 14 at about 362 px so more area shows around the pin.
+     * x wraps at the date line, tiles beyond the poles are left out.
+     */
+    fun tilePlacements(centerLat: Double, centerLng: Double, zoom: Double, width: Int, height: Int, ring: Int = 0): List<TilePlacement> {
+        val z = tileLevel(zoom)
+        val size = TILE_SIZE * 2.0.pow(zoom - z)
         val (cx, cy) = project(centerLat, centerLng, zoom)
         val ox = cx - width / 2.0
         val oy = cy - height / 2.0
-        val n = 1 shl zoom
-        val x0 = floor(ox / TILE_SIZE).toInt()
-        val x1 = floor((ox + width - 1) / TILE_SIZE).toInt()
-        val y0 = floor(oy / TILE_SIZE).toInt()
-        val y1 = floor((oy + height - 1) / TILE_SIZE).toInt()
+        val n = 1 shl z
+        val x0 = floor(ox / size).toInt() - ring
+        val x1 = floor((ox + width - 1) / size).toInt() + ring
+        val y0 = floor(oy / size).toInt() - ring
+        val y1 = floor((oy + height - 1) / size).toInt() + ring
         val out = ArrayList<TilePlacement>()
         for (ty in y0..y1) {
             if (ty < 0 || ty >= n) continue
             for (tx in x0..x1) {
-                out += TilePlacement(zoom, ((tx % n) + n) % n, ty, (tx * TILE_SIZE - ox).roundToInt(), (ty * TILE_SIZE - oy).roundToInt())
+                val left = (tx * size - ox).roundToInt()
+                val top = (ty * size - oy).roundToInt()
+                val w = ((tx + 1) * size - ox).roundToInt() - left
+                out += TilePlacement(z, ((tx % n) + n) % n, ty, left, top, w)
+            }
+        }
+        return out
+    }
+
+    /** The tiles covering a viewport at a whole zoom (the picker). */
+    fun visibleTiles(centerLat: Double, centerLng: Double, zoom: Int, width: Int, height: Int): List<TilePlacement> =
+        tilePlacements(centerLat, centerLng, zoom.toDouble(), width, height, 0)
+
+    /**
+     * The tiles to fetch quietly after the visible ones: the same viewport one level up (what a one-step zoom-out
+     * shows), then one ring of neighbours at this level, then the same viewport two levels up. Never a visible tile
+     * or a repeat, and never more than [MAX_PREFETCH_TILES].
+     */
+    fun prefetchTiles(centerLat: Double, centerLng: Double, zoom: Double, width: Int, height: Int): List<TileRef> {
+        val taken = HashSet<TileRef>()
+        tilePlacements(centerLat, centerLng, zoom, width, height).forEach { taken += TileRef(it.z, it.x, it.y) }
+        val out = ArrayList<TileRef>()
+        fun add(list: List<TilePlacement>) {
+            for (t in list) {
+                val r = TileRef(t.z, t.x, t.y)
+                if (r in taken || out.size >= MAX_PREFETCH_TILES) continue
+                taken += r
+                out += r
+            }
+        }
+        if (zoom - 1 >= MIN_ZOOM) add(tilePlacements(centerLat, centerLng, zoom - 1, width, height))
+        add(tilePlacements(centerLat, centerLng, zoom, width, height, 1))
+        if (zoom - 2 >= MIN_ZOOM) add(tilePlacements(centerLat, centerLng, zoom - 2, width, height))
+        return out
+    }
+
+    /** The nearest loaded ancestor (up to [maxUp] levels) of [tile] according to [has], or null. */
+    fun parentFallback(tile: TilePlacement, maxUp: Int = 3, has: (String) -> Boolean): ParentTile? {
+        for (k in 1..maxUp) {
+            if (tile.z - k < 0) break
+            val z = tile.z - k
+            val x = tile.x shr k
+            val y = tile.y shr k
+            if (has(tilePath(z, x, y))) return ParentTile(z, x, y, k, tile.x - (x shl k), tile.y - (y shl k))
+        }
+        return null
+    }
+
+    private fun tileOf(lat: Double, lng: Double, z: Int): Pair<Int, Int> {
+        val n = (1 shl z).toDouble()
+        val s = sin(lat.coerceIn(-85.0511, 85.0511) * PI / 180)
+        val x = floor((lng + 180) / 360 * n).toInt()
+        val y = floor((0.5 - ln((1 + s) / (1 - s)) / (4 * PI)) * n).toInt().coerceIn(0, n.toInt() - 1)
+        return Pair(x, y)
+    }
+
+    /**
+     * The tiles covering the square [radiusKm] around a position for every zoom from [minZ] to [maxZ], lowest zoom
+     * first, at most [cap]: the rule the server uses to warm its cache, so both keep the same area.
+     */
+    fun areaTiles(lat: Double, lng: Double, radiusKm: Double, minZ: Int, maxZ: Int, cap: Int = MAX_AREA_TILES): List<TileRef> {
+        if (lat.isNaN() || lng.isNaN() || radiusKm <= 0 || minZ > maxZ) return emptyList()
+        val la = lat.coerceIn(-85.0511, 85.0511)
+        val dLat = radiusKm / 111.32
+        val dLng = radiusKm / (111.32 * max(0.05, cos(la * PI / 180)))
+        val out = ArrayList<TileRef>()
+        for (z in minZ..maxZ) {
+            val n = 1 shl z
+            val (ax, ay) = tileOf(la - dLat, lng - dLng, z)
+            val (bx, by) = tileOf(la + dLat, lng + dLng, z)
+            for (y in by..ay) for (x in ax..bx) {
+                if (out.size >= cap) return out
+                out += TileRef(z, ((x % n) + n) % n, y)
             }
         }
         return out

@@ -172,6 +172,7 @@ class ApiClient(private val prefs: PreferencesManager) {
     }.onSuccess { v ->
         // The map credit line travels with the version; screens that draw maps read it from ServerFeatures.
         runCatching { com.cove.chat.CoveApp.instance.serverFeatures.setMapsAttribution(v.mapsAttribution) }
+        runCatching { com.cove.chat.CoveApp.instance.serverFeatures.setMapsArea(v.mapsAreaCache, v.mapsAreaRadiusKm, v.mapsAreaMaxZoom) }
     }
 
     /** Logs in and stores the Bearer token (mobile/desktop auth path, no cookies). */
@@ -560,6 +561,22 @@ class ApiClient(private val prefs: PreferencesManager) {
     /** Raw bytes of a server-relative asset path (sprite sheets, sticker images, animated emoji); needs the session. */
     suspend fun getBytes(path: String): Result<ByteArray> = runCatching {
         client.get(url(path)) { bearer() }.ok().body<ByteArray>()
+    }
+
+    /** A map tile and the seconds the server says it stays valid (`Cache-Control: max-age`, the server's cache_days). */
+    class TileBytes(val bytes: ByteArray, val maxAgeSec: Int)
+
+    private companion object { const val DEFAULT_TILE_MAX_AGE_SEC = 7 * 86400 }
+
+    suspend fun getTile(path: String): Result<TileBytes> = runCatching {
+        val res = client.get(url(path)) { bearer() }.ok()
+        val maxAge = Regex("max-age=(\\d+)").find(res.headers["Cache-Control"].orEmpty())?.groupValues?.get(1)?.toIntOrNull() ?: DEFAULT_TILE_MAX_AGE_SEC
+        TileBytes(res.body<ByteArray>(), maxAge)
+    }
+
+    /** Tells the server about a place or SOS this phone saw, so it can keep the surroundings cached (only when it allows it). */
+    suspend fun noteMapArea(lat: Double, lng: Double): Result<Unit> = runCatching {
+        client.post(url("/api/maps/area")) { bearer(); contentType(ContentType.Application.Json); setBody("""{"lat":$lat,"lng":$lng}""") }.ok(); Unit
     }
 
     // ── Safety: emergency contacts and SOS (docs/api-standard.md, "SOS") ────────────────────────────────────────────

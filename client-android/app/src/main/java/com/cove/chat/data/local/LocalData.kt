@@ -1,6 +1,7 @@
 package com.cove.chat.data.local
 
 import android.content.Context
+import com.cove.chat.ui.screens.TileBitmaps
 import com.cove.chat.ui.screens.clearImageCache
 import java.io.File
 
@@ -17,5 +18,6 @@ object LocalData {
         runCatching { File(context.filesDir, "whisper").deleteRecursively() }
         clearImageCache()
         ClientCache.clearMemory()
+        TileBitmaps.clearMemory()
     }
 }

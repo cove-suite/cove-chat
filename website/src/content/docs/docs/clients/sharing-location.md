@@ -55,6 +55,14 @@ Cove asks for your position only when you tap **Send my current location**, shar
 | macOS | macOS asks once for permission to use your location. You can change it later in System Settings, under Privacy and Security, then Location Services. |
 | Linux | Sending your current location and live location are not available in the desktop app. Cove says "This device cannot share a location". You can still pick and send a place on the map, and the web client in your browser works as usual. |
 
+## Map previews and offline maps
+
+The small map in a message shows the place with some of its surroundings, so you see where it is, not only the street. Cove also loads the tiles just outside the picture and the same view one and two zoom steps out, so zooming out a little in the picker or the full map shows the map at once, with no empty squares. While a tile is still loading, a blurrier version of it from a lower zoom stands in.
+
+Cove keeps the map pictures it has loaded on your device (up to 50 MB by default) and refreshes them after the time your server sets (`[maps] cache_days`), so maps you have seen open faster and still show for a while without a connection. Sign out, or choose **Clear** under **Settings > Data & Storage > Maps**, to remove them. The same page lets you choose the limit (50, 100 or 250 MB).
+
+**Keep maps for offline** (off by default, in the same place) also keeps the map around the places and SOS shared with you, up to about 2 km around each, so they still show without a connection. It works only when your server allows it: an admin has to turn on `[maps] area_cache`, which is meant for servers with their own tile host, because the public OpenStreetMap tile server does not allow downloading maps in bulk. Cove refuses to turn it on while the tile address is the OpenStreetMap server. See [`[maps]`](../../configuration/reference/#maps) for `area_cache`, `area_radius_km` and `area_max_zoom`.
+
 ## Privacy
 
 - **Only the people in the chat see a location.** It is stored like the other messages of that chat.

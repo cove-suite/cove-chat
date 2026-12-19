@@ -55,6 +55,14 @@ Cove konumunuzu yalnızca **Mevcut konumumu gönder**'e dokunduğunuzda, canlı 
 | macOS | macOS, konumunuzu kullanmak için bir kez izin ister. Sonradan Sistem Ayarları'nda Gizlilik ve Güvenlik, ardından Konum Servisleri bölümünden değiştirebilirsiniz. |
 | Linux | Masaüstü uygulamasında mevcut konum ve canlı konum gönderme kullanılamaz; Cove "Bu cihaz konum paylaşamıyor" der. Haritada bir yer seçip gönderebilirsiniz, tarayıcıdaki web istemcisi ise her zamanki gibi çalışır. |
 
+## Harita önizlemeleri ve çevrimdışı haritalar
+
+Mesajdaki küçük harita, yeri çevresinden bir bölümle birlikte gösterir; böylece yalnızca sokağı değil, yerin nerede olduğunu da görürsünüz. Cove ayrıca görselin hemen dışındaki karoları ve aynı görünümü bir ve iki yakınlaştırma adımı uzaktan da yükler; bu yüzden seçicide ya da tam haritada biraz uzaklaştırınca harita boş kareler olmadan hemen görünür. Bir karo yüklenirken yerinde, daha düşük yakınlaştırmadan gelen bulanık bir sürümü durur.
+
+Cove yüklediği harita görsellerini cihazınızda tutar (varsayılan olarak 50 MB'a kadar) ve sunucunuzun belirlediği süre sonunda (`[maps] cache_days`) yeniler; böylece gördüğünüz haritalar daha hızlı açılır ve bir süre bağlantı olmadan da görünür. Bunları silmek için oturumu kapatın ya da **Ayarlar > Veri ve Depolama > Haritalar** altında **Temizle**'ye basın. Sınırı (50, 100 veya 250 MB) aynı sayfadan seçersiniz.
+
+**Haritaları çevrimdışı sakla** (varsayılan olarak kapalı, aynı yerde) sizinle paylaşılan yerlerin ve SOS'lerin çevresindeki haritayı da, her birinin yaklaşık 2 km çevresine kadar, bağlantı olmadan görünsün diye saklar. Yalnızca sunucunuz izin verirse çalışır: yöneticinin `[maps] area_cache` ayarını açması gerekir; bu, kendi karo sunucusu olan sunucular içindir, çünkü herkese açık OpenStreetMap karo sunucusu haritaların toplu indirilmesine izin vermez. Karo adresi OpenStreetMap sunucusu olduğu sürece sunucu bunu açmayı reddeder. `area_cache`, `area_radius_km` ve `area_max_zoom` için [`[maps]`](/docs/configuration/reference/#maps) bölümüne bakın.
+
 ## Gizlilik
 
 - **Konumu yalnızca sohbettekiler görür.** Konum, o sohbetin diğer mesajları gibi saklanır.
