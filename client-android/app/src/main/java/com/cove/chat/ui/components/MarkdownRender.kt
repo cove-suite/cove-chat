@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,7 +115,8 @@ fun MdCodeBlock(code: String, lang: String, textColor: Color, fontSize: TextUnit
     val cc = codeColors()
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
-    var expanded by remember(code) { mutableStateOf(false) }
+    // Saved with the message row (the chat list keys rows by message id), so scrolling away and back keeps it open or closed.
+    var expanded by rememberSaveable(code) { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) { delay(1400); copied = false }
     }
