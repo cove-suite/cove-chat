@@ -64,7 +64,15 @@ object LiveShareManager {
     fun onFix(fix: Fix, nowMs: Long = System.currentTimeMillis()) {
         last = fix
         tick(nowMs)
+        // The SOS (when on) rides on the same readings and the same service.
+        com.cove.chat.sos.SosManager.onFix(fix, nowMs)
     }
+
+    /** The newest reading, or null when none arrived since the service started. */
+    fun lastFix(): Fix? = last
+
+    /** Forgets the reading once nothing needs it any more. */
+    fun clearLast() { last = null }
 
     /** Re-evaluates every share against the last reading (the heartbeat when nothing moved). */
     fun tick(nowMs: Long = System.currentTimeMillis()) {
@@ -92,7 +100,9 @@ object LiveShareManager {
         if (notify && share != null) {
             scope.launch { ws().sendSignaling("location_stop", json.encodeToJsonElement(OutboundLocationStop(share.channelId, messageId))) }
         }
-        if (_shares.value.isEmpty()) { last = null; LiveLocationService.stop(context) }
+        // An SOS that is on keeps the service (and the reading) alive.
+        if (_shares.value.isEmpty() && !com.cove.chat.sos.SosManager.isActive) { last = null; LiveLocationService.stop(context) }
+        else if (_shares.value.isEmpty()) LiveLocationService.start(context)
     }
 
     /** Stops a share started before the app restarted (its bubble still says live): the server accepts a stop from the sender. */

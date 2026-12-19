@@ -50,4 +50,7 @@
     <string name="chat_archived_count">Arşivlenenler (%1$d)</string>
     <string name="chat_no_archived">Arşivlenmiş sohbet yok</string>
     <string name="chat_pin_limit">En fazla 10 sohbet sabitleyebilirsiniz</string>
+    <string name="sos_tile_label">SOS</string>
+    <string name="sos_shortcut_short">SOS</string>
+    <string name="sos_shortcut_long">SOS gönder</string>
 </resources>

@@ -636,6 +636,10 @@ fun ChatScreen(
             if (e.channelId == channelId) messages = messages.map { m -> if (m.id == e.messageId) m.copy(liveState = com.cove.chat.location.LocationLogic.applyEvent(m.liveState, e)) else m }
         }
     }
+    // An SOS or an emergency-contact request line changed (safe, cancelled, someone on their way, a new position).
+    LaunchedEffect(channelId) {
+        ws.sosUpdateFlow.collect { e -> if (e.channelId == channelId) messages = com.cove.chat.sos.SosLogic.applyUpdate(messages, e) }
+    }
     // A poll refused when it was sent (a chat shared with another server, or bad settings).
     LaunchedEffect(channelId) {
         ws.messageErrorFlow.collect { e ->
@@ -1290,6 +1294,8 @@ fun ChatScreen(
                         onPollVotes = { pollVotesFor = m.id },
                         onBotRequest = { kind, bot -> if (kind == "contact") botContactRequest = bot else botLocationRequest = bot },
                         onContactMessage = { id, name -> messageCardPerson(id, name) },
+                        sosNames = channel?.memberNames.orEmpty(),
+                        sosPartner = channel?.members?.firstOrNull { it != me }?.let { channel?.memberNames?.get(it) }.orEmpty(),
                         onContactProfile = { id, name, avatar -> profileMention = MentionMember(id, name, avatar) },
                         onReply = { replyTo = m; editing = null; selectedIds = emptySet() },
                         onForward = { if (isForwardable(m.type)) forwardMsgs = listOf(m) else toast("This message cannot be forwarded.") }
@@ -1823,7 +1829,10 @@ private fun MessageRow(
     onBotRequest: (kind: String, botName: String) -> Unit = { _, _ -> },
     /** A contact card's "Message" and "View profile". */
     onContactMessage: (userId: String, name: String) -> Unit = { _, _ -> },
-    onContactProfile: (userId: String, name: String, avatarId: String?) -> Unit = { _, _, _ -> }
+    onContactProfile: (userId: String, name: String, avatarId: String?) -> Unit = { _, _, _ -> },
+    /** For an `sos` card: the chat's member names (who is on the way) and the other person of a direct chat. */
+    sosNames: Map<String, String> = emptyMap(),
+    sosPartner: String = ""
 ) {
     val c = CoveTheme.extendedColors
     // keyVersion forces a re-decrypt once the channel key has arrived over the socket.
@@ -1855,7 +1864,7 @@ private fun MessageRow(
     val delivery = deliveryDomain?.let { d -> m.delivery.takeIf { it.isNotBlank() }?.let { s -> d to s } }
     // Every own message carries a sent / seen status mark, except where delivery to another server stands in for it.
     val ownStatus = own && delivery == null
-    val plainTextFlow = fileMeta == null && m.type != "invite" && m.type != "bot" && m.type != "sticker" && m.type != "poll" && m.type != "location" && m.type != "contact" &&
+    val plainTextFlow = fileMeta == null && m.type != "invite" && m.type != "bot" && m.type != "sticker" && m.type != "poll" && m.type != "location" && m.type != "contact" && m.type != "sos" &&
         !(m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null) &&
         com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) &&
         emojiClass is com.cove.chat.emoji.EmojiMessageClass.Normal
@@ -1916,6 +1925,15 @@ private fun MessageRow(
                 } else if (m.type == "contact") {
                     val card = remember(m.id, m.ciphertext, keyVersion) { com.cove.chat.contacts.ContactLogic.parseBody(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
                     ContactBubble(card, showDetails = m.self, onMessage = onContactMessage, onViewProfile = onContactProfile)
+                } else if (m.type == "sos") {
+                    val sosBody = remember(m.id, m.ciphertext, keyVersion) { com.cove.chat.sos.SosLogic.parseBody(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
+                    val sosMaps by CoveApp.instance.serverFeatures.maps.collectAsState()
+                    val sosCredit by CoveApp.instance.serverFeatures.mapsAttribution.collectAsState()
+                    SosBubble(
+                        body = sosBody, state = m.sosState, sentAtMs = com.cove.chat.location.LocationLogic.parseInstantMs(m.sentAt) ?: System.currentTimeMillis(),
+                        senderId = m.senderId, me = me, senderName = author, partnerName = sosPartner, memberNames = sosNames,
+                        mapsOn = sosMaps, attribution = sosCredit, onMessage = onContactMessage
+                    )
                 } else if (m.type == "sticker") {
                     val sticker = remember(m.id, m.ciphertext, keyVersion) { com.cove.chat.emoji.StickerLogic.parse(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
                     if (sticker != null) StickerBubble(sticker, Modifier.padding(top = 4.dp))
@@ -1976,7 +1994,7 @@ private fun MessageRow(
             }
             m.type == "invite" || m.type == "bot" || m.type == "poll" -> com.cove.chat.ui.components.BubbleClaim.Inline
             m.type == "sticker" -> com.cove.chat.ui.components.BubbleClaim.Bare
-            m.type == "location" || m.type == "contact" -> com.cove.chat.ui.components.BubbleClaim.Bleed
+            m.type == "location" || m.type == "contact" || m.type == "sos" -> com.cove.chat.ui.components.BubbleClaim.Bleed
             m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null -> com.cove.chat.ui.components.BubbleClaim.Inline
             !com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) -> null
             emojiClass !is com.cove.chat.emoji.EmojiMessageClass.Normal && m.type == "text" -> com.cove.chat.ui.components.BubbleClaim.Bare

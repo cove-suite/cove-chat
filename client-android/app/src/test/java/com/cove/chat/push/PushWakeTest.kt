@@ -18,6 +18,12 @@ class PushWakeTest {
         assertEquals(3, w.unread)
     }
 
+    @Test fun urgentIsOffUnlessTheServerSetsIt() {
+        assertFalse(parse("""{"type":"message","channel_id":"abc","unread":1}""")!!.urgent)
+        assertTrue(parse("""{"type":"message","channel_id":"abc","unread":1,"urgent":true}""")!!.urgent)
+        assertFalse(parse("""{"type":"message","channel_id":"abc","unread":1,"urgent":false}""")!!.urgent)
+    }
+
     @Test fun messageIdIsOptional() {
         val w = parse("""{"type":"message","channel_id":"abc","unread":1}""")!!
         assertNull(w.messageId)

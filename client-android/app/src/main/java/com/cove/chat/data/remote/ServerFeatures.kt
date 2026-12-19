@@ -30,6 +30,11 @@ class ServerFeatures {
     /** True while the server knows `contact` messages and the private contact details (older servers do not). */
     val contacts: StateFlow<Boolean> = _contacts.asStateFlow()
 
+    private val _sos = MutableStateFlow(false)
+
+    /** True while the server has SOS and emergency contacts on (an admin can switch it off; older servers do not know it). */
+    val sos: StateFlow<Boolean> = _sos.asStateFlow()
+
     private val _maps = MutableStateFlow(false)
 
     /** True while the server's map proxy is on; without it locations show as coordinates and there is no map picker. */
@@ -48,6 +53,7 @@ class ServerFeatures {
         _botUploads.value = ApiStandard.hasCapability(capabilities, "bot_uploads")
         _location.value = ApiStandard.hasCapability(capabilities, "location")
         _contacts.value = ApiStandard.hasCapability(capabilities, "contacts")
+        _sos.value = ApiStandard.hasCapability(capabilities, "sos")
         _maps.value = ApiStandard.hasCapability(capabilities, "maps")
         val on = ApiStandard.supportsWhisper(capabilities)
         val changed = _whisper.value != on
@@ -60,6 +66,7 @@ class ServerFeatures {
         _botUploads.value = false
         _location.value = false
         _contacts.value = false
+        _sos.value = false
         _maps.value = false
         _whisper.value = true
     }

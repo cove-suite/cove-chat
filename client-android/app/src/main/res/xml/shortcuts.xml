@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen shortcut "SOS". It only opens the send flow: nothing is sent without the hold and the countdown. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="sos_send"
+        android:enabled="true"
+        android:icon="@drawable/ic_cove_life_buoy"
+        android:shortcutShortLabel="@string/sos_shortcut_short"
+        android:shortcutLongLabel="@string/sos_shortcut_long">
+        <intent
+            android:action="com.cove.chat.SOS_SEND"
+            android:targetPackage="com.cove.chat"
+            android:targetClass="com.cove.chat.MainActivity" />
+    </shortcut>
+</shortcuts>

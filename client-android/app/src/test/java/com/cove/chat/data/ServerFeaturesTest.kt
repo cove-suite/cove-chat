@@ -32,6 +32,18 @@ class ServerFeaturesTest {
         assertFalse(f.botUploads.value)
     }
 
+    @Test fun sosFollowsTheCapabilityList() {
+        val f = ServerFeatures()
+        assertFalse(f.sos.value)
+        f.update(listOf("bots", "sos"))
+        assertTrue(f.sos.value)
+        f.update(listOf("bots"))
+        assertFalse(f.sos.value)
+        f.update(listOf("sos"))
+        f.reset()
+        assertFalse(f.sos.value)
+    }
+
     @Test fun featuresFollowEachHelloAndReset() {
         val f = ServerFeatures()
         assertTrue(f.whisper.value)

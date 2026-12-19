@@ -238,7 +238,9 @@ data class Message(
     /** Moving position of a live `location` message as history lists it (`location_live` events change it); null otherwise. */
     @SerialName("live_state") val liveState: com.cove.chat.location.LiveState? = null,
     /** Set by the server on a `contact` message that is the sender's own card: only then may its phone and email be shown. */
-    val self: Boolean = false
+    val self: Boolean = false,
+    /** The moving state of an `sos` message (SOS or emergency-contact request) as history lists it; `sos_update` events change it. */
+    @SerialName("sos_state") val sosState: com.cove.chat.sos.SosState? = null
 )
 
 /** Payload of the `message_delete` WebSocket event. */

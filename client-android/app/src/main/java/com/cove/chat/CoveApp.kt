@@ -65,6 +65,7 @@ class CoveApp : Application() {
     fun signOutLocally() {
         // A live location must not keep sending after sign-out: tell the server it ended, then stop the service.
         com.cove.chat.location.LiveShareManager.stopAll(this, notify = true)
+        com.cove.chat.sos.SosManager.reset(this)
         webSocketManager.disconnect()
         draftSync.reset()
         com.cove.chat.push.PushRegistration.forget(this)
@@ -124,6 +125,7 @@ class CoveApp : Application() {
         appScope.launch {
             webSocketManager.capabilitiesFlow.collect { caps ->
                 serverFeatures.update(caps)
+                if (serverFeatures.sos.value && !preferencesManager.authToken.isNullOrBlank()) com.cove.chat.sos.SosManager.refresh(this@CoveApp)
                 if (!serverFeatures.whisper.value) withContext(Dispatchers.Main) { whisperManager.dropPendingInvites() }
             }
         }
@@ -147,6 +149,9 @@ class CoveApp : Application() {
                 }
             }
         }
+        // SOS: my own SOS changing (another device, the server's sweep), alerts to clear, and emergency-contact changes.
+        appScope.launch { webSocketManager.sosUpdateFlow.collect { com.cove.chat.sos.SosManager.onUpdate(this@CoveApp, it) } }
+        appScope.launch { webSocketManager.safetyContactFlow.collect { com.cove.chat.sos.SosManager.onContact() } }
         // Scheduled messages: load the pending list whenever the socket (re)connects, and say why one was dropped.
         appScope.launch {
             webSocketManager.connectionState.collect { up ->

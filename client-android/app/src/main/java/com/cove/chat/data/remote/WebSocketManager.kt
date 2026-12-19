@@ -101,6 +101,14 @@ class WebSocketManager(private val prefs: PreferencesManager) {
     private val _botListedFlow = MutableSharedFlow<com.cove.chat.bots.BotListedEvent>(extraBufferCapacity = 16)
     val botListedFlow: SharedFlow<com.cove.chat.bots.BotListedEvent> = _botListedFlow.asSharedFlow()
 
+    /** `sos_update`: an SOS or an emergency-contact request line changed. */
+    private val _sosUpdateFlow = MutableSharedFlow<com.cove.chat.sos.SosUpdateEvent>(extraBufferCapacity = 64)
+    val sosUpdateFlow: SharedFlow<com.cove.chat.sos.SosUpdateEvent> = _sosUpdateFlow.asSharedFlow()
+
+    /** `safety_contact`: an emergency-contact link changed (asked, agreed, declined, removed, stopped). */
+    private val _safetyContactFlow = MutableSharedFlow<com.cove.chat.sos.SafetyContactEvent>(extraBufferCapacity = 16)
+    val safetyContactFlow: SharedFlow<com.cove.chat.sos.SafetyContactEvent> = _safetyContactFlow.asSharedFlow()
+
     /** `poll_update`: the tally of a poll changed (someone voted or retracted, or it closed). */
     private val _pollUpdateFlow = MutableSharedFlow<com.cove.chat.polls.PollUpdate>(extraBufferCapacity = 64)
     val pollUpdateFlow: SharedFlow<com.cove.chat.polls.PollUpdate> = _pollUpdateFlow.asSharedFlow()
@@ -343,6 +351,8 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                 "reaction_error" -> _reactionErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionError>(payload))
                 "poll_update" -> _pollUpdateFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.PollUpdate>(payload))
                 "location_live" -> _locationLiveFlow.emit(json.decodeFromJsonElement<com.cove.chat.location.LocationLiveEvent>(payload))
+                "sos_update" -> _sosUpdateFlow.emit(json.decodeFromJsonElement<com.cove.chat.sos.SosUpdateEvent>(payload))
+                "safety_contact" -> _safetyContactFlow.emit(json.decodeFromJsonElement<com.cove.chat.sos.SafetyContactEvent>(payload))
                 "poll_me" -> _pollMeFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.PollMe>(payload))
                 "poll_error" -> _pollErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.PollError>(payload))
                 "message_error" -> _messageErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.MessageError>(payload))

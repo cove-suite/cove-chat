@@ -562,6 +562,66 @@ class ApiClient(private val prefs: PreferencesManager) {
         client.get(url(path)) { bearer() }.ok().body<ByteArray>()
     }
 
+    // ── Safety: emergency contacts and SOS (docs/api-standard.md, "SOS") ────────────────────────────────────────────
+
+    suspend fun getSafetyContacts(): Result<List<com.cove.chat.sos.SosContact>> = runCatching {
+        client.get(url("/api/safety/contacts")) { bearer() }.ok().body<com.cove.chat.sos.SosContacts>().items
+    }
+
+    /** Asks [userId] to be my emergency contact (201 new, 200 existing); they must agree first. */
+    suspend fun addSafetyContact(userId: String): Result<com.cove.chat.sos.SosContact> = runCatching {
+        client.put(url("/api/safety/contacts/${userId.encodeURLPath()}")) { bearer() }.ok().body()
+    }
+
+    suspend fun removeSafetyContact(userId: String): Result<Unit> = runCatching {
+        client.delete(url("/api/safety/contacts/${userId.encodeURLPath()}")) { bearer() }.ok(); Unit
+    }
+
+    /** People who asked me to be their emergency contact (waiting, or accepted by me). */
+    suspend fun getSafetyRequests(): Result<List<com.cove.chat.sos.SosContact>> = runCatching {
+        client.get(url("/api/safety/requests")) { bearer() }.ok().body<com.cove.chat.sos.SosContacts>().items
+    }
+
+    suspend fun answerSafetyRequest(userId: String, accept: Boolean): Result<Unit> = runCatching {
+        client.post(url("/api/safety/requests/${userId.encodeURLPath()}/${if (accept) "accept" else "decline"}")) { bearer() }.ok(); Unit
+    }
+
+    /** Stops being [userId]'s emergency contact. */
+    suspend fun leaveSafetyRequest(userId: String): Result<Unit> = runCatching {
+        client.delete(url("/api/safety/requests/${userId.encodeURLPath()}")) { bearer() }.ok(); Unit
+    }
+
+    suspend fun getSafetySettings(): Result<com.cove.chat.sos.SosSettings> = runCatching {
+        client.get(url("/api/safety/settings")) { bearer() }.ok().body()
+    }
+
+    suspend fun saveSafetySettings(settings: com.cove.chat.sos.SosSettings): Result<com.cove.chat.sos.SosSettings> = runCatching {
+        client.put(url("/api/safety/settings")) { contentType(ContentType.Application.Json); bearer(); setBody(com.cove.chat.sos.SosSettingsRequest(settings.emergencyNumber, settings.sharePhone)) }.ok().body()
+    }
+
+    /** Starts my SOS (or answers the one already on). Never logs or caches the note. */
+    suspend fun startSos(note: String): Result<com.cove.chat.sos.SosEnvelope> = runCatching {
+        client.post(url("/api/safety/sos")) {
+            contentType(ContentType.Application.Json); bearer()
+            setBody(com.cove.chat.sos.SosStartRequest(note.takeIf { it.isNotBlank() }))
+        }.ok().body()
+    }
+
+    suspend fun getActiveSos(): Result<com.cove.chat.sos.SosState?> = runCatching {
+        client.get(url("/api/safety/sos/active")) { bearer() }.ok().body<com.cove.chat.sos.SosEnvelope>().sosState
+    }
+
+    suspend fun sendSosPosition(id: String, lat: Double, lng: Double, acc: Double?): Result<com.cove.chat.sos.SosEnvelope> = runCatching {
+        client.post(url("/api/safety/sos/${id.encodeURLPath()}/position")) {
+            contentType(ContentType.Application.Json); bearer(); setBody(com.cove.chat.sos.SosPosition(lat, lng, acc))
+        }.ok().body()
+    }
+
+    /** [action] is `extend`, `safe`, `cancel` (mine) or `on-my-way` (a receiver). */
+    suspend fun sosAction(id: String, action: String): Result<com.cove.chat.sos.SosState?> = runCatching {
+        client.post(url("/api/safety/sos/${id.encodeURLPath()}/$action")) { bearer() }.ok().body<com.cove.chat.sos.SosEnvelope>().sosState
+    }
+
     // ── Bots (docs/bots-api.md) ─────────────────────────────────────────────────────────────────────────────────────
 
     /** My bots plus what the caller may do (`can_create`); server admins may ask for every bot with [all]. */

@@ -104,6 +104,8 @@ class NotificationHelper(private val app: Application) {
                     lockscreenVisibility = Notification.VISIBILITY_PRIVATE
                 }
             )
+            // SOS alerts: their own high-importance channel, so chat mute and per-chat settings never silence it.
+            com.cove.chat.sos.SosNotifier.ensureChannel(nm)
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_SERVICE, t("Background connection"), NotificationManager.IMPORTANCE_MIN).apply {
                     description = t("Keeps Cove connected so messages and calls arrive while the app is closed")

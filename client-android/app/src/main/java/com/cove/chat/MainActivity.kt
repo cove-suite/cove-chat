@@ -53,8 +53,15 @@ class MainActivity : ComponentActivity() {
                         if (com.cove.chat.ui.components.IconStyleSettings.handDrawn) dev.cove.kit.icons.CoveIconStyle.Doodle else dev.cove.kit.icons.CoveIconStyle.Standard
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        NavGraph()
+                        // The SOS bar sits above every screen while my SOS is on.
+                        com.cove.chat.ui.screens.SosBarFrame { NavGraph() }
                         com.cove.chat.ui.screens.ThemePreviewBar(Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                        com.cove.chat.ui.screens.SosSendHost()
+                        com.cove.chat.ui.screens.SosAlertHost()
+                        // The alert may show over the lock screen only while it is open.
+                        androidx.compose.runtime.LaunchedEffect(com.cove.chat.sos.SosAlertRequest.current == null) {
+                            if (com.cove.chat.sos.SosAlertRequest.current == null) showOverLockScreen(false)
+                        }
                         if (AppLock.locked) LockScreen()
                         ClientOutdatedDialog()
                     }
@@ -92,7 +99,29 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Notification taps carry the chat to open; NavGraph observes [OpenChatRequest]. */
+    private fun showOverLockScreen(on: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(on)
+            setTurnScreenOn(on)
+        } else {
+            @Suppress("DEPRECATION")
+            val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (on) window.addFlags(flags) else window.clearFlags(flags)
+        }
+    }
+
     private fun handleOpenIntent(intent: android.content.Intent?) {
+        // SOS: the alert for someone else's SOS (full-screen intent or a tap on its notification), and the send flow
+        // from the quick-settings tile or the home-screen shortcut. The send flow still needs the hold and the countdown.
+        com.cove.chat.sos.SosNotifier.alertFrom(intent)?.let {
+            com.cove.chat.sos.SosAlertRequest.current = it
+            showOverLockScreen(true)
+            return
+        }
+        if (intent?.action == com.cove.chat.sos.SosNotifier.ACTION_SEND) {
+            if (!CoveApp.instance.preferencesManager.authToken.isNullOrBlank()) com.cove.chat.sos.SosFlowRequest.open = true
+            return
+        }
         // Whisper notification actions: Accept (also tapping the request) and opening a session.
         val whisperId = intent?.getStringExtra(NotificationHelper.EXTRA_WHISPER_ID)
         if (whisperId != null) {

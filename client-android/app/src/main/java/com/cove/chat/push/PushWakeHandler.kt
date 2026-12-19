@@ -57,7 +57,11 @@ object PushWakeHandler {
                 }
                 val page = app.apiClient.getMessages(wake.channelId, limit = wake.unread).getOrNull()
                 val fresh = page?.items.orEmpty().sortedBy { it.sentAt }.takeLast(wake.unread)
-                for (m in fresh) if (firstTime(m.id)) app.notifyIncoming(m)
+                for (m in fresh) if (firstTime(m.id)) {
+                    // An urgent push is an SOS from an accepted emergency contact: it rings through mute.
+                    if (wake.urgent && m.type == "sos" && m.senderId != app.preferencesManager.userId) com.cove.chat.sos.SosNotifier.raise(app, m)
+                    else app.notifyIncoming(m)
+                }
             } finally {
                 runCatching { if (lock.isHeld) lock.release() }
                 scheduleClose()

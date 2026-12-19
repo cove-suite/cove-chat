@@ -231,8 +231,14 @@ class PreferencesManager(context: Context) {
         get() = prefs.getString("recent_emojis", "") ?: ""
         set(value) = prefs.edit().putString("recent_emojis", value).apply()
 
+    /** The message sent with my SOS (Settings > Safety); kept on this phone only. */
+    var sosNote: String
+        get() = prefs.getString("sos_note", "") ?: ""
+        set(value) = prefs.edit().putString("sos_note", value).apply()
+
     fun clearAuth() {
         prefs.edit()
+            .remove("sos_note")
             .remove("server_role")
             .remove("auth_token")
             .remove("user_id")

@@ -21,6 +21,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.cove.chat.MainActivity
 import com.cove.chat.location.DeviceLocation.toFix
+import com.cove.chat.sos.SosManager
 import com.cove.chat.ui.components.t
 
 /**
@@ -34,7 +35,8 @@ class LiveLocationService : Service() {
     private val heartbeat = object : Runnable {
         override fun run() {
             LiveShareManager.tick()
-            if (LiveShareManager.shares.value.isEmpty()) stopSelf() else handler.postDelayed(this, 5_000)
+            SosManager.tick(applicationContext)
+            if (LiveShareManager.shares.value.isEmpty() && !SosManager.isActive) stopSelf() else handler.postDelayed(this, 5_000)
         }
     }
     private val listener = object : LocationListener {
@@ -49,7 +51,12 @@ class LiveLocationService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             LiveShareManager.stopAll(applicationContext, notify = true)
-            stopSelf()
+            if (!SosManager.isActive) stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_SAFE) {
+            // "I'm safe" from the notification: end the SOS; finish() stops this service when nothing else needs it.
+            SosManager.safe(applicationContext)
             return START_NOT_STICKY
         }
         val notification = buildNotification()
@@ -65,6 +72,7 @@ class LiveLocationService : Service() {
     private fun startUpdates() {
         if (!DeviceLocation.hasPermission(this)) {
             // Permission was taken away: nothing more can be sent, so end the shares instead of pretending.
+            // An SOS that is on keeps going without a position (the contacts were told it has none).
             LiveShareManager.stopAll(applicationContext, notify = true)
             stopSelf()
             return
@@ -84,6 +92,24 @@ class LiveLocationService : Service() {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, t("Live location"), NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        if (SosManager.isActive) {
+            // While an SOS is on, this is the SOS notification: it says so and ends it with "I'm safe".
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL_SOS) == null) {
+                nm.createNotificationChannel(NotificationChannel(CHANNEL_SOS, t("SOS active"), NotificationManager.IMPORTANCE_LOW))
+            }
+            val safe = PendingIntent.getService(
+                this, 2, Intent(this, LiveLocationService::class.java).setAction(ACTION_SAFE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            return NotificationCompat.Builder(this, CHANNEL_SOS)
+                .setSmallIcon(com.cove.chat.R.drawable.ic_notification)
+                .setContentTitle(t("SOS active"))
+                .setContentText(t("Sharing your live location with your emergency contacts."))
+                .setOngoing(true).setSilent(true).setShowWhen(false)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setContentIntent(open)
+                .addAction(0, t("I'm safe"), safe)
+                .build()
+        }
         val stop = PendingIntent.getService(
             this, 1, Intent(this, LiveLocationService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -108,6 +134,8 @@ class LiveLocationService : Service() {
         private const val NOTIFICATION_ID = 1003
         private const val CHANNEL = "live_location"
         private const val ACTION_STOP = "com.cove.chat.location.STOP"
+        private const val ACTION_SAFE = "com.cove.chat.location.SAFE"
+        private const val CHANNEL_SOS = "sos_active"
 
         fun start(context: Context) {
             runCatching { ContextCompat.startForegroundService(context, Intent(context, LiveLocationService::class.java)) }

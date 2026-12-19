@@ -21,6 +21,7 @@ class ApiStandardTest {
         listOf("text", "file", "voice", "video", "invite").forEach { assertTrue(ApiStandard.isKnownMessageType(it)) }
         assertTrue(ApiStandard.isKnownMessageType("poll"))
         assertTrue(ApiStandard.isKnownMessageType("contact"))
+        assertTrue(ApiStandard.isKnownMessageType("sos"))
         assertFalse(ApiStandard.isKnownMessageType("hologram"))
     }
 
