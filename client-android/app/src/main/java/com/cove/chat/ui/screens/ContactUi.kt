@@ -77,6 +77,7 @@ import com.cove.chat.ui.components.LocalBubbleMeta
 import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.UserAvatar
 import com.cove.chat.ui.components.bubblePalette
+import com.cove.chat.ui.components.ltr
 import com.cove.chat.ui.components.t
 import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.CoveType
@@ -182,7 +183,7 @@ internal fun ContactBubble(
     val phoneInLine = subline is ContactLogic.Subline.Phone
 
     Column(modifier.width(272.dp)) {
-        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = if (showDetails && !deleted && (body.phone.isNotEmpty() || body.email.isNotEmpty())) 2.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (deleted) {
                 Box(Modifier.size(42.dp).clip(CircleShape).background(muted.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                     Icon(CoveStyledIcons.User, null, tint = muted, modifier = Modifier.size(22.dp))
@@ -200,13 +201,29 @@ internal fun ContactBubble(
                         androidx.compose.runtime.CompositionLocalProvider(LocalBubbleMeta provides pal.muted) { bubble.time() }
                     }
                 }
-                val line = when (subline) {
-                    is ContactLogic.Subline.Server -> subline.name
-                    is ContactLogic.Subline.Phone -> subline.number
-                    ContactLogic.Subline.YourCard -> "Your card"
-                    null -> null
+                if (subline is ContactLogic.Subline.Phone) {
+                    // The phone under the name: tap opens the dialler, long-press offers Copy, like the email line.
+                    var phoneMenu by remember { mutableStateOf(false) }
+                    Box {
+                        Text(
+                            ltr(subline.number), color = muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.combinedClickable(
+                                onClick = { openLink(context, Intent.ACTION_DIAL, ContactLogic.telUri(subline.number)) },
+                                onLongClick = { phoneMenu = true }
+                            )
+                        )
+                        DropdownMenu(expanded = phoneMenu, onDismissRequest = { phoneMenu = false }) {
+                            DropdownMenuItem(text = { Text("Copy phone number") }, onClick = { phoneMenu = false; copyToClipboard(context, "Phone", subline.number) })
+                        }
+                    }
+                } else {
+                    val line = when (subline) {
+                        is ContactLogic.Subline.Server -> subline.name
+                        ContactLogic.Subline.YourCard -> "Your card"
+                        else -> null
+                    }
+                    if (line != null) Text(line, color = muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (line != null) Text(line, color = muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 
@@ -250,12 +267,12 @@ private fun DetailLine(icon: ImageVector, value: String, linkColor: Color, muted
     var menu by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 32.dp).combinedClickable(onClick = onOpen, onLongClick = { menu = true }),
+            Modifier.fillMaxWidth().heightIn(min = 26.dp).combinedClickable(onClick = onOpen, onLongClick = { menu = true }),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(icon, null, tint = muted, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(8.dp))
-            Text(value, color = linkColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(ltr(value), color = linkColor, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(copyLabel) }, onClick = { menu = false; onCopy() })
@@ -317,7 +334,7 @@ internal fun OwnCardFields(
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(label, color = c.textPrimary, fontSize = CoveType.body.fontSize)
-                        Text(value, color = c.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(ltr(value), color = c.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -338,8 +355,9 @@ internal fun OwnCardFields(
 /** My saved details, read when a sheet opens; null while loading, empty when none are saved (or the server could not be asked). */
 @Composable
 private fun rememberMyDetails(): ContactDetails? {
+    // Read again every time a sheet opens, so a detail saved after the app started is there.
     var details by remember { mutableStateOf<ContactDetails?>(null) }
-    LaunchedEffect(Unit) { details = CoveApp.instance.apiClient.getContactDetails().getOrElse { ContactDetails() } }
+    LaunchedEffect(Unit) { CoveApp.instance.apiClient.getContactDetails().onSuccess { details = it }.onFailure { if (details == null) details = ContactDetails() } }
     return details
 }
 
