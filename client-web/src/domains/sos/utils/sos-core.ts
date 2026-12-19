@@ -111,10 +111,14 @@ export function effectiveStatus(st: SosAlertState, now: Date): SosStatus {
 	return 'active';
 }
 
-/** Whole minutes left of an active SOS (never negative). */
+/**
+ * Whole minutes left of an active SOS, to the nearest minute (never negative, and 1 while any time is left). Rounding
+ * up would show a fresh one-hour SOS as "1 h 1 min left", because the server stamps its end a moment after its start.
+ */
 export function sosMinutesLeft(st: SosAlertState, now: Date): number {
 	if (!st.expires_at) return 0;
-	return Math.max(0, Math.ceil((Date.parse(st.expires_at) - now.getTime()) / 60_000));
+	const ms = Date.parse(st.expires_at) - now.getTime();
+	return ms <= 0 ? 0 : Math.max(1, Math.round(ms / 60_000));
 }
 
 /** A number written with the digits the app language uses: Persian digits for Persian, Latin everywhere else. */

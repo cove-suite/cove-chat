@@ -65,6 +65,12 @@ describe('state helpers', () => {
 		expect(sosMinutesLeft(alert(), at('2026-12-19T14:28:00Z'))).toBe(52);
 		expect(sosMinutesLeft(alert(), at('2026-12-19T16:00:00Z'))).toBe(0);
 	});
+	it('rounds to the nearest minute, so a fresh hour reads as 1 h and not 1 h 1 min', () => {
+		expect(sosMinutesLeft(alert(), at('2026-12-19T14:19:58Z'))).toBe(60);
+		expect(sosMinutesLeft(alert(), at('2026-12-19T14:19:20Z'))).toBe(61);
+		expect(sosMinutesLeft(alert(), at('2026-12-19T15:19:50Z'))).toBe(1);
+		expect(sosMinutesLeft(alert(), at('2026-12-19T15:19:59.9Z'))).toBe(1);
+	});
 	it('offers another hour only while 8 hours in all still hold', () => {
 		expect(canExtend(alert())).toBe(true);
 		expect(canExtend(alert({ expires_at: '2026-12-19T21:20:00Z' }))).toBe(true);

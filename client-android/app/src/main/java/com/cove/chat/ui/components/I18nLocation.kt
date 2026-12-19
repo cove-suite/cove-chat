@@ -235,11 +235,11 @@ internal val LocationPatterns: List<Pattern> = listOf(
         { m -> "Son görülme: ${m.groupValues[1]}, burada" }
     ),
     localizedPattern(
-        Regex("Accurate to about (\\d+) m"),
-        { m -> "دقت حدود ${m.groupValues[1]} متر" },
-        { m -> "بدقة تقارب ${m.groupValues[1]} م" },
-        { m -> "Точность около ${m.groupValues[1]} м" },
-        { m -> "Yaklaşık ${m.groupValues[1]} m doğrulukla" }
+        Regex("Accurate to about (\\d+)[ \u00a0]m"),
+        { m -> "دقت حدود ${m.groupValues[1]}\u00A0متر" },
+        { m -> "بدقة تقارب ${m.groupValues[1]}\u00A0م" },
+        { m -> "Точность около ${m.groupValues[1]}\u00A0м" },
+        { m -> "Yaklaşık ${m.groupValues[1]}\u00A0m doğrulukla" }
     ),
     localizedPattern(
         Regex("Share your location with (.+)\\?"),

@@ -50,11 +50,21 @@ object SosLogic {
         if (lang.substringBefore('-') == "fa") value.toString().map { '\u06f0' + (it - '0') }.joinToString("") else value.toString()
 
     /**
+     * Whole minutes left, to the nearest minute (never negative, and 1 while any time is left). A fresh one-hour SOS
+     * reads "1 h left": the server stamps the end a moment after the start, so rounding up would show "1 h 1 min left".
+     */
+    fun minutesLeft(untilMs: Long, nowMs: Long): Int {
+        val ms = untilMs - nowMs
+        if (ms <= 0) return 0
+        return max(1L, (ms + 30_000) / 60_000).toInt()
+    }
+
+    /**
      * "SOS is on" bar: how long is left, in the app language. Zero parts are dropped ("1 h left", "45 min left",
      * "1 h 5 min left") and every number uses the language's own digits.
      */
     fun leftText(untilMs: Long, nowMs: Long, lang: String): String {
-        val total = max(0L, (untilMs - nowMs + 59_999) / 60_000).toInt()
+        val total = minutesLeft(untilMs, nowMs)
         val h = total / 60
         val m = total % 60
         val hh = localDigits(h, lang)
@@ -164,7 +174,7 @@ object SosLogic {
     }
 
     /** "within 15 m" for a position with an accuracy, empty without. */
-    fun accuracyText(acc: Double?): String = acc?.takeIf { it > 0 }?.let { "Accurate to about ${min(it, 99_999.0).toInt()} m" }.orEmpty()
+    fun accuracyText(acc: Double?): String = acc?.takeIf { it > 0 }?.let { "Accurate to about ${min(it, 99_999.0).toInt()}\u00A0m" }.orEmpty()
 
     /** The number the Call button dials: the phone the person shared, else nothing (the emergency number is dialled from the send screen). */
     fun callUri(body: SosBody?): String? = body?.phone?.takeIf { it.isNotBlank() }?.let { ContactLogic.telUri(it) }

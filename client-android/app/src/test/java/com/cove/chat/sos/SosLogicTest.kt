@@ -26,6 +26,24 @@ class SosLogicTest {
         assertEquals("0 min left", left(0))
     }
 
+    @Test fun `a fresh hour reads as 1 h even when the server end is a moment late`() {
+        fun left(msLeft: Long) = SosLogic.leftText(t0 + msLeft, t0, "en")
+        assertEquals("1 h left", left(3_600_000))
+        assertEquals("1 h left", left(3_600_000 + 20_000))
+        assertEquals("1 h left", left(3_600_000 - 25_000))
+        assertEquals("1 h 1 min left", left(3_600_000 + 40_000))
+        assertEquals("1 min left", left(20_000))
+        assertEquals("0 min left", left(0))
+        assertEquals("0 min left", left(-5_000))
+        assertEquals(60, SosLogic.minutesLeft(t0 + 3_610_000, t0))
+        assertEquals(1, SosLogic.minutesLeft(t0 + 1, t0))
+    }
+
+    @Test fun `the unit stays with its number in the accuracy line`() {
+        assertTrue(SosLogic.accuracyText(12.0).endsWith("12\u00A0m"))
+        assertFalse(SosLogic.accuracyText(12.0).contains("12 m"))
+    }
+
     @Test fun `time left uses one digit set per language`() {
         fun left(min: Long, lang: String) = SosLogic.leftText(t0 + min * 60_000, t0, lang)
         assertEquals("۱ ساعت مانده", left(60, "fa"))
@@ -205,7 +223,7 @@ class SosLogicTest {
     }
 
     @Test fun `accuracy reads as a rounded radius or nothing`() {
-        assertEquals("Accurate to about 15 m", SosLogic.accuracyText(15.4))
+        assertEquals("Accurate to about 15\u00A0m", SosLogic.accuracyText(15.4))
         assertEquals("", SosLogic.accuracyText(0.0))
         assertEquals("", SosLogic.accuracyText(null))
     }

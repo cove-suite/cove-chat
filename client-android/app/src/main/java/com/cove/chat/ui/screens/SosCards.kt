@@ -69,6 +69,8 @@ import com.cove.chat.ui.components.LocalBubble
 import com.cove.chat.ui.components.LocalBubbleMeta
 import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.UserAvatar
+import com.cove.chat.ui.components.filled
+import com.cove.chat.ui.components.rtlRun
 import com.cove.chat.ui.components.t
 import com.cove.chat.ui.icons.CoveLocationIcons
 import com.cove.chat.ui.theme.CoveTheme
@@ -89,18 +91,18 @@ private fun startedMs(body: SosBody?, state: SosState?, fallback: Long): Long =
     LocationLogic.parseInstantMs(state?.startedAt) ?: LocationLogic.parseInstantMs(body?.startedAt) ?: fallback
 
 private fun calmTitle(card: SosCard, own: Boolean, name: String): String = when (card) {
-    SosCard.Safe -> if (own) t("You are safe now") else t("{name} is safe now").replace("{name}", name)
-    SosCard.Cancelled -> if (own) t("You cancelled the SOS") else t("{name} cancelled the SOS").replace("{name}", name)
-    else -> if (own) t("Your SOS ended") else t("The SOS from {name} ended").replace("{name}", name)
+    SosCard.Safe -> if (own) filled("You are safe now") else filled("{name} is safe now", "name" to name)
+    SosCard.Cancelled -> if (own) filled("You cancelled the SOS") else filled("{name} cancelled the SOS", "name" to name)
+    else -> if (own) filled("Your SOS ended") else filled("The SOS from {name} ended", "name" to name)
 }
 
 private fun calmSubtitle(card: SosCard, state: SosState?, from: Long): String = when (card) {
-    SosCard.Cancelled -> t("Sent by mistake · no location is shared")
+    SosCard.Cancelled -> filled("Sent by mistake · no location is shared")
     SosCard.Safe -> {
         val end = LocationLogic.parseInstantMs(state?.endedAt) ?: LocationLogic.parseInstantMs(state?.updatedAt) ?: from
-        t("SOS from {from} to {to}").replace("{from}", clockText(from)).replace("{to}", clockText(end))
+        filled("SOS from {from} to {to}", "from" to clockText(from), "to" to clockText(end))
     }
-    else -> t("SOS from {from}").replace("{from}", clockText(from))
+    else -> filled("SOS from {from}", "from" to clockText(from))
 }
 
 /** The position of an SOS on a map (or its coordinates when maps are off, or a short wait line before the first position). */
@@ -132,7 +134,7 @@ private fun freshness(state: SosState?, now: Long): String {
     if (lat.isNaN()) return ""
     val at = LocationLogic.parseInstantMs(state.updatedAt) ?: return ""
     val acc = SosLogic.accuracyText(state.acc)
-    return t(LocationLogic.updatedText(at, now)) + if (acc.isNotEmpty()) " · " + t(acc) else ""
+    return rtlRun(t(LocationLogic.updatedText(at, now)) + if (acc.isNotEmpty()) " · " + t(acc) else "")
 }
 
 /**
@@ -160,10 +162,10 @@ private fun onTheWayLine(state: SosState?, names: Map<String, String>, me: Strin
     val list = SosLogic.comingNames(state?.onMyWay.orEmpty(), names, me, t("You"), t("Someone"))
     return when {
         list.isEmpty() -> ""
-        list.size == 1 && SosLogic.iAmComing(state, me) -> t("You're on the way")
-        list.size == 1 -> t("{names} is on the way").replace("{names}", list[0])
-        list.size == 2 -> t("{names} are on the way").replace("{names}", t("{a} and {b}").replace("{a}", list[0]).replace("{b}", list[1]))
-        else -> t("{name} and {count} others are on the way").replace("{name}", list[0]).replace("{count}", (list.size - 1).toString())
+        list.size == 1 && SosLogic.iAmComing(state, me) -> filled("You're on the way")
+        list.size == 1 -> filled("{names} is on the way", "names" to list[0])
+        list.size == 2 -> filled("{names} are on the way", "names" to filled("{a} and {b}", "a" to list[0], "b" to list[1]))
+        else -> filled("{name} and {count} others are on the way", "name" to list[0], "count" to SosLogic.localDigits(list.size - 1, com.cove.chat.ui.components.AppLanguage.code))
     }
 }
 
@@ -173,7 +175,7 @@ private fun PhoneRow(phone: String, color: Color, muted: Color) {
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(CoveStyledIcons.Phone, null, tint = muted, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
-        Text(phone, color = color, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(com.cove.chat.ui.components.ltr(phone), color = color, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         CoveIconButton(CoveStyledIcons.Copy, "Copy phone number", { copyText(context, phone) }, size = 36.dp, iconSize = 16.dp)
     }
 }
@@ -192,7 +194,7 @@ private fun ActionButton(icon: ImageVector, label: String, modifier: Modifier, f
     ) {
         Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+        Text(label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -243,14 +245,14 @@ internal fun SosBubble(
                     Box(Modifier.size(40.dp).clip(CircleShape).background(red.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { BuoyIcon(red, 22.dp) }
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        if (own) t("You asked {name} to be your emergency contact").replace("{name}", name)
-                        else t("{name} asked you to be an emergency contact").replace("{name}", name),
+                        if (own) filled("You asked {name} to be your emergency contact", "name" to name)
+                        else filled("{name} asked you to be an emergency contact", "name" to name),
                         color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f)
                     )
                 }
                 if (!own) {
                     Text(
-                        t("If {name} sends an SOS, you get their live location and a message, and it rings even if you muted this chat. You can stop at any time in Settings > Safety.").replace("{name}", name),
+                        filled("If {name} sends an SOS, you get their live location and a message, and it rings even if you muted this chat. You can stop at any time in Settings > Safety.", "name" to name),
                         color = c.textPrimary, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                     )
                     when (card.status) {
@@ -281,8 +283,8 @@ internal fun SosBubble(
                             else -> CoveStyledIcons.Close
                         },
                         when (card.status) {
-                            "waiting" -> t("Waiting for {name} to agree.").replace("{name}", name)
-                            "accepted" -> t("{name} agreed.").replace("{name}", name)
+                            "waiting" -> filled("Waiting for {name} to agree.", "name" to name)
+                            "accepted" -> filled("{name} agreed.", "name" to name)
                             else -> t("This request is closed.")
                         },
                         if (card.status == "accepted") c.success else c.textMuted
@@ -295,10 +297,10 @@ internal fun SosBubble(
                     Icon(CoveStyledIcons.Warning, null, tint = red, modifier = Modifier.padding(start = 12.dp).size(24.dp))
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 10.dp)) {
                         Text(
-                            if (own) t("Your SOS is on") else t("{name} needs help").replace("{name}", senderName),
+                            if (own) filled("Your SOS is on") else filled("{name} needs help", "name" to senderName),
                             color = red, fontWeight = FontWeight.Bold, fontSize = 15.sp
                         )
-                        Text(t("SOS · started {time}").replace("{time}", clockText(from)), color = c.textMuted, fontSize = 13.sp)
+                        Text(filled("SOS · started {time}", "time" to clockText(from)), color = c.textMuted, fontSize = 13.sp)
                     }
                 }
                 if (!body?.note.isNullOrBlank()) Text(body!!.note, color = c.textPrimary, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
@@ -322,7 +324,7 @@ internal fun SosBubble(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ActionButton(CoveStyledIcons.Chat, "Message", Modifier.weight(1f)) { onMessage(senderId, senderName) }
-                            if (eff?.lat != null && eff.lng != null) ActionButton(CoveStyledIcons.ArrowUpRight, "Open in maps", Modifier.weight(1f)) { openInMaps(context, eff.lat, eff.lng, senderName) }
+                            if (eff?.lat != null && eff.lng != null) ActionButton(CoveStyledIcons.ArrowUpRight, "Maps", Modifier.weight(1f)) { openInMaps(context, eff.lat, eff.lng, senderName) }
                         }
                         if (!own && SosLogic.callUri(body) != null) ActionButton(CoveStyledIcons.Phone, "Call", Modifier.fillMaxWidth()) { dial(context, SosLogic.callUri(body)!!) }
                     }
@@ -376,7 +378,9 @@ private fun StatusLine(icon: ImageVector, text: String, color: Color) {
 @Composable
 internal fun SosAlertHost() {
     val alert = SosAlertRequest.current ?: return
-    SosAlertScreen(alert, onDismiss = { SosAlertRequest.current = null })
+    val context = LocalContext.current
+    // Dismissing the screen also clears its notification, so the same SOS is not shown twice.
+    SosAlertScreen(alert, onDismiss = { com.cove.chat.sos.SosNotifier.cancel(context, alert.messageId); SosAlertRequest.current = null })
 }
 
 @Composable
@@ -420,12 +424,12 @@ private fun SosAlertScreen(alert: SosAlert, onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (live) { Icon(CoveStyledIcons.Warning, null, tint = headFg, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(8.dp)) }
                 Text(
-                    if (live) t("{name} needs help").replace("{name}", alert.senderName) else calmTitle(card, false, alert.senderName),
+                    if (live) filled("{name} needs help", "name" to alert.senderName) else calmTitle(card, false, alert.senderName),
                     color = headFg, fontWeight = FontWeight.Bold, fontSize = 22.sp, textAlign = TextAlign.Center
                 )
             }
             if (live && alert.note.isNotBlank()) Text("\"${alert.note}\"", color = headFg, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-            val sub = if (live) t("SOS · {time}").replace("{time}", clockText(from)) + freshness(state, now).let { if (it.isEmpty()) "" else " · $it" } else calmSubtitle(card, state, from)
+            val sub = if (live) filled("SOS · {time}", "time" to clockText(from)) + freshness(state, now).let { if (it.isEmpty()) "" else " · $it" } else calmSubtitle(card, state, from)
             Text(sub, color = headFg.copy(alpha = 0.85f), fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
