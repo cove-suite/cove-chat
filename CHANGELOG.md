@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.13.3](https://github.com/cove-suite/cove-chat/compare/v0.13.2...v0.13.3) (2026-12-19)
+
+
+### Features
+
+* cleaner contact card bubble ([#255](https://github.com/cove-suite/cove-chat/issues/255)) ([b124f4d](https://github.com/cove-suite/cove-chat/commit/b124f4daa9af9ed952bb8184aaa110156b6319a8))
+* code highlighting and maths in messages, bot message format ([#250](https://github.com/cove-suite/cove-chat/issues/250)) ([ee2dbe3](https://github.com/cove-suite/cove-chat/commit/ee2dbe3911dd479d6bd4e4e79881898753ce16f5))
+* contact cards, private contact details, bot contact support (work in progress) ([#253](https://github.com/cove-suite/cove-chat/issues/253)) ([52a5af4](https://github.com/cove-suite/cove-chat/commit/52a5af4bfbf127e7bb202f7a8680e9c03bddea58))
+* location messages and live location ([#251](https://github.com/cove-suite/cove-chat/issues/251)) ([52951ce](https://github.com/cove-suite/cove-chat/commit/52951ceaea283f836263753cbed0e6e0f619999c))
+* SOS ([#254](https://github.com/cove-suite/cove-chat/issues/254)) ([b41f136](https://github.com/cove-suite/cove-chat/commit/b41f136bc59af1f5c99446eaac68ba73010a70bd))
+* wider map previews, neighbour tile prefetch, persistent tile cache, optional offline areas ([#260](https://github.com/cove-suite/cove-chat/issues/260)) ([ea91182](https://github.com/cove-suite/cove-chat/commit/ea911826e76cf654627ebb2ab0cc026be4c2e607))
+
+
+### Bug Fixes
+
+* **android:** SOS translations and RTL, card and maths layout, code block state, foreground SOS alert ([#264](https://github.com/cove-suite/cove-chat/issues/264)) ([c6cfb17](https://github.com/cove-suite/cove-chat/commit/c6cfb173dcc2e15239e3bb47780daec9c9bcc6ac))
+* app sometimes stuck on the connecting screen after login ([#257](https://github.com/cove-suite/cove-chat/issues/257)) ([3652470](https://github.com/cove-suite/cove-chat/commit/365247022e5f779e2cb338d054595c0e3e7aa3bd))
+* backlog gaps G43 G44 G50 G53 G65 G76 G78 G79 ([#261](https://github.com/cove-suite/cove-chat/issues/261)) ([80b6639](https://github.com/cove-suite/cove-chat/commit/80b6639829f0e0ce29fa9c208df52a06efe7217a))
+* map credit in the hello, live-location time text, federated contact cards (G58 G67) ([#263](https://github.com/cove-suite/cove-chat/issues/263)) ([46a25a1](https://github.com/cove-suite/cove-chat/commit/46a25a14dec82c23ad656588a31442bb5d010499))
+* tighter date separators; built-in IP location for devices and login notices ([#258](https://github.com/cove-suite/cove-chat/issues/258)) ([781f66f](https://github.com/cove-suite/cove-chat/commit/781f66f9edb89574a2793b0b7dc74b8dd2642762))
+* uploaded bots list hangs forever when a bot call holds the instance lock ([#256](https://github.com/cove-suite/cove-chat/issues/256)) ([4655161](https://github.com/cove-suite/cove-chat/commit/4655161d3daf1eb917eb38ccb77849396e3acba6))
+* **website:** draw button hover outlines as pencil loops on every button ([33512d8](https://github.com/cove-suite/cove-chat/commit/33512d8d9224da99b4ed5202eff82ddedb885fe3))
+* **website:** pencil-style trace for the button hover outline ([4283779](https://github.com/cove-suite/cove-chat/commit/4283779a67f169dfd198ea8def65cac2b17e0b58))
+* **website:** trace the button hover outline round the button like a pencil ([9ac8583](https://github.com/cove-suite/cove-chat/commit/9ac85834f16e7c9ef66e99de576a3249967689ca))
+
 ## [0.13.2](https://github.com/cove-suite/cove-chat/compare/v0.13.1...v0.13.2) (2026-12-12)
 
 
