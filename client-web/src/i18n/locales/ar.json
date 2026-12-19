@@ -1717,6 +1717,7 @@
       "disabled_description": "يستطيع المشرف تشغيلها من تبويب الإعدادات.",
       "empty_title": "لا توجد روبوتات مرفوعة بعد",
       "empty_description": "ارفع ملف .covebot لإضافة روبوتك الخاص.",
+      "empty_description_view": "لم يرفع أحد روبوتًا بعد. يمكن للمشرفين ومالك الخادم إضافة روبوتات.",
       "upload_title": "رفع روبوت",
       "update_title": "تحديث هذا الروبوت",
       "upload_description": "اختر ملف .covebot. لن يُثبَّت شيء قبل أن تراجعه.",

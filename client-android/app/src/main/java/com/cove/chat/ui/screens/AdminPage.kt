@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,6 +119,8 @@ fun AdminPage(onLogout: () -> Unit) {
     val canInstallBots = ServerRoles.canInstallBots(role)
 
     LaunchedEffect(Unit) { app.apiClient.getMe().onSuccess { role = app.preferencesManager.serverRole } }
+    // A role change made by someone else arrives as an event: follow it at once instead of after reopening the panel.
+    LaunchedEffect(Unit) { app.webSocketManager.serverRoleFlow.collect { role = it } }
     // Losing the owner role (ownership transfer) removes the Data tab, so never stay on it.
     if ((tab == AdminTab.Data || tab == AdminTab.Notices) && !isOwner) tab = AdminTab.Overview
     if (!ServerRoles.isStaff(role)) return
@@ -128,6 +131,8 @@ fun AdminPage(onLogout: () -> Unit) {
         }
     }
     Spacer(Modifier.height(Spacing.xl))
+    // Keyed by the role: a panel loaded for the old role (the Team list, the install gate) is rebuilt and fetched again.
+    key(role) {
     when (tab) {
         AdminTab.Overview -> OverviewPanel(isOwner)
         AdminTab.Registration -> RegistrationPanel()
@@ -138,6 +143,7 @@ fun AdminPage(onLogout: () -> Unit) {
         AdminTab.Team -> TeamPanel(role.orEmpty(), onRoleChanged = { role = app.preferencesManager.serverRole })
         AdminTab.Notices -> NoticePanel()
         AdminTab.Data -> DataPanel(onLogout)
+    }
     }
 }
 

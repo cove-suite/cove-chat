@@ -1701,6 +1701,7 @@
 			"disabled_description": "Bir yönetici bunları Ayarlar sekmesinden açabilir.",
 			"empty_title": "Henüz yüklenen bot yok",
 			"empty_description": "Kendi botunuzu eklemek için bir .covebot dosyası yükleyin.",
+			"empty_description_view": "Henüz kimse bot yüklemedi. Botları yöneticiler ve sunucu sahibi ekleyebilir.",
 			"upload_title": "Bot yükle",
 			"update_title": "Bu botu güncelle",
 			"upload_description": "Bir .covebot dosyası seçin. Siz inceleyene kadar hiçbir şey kurulmaz.",

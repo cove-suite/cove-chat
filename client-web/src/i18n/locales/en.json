@@ -1701,6 +1701,7 @@
 			"disabled_description": "An admin can turn them on in the Config tab.",
 			"empty_title": "No uploaded bots yet",
 			"empty_description": "Upload a .covebot file to add your own bot.",
+			"empty_description_view": "Nobody has uploaded a bot yet. Admins and the server owner can add bots.",
 			"upload_title": "Upload a bot",
 			"update_title": "Update this bot",
 			"upload_description": "Choose a .covebot file. Nothing is installed until you have reviewed it.",

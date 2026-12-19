@@ -141,6 +141,10 @@ class WebSocketManager(private val prefs: PreferencesManager) {
     private val _channelsChangedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val channelsChangedFlow: SharedFlow<Unit> = _channelsChangedFlow.asSharedFlow()
 
+    /** This account's staff role changed (the new normalised role, "" for none), so open admin screens can follow it. */
+    private val _serverRoleFlow = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val serverRoleFlow: SharedFlow<String> = _serverRoleFlow.asSharedFlow()
+
     /** `channel_prefs`: your mute / pin / archive prefs of a chat changed (on this or another device). */
     private val _channelPrefsFlow = MutableSharedFlow<com.cove.chat.data.model.ChannelPrefs>(extraBufferCapacity = 32)
     val channelPrefsFlow: SharedFlow<com.cove.chat.data.model.ChannelPrefs> = _channelPrefsFlow.asSharedFlow()
@@ -369,7 +373,9 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                     // Staff role of this account changed (granted, changed or removed): keep the cached role in step.
                     val obj = payload.jsonObject
                     if (obj["user_id"]?.jsonPrimitive?.content == prefs.userId) {
-                        prefs.serverRole = com.cove.chat.data.model.ServerRoles.normalize(obj["server_role"]?.jsonPrimitive?.contentOrNull)
+                        val role = com.cove.chat.data.model.ServerRoles.normalize(obj["server_role"]?.jsonPrimitive?.contentOrNull)
+                        prefs.serverRole = role
+                        _serverRoleFlow.emit(role)
                     }
                 }
                 "channel_prefs" -> _channelPrefsFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ChannelPrefs>(payload))
