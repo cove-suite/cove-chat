@@ -5,7 +5,7 @@ package com.cove.chat.ui.components
  * notifications, in Russian and Turkish. Same shape as [ContactsRu]: English source text maps to the translation;
  * sentences with a name or a time carry {name}, {names}, {time}, {from}, {to} or {number} and are filled in after
  * translating, so they need no pattern. The wording matches client-web `domains/sos` where the two clients show the same text.
- * The Persian and Arabic tables for these strings are not written yet, so those languages show the English text.
+ * The Persian and Arabic tables are in I18nSosFaAr.kt.
  */
 
 internal val SosRu: Map<String, String> = mapOf(
@@ -197,6 +197,7 @@ internal val SosTr: Map<String, String> = mapOf(
     "Up to 5. Each one has to agree, because your SOS rings even when they muted you." to "En fazla 5. Her biri kabul etmeli, çünkü SOS'un sessize almış olsalar bile çalar.",
     "No emergency contacts yet." to "Henüz acil durum kişisi yok.",
     "Remove {name}" to "{name} kişisini kaldır",
+    "Loading…" to "Yükleniyor…",
     "Message sent with your SOS" to "SOS ile gönderilen mesaj",
     "Emergency number" to "Acil durum numarası",
     "Number" to "Numara",

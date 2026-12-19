@@ -77,6 +77,8 @@ import com.cove.chat.sos.SosManager
 import com.cove.chat.ui.components.AppLanguage
 import com.cove.chat.ui.components.CoveTextField
 import com.cove.chat.ui.components.Text
+import com.cove.chat.ui.components.filled
+import com.cove.chat.ui.components.rtlRun
 import com.cove.chat.ui.components.t
 import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.Spacing
@@ -138,11 +140,11 @@ internal fun SosActiveBar(modifier: Modifier = Modifier) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 // Line 1: "SOS is on · 59 min left". Line 2: who it goes to, on one line.
-                Text(t("SOS is on") + " · " + SosLogic.leftText(bar.untilMs, now, AppLanguage.code), color = onRed, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(rtlRun(t("SOS is on") + " · " + SosLogic.leftText(bar.untilMs, now, AppLanguage.code)), color = onRed, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val who = SosLogic.recipients(contacts)
-                val line = if (locationOff) t("No location is shared: location access is off.")
-                else if (who.isBlank()) t("Sharing your live location with your emergency contacts.")
-                else t("Sharing your live location with {names}").replace("{names}", who)
+                val line = if (locationOff) rtlRun(t("No location is shared: location access is off."))
+                else if (who.isBlank()) rtlRun(t("Sharing your live location with your emergency contacts."))
+                else filled("Sharing your live location with {names}", "names" to who)
                 Text(line, color = onRed, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -171,7 +173,7 @@ private fun BarButton(label: String, filled: Boolean, red: Color, onRed: Color, 
             .then(if (filled) Modifier.background(onRed) else Modifier.border(1.dp, onRed, shape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
-    ) { Text(label, color = if (filled) red else onRed, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+    ) { Text(if (AppLanguage.languageTextIsRtl(AppLanguage.code)) rtlRun(t(label)) else isolate(t(label)), color = if (filled) red else onRed, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
 }
 
 // ── The send flow ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -263,7 +265,7 @@ private fun SosSendScreen(onClose: () -> Unit) {
                     )
                 } else {
                     Text(
-                        t("Press and hold for 2 seconds. Your live location and message go to {names}.").replace("{names}", names),
+                        filled("Press and hold for 2 seconds. Your live location and message go to {names}.", "names" to names),
                         color = c.textMuted, fontSize = 15.sp, textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(16.dp))
@@ -299,7 +301,7 @@ private fun SosSendScreen(onClose: () -> Unit) {
                 }
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    t("To {names} with your live location for 1 hour and your message.").replace("{names}", names),
+                    filled("To {names} with your live location for 1 hour and your message.", "names" to names),
                     color = c.textPrimary, fontSize = 15.sp, textAlign = TextAlign.Center
                 )
                 if (note.isNotBlank()) Text("\"${note.trim()}\"", color = c.textMuted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
@@ -334,7 +336,7 @@ private fun CallRow(number: String, red: Color, onClick: () -> Unit) {
         Icon(CoveStyledIcons.Phone, null, tint = red, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(t("Call {number}").replace("{number}", number), color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(filled("Call {number}", "number" to number), color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Text("Cove does not call for you", color = c.textMuted, fontSize = 13.sp)
         }
         Icon(CoveStyledIcons.ChevronRight, null, tint = c.textMuted, modifier = Modifier.size(18.dp))

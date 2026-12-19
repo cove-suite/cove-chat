@@ -159,7 +159,7 @@ object Translations {
         p("Message ([#@].*)", { "پیام به ${ltr(it.groupValues[1])}" }, { "رسالة إلى ${ltr(it.groupValues[1])}" },
             { "Написать ${if (it.groupValues[1].startsWith("#")) "в " else ""}${it.groupValues[1]}" },
             { "${it.groupValues[1]} hedefine mesaj" }),
-        p("Download (\\d+(?:[.,]\\d+)?\\s?(?:B|KB|MB|GB))", { "دانلود ${it.groupValues[1]}" }, { "تنزيل ${it.groupValues[1]}" },
+        p("Download (\\d+(?:[.,]\\d+)?\\s?(?:B|KB|MB|GB))", { "دانلود ${ltr(it.groupValues[1])}" }, { "تنزيل ${ltr(it.groupValues[1])}" },
             { "Скачать ${it.groupValues[1]}" },
             { "İndir ${it.groupValues[1]}" }),
         p("Created (.+)", { "ایجاد شده در ${it.groupValues[1]}" }, { "أُنشئت في ${it.groupValues[1]}" },
@@ -334,7 +334,7 @@ object Translations {
         "Couldn't read the image." to "خواندن تصویر ممکن نشد.", "Sent" to "ارسال شد", "Attach" to "پیوست", "Chat" to "گفتگو", "Close" to "بستن", "Change password" to "تغییر گذرواژه",
         "Cancel" to "لغو", "Waiting…" to "در انتظار…", "Safety number" to "عدد ایمنی", "Your request was declined." to "درخواست شما رد شد.", "The other person ended the session." to "طرف مقابل نشست را پایان داد.",
         "Couldn't establish the encrypted session." to "برقراری نشست رمزنگاری‌شده ممکن نشد."
-    ) + ExtraFa + ParityFa + SearchFa + TypingFa + SeenFa + ThemesEmojiFa + BotsFa + Phase0Fa + AdminFa + MarketFa + ReportsQueueFa + JoinLinkFa + FedPanelFa + FedFa + ChatPrefsFa + ReactionsFa + MentionsFa + SavedFa + PinsFa + LinkPreviewFa + GifsFa + ProfileFa + PollsFa + LocationFa + ContactsFa + LocationPreviewFa + ScheduledFa + DraftsFa + ReportsFa + SlowModeFa + ExportFa + CalendarFa + PushFa + OwnerUiFa + TidewaterFa + VerifiedFa + BotDiscoveryFa + RichFormatFa + com.cove.chat.data.remote.ApiErrors.fa
+    ) + ExtraFa + ParityFa + SearchFa + TypingFa + SeenFa + ThemesEmojiFa + BotsFa + Phase0Fa + AdminFa + MarketFa + ReportsQueueFa + JoinLinkFa + FedPanelFa + FedFa + ChatPrefsFa + ReactionsFa + MentionsFa + SavedFa + PinsFa + LinkPreviewFa + GifsFa + ProfileFa + PollsFa + LocationFa + ContactsFa + SosFa + LocationPreviewFa + ScheduledFa + DraftsFa + ReportsFa + SlowModeFa + ExportFa + CalendarFa + PushFa + OwnerUiFa + TidewaterFa + VerifiedFa + BotDiscoveryFa + RichFormatFa + com.cove.chat.data.remote.ApiErrors.fa
 
     val ar: Map<String, String> = mapOf(
         "ADMIN" to "مشرف", "OWNER" to "المالك", "MEMBER" to "عضو",
@@ -414,7 +414,7 @@ object Translations {
         "Couldn't read the image." to "تعذرت قراءة الصورة.", "Sent" to "تم الإرسال", "Attach" to "إرفاق", "Chat" to "محادثة", "Change password" to "تغيير كلمة المرور",
         "Waiting…" to "في الانتظار…", "Your request was declined." to "تم رفض طلبك.", "The other person ended the session." to "أنهى الطرف الآخر الجلسة.",
         "Couldn't establish the encrypted session." to "تعذر إنشاء الجلسة المشفرة."
-    ) + ExtraAr + ParityAr + SearchAr + TypingAr + SeenAr + ThemesEmojiAr + BotsAr + Phase0Ar + AdminAr + MarketAr + ReportsQueueAr + JoinLinkAr + FedPanelAr + FedAr + ChatPrefsAr + ReactionsAr + MentionsAr + SavedAr + PinsAr + LinkPreviewAr + GifsAr + ProfileAr + PollsAr + LocationAr + ContactsAr + LocationPreviewAr + ScheduledAr + DraftsAr + ReportsAr + SlowModeAr + ExportAr + CalendarAr + PushAr + OwnerUiAr + TidewaterAr + VerifiedAr + BotDiscoveryAr + RichFormatAr + com.cove.chat.data.remote.ApiErrors.ar
+    ) + ExtraAr + ParityAr + SearchAr + TypingAr + SeenAr + ThemesEmojiAr + BotsAr + Phase0Ar + AdminAr + MarketAr + ReportsQueueAr + JoinLinkAr + FedPanelAr + FedAr + ChatPrefsAr + ReactionsAr + MentionsAr + SavedAr + PinsAr + LinkPreviewAr + GifsAr + ProfileAr + PollsAr + LocationAr + ContactsAr + SosAr + LocationPreviewAr + ScheduledAr + DraftsAr + ReportsAr + SlowModeAr + ExportAr + CalendarAr + PushAr + OwnerUiAr + TidewaterAr + VerifiedAr + BotDiscoveryAr + RichFormatAr + com.cove.chat.data.remote.ApiErrors.ar
 
     val ru: Map<String, String> = CoreRu + ExtraRu + ParityRu + SearchRu + TypingRu + SeenRu + ThemesEmojiRu + BotsRu + Phase0Ru + AdminRu + MarketRu + ReportsQueueRu + JoinLinkRu + FedPanelRu + FedRu + ChatPrefsRu + ReactionsRu + MentionsRu + SavedRu + PinsRu + LinkPreviewRu + GifsRu + ProfileRu + PollsRu + LocationRu + ContactsRu + SosRu + LocationPreviewRu + ScheduledRu + DraftsRu + ReportsRu + SlowModeRu + ExportRu + CalendarRu + PushRu + OwnerUiRu + TidewaterRu + VerifiedRu + BotDiscoveryRu + RichFormatRu + com.cove.chat.data.remote.ApiErrors.ru
 

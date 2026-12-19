@@ -269,3 +269,21 @@ fun CoveMark(size: Dp = 64.dp, modifier: Modifier = Modifier) {
         contentDescription = null, modifier = modifier.size(size)
     )
 }
+
+/**
+ * Text for a right-to-left language set as one right-to-left run (RLI ... PDI), so a Latin word at the start ("SOS") or
+ * end of a Persian or Arabic line sits where the sentence puts it. Other languages come back unchanged.
+ */
+fun rtlRun(text: String): String =
+    if (AppLanguage.languageTextIsRtl(AppLanguage.code)) "${Char(0x2067)}$text${Char(0x2069)}" else text
+
+/**
+ * Translates [template] and fills its `{key}` slots. In a right-to-left language each value is a first-strong isolate
+ * (so a name or a time keeps its own order) and the whole line is one right-to-left run; other languages get plain text.
+ */
+fun filled(template: String, vararg slots: Pair<String, String>): String {
+    var s = t(template)
+    val rtl = AppLanguage.languageTextIsRtl(AppLanguage.code)
+    for ((k, v) in slots) s = s.replace("{$k}", if (rtl) isolate(v) else v)
+    return rtlRun(s)
+}
