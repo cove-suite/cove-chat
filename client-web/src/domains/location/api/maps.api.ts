@@ -1,4 +1,4 @@
-import { apiClient, request } from '@/api/client';
+import { apiClient, apiGetBinaryWithHeaders, request } from '@/api/client';
 import type { MapPlace } from '../utils/location';
 
 /** Searches places by name or address, biased to the map's centre (rounded by the server before it goes upstream). */
@@ -30,8 +30,8 @@ export function parseMaxAge(header: unknown): number {
 
 /** Downloads one map tile as bytes (through the authenticated client, so the session applies on desktop too). */
 export async function apiGetTile(path: string): Promise<TileResponse> {
-	const res = await apiClient.get<ArrayBuffer>(path, { responseType: 'arraybuffer' });
-	return { bytes: res.data, maxAge: parseMaxAge(res.headers?.['cache-control']) };
+	const res = await apiGetBinaryWithHeaders(path);
+	return { bytes: res.data, maxAge: parseMaxAge(res.headers['cache-control']) };
 }
 
 /** Tells the server about a place or SOS this device saw, so it can keep the surroundings cached (only when it allows it). */

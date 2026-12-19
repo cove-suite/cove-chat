@@ -44,17 +44,17 @@ function fetchTile(path: string): Promise<string | null> {
 		const key = tileKey(BASE_URL, path);
 		let stale: ArrayBuffer | null = null;
 		try {
-			const stored = await readStoredTile(key);
-			if (stored?.fresh) {
-				const url = URL.createObjectURL(new Blob([stored.bytes], { type: 'image/png' }));
-				remember(path, url);
-				return url;
+			try {
+				const stored = await readStoredTile(key);
+				if (stored?.fresh) {
+					const url = URL.createObjectURL(new Blob([stored.bytes], { type: 'image/png' }));
+					remember(path, url);
+					return url;
+				}
+				stale = stored?.bytes ?? null;
+			} catch {
+				// The persistent cache is only a speed-up.
 			}
-			stale = stored?.bytes ?? null;
-		} catch {
-			// The persistent cache is only a speed-up.
-		}
-		try {
 			const { bytes, maxAge } = await apiGetTile(path);
 			if (!bytes || bytes.byteLength === 0) throw new Error('empty tile');
 			const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));

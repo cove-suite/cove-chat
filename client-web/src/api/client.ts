@@ -114,7 +114,8 @@ apiClient.interceptors.request.use((config) => {
 });
 
 apiClient.interceptors.response.use(
-	(res) => res.data, // Strip AxiosResponse wrapper
+	// Strip the AxiosResponse wrapper, except for a call that asks for the headers too (`apiGetBinaryWithHeaders`).
+	(res) => ((res.config as { keepResponse?: boolean }).keepResponse ? res : res.data),
 	(error: AxiosError) => {
 		if (error.code === 'ECONNABORTED' || !error.response) {
 			logger.error('Network error', { url: error.config?.url, error });
@@ -636,6 +637,12 @@ export async function apiGetFile(
  *
  * @param path - API path such as `/api/emoji/styles/noto/<version>/sheet.webp`.
  */
+/** Like {@link apiGetBinary} but also returns the response headers (a tile's `Cache-Control`). */
+export async function apiGetBinaryWithHeaders(path: string): Promise<{ data: ArrayBuffer; headers: Record<string, unknown> }> {
+	const res = (await apiClient.get(path, { responseType: 'arraybuffer', keepResponse: true } as never)) as unknown as { data: ArrayBuffer; headers: Record<string, unknown> };
+	return { data: res.data, headers: res.headers };
+}
+
 export async function apiGetBinary(path: string) {
 	return request<ArrayBuffer>(apiClient.get(path, { responseType: 'arraybuffer' }));
 }
