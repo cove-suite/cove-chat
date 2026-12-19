@@ -120,11 +120,8 @@ object LocationLogic {
 
     fun secondsAgo(atMs: Long, nowMs: Long): Long = max(0L, (nowMs - atMs) / 1000)
 
-    /** "42 min left" / "1 h 5 min left" (translated by the patterns in I18nLocation). */
-    fun leftText(untilMs: Long, nowMs: Long): String {
-        val m = minutesLeft(untilMs, nowMs)
-        return if (m >= 60) "${m / 60} h ${m % 60} min left" else "$m min left"
-    }
+    /** "42 min left" / "1 h left" / "1 h 5 min left" in [lang]: the same rules and digits as the SOS bar. */
+    fun leftText(untilMs: Long, nowMs: Long, lang: String): String = com.cove.chat.sos.SosLogic.leftText(untilMs, nowMs, lang)
 
     /** "updated just now" / "updated 5 min ago" / "updated 2 h ago". */
     fun updatedText(atMs: Long, nowMs: Long): String {

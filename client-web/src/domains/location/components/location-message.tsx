@@ -11,6 +11,7 @@ import { isWails } from '@/utils/wails';
 import type { Channel, Message } from '@/types/api';
 import { useMapsInfo } from '../hooks/use-maps-info';
 import { stopRemoteShare, useLiveShares } from '../store/live-shares';
+import { timeLeftText } from '@/domains/sos/utils/sos-core';
 import { formatCoords, liveView, LIVE_PREVIEW_ZOOM, minutesLeft, parseLocationBody, PLACE_PREVIEW_ZOOM, secondsAgo } from '../utils/location';
 import { OpenInMaps } from './open-in-maps';
 import { TileMap, type MapMarker } from './tile-map';
@@ -55,7 +56,9 @@ export function LocationMessage({ msg, channel }: LocationMessageProps) {
 	const clock = (d: Date) => new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(d);
 	const left = (until: Date) => {
 		const m = minutesLeft(until, now);
-		return m >= 60 ? t('location.left_hours', { hours: Math.floor(m / 60), minutes: m % 60 }) : t('location.left_minutes', { minutes: m });
+		// Same rules as the SOS bar: zero parts are dropped and numbers use the language's own digits.
+		const parts = timeLeftText(m, i18n.language);
+		return t(`location.${parts.key}`, parts.values);
 	};
 	const ago = (at: Date) => {
 		const s = secondsAgo(at, now);

@@ -318,7 +318,7 @@ internal fun LocationBubble(
                 }
                 is LiveView.Live -> {
                     TitleRow("Live location", textColor)
-                    Text("${t(LocationLogic.leftText(view.untilMs, now))} · ${t(LocationLogic.updatedText(view.updatedAtMs, now))}", color = muted, fontSize = 13.sp)
+                    Text("${LocationLogic.leftText(view.untilMs, now, com.cove.chat.ui.components.AppLanguage.code)} · ${t(LocationLogic.updatedText(view.updatedAtMs, now))}", color = muted, fontSize = 13.sp)
                 }
                 is LiveView.Ended -> {
                     TitleRow("Live location ended", textColor)
@@ -391,7 +391,7 @@ internal fun LiveShareBar(channelId: String, modifier: Modifier = Modifier) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Sharing your live location", color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(LocationLogic.leftText(next.untilMs, now), color = c.textMuted, fontSize = 13.sp)
+            Text(LocationLogic.leftText(next.untilMs, now, com.cove.chat.ui.components.AppLanguage.code), color = c.textMuted, fontSize = 13.sp)
         }
         Box(
             Modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(8.dp))

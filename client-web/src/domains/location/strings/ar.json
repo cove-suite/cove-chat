@@ -26,6 +26,7 @@
 		"last_seen": "شوهد هنا آخر مرة عند {{time}}",
 		"left_minutes": "تبقّى {{minutes}} د",
 		"left_hours": "تبقّى {{hours}} س و {{minutes}} د",
+		"left_hours_only": "تبقّى {{hours}} س",
 		"updated_now": "حُدّث للتو",
 		"updated_minutes": "حُدّث قبل {{minutes}} د",
 		"updated_hours": "حُدّث قبل {{hours}} س",

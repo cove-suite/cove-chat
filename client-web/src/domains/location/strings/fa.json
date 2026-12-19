@@ -26,6 +26,7 @@
 		"last_seen": "آخرین بار {{time}} اینجا دیده شد",
 		"left_minutes": "{{minutes}} دقیقه مانده",
 		"left_hours": "{{hours}} ساعت و {{minutes}} دقیقه مانده",
+		"left_hours_only": "{{hours}} ساعت مانده",
 		"updated_now": "همین الان به‌روز شد",
 		"updated_minutes": "{{minutes}} دقیقه پیش به‌روز شد",
 		"updated_hours": "{{hours}} ساعت پیش به‌روز شد",

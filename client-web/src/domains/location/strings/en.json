@@ -26,6 +26,7 @@
 		"last_seen": "Last seen here at {{time}}",
 		"left_minutes": "{{minutes}} min left",
 		"left_hours": "{{hours}} h {{minutes}} min left",
+		"left_hours_only": "{{hours}} h left",
 		"updated_now": "updated just now",
 		"updated_minutes": "updated {{minutes}} min ago",
 		"updated_hours": "updated {{hours}} h ago",

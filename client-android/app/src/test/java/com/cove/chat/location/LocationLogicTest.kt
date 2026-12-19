@@ -83,8 +83,13 @@ class LocationLogicTest {
     }
 
     @Test fun `time texts`() {
-        assertEquals("42 min left", LocationLogic.leftText(42 * 60_000L, 0))
-        assertEquals("1 h 5 min left", LocationLogic.leftText(65 * 60_000L, 0))
+        assertEquals("42 min left", LocationLogic.leftText(42 * 60_000L, 0, "en"))
+        assertEquals("1 h 5 min left", LocationLogic.leftText(65 * 60_000L, 0, "en"))
+        assertEquals("1 h left", LocationLogic.leftText(60 * 60_000L, 0, "en"))
+        assertEquals("8 h left", LocationLogic.leftText(480 * 60_000L, 0, "en"))
+        assertEquals("۱ ساعت و ۵ دقیقه مانده", LocationLogic.leftText(65 * 60_000L, 0, "fa"))
+        assertEquals("۴۵ دقیقه مانده", LocationLogic.leftText(45 * 60_000L, 0, "fa"))
+        assertEquals("осталось 1 ч 5 мин", LocationLogic.leftText(65 * 60_000L, 0, "ru"))
         assertEquals("updated just now", LocationLogic.updatedText(0, 10_000))
         assertEquals("updated 5 min ago", LocationLogic.updatedText(0, 5 * 60_000L))
         assertEquals("updated 2 h ago", LocationLogic.updatedText(0, 2 * 3_600_000L))

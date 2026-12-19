@@ -26,6 +26,7 @@
 		"last_seen": "Последний раз здесь в {{time}}",
 		"left_minutes": "осталось {{minutes}} мин",
 		"left_hours": "осталось {{hours}} ч {{minutes}} мин",
+		"left_hours_only": "осталось {{hours}} ч",
 		"updated_now": "обновлено только что",
 		"updated_minutes": "обновлено {{minutes}} мин назад",
 		"updated_hours": "обновлено {{hours}} ч назад",
