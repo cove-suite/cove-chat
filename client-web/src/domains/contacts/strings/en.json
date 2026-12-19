@@ -28,6 +28,7 @@
 		"copy_phone": "Copy phone number",
 		"copy_email": "Copy email address",
 		"copied": "Copied",
+		"your_card": "Your card",
 		"deleted": "Deleted account",
 		"invalid": "This contact could not be shown.",
 		"consent_title": "Share your contact with {{bot}}?",

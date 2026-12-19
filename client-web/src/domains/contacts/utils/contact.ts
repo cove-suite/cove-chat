@@ -91,6 +91,21 @@ export function shownAddress(username: string, domain: string, ownDomain: string
 	return !domain || domain === ownDomain ? username : `${username}@${domain}`;
 }
 
+/** The one muted line under the name on a card bubble; `self` is "Your card" (the bubble translates it). */
+export type CardSubline = { kind: 'server' | 'phone'; value: string } | { kind: 'self'; value?: undefined } | null;
+
+/**
+ * Picks the muted line of a card bubble: the other server's name, else a received card's shared phone, else "Your
+ * card", else nothing. This server's own name is never shown.
+ */
+export function cardSubline(o: { deleted: boolean; remote: boolean; domain: string; ownDomain: string | undefined; mine: boolean; received: boolean; phone?: string }): CardSubline {
+	if (o.deleted) return null;
+	if (o.remote && o.domain && o.domain !== o.ownDomain) return { kind: 'server', value: o.domain };
+	if (o.received && o.phone) return { kind: 'phone', value: o.phone };
+	if (o.mine) return { kind: 'self' };
+	return null;
+}
+
 /** The `tel:` link of a stored phone number (digits and a leading plus only). */
 export function telHref(phone: string): string {
 	return `tel:${phone.replace(/[^\d+]/g, '')}`;

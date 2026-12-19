@@ -3142,7 +3142,8 @@
   },
   "contacts": {
     "attach": "مخاطب",
-    "label": "مخاطب"
+    "label": "مخاطب",
+    "deleted": "حساب حذف‌شده"
   },
   "sos": {
     "label": "SOS",

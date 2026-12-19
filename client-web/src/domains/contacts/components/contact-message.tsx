@@ -1,11 +1,11 @@
 import '../strings/register';
-import { useState } from 'react';
-import { IconAtSign, IconCopy, IconGlobe, IconPhone, IconUser, IconUserPlus, IconMessageSquare } from '@cove-suite/icons';
+import { useState, type ReactNode } from 'react';
+import { IconAtSign, IconPhone, IconUser } from '@cove-suite/icons';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@cove-suite/ui';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { Avatar } from '@/components/Avatar';
-import { IconContact } from '@/components/icons/cove-extra-icons';
 import { UserProfileModal } from '@/components/UserProfileModal';
 import { useOpenDirectMessage } from '@/domains/channels/hooks/use-open-direct-message';
 import { useBubble, useClaimBubble } from '@/domains/messages/components/bubble-context';
@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/store';
 import type { Channel, Message } from '@/types/api';
 import { useCardUser } from '../hooks/use-card-user';
-import { mailHref, parseContactBody, shownAddress, telHref } from '../utils/contact';
+import { cardSubline, mailHref, parseContactBody, telHref } from '../utils/contact';
 
 interface ContactMessageProps {
 	msg: Message & { text?: string };
@@ -22,14 +22,13 @@ interface ContactMessageProps {
 	channel?: Channel;
 }
 
-const ACTION = 'flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap px-2 py-1.5 text-[13px] font-semibold hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] disabled:cursor-default disabled:opacity-60';
+const ACTION = 'flex min-h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap px-2 py-1.5 text-[14px] font-medium text-link hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] disabled:cursor-default disabled:opacity-60';
 
 /**
- * The body of a `contact` message: the person's picture and name (read live, so it never goes stale), their server
- * for someone of another server, and the actions Message and Add friend or View profile. Phone and email rows, each
- * with copy and a `tel:` or `mailto:` link, appear only on the sender's own card and only when it carries them (the
- * server's `self` flag, never the body, says whose card it is). A deleted account reads "Deleted account" with no
- * actions.
+ * The body of a `contact` message, drawn like a chat message: picture, name, one muted line (the other server, a
+ * shared phone, or "Your card"), the time on the name row, phone and email lines (only on the sender's own card: the
+ * server's `self` flag, never the body, says whose card it is) and a flat Message / View profile row. A deleted
+ * account reads "Deleted account" with no lines and no actions.
  */
 export function ContactMessage({ msg }: ContactMessageProps) {
 	const { t } = useTranslation();
@@ -54,7 +53,6 @@ export function ContactMessage({ msg }: ContactMessageProps) {
 	const mine = body.user_id === me?.id;
 	const relation = getRelationState(body.user_id, relationships, incoming);
 	const canAddFriend = !mine && !remote && relation === 'none' && !(card.state === 'ready' && card.isBot);
-	const own = msg.sender_id === me?.id;
 	// Phone and email only ever come with the sender's own card, and only the server can say that.
 	const showDetails = msg.self === true && !deleted;
 
@@ -72,65 +70,46 @@ export function ContactMessage({ msg }: ContactMessageProps) {
 		}
 	};
 
+	const subline = cardSubline({ deleted, remote, domain, ownDomain: me?.domain, mine, received: showDetails && !mine, phone: body.phone });
+	const phoneInLine = subline?.kind === 'phone';
+
 	return (
-		<div className="flex w-[280px] max-w-full min-w-0 flex-col" data-testid="contact-bubble">
-			<div className="flex items-center gap-3">
+		<div className="flex w-[272px] max-w-full min-w-0 flex-col" data-testid="contact-bubble">
+			<div className="flex items-start gap-3">
 				{deleted ? (
-					<span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,currentColor_10%,transparent)]" aria-hidden>
+					<span className="flex size-[42px] shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,currentColor_12%,transparent)] opacity-70" aria-hidden>
 						<IconUser size={20} />
 					</span>
 				) : (
-					<Avatar userId={body.user_id} avatarId={card.state === 'ready' ? card.avatarId : undefined} size={44} />
+					<Avatar userId={body.user_id} avatarId={card.state === 'ready' ? card.avatarId : undefined} size={42} />
 				)}
 				<div className="min-w-0 flex-1">
-					<p className="truncate text-[15px] font-semibold leading-5" dir="auto">
-						{deleted ? t('contacts.deleted') : name}
-					</p>
-					{!deleted && (
-						<p className="flex items-center gap-1 truncate text-[13px] leading-5 opacity-75" dir="ltr">
-							{remote && <IconGlobe size={13} className="shrink-0" />}
-							<span className="truncate">{remote ? shownAddress(name, domain, me?.domain) : domain}</span>
+					<div className="flex items-baseline gap-2">
+						<p className={cn('min-w-0 flex-1 truncate text-[15px] font-medium leading-5', deleted && 'opacity-60')} dir="auto">
+							{deleted ? t('contacts.deleted') : name}
+						</p>
+						<span className="shrink-0 text-[11px] leading-5 opacity-80">{bubble?.time}</span>
+					</div>
+					{subline && (
+						<p className="truncate text-[13px] leading-5 opacity-70" dir={subline.kind === 'self' ? 'auto' : 'ltr'}>
+							{subline.kind === 'self' ? t('contacts.your_card') : subline.value}
 						</p>
 					)}
 				</div>
-				<IconContact size={18} className="shrink-0 opacity-70" />
 			</div>
 
-			{showDetails && (body.phone || body.email) && (
-				<div className="mt-2.5 space-y-1.5">
-					{body.phone && (
-						<div className="flex items-center gap-2 text-[14px]">
-							<IconPhone size={16} className="shrink-0 opacity-75" />
-							<a href={telHref(body.phone)} className="min-w-0 flex-1 truncate hover:underline" dir="ltr">
-								{body.phone}
-							</a>
-							<button type="button" className="cursor-pointer rounded p-1 opacity-75 hover:opacity-100" aria-label={t('contacts.copy_phone')} onClick={() => copy(body.phone ?? '')}>
-								<IconCopy size={15} />
-							</button>
-						</div>
-					)}
-					{body.email && (
-						<div className="flex items-center gap-2 text-[14px]">
-							<IconAtSign size={16} className="shrink-0 opacity-75" />
-							<a href={mailHref(body.email)} className="min-w-0 flex-1 truncate hover:underline" dir="ltr">
-								{body.email}
-							</a>
-							<button type="button" className="cursor-pointer rounded p-1 opacity-75 hover:opacity-100" aria-label={t('contacts.copy_email')} onClick={() => copy(body.email ?? '')}>
-								<IconCopy size={15} />
-							</button>
-						</div>
-					)}
+			{showDetails && !deleted && ((body.phone && !phoneInLine) || body.email) && (
+				<div className="mt-2 space-y-1 ps-[54px]">
+					{body.phone && !phoneInLine && <DetailLine icon={<IconPhone size={14} />} href={telHref(body.phone)} value={body.phone} copyLabel={t('contacts.copy_phone')} onCopy={copy} />}
+					{body.email && <DetailLine icon={<IconAtSign size={14} />} href={mailHref(body.email)} value={body.email} copyLabel={t('contacts.copy_email')} onCopy={copy} />}
 				</div>
 			)}
 
-			{!deleted && card.state === 'ready' && (
-				<div className={cn('-mx-3.5 mt-2.5 flex divide-x divide-[color:color-mix(in_srgb,currentColor_18%,transparent)] border-t border-[color:color-mix(in_srgb,currentColor_18%,transparent)] rtl:divide-x-reverse')}>
-					{!mine && (
-						<button type="button" className={ACTION} disabled={busy} onClick={() => void act(() => openDm(body.user_id))}>
-							<IconMessageSquare size={15} />
-							{t('contacts.card_message')}
-						</button>
-					)}
+			{!deleted && card.state === 'ready' && !mine && (
+				<div className="-mx-3.5 mt-2.5 -mb-2.5 flex divide-x divide-[color:color-mix(in_srgb,currentColor_16%,transparent)] border-t border-[color:color-mix(in_srgb,currentColor_16%,transparent)] rtl:divide-x-reverse">
+					<button type="button" className={ACTION} disabled={busy} onClick={() => void act(() => openDm(body.user_id))}>
+						{t('contacts.card_message')}
+					</button>
 					{canAddFriend ? (
 						<button
 							type="button"
@@ -138,20 +117,44 @@ export function ContactMessage({ msg }: ContactMessageProps) {
 							disabled={busy}
 							onClick={() => void act(async () => { await relationshipAction(body.user_id, 'request'); toast.success(t('contacts.card_request_sent')); })}
 						>
-							<IconUserPlus size={15} />
 							{t('contacts.card_add_friend')}
 						</button>
 					) : (
 						<button type="button" className={ACTION} onClick={() => setProfileOpen(true)}>
-							<IconUser size={15} />
 							{t('contacts.card_view_profile')}
 						</button>
 					)}
 				</div>
 			)}
-			<div className={cn('mt-1.5 flex justify-end text-[11px] opacity-80', own && 'opacity-90')}>{bubble?.time}</div>
 			{profileOpen && <UserProfileModal userId={body.user_id} open onOpenChange={setProfileOpen} />}
 		</div>
+	);
+}
+
+interface DetailLineProps {
+	icon: ReactNode;
+	href: string;
+	value: string;
+	copyLabel: string;
+	onCopy: (value: string) => void;
+}
+
+/** A phone or email line: muted leading icon, the value in the link colour, and Copy on right-click. */
+function DetailLine({ icon, href, value, copyLabel, onCopy }: DetailLineProps) {
+	return (
+		<ContextMenu>
+			<ContextMenuTrigger asChild>
+				<div className="flex items-center gap-2 text-[14px]">
+					<span className="shrink-0 opacity-60">{icon}</span>
+					<a href={href} className="min-w-0 flex-1 truncate text-link" dir="ltr">
+						{value}
+					</a>
+				</div>
+			</ContextMenuTrigger>
+			<ContextMenuContent>
+				<ContextMenuItem onSelect={() => onCopy(value)}>{copyLabel}</ContextMenuItem>
+			</ContextMenuContent>
+		</ContextMenu>
 	);
 }
 

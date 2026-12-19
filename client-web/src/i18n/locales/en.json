@@ -3142,7 +3142,8 @@
 	},
 	"contacts": {
 		"attach": "Contact",
-		"label": "Contact"
+		"label": "Contact",
+		"deleted": "Deleted account"
 	},
 	"sos": {
 		"label": "SOS",

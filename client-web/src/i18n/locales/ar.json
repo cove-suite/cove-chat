@@ -3198,7 +3198,8 @@
   },
   "contacts": {
     "attach": "جهة اتصال",
-    "label": "جهة اتصال"
+    "label": "جهة اتصال",
+    "deleted": "حساب محذوف"
   },
   "sos": {
     "label": "SOS",

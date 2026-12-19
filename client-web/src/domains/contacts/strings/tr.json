@@ -28,6 +28,7 @@
 		"copy_phone": "Telefon numarasını kopyala",
 		"copy_email": "E-posta adresini kopyala",
 		"copied": "Kopyalandı",
+		"your_card": "Kartın",
 		"deleted": "Silinmiş hesap",
 		"invalid": "Bu kişi gösterilemedi.",
 		"consent_title": "Kişi kartını {{bot}} ile paylaşalım mı?",

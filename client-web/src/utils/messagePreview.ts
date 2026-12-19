@@ -3,6 +3,8 @@ import { decryptText } from '@/ws';
 import { isDirectMessage, getChannelDisplayName } from '@/utils/channel';
 import i18n from '@/i18n';
 import { pollPreview } from '@/domains/polls/utils/polls';
+import { apiGetUser } from '@/api/client';
+import { queryClient } from '@/lib/query-client';
 
 const MAX_PREVIEW_LENGTH = 60;
 
@@ -34,7 +36,24 @@ function isGifBody(body: string): boolean {
 	}
 }
 
-function bodyForType(type: string, text: string): string {
+/** Whether the account on a contact card is gone (deleted, or not found), read the same way the card bubble reads it. */
+async function cardIsDeleted(text: string): Promise<boolean> {
+	let userId: unknown;
+	try {
+		userId = (JSON.parse(text) as { user_id?: unknown }).user_id;
+	} catch {
+		return false;
+	}
+	if (typeof userId !== 'string' || !userId) return false;
+	try {
+		const u = await queryClient.fetchQuery({ queryKey: ['users', 'card', userId], queryFn: () => apiGetUser(userId as string), staleTime: 60_000, retry: false });
+		return u.status === 'deleted';
+	} catch {
+		return true;
+	}
+}
+
+function bodyForType(type: string, text: string, deletedCard = false): string {
 	if (type === 'file' && isGifBody(text)) return i18n.t('gifs.badge');
 	if (type === 'text') return truncate(text);
 	if (type === 'bot') return truncate(botText(text)) || '[bot]';
@@ -58,7 +77,8 @@ function bodyForType(type: string, text: string): string {
 				return undefined;
 			}
 		})();
-		return truncate(name ? `${i18n.t('contacts.label')}: ${name}` : i18n.t('contacts.label'));
+		const shown = deletedCard ? i18n.t('contacts.deleted') : name;
+		return truncate(shown ? `${i18n.t('contacts.label')}: ${shown}` : i18n.t('contacts.label'));
 	}
 	if (type === 'sos') {
 		const kind = (() => {
@@ -84,7 +104,7 @@ export async function buildMessagePreview(
 	currentUserId: string,
 ): Promise<string> {
 	const text = type === 'text' || type === 'bot' || type === 'poll' || type === 'location' || type === 'contact' || type === 'sos' || type === 'file' ? await decryptText(channel.id, ciphertext, nonce) : '';
-	const body = bodyForType(type, text);
+	const body = bodyForType(type, text, type === 'contact' && (await cardIsDeleted(text)));
 
 	const prefix =
 		senderId === currentUserId
