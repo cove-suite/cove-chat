@@ -722,7 +722,9 @@ func dialGateway(t *testing.T, url, token string) (*websocket.Conn, *http.Respon
 }
 
 // mustDialGateway connects a bot and fails the test when it cannot. A dial that never reached the server (a busy
-// run can use up the loopback ports for a moment) is tried again.
+// run can use up the loopback ports for a moment) is tried again. It returns only after the hello frame arrived: the
+// client sees the 101 before the server has registered the session, and an event emitted in that gap is not delivered
+// to it. hello is sent after registration, so waiting for it is what makes "connected" mean connected.
 func mustDialGateway(t *testing.T, url, token string) *websocket.Conn {
 	t.Helper()
 	var err error
@@ -730,6 +732,7 @@ func mustDialGateway(t *testing.T, url, token string) *websocket.Conn {
 		var c *websocket.Conn
 		c, _, err = dialGateway(t, url, token)
 		if err == nil {
+			readEvent(t, c, "hello")
 			return c
 		}
 		if !strings.Contains(err.Error(), "connectex") && !strings.Contains(err.Error(), "dial tcp") {
@@ -839,20 +842,11 @@ func TestBotGateway_MessageFiltering(t *testing.T) {
 	e.install(t, ch, listener.ID, models.ScopeMessagesSend)
 	e.install(t, ch, speaker.ID, models.ScopeMessagesSend)
 
-	rc, _, err := dialGateway(t, url, reader.Token)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rc := mustDialGateway(t, url, reader.Token)
 	defer rc.CloseNow()
-	lc, _, err := dialGateway(t, url, listener.Token)
-	if err != nil {
-		t.Fatal(err)
-	}
+	lc := mustDialGateway(t, url, listener.Token)
 	defer lc.CloseNow()
-	sc, _, err := dialGateway(t, url, speaker.Token)
-	if err != nil {
-		t.Fatal(err)
-	}
+	sc := mustDialGateway(t, url, speaker.Token)
 	defer sc.CloseNow()
 
 	post := func(text string) {
