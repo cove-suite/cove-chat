@@ -3,11 +3,11 @@ title: Bot marketplace
 description: Add ready-made bots to your server from Server admin, what the five kinds do, why installing one is safe, and how to publish your own by pull request.
 ---
 
-The Bot Marketplace is a list of ready-made bots published on [covechat.dev/marketplace](/marketplace/). An admin picks one in **Server admin > Marketplace**, adjusts a few settings and installs it. The bot appears as a normal bot account, with the BOT badge, owned by the admin who installed it.
+The Bot Marketplace is a list of ready-made bots published on [covechat.dev/marketplace](/marketplace/). An owner or admin picks one in **Server admin > Marketplace**, adjusts a few settings and installs it. The bot appears as a normal bot account, with the BOT badge, owned by the admin who installed it.
 
 ## Install a bot
 
-1. Open **Settings > Server admin > Marketplace** (web or Android). Only server admins see it.
+1. Open **Settings > Server admin > Marketplace** (web or Android). Owners and admins can install; moderators can open it too, but read-only (see below).
 2. Search or filter by category, then open a bot to read what it does.
 3. Fill in its settings (the form has sensible defaults) and press **Install**.
 4. Add the bot to the chats where it should work, the same way as any other bot. It only acts in chats it has been added to.
@@ -15,6 +15,10 @@ The Bot Marketplace is a list of ready-made bots published on [covechat.dev/mark
 The same screen shows **Installed** and **Update available** badges. Open an installed bot to change its settings (**Save settings**), update it to a newer version, or remove it. Removing deletes the bot account and takes it out of every chat, so you are asked first.
 
 Installing and removing bots, changing their settings and updating them are written to the [audit log](/docs/administration/audit-and-retention/).
+
+## What moderators can do
+
+Moderators can open **Marketplace** and **Uploaded bots** and look around: browse the list, read what a bot does and see what is installed. The **Install**, **Save settings**, **Update** and **Remove** buttons are not available to them, and a note says that only server admins can install bots. The server enforces this too, so it cannot be bypassed from another app.
 
 ## Who can find the bot
 

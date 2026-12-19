@@ -33,6 +33,6 @@ Her API rotası tam olarak bir katmana aittir; erişim düzeyi her uç nokta iç
 | Kimliği doğrulanmış | Geçerli oturum çerezi (değişiklik isteklerinde ek olarak CSRF token) ya da Bearer token |
 | Kanal Üyesi | Yoldaki kanalın üyeliği |
 | Kanal Yöneticisi / Sahibi | Üyeliğin üzerine kanal rolü kontrolü |
-| Sunucu Yöneticisi / Sahibi | Sunucu rolü kontrolü, her istekte veritabanından yeniden okunur |
+| Sunucu Ekibi (moderatör, yönetici, sahip) | Sunucu rolü kontrolü, her istekte veritabanından yeniden okunur |
 
 Hatalarda eksik veya geçersiz kimlik doğrulaması `401`, yetersiz erişim ise `403` döndürür. WebSocket ve arama sinyalleşme mesajları, REST karşılıklarıyla aynı kontrolleri uygular.
