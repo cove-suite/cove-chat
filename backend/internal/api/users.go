@@ -482,6 +482,7 @@ func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
 		IsBot:            u.IsBot(),
 		Verified:         u.IsVerifiedBot(),
 		Domain:           u.ShownDomain(),
+		IsRemote:         u.IsRemote(),
 		Status:           u.Status,
 		StatusPreference: u.StatusPreference,
 		AvatarID:         u.AvatarID,
