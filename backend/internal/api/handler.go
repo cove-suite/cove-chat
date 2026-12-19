@@ -399,6 +399,7 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("GET /api/maps/tiles/{z}/{x}/{y}", protect(h.MapTile))
 	mux.Handle("GET /api/maps/search", protect(h.MapSearch))
 	mux.Handle("GET /api/maps/reverse", protect(h.MapReverse))
+	mux.Handle("POST /api/maps/area", protect(h.MapWarmArea))
 	mux.Handle("POST /api/link-preview", protect(h.LinkPreview))
 	mux.Handle("GET /api/gifs/trending", protect(h.GifsTrending))
 	mux.Handle("GET /api/gifs/search", protect(h.GifsSearch))

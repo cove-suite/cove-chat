@@ -111,6 +111,9 @@ type ConfigChanges struct {
 	MapsSearchURL     *string `json:"maps.search_url,omitempty"`
 	MapsCacheMB       *int    `json:"maps.cache_mb,omitempty"`
 	MapsCacheDays     *int    `json:"maps.cache_days,omitempty"`
+	MapsAreaCache     *bool   `json:"maps.area_cache,omitempty"`
+	MapsAreaRadiusKM  *int    `json:"maps.area_radius_km,omitempty"`
+	MapsAreaMaxZoom   *int    `json:"maps.area_max_zoom,omitempty"`
 
 	SafetySOSEnabled     *bool   `json:"safety.sos_enabled,omitempty"`
 	SafetyHelpChannelID *string `json:"safety.help_channel_id,omitempty"`
@@ -401,6 +404,13 @@ func (h *Handler) AdminUpdateConfig(w http.ResponseWriter, r *http.Request) {
 
 	if cur, rerr := h.readConfig(); rerr == nil {
 		if cerr := config.CheckFederationChange(cur, changes); cerr != nil {
+			writeError(w, http.StatusBadRequest, "admin.errors.invalid_setting: "+cerr.Error())
+			return
+		}
+	}
+
+	if cur, rerr := h.readConfig(); rerr == nil {
+		if cerr := config.CheckMapsChange(cur, changes); cerr != nil {
 			writeError(w, http.StatusBadRequest, "admin.errors.invalid_setting: "+cerr.Error())
 			return
 		}

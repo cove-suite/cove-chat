@@ -337,6 +337,13 @@ mode = "open"
 # search_url = "https://nominatim.openstreetmap.org"            # a Nominatim-compatible server
 # cache_mb = 200                # tile cache on disk (under the data directory); least recently used tiles go first
 # cache_days = 7                # how long a cached tile is used before it is fetched again
+# Offline areas: when on, the server warms its tile cache around the places and SOS people share (every zoom from 10 up to
+# area_max_zoom, within area_radius_km), slowly (2 tiles per second) and only inside cache_mb. It is off by default and the
+# server refuses to turn it on while tile_url is the public OpenStreetMap server, whose usage policy forbids bulk
+# prefetching: use it only with your own tile host or a provider that allows it.
+# area_cache = false
+# area_radius_km = 2            # 1 to 10
+# area_max_zoom = 16            # 10 to 19
 
 # SOS and emergency contacts (Settings > Safety). People ask up to 5 others to be their emergency contacts; an SOS sends
 # them the person's live location and a note, even when they muted the chat. It never calls emergency services. Both

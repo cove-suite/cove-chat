@@ -134,7 +134,7 @@ func TestMaps_TilesAreProxiedCachedAndAuthenticated(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/png" || !bytes.HasPrefix(body, []byte("\x89PNG")) {
 		t.Fatalf("tile = %d %s %q", resp.StatusCode, resp.Header.Get("Content-Type"), resp.Header.Get("Cache-Control"))
 	}
-	if cc := resp.Header.Get("Cache-Control"); cc != "private, max-age=86400" {
+	if cc := resp.Header.Get("Cache-Control"); cc != "private, max-age=604800" {
 		t.Fatalf("Cache-Control = %q", cc)
 	}
 	// The second request is served from the disk cache.
@@ -365,3 +365,66 @@ func TestMaps_PerUserRateLimit(t *testing.T) {
 	}
 }
 
+
+func TestMaps_AreaCacheWarmsOnlyWhenOn(t *testing.T) {
+	t.Parallel()
+	host := newFakeMapHost(t)
+	srv, _, _, cleanup := setupMapsServer(t, host, func(c *config.MapsConfig) {
+		c.AreaCache, c.AreaRadiusKM, c.AreaMaxZoom = true, 1, 10
+	})
+	defer cleanup()
+	tok := registerAndLogin(t, srv, "maps_area", "Password123!")
+
+	post := func(body any) int {
+		resp := mustDo(t, newJSONReq(t, http.MethodPost, srv.URL+"/api/maps/area", tok, jsonBuf(body)))
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+	if got := post(map[string]float64{"lat": 41.0256, "lng": 28.9744}); got != http.StatusNoContent {
+		t.Fatalf("area = %d", got)
+	}
+	if got := post(map[string]float64{"lat": 99, "lng": 0}); got != http.StatusBadRequest {
+		t.Fatalf("bad area = %d", got)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for host.tiles.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if host.tiles.Load() == 0 {
+		t.Fatal("the area was never warmed")
+	}
+	// The version answer tells clients about the warmed area.
+	_, body := getRaw(t, srv, "", "/api/version")
+	var v api.VersionResponse
+	if err := json.Unmarshal(body, &v); err != nil || !v.MapsAreaCache || v.MapsAreaRadiusKM != 1 || v.MapsAreaMaxZoom != 10 || v.MapsCacheDays != 7 {
+		t.Fatalf("version = %+v (%v)", v, err)
+	}
+}
+
+func TestMaps_AreaCacheOffIsANoOp(t *testing.T) {
+	t.Parallel()
+	host := newFakeMapHost(t)
+	srv, _, _, cleanup := setupMapsServer(t, host, nil)
+	defer cleanup()
+	tok := registerAndLogin(t, srv, "maps_area_off", "Password123!")
+	resp := mustDo(t, newJSONReq(t, http.MethodPost, srv.URL+"/api/maps/area", tok, jsonBuf(map[string]float64{"lat": 41, "lng": 29})))
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("area = %d", resp.StatusCode)
+	}
+	time.Sleep(400 * time.Millisecond)
+	if got := host.tiles.Load(); got != 0 {
+		t.Fatalf("%d tiles were fetched with area_cache off", got)
+	}
+	_, body := getRaw(t, srv, "", "/api/version")
+	var v api.VersionResponse
+	_ = json.Unmarshal(body, &v)
+	if v.MapsAreaCache || v.MapsAreaRadiusKM != 0 {
+		t.Fatalf("version advertises the area cache: %+v", v)
+	}
+}
+
+func jsonBuf(v any) *bytes.Buffer {
+	b, _ := json.Marshal(v)
+	return bytes.NewBuffer(b)
+}

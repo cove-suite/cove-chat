@@ -19,6 +19,14 @@ type VersionResponse struct {
 	Capabilities []string `json:"capabilities" example:"invite_messages,whisper,webrtc_sfu"`
 	// MapsAttribution is the credit line clients draw on every map; present only while the `maps` capability is.
 	MapsAttribution string `json:"maps_attribution,omitempty" example:"© OpenStreetMap"`
+	// MapsAreaCache is true while the server warms its tile cache around shared places (`[maps] area_cache`); clients then
+	// report the places they see (`POST /api/maps/area`) and keep the surrounding radius and zoom range for offline.
+	MapsAreaCache bool `json:"maps_area_cache,omitempty" example:"true"`
+	// MapsAreaRadiusKM and MapsAreaMaxZoom describe the warmed area, so a client keeping maps offline uses the same bounds.
+	MapsAreaRadiusKM int `json:"maps_area_radius_km,omitempty" example:"2"`
+	MapsAreaMaxZoom  int `json:"maps_area_max_zoom,omitempty" example:"16"`
+	// MapsCacheDays is how long a tile stays valid, in days; clients refresh their own tile cache on the same schedule.
+	MapsCacheDays int `json:"maps_cache_days,omitempty" example:"7"`
 }
 
 // GetVersion godoc
@@ -43,6 +51,10 @@ func (h *Handler) GetVersion(w http.ResponseWriter, r *http.Request) {
 	}
 	if m := h.maps(); m.Enabled {
 		res.MapsAttribution = m.Attribution
+		res.MapsCacheDays = m.CacheDays
+		if m.AreaCache {
+			res.MapsAreaCache, res.MapsAreaRadiusKM, res.MapsAreaMaxZoom = true, m.AreaRadiusKM, m.AreaMaxZoom
+		}
 	}
 	writeJSON(w, http.StatusOK, res)
 }

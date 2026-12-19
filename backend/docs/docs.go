@@ -8451,6 +8451,63 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/maps/area": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only does something when the admin turned on ` + "`" + `[maps] area_cache` + "`" + ` (the ` + "`" + `maps_area_cache` + "`" + ` flag of ` + "`" + `GET /api/version` + "`" + `): the\nserver then slowly (about 2 tiles per second) warms its own tile cache around the position, from zoom 10 up to\n` + "`" + `area_max_zoom` + "`" + ` within ` + "`" + `area_radius_km` + "`" + `, so the area still shows when the tile host is out of reach. The answer is always\n204: the work happens in the background, and with the setting off nothing happens. 404 ` + "`" + `maps_disabled` + "`" + ` when maps are\noff. Rate limited per account. The position is never logged.\n**Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "maps"
+                ],
+                "summary": "Ask the server to keep the map around a shared place",
+                "parameters": [
+                    {
+                        "description": "Position",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.MapAreaRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/maps/reverse": {
             "get": {
                 "security": [
@@ -8608,7 +8665,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "A 256 px PNG tile of the world map (z 0-19), fetched from the tile host the admin configured (` + "`" + `[maps] tile_url` + "`" + `) and\ncached on this server, so devices never contact the tile host. The response is ` + "`" + `Cache-Control: private,\nmax-age=86400` + "`" + `. 404 ` + "`" + `maps_disabled` + "`" + ` when maps are off, 400 for a tile out of range, 502 when the tile host fails\nand nothing is cached. Rate limited per account (about 60 per second). Tile coordinates are never logged.\n**Access:** Authenticated.",
+                "description": "A 256 px PNG tile of the world map (z 0-19), fetched from the tile host the admin configured (` + "`" + `[maps] tile_url` + "`" + `) and\ncached on this server, so devices never contact the tile host. The response is ` + "`" + `Cache-Control: private,\nmax-age=\u003ccache_days * 86400\u003e` + "`" + `. 404 ` + "`" + `maps_disabled` + "`" + ` when maps are off, 400 for a tile out of range, 502 when the tile host fails\nand nothing is cached. Rate limited per account (about 60 per second). Tile coordinates are never logged.\n**Access:** Authenticated.",
                 "produces": [
                     "image/png"
                 ],
@@ -12981,7 +13038,6 @@ const docTemplate = `{
         "cove_backend_internal_models.MessageType": {
             "type": "string",
             "enum": [
-                "bot",
                 "text",
                 "file",
                 "voice",
@@ -12991,10 +13047,10 @@ const docTemplate = `{
                 "poll",
                 "location",
                 "contact",
-                "sos"
+                "sos",
+                "bot"
             ],
             "x-enum-varnames": [
-                "MessageTypeBot",
                 "MessageTypeText",
                 "MessageTypeFile",
                 "MessageTypeVoice",
@@ -13004,7 +13060,8 @@ const docTemplate = `{
                 "MessageTypePoll",
                 "MessageTypeLocation",
                 "MessageTypeContact",
-                "MessageTypeSOS"
+                "MessageTypeSOS",
+                "MessageTypeBot"
             ]
         },
         "cove_backend_internal_models.PollSettings": {
@@ -14728,6 +14785,15 @@ const docTemplate = `{
                         "open"
                     ]
                 },
+                "maps.area_cache": {
+                    "type": "boolean"
+                },
+                "maps.area_max_zoom": {
+                    "type": "integer"
+                },
+                "maps.area_radius_km": {
+                    "type": "integer"
+                },
                 "maps.attribution": {
                     "type": "string"
                 },
@@ -15798,6 +15864,19 @@ const docTemplate = `{
                 "username": {
                     "type": "string",
                     "example": "alice"
+                }
+            }
+        },
+        "internal_api.MapAreaRequest": {
+            "type": "object",
+            "properties": {
+                "lat": {
+                    "type": "number",
+                    "example": 41.0256
+                },
+                "lng": {
+                    "type": "number",
+                    "example": 28.9744
                 }
             }
         },
@@ -17780,10 +17859,29 @@ const docTemplate = `{
                         "webrtc_sfu"
                     ]
                 },
+                "maps_area_cache": {
+                    "description": "MapsAreaCache is true while the server warms its tile cache around shared places (` + "`" + `[maps] area_cache` + "`" + `); clients then\nreport the places they see (` + "`" + `POST /api/maps/area` + "`" + `) and keep the surrounding radius and zoom range for offline.",
+                    "type": "boolean",
+                    "example": true
+                },
+                "maps_area_max_zoom": {
+                    "type": "integer",
+                    "example": 16
+                },
+                "maps_area_radius_km": {
+                    "description": "MapsAreaRadiusKM and MapsAreaMaxZoom describe the warmed area, so a client keeping maps offline uses the same bounds.",
+                    "type": "integer",
+                    "example": 2
+                },
                 "maps_attribution": {
                     "description": "MapsAttribution is the credit line clients draw on every map; present only while the ` + "`" + `maps` + "`" + ` capability is.",
                     "type": "string",
                     "example": "© OpenStreetMap"
+                },
+                "maps_cache_days": {
+                    "description": "MapsCacheDays is how long a tile stays valid, in days; clients refresh their own tile cache on the same schedule.",
+                    "type": "integer",
+                    "example": 7
                 },
                 "min_client_version": {
                     "description": "MinClientVersion is the oldest client semver the admin supports; empty when none is set.",

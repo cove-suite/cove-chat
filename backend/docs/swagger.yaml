@@ -450,7 +450,6 @@ definitions:
     type: object
   cove_backend_internal_models.MessageType:
     enum:
-    - bot
     - text
     - file
     - voice
@@ -461,9 +460,9 @@ definitions:
     - location
     - contact
     - sos
+    - bot
     type: string
     x-enum-varnames:
-    - MessageTypeBot
     - MessageTypeText
     - MessageTypeFile
     - MessageTypeVoice
@@ -474,6 +473,7 @@ definitions:
     - MessageTypeLocation
     - MessageTypeContact
     - MessageTypeSOS
+    - MessageTypeBot
   cove_backend_internal_models.PollSettings:
     properties:
       anonymous:
@@ -1702,6 +1702,12 @@ definitions:
         - allowlist
         - open
         type: string
+      maps.area_cache:
+        type: boolean
+      maps.area_max_zoom:
+        type: integer
+      maps.area_radius_km:
+        type: integer
       maps.attribution:
         type: string
       maps.cache_days:
@@ -2453,6 +2459,15 @@ definitions:
       username:
         example: alice
         type: string
+    type: object
+  internal_api.MapAreaRequest:
+    properties:
+      lat:
+        example: 41.0256
+        type: number
+      lng:
+        example: 28.9744
+        type: number
     type: object
   internal_api.MapPlace:
     properties:
@@ -3881,11 +3896,30 @@ definitions:
         items:
           type: string
         type: array
+      maps_area_cache:
+        description: |-
+          MapsAreaCache is true while the server warms its tile cache around shared places (`[maps] area_cache`); clients then
+          report the places they see (`POST /api/maps/area`) and keep the surrounding radius and zoom range for offline.
+        example: true
+        type: boolean
+      maps_area_max_zoom:
+        example: 16
+        type: integer
+      maps_area_radius_km:
+        description: MapsAreaRadiusKM and MapsAreaMaxZoom describe the warmed area,
+          so a client keeping maps offline uses the same bounds.
+        example: 2
+        type: integer
       maps_attribution:
         description: MapsAttribution is the credit line clients draw on every map;
           present only while the `maps` capability is.
         example: © OpenStreetMap
         type: string
+      maps_cache_days:
+        description: MapsCacheDays is how long a tile stays valid, in days; clients
+          refresh their own tile cache on the same schedule.
+        example: 7
+        type: integer
       min_client_version:
         description: MinClientVersion is the oldest client semver the admin supports;
           empty when none is set.
@@ -9723,6 +9757,48 @@ paths:
       summary: Log out and invalidate session
       tags:
       - auth
+  /api/maps/area:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Only does something when the admin turned on `[maps] area_cache` (the `maps_area_cache` flag of `GET /api/version`): the
+        server then slowly (about 2 tiles per second) warms its own tile cache around the position, from zoom 10 up to
+        `area_max_zoom` within `area_radius_km`, so the area still shows when the tile host is out of reach. The answer is always
+        204: the work happens in the background, and with the setting off nothing happens. 404 `maps_disabled` when maps are
+        off. Rate limited per account. The position is never logged.
+        **Access:** Authenticated.
+      parameters:
+      - description: Position
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.MapAreaRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ask the server to keep the map around a shared place
+      tags:
+      - maps
   /api/maps/reverse:
     get:
       description: |-
@@ -9833,7 +9909,7 @@ paths:
       description: |-
         A 256 px PNG tile of the world map (z 0-19), fetched from the tile host the admin configured (`[maps] tile_url`) and
         cached on this server, so devices never contact the tile host. The response is `Cache-Control: private,
-        max-age=86400`. 404 `maps_disabled` when maps are off, 400 for a tile out of range, 502 when the tile host fails
+        max-age=<cache_days * 86400>`. 404 `maps_disabled` when maps are off, 400 for a tile out of range, 502 when the tile host fails
         and nothing is cached. Rate limited per account (about 60 per second). Tile coordinates are never logged.
         **Access:** Authenticated.
       parameters:

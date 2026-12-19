@@ -31,6 +31,51 @@ type MapsConfig struct {
 	CacheMB int `toml:"cache_mb"`
 	// CacheDays is how long a cached tile is used before it is fetched again.
 	CacheDays int `toml:"cache_days"`
+	// AreaCache makes the server warm its tile cache around a place or SOS people share (the surroundings at every zoom
+	// from 10 up to AreaMaxZoom), slowly, inside CacheMB. Off by default, and refused while TileURL is the public
+	// OpenStreetMap server, whose usage policy forbids bulk prefetching.
+	AreaCache bool `toml:"area_cache"`
+	// AreaRadiusKM is how far around a shared place the warmed area reaches (1 to 10).
+	AreaRadiusKM int `toml:"area_radius_km"`
+	// AreaMaxZoom is the deepest zoom level the warmed area includes (10 to 19).
+	AreaMaxZoom int `toml:"area_max_zoom"`
+}
+
+// MapsAreaMaxRadiusKM and the zoom bounds of the warmed area.
+const (
+	MapsAreaMaxRadiusKM = 10
+	MapsAreaMinZoom     = 10
+	MapsAreaMaxZoom     = 19
+)
+
+// IsPublicOSMTileHost reports whether a tile address points at the public OpenStreetMap tile servers (tile.openstreetmap.org
+// and its a/b/c mirrors), whose usage policy forbids bulk prefetching.
+func IsPublicOSMTileHost(tileURL string) bool {
+	u, err := url.Parse(strings.NewReplacer("{z}", "0", "{x}", "0", "{y}", "0", "{s}", "a").Replace(tileURL))
+	if err != nil {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	return h == "openstreetmap.org" || strings.HasSuffix(h, ".openstreetmap.org")
+}
+
+// CheckMapsChange validates the maps settings as they would be after applying changes on top of current: area_cache cannot
+// be on while the tile address is the public OpenStreetMap host, whichever of the two keys the change touches.
+func CheckMapsChange(current *Config, changes []ValidatedChange) error {
+	m := current.Maps
+	touched := false
+	for _, c := range changes {
+		switch c.Setting.Key {
+		case "maps.area_cache":
+			m.AreaCache, touched = c.Value.(bool), true
+		case "maps.tile_url":
+			m.TileURL, touched = c.Value.(string), true
+		}
+	}
+	if !touched {
+		return nil
+	}
+	return ValidateMaps(m)
 }
 
 // DefaultMaps is on, with OpenStreetMap as the source.
@@ -38,6 +83,7 @@ func DefaultMaps() MapsConfig {
 	return MapsConfig{
 		Enabled: true, TileURL: MapsDefaultTileURL, Attribution: MapsDefaultAttribution,
 		SearchEnabled: true, SearchURL: MapsDefaultSearchURL, CacheMB: 200, CacheDays: 7,
+		AreaRadiusKM: 2, AreaMaxZoom: 16,
 	}
 }
 
@@ -59,6 +105,12 @@ func ValidateMaps(m MapsConfig) error {
 	}
 	if m.CacheMB < 1 || m.CacheMB > 100000 || m.CacheDays < 1 || m.CacheDays > 3650 {
 		return fmt.Errorf("config: maps.cache_mb must be 1 to 100000 and maps.cache_days 1 to 3650")
+	}
+	if m.AreaRadiusKM < 1 || m.AreaRadiusKM > MapsAreaMaxRadiusKM || m.AreaMaxZoom < MapsAreaMinZoom || m.AreaMaxZoom > MapsAreaMaxZoom {
+		return fmt.Errorf("config: maps.area_radius_km must be 1 to %d and maps.area_max_zoom %d to %d", MapsAreaMaxRadiusKM, MapsAreaMinZoom, MapsAreaMaxZoom)
+	}
+	if m.AreaCache && IsPublicOSMTileHost(m.TileURL) {
+		return fmt.Errorf("config: maps.area_cache needs your own tile host: the public OpenStreetMap tile server forbids bulk prefetching")
 	}
 	return nil
 }

@@ -76,6 +76,11 @@ type Proxy struct {
 	ready bool
 
 	lookups map[string]lookupEntry
+
+	warmOnce sync.Once
+	warmer   *warmer
+	// warmRate overrides WarmRatePerSecond (tests only).
+	warmRate float64
 }
 
 type tileEntry struct {
@@ -151,8 +156,7 @@ func (p *Proxy) Tile(ctx context.Context, cfg config.MapsConfig, ua string, z, x
 	if !ValidTile(z, x, y) {
 		return nil, ErrBadTile
 	}
-	sum := sha256.Sum256([]byte(cfg.TileURL))
-	path := filepath.Join(p.dir, hex.EncodeToString(sum[:4]), strconv.Itoa(z), strconv.Itoa(x), strconv.Itoa(y)+".png")
+	path := p.tilePath(cfg, z, x, y)
 	ttl := time.Duration(cfg.CacheDays) * 24 * time.Hour
 
 	stale, fresh := p.readTile(path, ttl)
@@ -182,6 +186,22 @@ func (p *Proxy) Tile(ctx context.Context, cfg config.MapsConfig, ua string, z, x
 		return nil, err
 	}
 	return v.([]byte), nil
+}
+
+// tilePath is where a tile of a tile host lives on disk.
+func (p *Proxy) tilePath(cfg config.MapsConfig, z, x, y int) string {
+	sum := sha256.Sum256([]byte(cfg.TileURL))
+	return filepath.Join(p.dir, hex.EncodeToString(sum[:4]), strconv.Itoa(z), strconv.Itoa(x), strconv.Itoa(y)+".png")
+}
+
+// hasFresh reports whether a tile is cached and younger than ttl, without touching its recency.
+func (p *Proxy) hasFresh(cfg config.MapsConfig, t TileID, ttl time.Duration) bool {
+	path := p.tilePath(cfg, t.Z, t.X, t.Y)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.load()
+	el, ok := p.disk[path]
+	return ok && time.Since(el.Value.(*tileEntry).written) < ttl
 }
 
 // load builds the in-memory index from what is on disk, once.

@@ -24,6 +24,9 @@ const (
 	mapsTileBurst   = 120
 	mapsSearchRPS   = 1
 	mapsSearchBurst = 5
+	// A device mentions a shared place at most this often (the server warms the area only when area_cache is on).
+	mapsAreaRPS   = 0.5
+	mapsAreaBurst = 5
 )
 
 // mapsState is the proxy and the per-user limiters, built on first use.
@@ -81,7 +84,7 @@ func (h *Handler) mapsGate(w http.ResponseWriter, r *http.Request, kind string, 
 //	@Summary     Get a map tile
 //	@Description A 256 px PNG tile of the world map (z 0-19), fetched from the tile host the admin configured (`[maps] tile_url`) and
 //	@Description cached on this server, so devices never contact the tile host. The response is `Cache-Control: private,
-//	@Description max-age=86400`. 404 `maps_disabled` when maps are off, 400 for a tile out of range, 502 when the tile host fails
+//	@Description max-age=<cache_days * 86400>`. 404 `maps_disabled` when maps are off, 400 for a tile out of range, 502 when the tile host fails
 //	@Description and nothing is cached. Rate limited per account (about 60 per second). Tile coordinates are never logged.
 //	@Description **Access:** Authenticated.
 //	@Tags        maps
@@ -115,9 +118,54 @@ func (h *Handler) MapTile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("Cache-Control", "private, max-age=86400")
+	// Devices keep a tile as long as the server keeps it (cache_days), so both refresh on the same schedule.
+	w.Header().Set("Cache-Control", "private, max-age="+strconv.Itoa(cfg.CacheDays*86400))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_, _ = w.Write(data)
+}
+
+// MapAreaRequest names the position of a place or SOS a device has seen.
+type MapAreaRequest struct {
+	Lat float64 `json:"lat" example:"41.0256"`
+	Lng float64 `json:"lng" example:"28.9744"`
+}
+
+// MapWarmArea godoc
+//
+//	@Summary     Ask the server to keep the map around a shared place
+//	@Description Only does something when the admin turned on `[maps] area_cache` (the `maps_area_cache` flag of `GET /api/version`): the
+//	@Description server then slowly (about 2 tiles per second) warms its own tile cache around the position, from zoom 10 up to
+//	@Description `area_max_zoom` within `area_radius_km`, so the area still shows when the tile host is out of reach. The answer is always
+//	@Description 204: the work happens in the background, and with the setting off nothing happens. 404 `maps_disabled` when maps are
+//	@Description off. Rate limited per account. The position is never logged.
+//	@Description **Access:** Authenticated.
+//	@Tags        maps
+//	@Accept      json
+//	@Security    BearerAuth
+//	@Param       body body MapAreaRequest true "Position"
+//	@Success     204
+//	@Failure     400 {object} ErrorResponse
+//	@Failure     401 {object} ErrorResponse
+//	@Failure     404 {object} ErrorResponse
+//	@Failure     429 {object} ErrorResponse
+//	@Router      /api/maps/area [post]
+func (h *Handler) MapWarmArea(w http.ResponseWriter, r *http.Request) {
+	cfg, ua, ok := h.mapsGate(w, r, "a", mapsAreaRPS, mapsAreaBurst, false)
+	if !ok {
+		return
+	}
+	var body MapAreaRequest
+	if !decodeJSONLimit(w, r, &body, 1<<10, "apiErrors.map_query_invalid") {
+		return
+	}
+	if body.Lat < -90 || body.Lat > 90 || body.Lng < -180 || body.Lng > 180 {
+		writeError(w, http.StatusBadRequest, "apiErrors.map_query_invalid")
+		return
+	}
+	if cfg.AreaCache {
+		h.mapsProxy().WarmArea(h.maps, ua, body.Lat, body.Lng)
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // MapSearchResponse and MapPlace are the answer of the place search and reverse lookup.
