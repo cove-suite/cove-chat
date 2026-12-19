@@ -1327,7 +1327,7 @@
 			"hint_maps_search_url": "Nominatim uyumlu bir arama adresi. Arama sözcükleri ve harita konumları ona sunucudan gider, insanlardan doğrudan gitmez.",
 			"hint_maps_area_cache": "Sunucu, insanların paylaştığı yerlerin ve SOS'lerin çevresinde harita önbelleğini yavaşça (saniyede 2 karo) ve yukarıdaki önbellek boyutu içinde ısıtır. Yalnızca kendi karo sunucunuz için: herkese açık OpenStreetMap sunucusu buna izin vermez.",
 			"hint_maps_area_radius_km": "Paylaşılan yerin çevresinde alanın ne kadar uzağa uzandığı, 1 ile 10 arası.",
-			"hint_maps_area_max_zoom": "Alan için saklanan en ayrıntılı harita düzeyi, 10 ile 19 arası. Yüksek düzeyler çok daha fazla yer ister.",
+			"hint_maps_area_max_zoom": "Alan için saklanan en ayrıntılı harita düzeyi, 10 ile 19 arası.",
 			"area_cache_needs_host": "Kendi karo sunucunuz gerekir: herkese açık OpenStreetMap sunucusu toplu indirmeye izin vermez.",
 			"hint_sessions_geoip": "Her cihazın yanında ve giriş bildirimlerinde gösterilen yer için kullanılır. Kapalı, ülke (yaklaşık 4 MB indirme) veya şehir (yaklaşık 60 MB indirme, diskte yaklaşık 130 MB). Sunucu ücretsiz DB-IP Lite dosyasını veri klasörüne indirir ve her ay yeniler; adres sorgusu sunucudan dışarı çıkmaz. IP konumu DB-IP tarafından (db-ip.com, CC BY 4.0). config.toml içinde geoip_db_path ayarlıysa yok sayılır.",
 			"hint_safety_sos_enabled": "İnsanların acil durum kişisi eklemesine ve SOS göndermesine izin verir. SOS hiçbir zaman acil durum hizmetlerini aramaz. Kapatmak herkes için gizler.",

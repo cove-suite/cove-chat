@@ -1327,7 +1327,7 @@
 			"hint_maps_search_url": "A Nominatim-compatible search address. Search words and map positions go to it from the server, never from people directly.",
 			"hint_maps_area_cache": "Warms the server's map cache around the places and SOS people share, slowly (2 tiles per second) and inside the cache size above. Only for your own tile host: the public OpenStreetMap server forbids it.",
 			"hint_maps_area_radius_km": "How far around a shared place the area reaches, 1 to 10.",
-			"hint_maps_area_max_zoom": "The most detailed map level kept for the area, 10 to 19. Higher levels need much more space.",
+			"hint_maps_area_max_zoom": "The most detailed map level kept for the area, 10 to 19.",
 			"area_cache_needs_host": "Needs your own tile host: the public OpenStreetMap server does not allow bulk downloads.",
 			"hint_sessions_geoip": "Used for the place shown next to each device and in login notices. Off, country (about 4 MB download) or city (about 60 MB download, about 130 MB on disk). The server downloads the free DB-IP Lite file into its data folder and refreshes it monthly; looking an address up never leaves the server. IP location by DB-IP (db-ip.com, CC BY 4.0). Ignored when geoip_db_path is set in config.toml.",
 			"hint_safety_sos_enabled": "Lets people add emergency contacts and send an SOS. SOS never calls emergency services. Turning it off hides it for everyone.",

@@ -170,7 +170,8 @@ export function ConfigPanel() {
 										className={s.type === 'bool' ? undefined : 'flex-wrap'}
 									title={t(`admin.config.keys.${s.key}`, { defaultValue: s.key })}
 									description={[
-										t(`admin.config.hint_${s.key.replace('.', '_')}`, { defaultValue: '' }),
+										// When the warning below shows, it replaces the general hint so the rule is not said twice.
+										s.key === 'maps.area_cache' && osmBlocksAreas ? '' : t(`admin.config.hint_${s.key.replace('.', '_')}`, { defaultValue: '' }),
 										s.owner_only ? t('admin.config.owner_only') : '',
 										isBotSetting(s.key) && !canInstallBots(role) ? t('admin.config.admins_only') : '',
 										s.restart_required ? t('admin.config.needs_restart') : '',
