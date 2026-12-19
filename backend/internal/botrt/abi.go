@@ -109,7 +109,7 @@ type hostState struct {
 	policy func() config.BotUploadsConfig
 	// yield lets the manager give up the bot's concurrency slot while the guest waits on the network (true) and take
 	// one again afterwards (false). Nil does nothing.
-	yield func(release bool)
+	yield func(ctx context.Context, release bool)
 
 	// per call
 	budget   *execBudget
@@ -200,13 +200,17 @@ func register(ctx context.Context, rt wazero.Runtime, st *hostState) error {
 func (st *hostState) call(ctx context.Context, m api.Module, name string, h handler, reqPtr, reqLen, outPtr, outCap uint32) int32 {
 	start := time.Now()
 	defer func() { st.hostTime += time.Since(start) }()
+	ectx := ctx
+	if st.ctx != nil {
+		ectx = st.ctx
+	}
 	if name == "http_fetch" {
 		// The guest is only waiting: stop its stopwatch (call_ms) and let another bot use its CPU slot. The total time
 		// of the event is still bounded by its wall-clock deadline, which cancels st.ctx and with it the request.
 		resume := st.budget.pause()
 		if st.yield != nil {
-			st.yield(true)
-			defer func() { st.yield(false); resume() }()
+			st.yield(ectx, true)
+			defer func() { st.yield(ectx, false); resume() }()
 		} else {
 			defer resume()
 		}
@@ -223,11 +227,7 @@ func (st *hostState) call(ctx context.Context, m api.Module, name string, h hand
 		}
 		req = append([]byte(nil), raw...)
 	}
-	cctx := ctx
-	if st.ctx != nil {
-		cctx = st.ctx
-	}
-	res, he := h(cctx, st, req)
+	res, he := h(ectx, st, req)
 	var out []byte
 	if he != nil {
 		out, _ = json.Marshal(map[string]any{"ok": false, "error": map[string]string{"code": he.Code, "message": he.Message}})

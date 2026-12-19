@@ -213,11 +213,7 @@ func (h *Handler) packageView(rec *models.BotPackage) (BotPackageItem, bool) {
 		InstalledAt: rec.InstalledAt, UpdatedAt: rec.UpdatedAt,
 	}
 	item.StorageLimitBytes = int64(item.Limits.StorageKB) << 10
-	if h.BotRT != nil {
-		item.Usage = h.BotRT.Usage(rec.BotID)
-	} else {
-		item.Usage = h.Store.GetBotUsage(rec.BotID)
-	}
+	item.Usage = h.botUsage(rec.BotID)
 	if installs, err := h.Store.ListBotInstalls(rec.BotID); err == nil {
 		for _, i := range installs {
 			item.Channels = append(item.Channels, i.ChannelID)
@@ -232,6 +228,26 @@ func (h *Handler) packageSettingValues(rec *models.BotPackage) (map[string]any, 
 }
 
 // ---- List, get, schema, logs -------------------------------------------------------------------------------------- //
+
+// usageDeadline bounds how long one bot's live usage may take before the saved usage is shown instead.
+const usageDeadline = 2 * time.Second
+
+// botUsage is the live usage of a bot, or the saved one when the runtime does not answer in time, so one stuck bot can
+// never hang the admin page.
+func (h *Handler) botUsage(botID string) models.BotUsage {
+	if h.BotRT == nil {
+		return h.Store.GetBotUsage(botID)
+	}
+	ch := make(chan models.BotUsage, 1)
+	go func() { ch <- h.BotRT.Usage(botID) }()
+	select {
+	case u := <-ch:
+		return u
+	case <-time.After(usageDeadline):
+		logger.Warnf("bot packages: usage of bot %s did not answer in %v; showing the saved usage", botID, usageDeadline)
+		return h.Store.GetBotUsage(botID)
+	}
+}
 
 // BotPackageList godoc
 //

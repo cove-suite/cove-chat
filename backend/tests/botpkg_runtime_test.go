@@ -140,3 +140,68 @@ func TestBotPackage_CrashingBotIsSwitchedOff(t *testing.T) {
 		t.Fatal("the admins were not told")
 	}
 }
+
+// blockingSend holds a bot's send_message host call until released, the way a slow host action does while the call
+// holds the instance lock.
+type blockingSend struct {
+	botrt.Services
+	entered chan struct{}
+	proceed chan struct{}
+	once    sync.Once
+}
+
+func (b *blockingSend) Send(bot, ch, text, replyTo, format string) (string, error) {
+	select {
+	case b.entered <- struct{}{}:
+	default:
+	}
+	<-b.proceed
+	return b.Services.Send(bot, ch, text, replyTo, format)
+}
+
+func (b *blockingSend) release() { b.once.Do(func() { close(b.proceed) }) }
+
+// Server admin > Uploaded bots must answer while a bot call is in flight (it holds the instance lock), and never wait
+// on a stuck bot.
+func TestBotPackage_ListAnswersWhileABotCallIsInFlight(t *testing.T) {
+	e := newPkgEnv(t)
+	blocker := &blockingSend{entered: make(chan struct{}, 1), proceed: make(chan struct{})}
+	e.rt.Close()
+	e.rt = e.newManager(nil, func(d *botrt.Deps) {
+		blocker.Services = d.Services
+		d.Services = blocker
+	})
+	e.rt.SetActive(true)
+	t.Cleanup(e.rt.Close)
+	t.Cleanup(blocker.release) // runs before Close: a call that is still blocked would make Close wait
+	e.handler.BotRT = e.rt
+	e.disp.SetInternal(e.rt.Handle)
+
+	ch := e.channel(t, "stuck")
+	file := echoPackage(t)
+	resp := e.installPkg(t, e.owner, file, e.inspect(t, e.owner, file), ch)
+	wantStatus(t, resp, http.StatusCreated)
+	_ = resp.Body.Close()
+
+	e.say(t, ch, "/echo hello")
+	select {
+	case <-blocker.entered:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the bot never reached its host call")
+	}
+
+	done := make(chan int, 1)
+	go func() {
+		r := e.do(t, "GET", "/api/admin/bot-packages", e.owner, nil)
+		defer func() { _ = r.Body.Close() }()
+		done <- r.StatusCode
+	}()
+	select {
+	case code := <-done:
+		if code != http.StatusOK {
+			t.Fatalf("status %d", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("GET /api/admin/bot-packages did not answer while a bot call was in flight")
+	}
+}

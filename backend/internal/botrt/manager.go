@@ -512,8 +512,16 @@ type runner struct {
 	tr   *translator
 	inst *Instance
 
+	// Lock order: in.mu (Instance) may be held while taking r.mu, never the reverse. r.mu is a leaf: nothing is called
+	// or locked while holding it, so the event path (host calls, dispatch) can always take it briefly.
 	mu    sync.Mutex // guards usage and the windows below
 	usage models.BotUsage
+
+	// memPages is the guest's memory in pages, stored by the runner goroutine after each call and on close. The usage
+	// path reads it instead of asking the instance, which is locked for the whole event.
+	memPages atomic.Int64
+	// droppedNow counts events dropped on a full queue (the dispatch path); snapshot adds it to usage.Dropped.
+	droppedNow atomic.Int64
 
 	winStart   time.Time
 	winCalls   int
@@ -537,20 +545,27 @@ func (r *runner) stop() {
 	<-r.done
 }
 
-func (r *runner) dropped() {
-	r.mu.Lock()
-	r.usage.Dropped++
-	r.mu.Unlock()
-}
+// dropped counts an event refused by a full queue. It runs on the event path, possibly while a call holds the instance
+// lock, so it takes no lock at all.
+func (r *runner) dropped() { r.droppedNow.Add(1) }
 
+// snapshot never waits on the instance: the memory size is an atomic kept up to date by the runner goroutine.
 func (r *runner) snapshot() models.BotUsage {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	u := r.usage
-	if r.inst != nil {
-		u.MemoryPages = r.inst.MemoryPages()
-	}
+	r.mu.Unlock()
+	u.Dropped += r.droppedNow.Load()
+	u.MemoryPages = int(r.memPages.Load())
 	return u
+}
+
+// setMemory records the guest's memory size. Only the runner goroutine calls it, outside r.mu.
+func (r *runner) setMemory() {
+	if r.inst == nil {
+		r.memPages.Store(0)
+		return
+	}
+	r.memPages.Store(int64(r.inst.MemoryPages()))
 }
 
 func (r *runner) flush() {
@@ -570,6 +585,8 @@ func (r *runner) loop() {
 	defer func() {
 		if r.inst != nil {
 			r.inst.Close()
+			r.inst = nil
+			r.setMemory()
 		}
 		r.flush()
 	}()
@@ -646,6 +663,7 @@ func (r *runner) reload() error {
 	if r.inst != nil {
 		r.inst.Close()
 		r.inst = nil
+		r.setMemory()
 	}
 	return nil
 }
@@ -671,6 +689,7 @@ func (r *runner) ensureInstance() error {
 		return err
 	}
 	r.inst = inst
+	r.setMemory()
 	return nil
 }
 
@@ -716,7 +735,7 @@ func (r *runner) handle(q queued) {
 	// network does not hold a slot: it gives it up for the wait and takes one again after.
 	r.m.sem <- struct{}{}
 	holding := true
-	r.inst.st.yield = func(release bool) {
+	r.inst.st.yield = func(ctx context.Context, release bool) {
 		if release != holding {
 			return // not a change
 		}
@@ -724,8 +743,7 @@ func (r *runner) handle(q queued) {
 			<-r.m.sem
 			holding = false
 		} else {
-			r.m.sem <- struct{}{}
-			holding = true
+			holding = acquireSlot(ctx, r.m.sem)
 		}
 	}
 	wall := time.Duration(r.m.policy().MaxEventWallSec) * time.Second
@@ -734,6 +752,7 @@ func (r *runner) handle(q queued) {
 		<-r.m.sem
 	}
 
+	r.setMemory()
 	now := r.m.now()
 	r.mu.Lock()
 	r.usage.Calls++
@@ -751,6 +770,7 @@ func (r *runner) handle(q queued) {
 func (r *runner) fail(err error, timeout bool) {
 	now := r.m.now()
 	msg := err.Error()
+	failureLimit, failureWindow := r.m.failureRule() // reads the live policy: not under r.mu
 	r.mu.Lock()
 	r.usage.Errors++
 	if timeout {
@@ -761,7 +781,6 @@ func (r *runner) fail(err error, timeout bool) {
 	if !handlerErr { // the bot reporting an error itself is not a crash
 		r.failures = append(r.failures, now)
 	}
-	failureLimit, failureWindow := r.m.failureRule()
 	cutoff := now.Add(-failureWindow)
 	keep := r.failures[:0]
 	for _, f := range r.failures {
@@ -800,4 +819,15 @@ func (m *Manager) Check(ctx context.Context, wasm []byte, limits models.BotLimit
 	}
 	inst.Close()
 	return nil
+}
+
+// acquireSlot takes a CPU slot, or gives up when the event's context ends first, so a cancelled event cannot wait for
+// ever for a slot. It reports whether the slot is held.
+func acquireSlot(ctx context.Context, sem chan struct{}) bool {
+	select {
+	case sem <- struct{}{}:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
