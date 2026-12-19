@@ -129,6 +129,10 @@ class WebSocketManager(private val prefs: PreferencesManager) {
     private val _capabilitiesFlow = MutableSharedFlow<List<String>>(extraBufferCapacity = 8)
     val capabilitiesFlow: SharedFlow<List<String>> = _capabilitiesFlow.asSharedFlow()
 
+    /** The maps credit line and offline-area settings from each `hello` event. */
+    private val _mapsHelloFlow = MutableSharedFlow<ServerFeatures.MapsHello>(extraBufferCapacity = 8)
+    val mapsHelloFlow: SharedFlow<ServerFeatures.MapsHello> = _mapsHelloFlow.asSharedFlow()
+
     /** Whisper (ephemeral E2EE) relay events, handled by WhisperManager. */
     private val _whisperFlow = MutableSharedFlow<Pair<String, JsonElement>>(extraBufferCapacity = 64)
     val whisperFlow: SharedFlow<Pair<String, JsonElement>> = _whisperFlow.asSharedFlow()
@@ -395,6 +399,7 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                     val caps = (payload.jsonObject["capabilities"] as? kotlinx.serialization.json.JsonArray)
                         ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
                     if (caps != null) _capabilitiesFlow.emit(caps)
+                    _mapsHelloFlow.emit(ServerFeatures.parseMapsHello(payload.jsonObject))
                 }
                 "whisper_init", "whisper_accept", "whisper_reject", "whisper_msg", "whisper_close", "whisper_error" ->
                     _whisperFlow.emit(Pair(type, payload))

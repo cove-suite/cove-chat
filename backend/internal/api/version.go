@@ -49,14 +49,24 @@ func (h *Handler) GetVersion(w http.ResponseWriter, r *http.Request) {
 		MinClientVersion: h.MinClientVersion,
 		Capabilities:     h.capabilities(),
 	}
-	if m := h.maps(); m.Enabled {
-		res.MapsAttribution = m.Attribution
-		res.MapsCacheDays = m.CacheDays
-		if m.AreaCache {
-			res.MapsAreaCache, res.MapsAreaRadiusKM, res.MapsAreaMaxZoom = true, m.AreaRadiusKM, m.AreaMaxZoom
-		}
-	}
+	var info apistd.ServerInfo
+	h.FillMapsInfo(&info)
+	res.MapsAttribution, res.MapsCacheDays = info.MapsAttribution, info.MapsCacheDays
+	res.MapsAreaCache, res.MapsAreaRadiusKM, res.MapsAreaMaxZoom = info.MapsAreaCache, info.MapsAreaRadiusKM, info.MapsAreaMaxZoom
 	writeJSON(w, http.StatusOK, res)
+}
+
+// FillMapsInfo adds the maps fields clients read from /api/version and the WebSocket hello; nothing while maps are off.
+func (h *Handler) FillMapsInfo(info *apistd.ServerInfo) {
+	m := h.maps()
+	if !m.Enabled {
+		return
+	}
+	info.MapsAttribution = m.Attribution
+	info.MapsCacheDays = m.CacheDays
+	if m.AreaCache {
+		info.MapsAreaCache, info.MapsAreaRadiusKM, info.MapsAreaMaxZoom = true, m.AreaRadiusKM, m.AreaMaxZoom
+	}
 }
 
 // capabilities lists the optional features switched on right now.

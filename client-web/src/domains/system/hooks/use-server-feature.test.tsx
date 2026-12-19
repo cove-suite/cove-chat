@@ -54,4 +54,27 @@ describe('useServerFeature', () => {
 		applyHelloCapabilities(qc, null);
 		expect(result.current).toBe(true);
 	});
+
+	it('applies the maps credit line and offline-area settings from the hello', () => {
+		const qc = new QueryClient();
+		qc.setQueryData(SERVER_VERSION_KEY, { version: '1', capabilities: ['maps'], maps_attribution: 'old' });
+		applyHelloCapabilities(qc, {
+			capabilities: ['maps'],
+			maps_attribution: 'new credit',
+			maps_area_cache: true,
+			maps_area_radius_km: 3,
+			maps_area_max_zoom: 15,
+			maps_cache_days: 5,
+		});
+		expect(qc.getQueryData(SERVER_VERSION_KEY)).toMatchObject({
+			version: '1',
+			maps_attribution: 'new credit',
+			maps_area_cache: true,
+			maps_area_radius_km: 3,
+			maps_area_max_zoom: 15,
+			maps_cache_days: 5,
+		});
+		applyHelloCapabilities(qc, { capabilities: [] });
+		expect(qc.getQueryData<{ maps_attribution?: string }>(SERVER_VERSION_KEY)?.maps_attribution).toBeUndefined();
+	});
 });

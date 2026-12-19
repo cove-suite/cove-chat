@@ -101,6 +101,8 @@ type Hub struct {
 	whisperEnabled func() bool
 	// extraCapabilities lists further live capabilities for the hello event (set once before serving).
 	extraCapabilities func() []string
+	// extraInfo fills the live, non-capability fields of the hello event.
+	extraInfo func(*apistd.ServerInfo)
 
 	// background counts connection work that still reads the store (the handler goroutine and the channel-key
 	// push). Close waits for it, so shutting down never closes the database underneath a live connection.
@@ -186,12 +188,16 @@ func (h *Hub) SetMinClientVersion(v string) {
 // helloMessage builds the first event of every connection: the same version/capability block as GET
 // /api/version, so a client can gate features and detect a mismatch without an extra request.
 func (h *Hub) helloMessage() *models.WSMessage {
-	payload, _ := json.Marshal(apistd.ServerInfo{
+	info := apistd.ServerInfo{
 		Version:          version.Version,
 		APIVersion:       apistd.APIVersion,
 		MinClientVersion: h.minClientVersion,
 		Capabilities:     h.capabilities(),
-	})
+	}
+	if h.extraInfo != nil {
+		h.extraInfo(&info)
+	}
+	payload, _ := json.Marshal(info)
 	return &models.WSMessage{Type: "hello", Payload: payload}
 }
 
@@ -225,6 +231,10 @@ func (h *Hub) capabilities() []string {
 // SetExtraCapabilities wires in capabilities that depend on live admin settings (uploaded bots), so the hello event
 // matches GET /api/version. Call before serving.
 func (h *Hub) SetExtraCapabilities(f func() []string) { h.extraCapabilities = f }
+
+// SetExtraInfo wires in the hello fields that depend on live admin settings (the maps credit line and offline area), so
+// the hello event matches GET /api/version. Call before serving.
+func (h *Hub) SetExtraInfo(f func(*apistd.ServerInfo)) { h.extraInfo = f }
 
 // callCapabilities lists what the hello event advertises for the configured calling engine.
 func (h *Hub) callCapabilities() []string {

@@ -307,6 +307,13 @@ type ServerInfo struct {
 	APIVersion       int      `json:"api_version" example:"1"`
 	MinClientVersion string   `json:"min_client_version" example:"0.9.0"`
 	Capabilities     []string `json:"capabilities"`
+	// The maps fields are present only while the `maps` capability is; the hello event carries them so a changed credit
+	// line or offline-area setting reaches open apps without a version fetch.
+	MapsAttribution  string `json:"maps_attribution,omitempty"`
+	MapsAreaCache    bool   `json:"maps_area_cache,omitempty"`
+	MapsAreaRadiusKM int    `json:"maps_area_radius_km,omitempty"`
+	MapsAreaMaxZoom  int    `json:"maps_area_max_zoom,omitempty"`
+	MapsCacheDays    int    `json:"maps_cache_days,omitempty"`
 }
 
 // Envelope is the JSON body of every non-2xx response (docs/api-standard.md section 4).

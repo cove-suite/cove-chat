@@ -347,6 +347,7 @@ func main() {
 	apiHandler.Hub = hub
 	hub.SetMinClientVersion(cfg.Server.MinClientVersion)
 	hub.SetWhisperEnabled(apiHandler.Settings.WhisperEnabled)
+	hub.SetExtraInfo(apiHandler.FillMapsInfo)
 	hub.SetExtraCapabilities(func() []string {
 		var caps []string
 		if apiHandler.Settings.Maps().Enabled {

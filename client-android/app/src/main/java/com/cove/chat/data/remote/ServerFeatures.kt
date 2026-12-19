@@ -59,6 +59,28 @@ class ServerFeatures {
         _mapsArea.value = if (enabled) MapsArea(true, radiusKm.coerceIn(1, 10), maxZoom.coerceIn(10, 19)) else MapsArea()
     }
 
+    /** The maps fields of a `hello` event: the credit line and offline-area settings an admin may have just changed. */
+    data class MapsHello(val attribution: String = "", val areaCache: Boolean = false, val radiusKm: Int = 0, val maxZoom: Int = 0)
+
+    companion object {
+        /** Reads the maps fields out of a `hello` payload; missing fields (maps off, older server) become the defaults. */
+        fun parseMapsHello(payload: kotlinx.serialization.json.JsonObject): MapsHello {
+            fun prim(k: String) = payload[k] as? kotlinx.serialization.json.JsonPrimitive
+            return MapsHello(
+                attribution = prim("maps_attribution")?.takeIf { it.isString }?.content.orEmpty(),
+                areaCache = prim("maps_area_cache")?.content == "true",
+                radiusKm = prim("maps_area_radius_km")?.content?.toIntOrNull() ?: 0,
+                maxZoom = prim("maps_area_max_zoom")?.content?.toIntOrNull() ?: 0,
+            )
+        }
+    }
+
+    /** Applies the maps fields of a `hello` event; a hello without them (maps off) leaves the last credit line in place. */
+    fun applyMapsHello(h: MapsHello) {
+        setMapsAttribution(h.attribution)
+        setMapsArea(h.areaCache, h.radiusKm, h.maxZoom)
+    }
+
     /** Applies a capability list; null or empty (unknown) changes nothing visible. Returns true when Whisper changed. */
     fun update(capabilities: List<String>?): Boolean {
         _botUploads.value = ApiStandard.hasCapability(capabilities, "bot_uploads")

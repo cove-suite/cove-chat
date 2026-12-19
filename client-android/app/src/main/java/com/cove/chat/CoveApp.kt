@@ -129,6 +129,8 @@ class CoveApp : Application() {
                 if (!serverFeatures.whisper.value) withContext(Dispatchers.Main) { whisperManager.dropPendingInvites() }
             }
         }
+        // The map credit line and offline-area settings ride in the same hello: a changed setting shows without a version fetch.
+        appScope.launch { webSocketManager.mapsHelloFlow.collect { serverFeatures.applyMapsHello(it) } }
         appScope.launch {
             webSocketManager.authFailedFlow.collect {
                 withContext(Dispatchers.Main) { signOutLocally() }

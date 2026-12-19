@@ -67,15 +67,17 @@ func (s *Settings) Maps() config.MapsConfig {
 	return s.init.Maps
 }
 
-// SetMaps replaces the maps configuration and reports whether it was turned on or off by the change. An invalid
-// configuration is ignored.
+// SetMaps replaces the maps configuration and reports whether anything clients read changed (on or off, the credit
+// line, the offline-area settings or the cache lifetime). An invalid configuration is ignored.
 func (s *Settings) SetMaps(m config.MapsConfig) (toggled bool) {
 	if config.ValidateMaps(m) != nil {
 		return false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	toggled = s.init.Maps.Enabled != m.Enabled
+	old := s.init.Maps
+	toggled = old.Enabled != m.Enabled || old.Attribution != m.Attribution || old.CacheDays != m.CacheDays ||
+		old.AreaCache != m.AreaCache || old.AreaRadiusKM != m.AreaRadiusKM || old.AreaMaxZoom != m.AreaMaxZoom
 	s.init.Maps = m
 	return toggled
 }
