@@ -154,9 +154,17 @@ class UdpMediaClient(
     private fun sendNow(type: Int, pt: ByteArray) {
         try {
             val pkt = ring.seal(type, pt)
-            socket.send(DatagramPacket(pkt, pkt.size, server))
+            // Counted before the send: the server's answer can be received, and a caller that waited for it can read
+            // the stats, before this thread runs the line after send() (the cause of a rare flaky stats test).
             packetsSentCount.incrementAndGet()
             bytesSentCount.addAndGet(pkt.size.toLong())
+            try {
+                socket.send(DatagramPacket(pkt, pkt.size, server))
+            } catch (e: java.io.IOException) {
+                packetsSentCount.decrementAndGet()
+                bytesSentCount.addAndGet(-pkt.size.toLong())
+                throw e
+            }
         } catch (_: java.io.IOException) {
             // Transient (network switch, ENETUNREACH): the next keepalive/HELLO retries; media is loss-tolerant.
         } catch (_: UdpMediaException) {
