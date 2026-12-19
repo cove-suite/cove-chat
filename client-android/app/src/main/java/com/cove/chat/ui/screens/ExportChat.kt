@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,7 +78,7 @@ private sealed interface ExportState {
 
 /** The labels the exported HTML prints, in the app language. */
 private fun exportLabels() = ExportLabels(
-    exportedAt = t("Exported"), range = t("Range"), messages = t("Messages"), edited = t("edited"), replyTo = t("Reply to"),
+    exportedAt = t("Exported"), exportedBy = t("Exported by"), phone = t("Phone"), email = t("Email"), range = t("Range"), messages = t("Messages"), edited = t("edited"), replyTo = t("Reply to"),
     pinned = t("Pinned"), poll = t("Poll"), pollClosed = t("closed"), pollVotes = t("Voters"), system = t("system"),
     sticker = t("Sticker"), invite = t("Channel invite"), attachmentOmitted = t("not included"),
     undecryptable = t("This message could not be decrypted on this device."), reactions = t("Reactions"),
@@ -98,6 +99,10 @@ fun ExportChatDialog(channel: Channel, me: String, onDismiss: () -> Unit) {
     var from by remember { mutableStateOf<LocalDate?>(null) }
     var to by remember { mutableStateOf<LocalDate?>(null) }
     var attachments by remember { mutableStateOf(false) }
+    var contact by remember { mutableStateOf(true) }
+    var saved by remember { mutableStateOf<com.cove.chat.contacts.ContactDetails?>(null) }
+    LaunchedEffect(Unit) { CoveApp.instance.apiClient.getContactDetails().onSuccess { saved = it } }
+    val hasContact = saved?.let { it.phone.isNotEmpty() || it.email.isNotEmpty() } == true
     var picking by remember { mutableStateOf<String?>(null) }
     var state by remember { mutableStateOf<ExportState>(ExportState.Idle) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -133,7 +138,8 @@ fun ExportChatDialog(channel: Channel, me: String, onDismiss: () -> Unit) {
                             .map { it.messageId to ExportPin(channel.memberNames[it.pinnedBy], it.pinnedAt) }
                     },
                     fetchAttachment = { meta -> loadAttachment(channel.id, meta) },
-                    parseFileMeta = { runCatching { fileMetaJson.decodeFromString<FileMeta>(it) }.getOrNull() }
+                    parseFileMeta = { runCatching { fileMetaJson.decodeFromString<FileMeta>(it) }.getOrNull() },
+                    contact = saved?.let { com.cove.chat.export.ExportContact(it.phone, it.email) }
                 )
                 val stats = withContext(Dispatchers.IO) {
                     val stream = context.contentResolver.openOutputStream(uri) ?: error("no stream")
@@ -162,7 +168,7 @@ fun ExportChatDialog(channel: Channel, me: String, onDismiss: () -> Unit) {
             state = ExportState.Failed(noKey = true)
             return
         }
-        val options = ExportOptions(format, from, to, attachments)
+        val options = ExportOptions(format, from, to, attachments, includeContact = hasContact && contact)
         pending = options
         val name = ChatExportLogic.fileName(title, options, LocalDate.now())
         when {
@@ -218,6 +224,13 @@ fun ExportChatDialog(channel: Channel, me: String, onDismiss: () -> Unit) {
                 Text(
                     "Attachments are limited to 500 MB per export. Larger totals are cut off: the remaining files are listed in the chat but not included.",
                     color = c.textPrimary, style = CoveType.caption
+                )
+            }
+
+            if (hasContact) {
+                CoveSwitchRow(
+                    "Include my contact details", contact, caption = "Adds the phone and email saved in Settings > Account > Contact details to the file.",
+                    enabled = !running, onChange = { contact = it }
                 )
             }
 

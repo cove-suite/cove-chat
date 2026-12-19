@@ -8,6 +8,7 @@ import { DatePicker } from '@/components/date-picker';
 import { ModalShell } from '@/components/modal-shell';
 import { SwitchRow } from '@/components/setting-row';
 import { cn } from '@/lib/utils';
+import { useContactDetails } from '@/domains/contacts/hooks/use-contact-details';
 import { useAuthStore } from '@/store/auth.slice';
 import { formatFileSize } from '@/utils/file';
 import { getChannelDisplayName } from '@/utils/channel';
@@ -43,6 +44,9 @@ export function ExportChatDialog({ channel, open, onOpenChange }: ExportChatDial
 	const [from, setFrom] = useState('');
 	const [to, setTo] = useState('');
 	const [attachments, setAttachments] = useState(false);
+	const [contact, setContact] = useState(true);
+	const saved = useContactDetails(open).data;
+	const hasContact = Boolean(saved?.phone || saved?.email);
 	const [state, setState] = useState<RunState>({ kind: 'idle' });
 	const abortRef = useRef<AbortController | null>(null);
 	const running = state.kind === 'running';
@@ -65,7 +69,7 @@ export function ExportChatDialog({ channel, open, onOpenChange }: ExportChatDial
 				channel,
 				user.id,
 				user.username,
-				{ format, from, to, includeAttachments: attachments },
+				{ format, from, to, includeAttachments: attachments, includeContact: hasContact && contact },
 				controller.signal,
 				(progress) => setState((s) => (s.kind === 'running' ? { kind: 'running', progress } : s)),
 			);
@@ -162,6 +166,10 @@ export function ExportChatDialog({ channel, open, onOpenChange }: ExportChatDial
 						</p>
 					)}
 				</div>
+
+				{hasContact && (
+					<SwitchRow title={t('export.contact')} description={t('export.contact_hint')} checked={contact} onCheckedChange={setContact} disabled={running} />
+				)}
 
 				{progress && (
 					<div className="flex flex-col gap-2" role="status" aria-live="polite" data-testid="export-progress">

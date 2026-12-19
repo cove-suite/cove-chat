@@ -29,12 +29,20 @@ data class ExportOptions(
     val format: ExportFormat = ExportFormat.HTML,
     val from: LocalDate? = null,
     val to: LocalDate? = null,
-    val includeAttachments: Boolean = false
+    val includeAttachments: Boolean = false,
+    /** Add the person's own saved phone and email (Settings > Account > Contact details) to the header. */
+    val includeContact: Boolean = false
 )
+
+/** The exporting person's saved contact details; an empty string means that field is not saved. */
+data class ExportContact(val phone: String = "", val email: String = "")
 
 /** Already-translated labels the HTML writer prints (the screen fills them through `t(...)`). */
 data class ExportLabels(
     val exportedAt: String = "Exported",
+    val exportedBy: String = "Exported by",
+    val phone: String = "Phone",
+    val email: String = "Email",
     val range: String = "Range",
     val messages: String = "Messages",
     val edited: String = "edited",

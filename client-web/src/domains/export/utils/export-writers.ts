@@ -75,6 +75,9 @@ export function createJsonWriter(): ChatWriter {
 				format: 'cove-chat-export',
 				version: 1,
 				exported_at: ctx.exportedAt,
+				...(ctx.exportedByContact
+					? { exported_by: { name: ctx.exportedBy, ...(ctx.exportedByContact.phone ? { phone: ctx.exportedByContact.phone } : {}), ...(ctx.exportedByContact.email ? { email: ctx.exportedByContact.email } : {}) } }
+					: {}),
 				chat: ctx.chat,
 				range: { from: ctx.options.from || null, to: ctx.options.to || null },
 				include_attachments: ctx.options.includeAttachments,
@@ -99,6 +102,15 @@ export function createJsonWriter(): ChatWriter {
 
 const mdLine = (s: string) => s.replace(/\r?\n/g, ' ').replace(/([\\`*_[\]<>#|])/g, '\\$1');
 
+/** "Exported by: name, Phone: x, Email: y" block of the Markdown header, or nothing without saved details. */
+function contactMarkdown(ctx: ExportDocumentContext): string {
+	const c = ctx.exportedByContact;
+	if (!c) return '';
+	const L = ctx.labels;
+	const parts = [mdLine(ctx.exportedBy), c.phone ? `${L.phone}: ${mdLine(c.phone)}` : '', c.email ? `${L.email}: ${mdLine(c.email)}` : ''].filter(Boolean);
+	return `${L.exportedBy}: ${parts.join(', ')}\n\n`;
+}
+
 /** Plain Markdown writer: user text sits in block quotes, names and metadata are escaped. */
 export function createMarkdownWriter(): ChatWriter {
 	let lastDay = '';
@@ -107,7 +119,7 @@ export function createMarkdownWriter(): ChatWriter {
 		mime: 'text/markdown',
 		begin(ctx) {
 			const L = ctx.labels;
-			return `# ${mdLine(ctx.chat.name)}\n\n${L.exportedAt}: ${ctx.exportedAt}\n\n${L.range}: ${ctx.options.from || L.fromStart} - ${ctx.options.to || L.untilNow}\n\n`;
+			return `# ${mdLine(ctx.chat.name)}\n\n${L.exportedAt}: ${ctx.exportedAt}\n\n${contactMarkdown(ctx)}${L.range}: ${ctx.options.from || L.fromStart} - ${ctx.options.to || L.untilNow}\n\n`;
 		},
 		message(m, ctx) {
 			const L = ctx.labels;

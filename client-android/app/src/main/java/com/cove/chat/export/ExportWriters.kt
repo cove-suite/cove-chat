@@ -18,7 +18,10 @@ data class ExportDocContext(
     val exportedAt: String,
     val labels: ExportLabels,
     val rtl: Boolean,
-    val lang: String
+    val lang: String,
+    val exportedBy: String = "",
+    /** The exporter's own phone and email, present only when they asked for them and one is saved. */
+    val exportedByContact: ExportContact? = null
 )
 
 /** Writes a chat document piece by piece, oldest message first. The same two formats as the web client. */
@@ -102,6 +105,14 @@ class HtmlExportWriter : ExportWriter {
     override fun begin(ctx: ExportDocContext): String {
         val l = ctx.labels
         val range = "${ctx.options.from ?: l.fromStart} - ${ctx.options.to ?: l.untilNow}"
+        val by = ctx.exportedByContact?.let { c ->
+            val parts = listOfNotNull(
+                escapeHtml(ctx.exportedBy),
+                c.phone.takeIf { it.isNotEmpty() }?.let { "${escapeHtml(l.phone)}: <span dir=\"ltr\">${escapeHtml(it)}</span>" },
+                c.email.takeIf { it.isNotEmpty() }?.let { "${escapeHtml(l.email)}: <span dir=\"ltr\">${escapeHtml(it)}</span>" }
+            )
+            "<p dir=\"auto\">${escapeHtml(l.exportedBy)}: ${parts.joinToString(", ")}</p>"
+        } ?: ""
         return "<!DOCTYPE html>\n<html lang=\"${escapeHtml(ctx.lang)}\" dir=\"${if (ctx.rtl) "rtl" else "ltr"}\"><head><meta charset=\"utf-8\">" +
             "<meta http-equiv=\"Content-Security-Policy\" content=\"${escapeHtml(CSP)}\">" +
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
@@ -109,6 +120,7 @@ class HtmlExportWriter : ExportWriter {
             "<header class=\"top\"><h1 dir=\"auto\">${escapeHtml(ctx.chat.name)}</h1>" +
             (ctx.chat.description?.takeIf { it.isNotBlank() }?.let { "<p dir=\"auto\">${escapeHtml(it)}</p>" } ?: "") +
             "<p>${escapeHtml(l.exportedAt)}: <time datetime=\"${escapeHtml(ctx.exportedAt)}\">${escapeHtml(ctx.exportedAt)}</time></p>" +
+            by +
             "<p>${escapeHtml(l.range)}: ${escapeHtml(range)}</p></header><main>\n"
     }
 
@@ -196,6 +208,13 @@ class JsonExportWriter : ExportWriter {
             put("format", "cove-chat-export")
             put("version", 1)
             put("exported_at", ctx.exportedAt)
+            ctx.exportedByContact?.let { c ->
+                putJsonObject("exported_by") {
+                    put("name", ctx.exportedBy)
+                    if (c.phone.isNotEmpty()) put("phone", c.phone)
+                    if (c.email.isNotEmpty()) put("email", c.email)
+                }
+            }
             putJsonObject("chat") {
                 put("id", ctx.chat.id)
                 put("name", ctx.chat.name)

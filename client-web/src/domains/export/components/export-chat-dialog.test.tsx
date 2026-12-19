@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 vi.mock('@/store/auth.slice', () => ({
 	useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: { id: 'me', username: 'me' } }),
 }));
+const details = { data: undefined as undefined | { phone: string; email: string } };
+vi.mock('@/domains/contacts/hooks/use-contact-details', () => ({ useContactDetails: () => details }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const exportChat = vi.fn();
@@ -23,6 +25,7 @@ const progressOf = (over: object) => ({ phase: 'messages', fraction: 0.4, messag
 
 beforeEach(() => {
 	exportChat.mockReset();
+	details.data = undefined;
 });
 
 describe('ExportChatDialog', () => {
@@ -47,7 +50,7 @@ describe('ExportChatDialog', () => {
 		render(<ExportChatDialog channel={channel} open onOpenChange={() => {}} />);
 		fireEvent.click(screen.getByRole('radio', { name: /JSON/ }));
 		fireEvent.click(screen.getByTestId('export-start'));
-		expect(exportChat.mock.calls[0][3]).toEqual({ format: 'json', from: '', to: '', includeAttachments: false });
+		expect(exportChat.mock.calls[0][3]).toEqual({ format: 'json', from: '', to: '', includeAttachments: false, includeContact: false });
 
 		act(() => onProgress(progressOf({})));
 		expect(screen.getByTestId('export-progress')).toHaveTextContent('120');
@@ -79,5 +82,19 @@ describe('ExportChatDialog', () => {
 		render(<ExportChatDialog channel={channel} open onOpenChange={() => {}} />);
 		await act(async () => fireEvent.click(screen.getByTestId('export-start')));
 		expect(screen.getByRole('alert')).toHaveTextContent('The export failed');
+	});
+
+	it('offers the contact details switch only when some are saved, on by default, and passes the choice on', () => {
+		exportChat.mockReturnValue(new Promise(() => {}));
+		const { unmount } = render(<ExportChatDialog channel={channel} open onOpenChange={() => {}} />);
+		expect(screen.queryByRole('switch', { name: 'Include my contact details' })).toBeNull();
+		unmount();
+
+		details.data = { phone: '+1 555 0100', email: '' };
+		render(<ExportChatDialog channel={channel} open onOpenChange={() => {}} />);
+		const sw = screen.getByRole('switch', { name: 'Include my contact details' });
+		expect(sw).toBeChecked();
+		fireEvent.click(screen.getByTestId('export-start'));
+		expect(exportChat.mock.calls[0][3]).toMatchObject({ includeContact: true });
 	});
 });

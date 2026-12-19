@@ -27,6 +27,9 @@ const LABELS: ExportLabels = {
 	noMessages: 'No messages',
 	fromStart: 'beginning',
 	untilNow: 'now',
+	exportedBy: 'Exported by',
+	phone: 'Phone',
+	email: 'Email',
 };
 
 const channel = {
@@ -439,5 +442,36 @@ describe('safeFileName', () => {
 		expect(safeFileName('a<b>:c.txt')).toBe('a_b__c.txt');
 		expect(safeFileName('')).toBe('file');
 		expect(safeFileName('x'.repeat(200) + '.png').length).toBeLessThanOrEqual(80);
+	});
+});
+
+describe('exporter contact details', () => {
+	const contact = { phone: '+98 912 000 0000', email: 'me@example.com' };
+	const one = () => [msg('m1', at('2026-03-01'), { text: 'hi' })];
+
+	it('puts the saved phone and email into the JSON header when asked', async () => {
+		const out = memorySink();
+		const { deps } = pagedDeps(one(), 10, { contact });
+		await runChatExport({ format: 'json', includeAttachments: false, includeContact: true }, deps, out.sink, live());
+		expect(JSON.parse(out.text()).exported_by).toEqual({ name: 'Alice', phone: contact.phone, email: contact.email });
+	});
+
+	it('writes them into the Markdown and HTML headers, escaped', async () => {
+		const md = memorySink();
+		await runChatExport({ format: 'markdown', includeAttachments: false, includeContact: true }, pagedDeps(one(), 10, { contact }).deps, md.sink, live());
+		expect(md.text()).toContain('Exported by: Alice, Phone: +98 912 000 0000, Email: me@example.com');
+		const html = memorySink();
+		await runChatExport({ format: 'html', includeAttachments: false, includeContact: true }, pagedDeps(one(), 10, { contact: { phone: '', email: '<b>x</b>@e.com' } }).deps, html.sink, live());
+		expect(html.text()).toContain('&lt;b&gt;x&lt;/b&gt;@e.com');
+		expect(html.text()).not.toContain('Phone:');
+	});
+
+	it('leaves them out unless asked, or when nothing is saved', async () => {
+		const a = memorySink();
+		await runChatExport({ format: 'json', includeAttachments: false }, pagedDeps(one(), 10, { contact }).deps, a.sink, live());
+		expect(JSON.parse(a.text()).exported_by).toBeUndefined();
+		const b = memorySink();
+		await runChatExport({ format: 'json', includeAttachments: false, includeContact: true }, pagedDeps(one(), 10, { contact: { phone: '', email: '' } }).deps, b.sink, live());
+		expect(JSON.parse(b.text()).exported_by).toBeUndefined();
 	});
 });

@@ -62,7 +62,8 @@ class ChatExportTest {
         calls: MutableList<String?> = mutableListOf(),
         fetchAttachment: suspend (FileMeta) -> ByteArray? = { byteArrayOf(1, 2, 3) },
         maxBytes: Long = ChatExportLogic.MAX_ATTACHMENT_BYTES,
-        fetchPage: (suspend (String?) -> PageResponse<Message>)? = null
+        fetchPage: (suspend (String?) -> PageResponse<Message>)? = null,
+        contact: ExportContact? = null
     ) = ExportDeps(
         channel = channel, chatName = "Team <b>room</b>", exportedBy = "Alice", labels = ExportLabels(), rtl = false, lang = "en",
         zone = zone, locale = Locale.ENGLISH, now = now,
@@ -77,7 +78,8 @@ class ChatExportTest {
         fetchAttachment = fetchAttachment,
         parseFileMeta = { runCatching { Json { ignoreUnknownKeys = true }.decodeFromString<FileMeta>(it) }.getOrNull() },
         maxAttachmentBytes = maxBytes,
-        sleep = {}
+        sleep = {},
+        contact = contact
     )
 
     private fun fileBody(id: String, name: String, mime: String = "image/png") =
@@ -156,6 +158,35 @@ class ChatExportTest {
         assertTrue(html.contains("<article class=\"msg system\" id=\"m-m3\">"))
         assertTrue(html.contains("<a href=\"#m-m1\">Reply to</a> Alice: text of m1"))
         assertTrue(html.contains("<div class=\"body\" dir=\"auto\">"))
+    }
+
+    // ── Contact details ──────────────────────────────────────────────────────────────────────────────────────────
+
+    private val saved = ExportContact(phone = "+98 912 000 0000", email = "<b>me</b>@example.com")
+
+    @Test fun contactDetailsGoIntoTheJsonHeaderWhenAsked() {
+        val (bytes, _) = runToBytes(ExportOptions(format = ExportFormat.JSON, includeContact = true), deps(listOf(msg("m1", "2026-03-01T12:00:00Z")), contact = saved))
+        val by = Json.parseToJsonElement(String(bytes, Charsets.UTF_8)).jsonObject["exported_by"]!!.jsonObject
+        assertEquals("Alice", by["name"]!!.jsonPrimitive.content)
+        assertEquals("+98 912 000 0000", by["phone"]!!.jsonPrimitive.content)
+        assertEquals("<b>me</b>@example.com", by["email"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun contactDetailsAreEscapedInTheHtmlHeader() {
+        val (bytes, _) = runToBytes(ExportOptions(includeContact = true), deps(listOf(msg("m1", "2026-03-01T12:00:00Z")), contact = saved))
+        val html = String(bytes, Charsets.UTF_8)
+        assertTrue(html.contains("Exported by: Alice, Phone: <span dir=\"ltr\">+98 912 000 0000</span>, Email: <span dir=\"ltr\">&lt;b&gt;me&lt;/b&gt;@example.com</span>"))
+        assertFalse(html.contains("<b>me</b>"))
+    }
+
+    @Test fun contactDetailsStayOutUnlessAskedOrWhenNothingIsSaved() {
+        val all = listOf(msg("m1", "2026-03-01T12:00:00Z"))
+        val off = String(runToBytes(ExportOptions(format = ExportFormat.JSON), deps(all, contact = saved)).first, Charsets.UTF_8)
+        assertFalse(off.contains("exported_by"))
+        val empty = String(runToBytes(ExportOptions(format = ExportFormat.JSON, includeContact = true), deps(all, contact = ExportContact())).first, Charsets.UTF_8)
+        assertFalse(empty.contains("exported_by"))
+        val none = String(runToBytes(ExportOptions(includeContact = true), deps(all)).first, Charsets.UTF_8)
+        assertFalse(none.contains("Exported by"))
     }
 
     // ── JSON ─────────────────────────────────────────────────────────────────────────────────────────────────────
