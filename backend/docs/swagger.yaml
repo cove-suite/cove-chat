@@ -40,6 +40,21 @@ definitions:
       username:
         type: string
     type: object
+  cove_backend_internal_bots.ContactDTO:
+    properties:
+      domain:
+        type: string
+      email:
+        type: string
+      phone:
+        type: string
+      self:
+        type: boolean
+      user_id:
+        type: string
+      username:
+        type: string
+    type: object
   cove_backend_internal_bots.LocationDTO:
     properties:
       acc:
@@ -69,6 +84,10 @@ definitions:
         type: array
       channel_id:
         type: string
+      contact:
+        allOf:
+        - $ref: '#/definitions/cove_backend_internal_bots.ContactDTO'
+        description: Contact is the card of a `contact` message.
       content:
         type: string
       edited_at:
@@ -404,6 +423,11 @@ definitions:
         type: array
       reply_to_id:
         type: string
+      self:
+        description: |-
+          Self is set by the server on a `contact` message whose card is the sender's own account. Clients and bots
+          trust only this flag, never the body.
+        type: boolean
       sender_id:
         type: string
       sent_at:
@@ -420,6 +444,7 @@ definitions:
     type: object
   cove_backend_internal_models.MessageType:
     enum:
+    - bot
     - text
     - file
     - voice
@@ -428,9 +453,10 @@ definitions:
     - sticker
     - poll
     - location
-    - bot
+    - contact
     type: string
     x-enum-varnames:
+    - MessageTypeBot
     - MessageTypeText
     - MessageTypeFile
     - MessageTypeVoice
@@ -439,7 +465,7 @@ definitions:
     - MessageTypeSticker
     - MessageTypePoll
     - MessageTypeLocation
-    - MessageTypeBot
+    - MessageTypeContact
   cove_backend_internal_models.PollSettings:
     properties:
       anonymous:
@@ -785,6 +811,11 @@ definitions:
           $ref: '#/definitions/cove_backend_internal_models.BotCommand'
         type: array
     type: object
+  internal_api.BotContactRequest:
+    properties:
+      user_id:
+        type: string
+    type: object
   internal_api.BotDMRequest:
     properties:
       user_id:
@@ -841,6 +872,11 @@ definitions:
             $ref: '#/definitions/cove_backend_internal_models.Button'
           type: array
         type: array
+      contact:
+        allOf:
+        - $ref: '#/definitions/internal_api.BotContactRequest'
+        description: Contact sends a contact card (a Cove account) instead of text.
+          The card never carries a phone number or email.
       format:
         description: Format is "markdown" (default) or "plain". Plain text is shown
           exactly as sent, without formatting.
@@ -851,8 +887,8 @@ definitions:
       location:
         allOf:
         - $ref: '#/definitions/internal_api.BotLocationRequest'
-        description: Location sends a place instead of text (exactly one of text and
-          location; no buttons or format with it).
+        description: Location sends a place instead of text (exactly one of text,
+          location and contact; no buttons or format with it).
       reply_to_id:
         type: string
       text:
@@ -1745,6 +1781,24 @@ definitions:
         description: '"enum" | "int" | "bool" | "string" | "list" | "domains"'
         type: string
       value: {}
+    type: object
+  internal_api.ContactDetailsRequest:
+    properties:
+      email:
+        example: ali@example.com
+        type: string
+      phone:
+        example: +90 555 123 45 67
+        type: string
+    type: object
+  internal_api.ContactDetailsResponse:
+    properties:
+      email:
+        example: ali@example.com
+        type: string
+      phone:
+        example: "+905551234567"
+        type: string
     type: object
   internal_api.CreateBotRequest:
     properties:
@@ -6606,7 +6660,9 @@ paths:
       - application/json
       description: |-
         Posts text (up to 4000 characters) and optionally up to 5x5 buttons, or a place instead of text:
-        `location: {lat, lng, name?, address?}` (exactly one of text and location; no buttons with a location). The text is Markdown by default
+        `location: {lat, lng, name?, address?}` or a contact card `contact: {user_id}` (exactly one of text, location and
+        contact; no buttons with them). A card may be for the bot itself, a member of the chat or a user who has used the bot
+        (403 `contact_not_allowed` otherwise) and never carries a phone number or email. The text is Markdown by default
         (bold, italic, code, fenced code blocks with a language, `$x^2$` and `$$...$$` maths, quotes); send
         `format: "plain"` to show it exactly as typed. With buttons or plain format the message type is
         `bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only
@@ -9723,6 +9779,84 @@ paths:
       security:
       - BearerAuth: []
       summary: Get current authenticated user
+      tags:
+      - users
+  /api/me/contact-details:
+    get:
+      description: |-
+        The phone number and email the caller saved for their own contact card. They are private: only their
+        owner can read them. They never appear in a profile, a user listing, a search, an admin list, a bot or
+        another server; they travel only on a `contact` message the owner sends of their own card.
+        **Access:** Authenticated (self only).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.ContactDetailsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get my private contact details
+      tags:
+      - users
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces the caller's phone number (5 to 20 characters of digits, spaces, `+`, `-`, `(` and `)`; stored
+        as digits with an optional leading `+`) and email (at most 254 characters). An empty field removes it.
+        Invalid values are 400 `contact_details_invalid`.
+        **Access:** Authenticated (self only). Bots cannot have contact details.
+      parameters:
+      - description: Phone and email
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.ContactDetailsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.ContactDetailsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save my private contact details
       tags:
       - users
   /api/me/drafts:

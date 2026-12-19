@@ -165,11 +165,29 @@ func (a *Actions) SendLocation(botID, channelID string, loc Location, replyTo st
 	return a.post(botID, channelID, models.MessageTypeLocation, plain, replyTo)
 }
 
+// SendContact posts a contact card as the bot: for itself, a member of the channel or a user who has used the bot.
+// The card never carries a phone number or an email.
+func (a *Actions) SendContact(botID, channelID, userID, replyTo string) (string, error) {
+	plain, err := a.Store.BotContactBody(botID, channelID, userID)
+	switch {
+	case errors.Is(err, store.ErrContactInvalid):
+		return "", herr(ErrInvalid, "that account does not exist")
+	case errors.Is(err, store.ErrContactNotAllowed):
+		return "", herr(ErrDenied, "a bot can send a card for itself, for a member of this chat or for someone who has used the bot")
+	case err != nil:
+		return "", herr(ErrInternal, "something went wrong on the server")
+	}
+	return a.post(botID, channelID, models.MessageTypeContact, plain, replyTo)
+}
+
 // post checks the channel and the DM rules, seals the body and stores and announces the message.
 func (a *Actions) post(botID, channelID string, typ models.MessageType, plain []byte, replyTo string) (string, error) {
 	ch, err := a.channelFor(botID, channelID)
 	if err != nil {
 		return "", err
+	}
+	if typ == models.MessageTypeContact && ch.IsFederated() {
+		return "", herr(ErrInvalid, "contacts are not available in shared channels")
 	}
 	if err := a.dmAllowed(ch, botID); err != nil {
 		return "", err
@@ -190,6 +208,10 @@ func (a *Actions) post(botID, channelID string, typ models.MessageType, plain []
 	msg := &models.Message{
 		ID: store.NewMessageID(), ChannelID: channelID, SenderID: botID, Type: typ, Ciphertext: ct, Nonce: nonce,
 		Compression: "none", ReplyToID: replyTo, SentAt: a.now().UTC(),
+	}
+	if typ == models.MessageTypeContact {
+		var card store.ContactBody
+		msg.Self = json.Unmarshal(plain, &card) == nil && card.UserID == botID
 	}
 	if err := a.Store.SaveMessage(msg); err != nil {
 		logger.Warnf("botrt: could not save a message of bot %s: %v", botID, err)

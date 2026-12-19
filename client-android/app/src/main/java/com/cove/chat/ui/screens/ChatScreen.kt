@@ -94,6 +94,7 @@ import com.cove.chat.data.SavedMessages
 import com.cove.chat.data.SeenLogic
 import com.cove.chat.data.TypingLogic
 import com.cove.chat.data.model.Channel
+import com.cove.chat.data.model.CreateChannelRequest
 import com.cove.chat.data.model.Message
 import com.cove.chat.data.model.VideoLimits
 import com.cove.chat.data.model.fileMeta
@@ -185,7 +186,9 @@ fun ChatScreen(
     onStartWhisper: (peerId: String, peerName: String) -> Unit = { _, _ -> },
     onOpenChat: (channelId: String, name: String) -> Unit = { _, _ -> },
     /** Starts a call in another DM (from a profile card), unlike [onStartCall] which is for this chat. */
-    onCallIn: (channelId: String, name: String, withVideo: Boolean) -> Unit = { _, _, _ -> }
+    onCallIn: (channelId: String, name: String, withVideo: Boolean) -> Unit = { _, _, _ -> },
+    /** Opens Settings (the contact sheet's "Add your phone or email in Settings"). */
+    onOpenSettings: () -> Unit = {}
 ) {
     val app = CoveApp.instance
     val api = app.apiClient
@@ -348,6 +351,35 @@ fun ChatScreen(
                 com.cove.chat.location.LiveShareManager.cancelExpected(channelId)
                 toast("The location could not be sent.")
             }
+        }
+    }
+
+    // Contact cards: the picker, and the bot (by name) whose button asked for my contact.
+    var contactPickerOpen by remember { mutableStateOf(false) }
+    var botContactRequest by remember { mutableStateOf<String?>(null) }
+    val contactsOn by app.serverFeatures.contacts.collectAsState()
+
+    /** Sends the cards as `contact` messages, one each; the sheet closes once they are on their way. */
+    fun sendContacts(bodies: List<String>) {
+        val reply = replyTo?.id
+        scope.launch {
+            var ok = true
+            bodies.forEachIndexed { i, body -> if (!ws.sendChatMessage(channelId, body, type = "contact", replyToId = if (i == 0) reply else null)) ok = false }
+            if (ok) {
+                replyTo = null
+                contactPickerOpen = false
+                botContactRequest = null
+            } else toast("The contact could not be sent.")
+        }
+    }
+
+    /** Opens (or creates) the direct chat with the person on a card. */
+    fun messageCardPerson(userId: String, name: String) {
+        scope.launch {
+            api.createChannel(CreateChannelRequest(name = "", members = listOf(me, userId), isPrivate = true)).fold(
+                onSuccess = { if (it.id != channelId) onOpenChat(it.id, name) },
+                onFailure = { toast(it.message ?: "Couldn't open the chat.") }
+            )
         }
     }
 
@@ -1256,7 +1288,9 @@ fun ChatScreen(
                         onPollRetract = { setPollVotes(m, emptyList()) },
                         onPollClose = { pollCloseFor = m.id },
                         onPollVotes = { pollVotesFor = m.id },
-                        onBotRequest = { botLocationRequest = it },
+                        onBotRequest = { kind, bot -> if (kind == "contact") botContactRequest = bot else botLocationRequest = bot },
+                        onContactMessage = { id, name -> messageCardPerson(id, name) },
+                        onContactProfile = { id, name, avatar -> profileMention = MentionMember(id, name, avatar) },
                         onReply = { replyTo = m; editing = null; selectedIds = emptySet() },
                         onForward = { if (isForwardable(m.type)) forwardMsgs = listOf(m) else toast("This message cannot be forwarded.") }
                     )
@@ -1414,7 +1448,7 @@ fun ChatScreen(
             ComposerNotice(restriction)
         } else if (keyboardView.showMenu && activeKeyboard != null) {
             // The bot's action menu REPLACES the composer's input area until the user switches back to typing.
-            androidx.compose.runtime.CompositionLocalProvider(LocalBotRequest provides { b -> if (b.request == "location") botLocationRequest = activeKeyboard.botUsername }) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalBotRequest provides { b -> if (b.request == "contact") botContactRequest = activeKeyboard.botUsername else if (b.request == "location") botLocationRequest = activeKeyboard.botUsername }) {
             ActionMenu(
                 keyboard = activeKeyboard,
                 pendingId = botPending,
@@ -1461,6 +1495,7 @@ fun ChatScreen(
             onPoll = if (sharedWith.isEmpty()) ({ pollCreateOpen = true }) else null,
             // A location stays on this server like a poll, so it is not offered in a shared chat or on a server that does not know it.
             onLocation = if (locationOn && sharedWith.isEmpty()) ({ locationPickerOpen = true }) else null,
+            onContact = if (contactsOn && sharedWith.isEmpty()) ({ contactPickerOpen = true }) else null,
             // Only plain text can be scheduled, never an edit, and not in a chat shared with another server.
             onSchedule = if (com.cove.chat.data.model.ScheduledLogic.available(channel, editing != null, input.isNotBlank())) ({ scheduleOpen = true }) else null,
             scheduledCount = scheduledHere.size,
@@ -1578,6 +1613,8 @@ fun ChatScreen(
     if (scheduledListOpen) channel?.let { ch -> ScheduledMessagesSheet(ch, mentionMembers, onDismiss = { scheduledListOpen = false }) }
     if (locationPickerOpen) LocationPickerSheet(mapsOn, mapsAttribution, onSend = { sendLocation(it) }, onDismiss = { locationPickerOpen = false })
     botLocationRequest?.let { bot -> BotLocationConsentDialog(bot, onSend = { sendLocation(it) }, onDismiss = { botLocationRequest = null }) }
+    if (contactPickerOpen) channel?.let { ch -> ContactPickerSheet(ch, onSend = { sendContacts(it) }, onOpenSettings = { contactPickerOpen = false; onOpenSettings() }, onDismiss = { contactPickerOpen = false }) }
+    botContactRequest?.let { bot -> BotContactConsentSheet(bot, onSend = { sendContacts(listOf(it)) }, onOpenSettings = { botContactRequest = null; onOpenSettings() }, onDismiss = { botContactRequest = null }) }
     if (pollCreateOpen) CreatePollDialog(onDismiss = { pollCreateOpen = false }, onCreate = { body, settings -> createPoll(body, settings) })
     pollVotesFor?.let { id ->
         // The live message, so the list follows votes that arrive while it is open.
@@ -1783,7 +1820,10 @@ private fun MessageRow(
     strongMentions: Set<String> = emptySet(),
     highlightTerm: String = "",
     /** A button of this bot's message asked for something (`request`): the chat opens the consent dialog for [botName]. */
-    onBotRequest: (botName: String) -> Unit = {}
+    onBotRequest: (kind: String, botName: String) -> Unit = { _, _ -> },
+    /** A contact card's "Message" and "View profile". */
+    onContactMessage: (userId: String, name: String) -> Unit = { _, _ -> },
+    onContactProfile: (userId: String, name: String, avatarId: String?) -> Unit = { _, _, _ -> }
 ) {
     val c = CoveTheme.extendedColors
     // keyVersion forces a re-decrypt once the channel key has arrived over the socket.
@@ -1815,7 +1855,7 @@ private fun MessageRow(
     val delivery = deliveryDomain?.let { d -> m.delivery.takeIf { it.isNotBlank() }?.let { s -> d to s } }
     // Every own message carries a sent / seen status mark, except where delivery to another server stands in for it.
     val ownStatus = own && delivery == null
-    val plainTextFlow = fileMeta == null && m.type != "invite" && m.type != "bot" && m.type != "sticker" && m.type != "poll" && m.type != "location" &&
+    val plainTextFlow = fileMeta == null && m.type != "invite" && m.type != "bot" && m.type != "sticker" && m.type != "poll" && m.type != "location" && m.type != "contact" &&
         !(m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null) &&
         com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) &&
         emojiClass is com.cove.chat.emoji.EmojiMessageClass.Normal
@@ -1847,7 +1887,7 @@ private fun MessageRow(
                 } else if (m.type == "bot") {
                     // Text plus a glass button grid; callback buttons become interactions for the bot.
                     val botBody = remember(m.id, m.ciphertext, m.editedAt, keyVersion) { CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce) }
-                    androidx.compose.runtime.CompositionLocalProvider(LocalBotRequest provides { b -> if (b.request == "location") onBotRequest(author) }) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalBotRequest provides { b -> b.request?.let { onBotRequest(it, author) } }) {
                         BotMessageView(botBody, onBotPress, botPendingId, botDoneId, Modifier.padding(top = 2.dp), onLongPress = onLongPress)
                     }
                     if (m.editedAt != null) Text("(edited)", color = c.textMuted, fontSize = 10.sp)
@@ -1873,6 +1913,9 @@ private fun MessageRow(
                             else com.cove.chat.location.LiveShareManager.stopRemote(m.channelId, m.id)
                         }
                     )
+                } else if (m.type == "contact") {
+                    val card = remember(m.id, m.ciphertext, keyVersion) { com.cove.chat.contacts.ContactLogic.parseBody(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
+                    ContactBubble(card, showDetails = m.self, onMessage = onContactMessage, onViewProfile = onContactProfile)
                 } else if (m.type == "sticker") {
                     val sticker = remember(m.id, m.ciphertext, keyVersion) { com.cove.chat.emoji.StickerLogic.parse(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
                     if (sticker != null) StickerBubble(sticker, Modifier.padding(top = 4.dp))
@@ -1933,7 +1976,7 @@ private fun MessageRow(
             }
             m.type == "invite" || m.type == "bot" || m.type == "poll" -> com.cove.chat.ui.components.BubbleClaim.Inline
             m.type == "sticker" -> com.cove.chat.ui.components.BubbleClaim.Bare
-            m.type == "location" -> com.cove.chat.ui.components.BubbleClaim.Bleed
+            m.type == "location" || m.type == "contact" -> com.cove.chat.ui.components.BubbleClaim.Bleed
             m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null -> com.cove.chat.ui.components.BubbleClaim.Inline
             !com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) -> null
             emojiClass !is com.cove.chat.emoji.EmojiMessageClass.Normal && m.type == "text" -> com.cove.chat.ui.components.BubbleClaim.Bare

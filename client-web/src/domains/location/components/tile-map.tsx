@@ -27,6 +27,8 @@ export interface TileMapProps {
 	attribution: string;
 	/** Draws a fixed pin in the middle (the picker's "pinned place") instead of using markers. */
 	centerPin?: boolean;
+	/** Draws the tiles in grey (a share that ended). The grey is put on the tiles, not on the whole map, so the map keeps filling its box exactly. */
+	grey?: boolean;
 	/** Controls drawn in the top and bottom corners (zoom buttons, locate button). */
 	children?: React.ReactNode;
 	className?: string;
@@ -38,7 +40,7 @@ export interface TileMapProps {
  * the API client, and supports drag, wheel and pinch zoom and the keyboard (arrows pan, + and - zoom). The credit line
  * is always drawn. It is always left-to-right, also in a right-to-left app.
  */
-export function TileMap({ center, zoom, markers = [], interactive, onMove, attribution, centerPin, children, className, ...rest }: TileMapProps) {
+export function TileMap({ center, zoom, markers = [], interactive, onMove, attribution, centerPin, grey, children, className, ...rest }: TileMapProps) {
 	const { t } = useTranslation();
 	const ref = useRef<HTMLDivElement>(null);
 	const [size, setSize] = useState({ w: 320, h: 180 });
@@ -220,7 +222,7 @@ export function TileMap({ center, zoom, markers = [], interactive, onMove, attri
 						draggable={false}
 						width={TILE_SIZE}
 						height={TILE_SIZE}
-						className="pointer-events-none absolute max-w-none dark:[filter:invert(1)_hue-rotate(180deg)_brightness(.9)_contrast(.9)]"
+						className={cn('pointer-events-none absolute max-w-none', grey ? '[filter:grayscale(1)] dark:[filter:invert(1)_hue-rotate(180deg)_brightness(.9)_contrast(.9)_grayscale(1)]' : 'dark:[filter:invert(1)_hue-rotate(180deg)_brightness(.9)_contrast(.9)]')}
 						style={{ left: tile.left, top: tile.top, width: TILE_SIZE, height: TILE_SIZE }}
 					/>
 				) : null;

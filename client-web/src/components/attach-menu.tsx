@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { IconCalendarClock, IconFileText, IconImage, IconMusic, IconPlus, IconPoll } from '@cove-suite/icons';
 
+import { IconContact } from '@/components/icons/cove-extra-icons';
+
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@cove-suite/ui';
 import { cn } from '@/lib/utils';
@@ -14,6 +16,8 @@ interface AttachMenuProps {
 	onPick: (mode: UploadMode) => void;
 	/** Opens the "Share a location" dialog; the entry is hidden when missing (a server or chat that cannot take locations). */
 	onLocation?: () => void;
+	/** Opens the "Share a contact" dialog; the entry is hidden when missing (a server or chat that cannot take contacts). */
+	onContact?: () => void;
 	/** Opens the "Create poll" dialog; the entry is hidden when missing (a chat that cannot take polls). */
 	onPoll?: () => void;
 	/** Opens "Schedule message" for the typed text; the entry is hidden when missing (a chat that cannot schedule). */
@@ -23,7 +27,7 @@ interface AttachMenuProps {
 }
 
 /** "+" button with the photo/video, audio and document choices. */
-export const AttachMenu = ({ compact, disabled, onPick, onLocation, onPoll, onSchedule, scheduleDisabled }: AttachMenuProps) => {
+export const AttachMenu = ({ compact, disabled, onPick, onLocation, onContact, onPoll, onSchedule, scheduleDisabled }: AttachMenuProps) => {
 	const { t } = useTranslation();
 	const itemClass = 'flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium';
 
@@ -70,6 +74,12 @@ export const AttachMenu = ({ compact, disabled, onPick, onLocation, onPoll, onSc
 							<circle cx="12" cy="9.9" r="2.4" />
 						</svg>
 						<span>{t('location.attach')}</span>
+					</DropdownMenuItem>
+				)}
+				{onContact && (
+					<DropdownMenuItem onClick={onContact} className={itemClass}>
+						<IconContact size={16} className="text-primary" />
+						<span>{t('contacts.attach')}</span>
 					</DropdownMenuItem>
 				)}
 				{onPoll && (

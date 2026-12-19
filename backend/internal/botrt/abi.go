@@ -79,6 +79,8 @@ type Services interface {
 	Send(botID, channelID, text, replyTo, format string) (messageID string, err error)
 	// SendLocation posts a place (a latitude and longitude with an optional name and address).
 	SendLocation(botID, channelID string, loc Location, replyTo string) (messageID string, err error)
+	// SendContact posts a contact card (a Cove account) without phone or email.
+	SendContact(botID, channelID, userID, replyTo string) (messageID string, err error)
 	Edit(botID, channelID, messageID, text, format string) error
 	Delete(botID, channelID, messageID string) error
 	React(botID, channelID, messageID, emoji string, add bool) error
@@ -123,6 +125,7 @@ type handler func(ctx context.Context, st *hostState, req []byte) (any, *HostErr
 var handlers = map[string]handler{
 	"send_message":   hSend,
 	"send_location":  hSendLocation,
+	"send_contact":   hSendContact,
 	"edit_message":   hEdit,
 	"delete_message": hDelete,
 	"react":          hReact,
@@ -319,6 +322,27 @@ func hSendLocation(_ context.Context, st *hostState, req []byte) (any, *HostErro
 		return nil, he
 	}
 	id, err := st.svc.SendLocation(st.botID, r.ChannelID, r.Location, r.ReplyTo)
+	if err != nil {
+		return nil, classify(err)
+	}
+	return map[string]string{"message_id": id}, nil
+}
+
+type sendContactReq struct {
+	ChannelID string `json:"channel_id"`
+	ReplyTo   string `json:"reply_to"`
+	UserID    string `json:"user_id"`
+}
+
+func hSendContact(_ context.Context, st *hostState, req []byte) (any, *HostError) {
+	var r sendContactReq
+	if he := decode(req, &r); he != nil {
+		return nil, he
+	}
+	if he := st.can(botpkg.ActionSendMessage); he != nil {
+		return nil, he
+	}
+	id, err := st.svc.SendContact(st.botID, r.ChannelID, r.UserID, r.ReplyTo)
 	if err != nil {
 		return nil, classify(err)
 	}

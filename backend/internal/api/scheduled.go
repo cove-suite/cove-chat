@@ -189,7 +189,7 @@ func (h *Handler) ScheduleMessage(w http.ResponseWriter, r *http.Request) {
 	if req.Type == "" {
 		req.Type = models.MessageTypeText
 	}
-	if req.Type != models.MessageTypeText && req.Type != models.MessageTypeLocation {
+	if req.Type != models.MessageTypeText && req.Type != models.MessageTypeLocation && req.Type != models.MessageTypeContact {
 		writeError(w, http.StatusBadRequest, "apiErrors.scheduled_type_unsupported")
 		return
 	}
@@ -202,6 +202,10 @@ func (h *Handler) ScheduleMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Type == models.MessageTypeLocation && !h.scheduledLocationOK(ch, req.Compression, req.Nonce, req.Ciphertext) {
 		writeErrorCode(w, http.StatusBadRequest, apistd.CodeLocationInvalid, "apiErrors.location_invalid")
+		return
+	}
+	if req.Type == models.MessageTypeContact && !h.scheduledContactOK(ch, session.UserID, req.Compression, req.Nonce, req.Ciphertext) {
+		writeErrorCode(w, http.StatusBadRequest, apistd.CodeContactInvalid, "apiErrors.contact_invalid")
 		return
 	}
 	if !h.scheduleGate(w, ch, session.UserID) {
@@ -457,4 +461,22 @@ func (h *Handler) scheduledLocationOK(ch *models.Channel, compression string, no
 	}
 	body, err := store.ParseLocationBody(plain, time.Now().UTC())
 	return err == nil && body.Live == nil
+}
+
+// scheduledContactOK reports whether a scheduled `contact` message is a valid card of the sender. The phone number and
+// email on an own card are checked again when it is sent, against what is saved then.
+func (h *Handler) scheduledContactOK(ch *models.Channel, senderID, compression string, nonce, ciphertext []byte) bool {
+	if compression != "" && compression != "none" {
+		return false
+	}
+	key, err := h.Store.DecryptChannelKey(ch, h.KEK)
+	if err != nil {
+		return false
+	}
+	plain, err := crypto.OpenGCM(key, nonce, ciphertext)
+	if err != nil {
+		return false
+	}
+	_, _, err = h.Store.ParseContactBody(senderID, plain)
+	return err == nil
 }

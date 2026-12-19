@@ -7,6 +7,7 @@ import VoiceRecorder from '@/domains/recording/components/voice-recorder';
 import { otherServers } from '@/domains/federation/utils/federation';
 import { CreatePollDialog } from '@/domains/polls/components/create-poll-dialog';
 import { lazyLocation } from '@/domains/location/lazy';
+import { lazyContacts } from '@/domains/contacts/lazy';
 import { useAppStore } from '@/store/store';
 import type { PollSettings } from '@/types/api';
 import { wsSendMessage } from '@/ws';
@@ -73,6 +74,8 @@ const VideoMessageRecorderModal = React.lazy(() =>
 
 // The map picker loads on demand.
 const LocationSender = lazyLocation(() => import('@/domains/location/components/location-sender'));
+// The contact picker loads on demand.
+const ContactSender = lazyContacts(() => import('@/domains/contacts/components/contact-sender'));
 
 // The formatting help (button content and cheat sheet) loads on demand; the composer shows an empty slot meanwhile.
 const FormattingHelp = React.lazy(() => import('./formatting-help').then((m) => ({ default: m.FormattingHelp })));
@@ -327,6 +330,8 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 		return ok;
 	};
 
+	const [contactOpen, setContactOpen] = useState(false);
+	const canContact = useServerCapabilities().supports('contacts') && otherServers(channel).length === 0;
 	const [locationOpen, setLocationOpen] = useState(false);
 	const canLocation = useServerCapabilities().supports('location') && otherServers(channel).length === 0;
 
@@ -439,6 +444,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 							compact={isSmall}
 							onPick={filePicker.open}
 							onLocation={canLocation ? () => setLocationOpen(true) : undefined}
+							onContact={canContact ? () => setContactOpen(true) : undefined}
 							onPoll={otherServers(channel).length === 0 ? () => setPollOpen(true) : undefined}
 							onSchedule={scheduleAvailable(channel) ? () => setScheduleText(inputText.trim()) : undefined}
 							scheduleDisabled={!canSchedule}
@@ -581,6 +587,11 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 			)}
 
 			<CreatePollDialog open={pollOpen} onOpenChange={setPollOpen} onCreate={createPoll} />
+			{contactOpen && (
+				<React.Suspense fallback={null}>
+					<ContactSender channel={channel} replyToId={replyTo?.id} onSent={replyTo ? onCancelReply : undefined} onClose={() => setContactOpen(false)} />
+				</React.Suspense>
+			)}
 			{locationOpen && (
 				<React.Suspense fallback={null}>
 					<LocationSender channelId={channel.id} replyToId={replyTo?.id} onSent={replyTo ? onCancelReply : undefined} onClose={() => setLocationOpen(false)} />

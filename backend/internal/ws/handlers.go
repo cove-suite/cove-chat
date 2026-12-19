@@ -154,6 +154,17 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 			return nil, s.reject(body.ChannelID, rej)
 		}
 	}
+	selfContact := false
+	if body.Type == models.MessageTypeContact {
+		// A card is local to this server (it names an account here), like a location.
+		if federated {
+			return nil, s.reject(body.ChannelID, &messageRejection{Code: contactErrUnsupportedFD, Err: "contacts are not available in shared channels"})
+		}
+		var rej *messageRejection
+		if selfContact, rej = h.validateContactMessage(s.userID, body.ChannelID, body.Compression, body.Nonce, body.Ciphertext); rej != nil {
+			return nil, s.reject(body.ChannelID, rej)
+		}
+	}
 	if federated {
 		if rej := h.checkFederatedSend(ch, body.Type); rej != nil {
 			return nil, s.reject(body.ChannelID, rej)
@@ -216,6 +227,7 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 		ReplyToID:   body.ReplyToID,
 		SentAt:      now,
 		Poll:        pollSettings,
+		Self:        selfContact,
 	}
 	// The preview rides along untouched (and unread) on a text message. It is not forwarded to other servers.
 	if body.Type == models.MessageTypeText && !federated {
@@ -374,6 +386,9 @@ func (c *Client) handleEditMessage(raw *models.WSMessage) error {
 	}
 	if msg.Type == models.MessageTypeLocation {
 		return fmt.Errorf("location messages cannot be edited")
+	}
+	if msg.Type == models.MessageTypeContact {
+		return fmt.Errorf("contact messages cannot be edited")
 	}
 
 	ch, err := c.hub.store.GetChannel(body.ChannelID)

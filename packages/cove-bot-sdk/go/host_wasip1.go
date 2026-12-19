@@ -15,6 +15,9 @@ func hostSendMessage(reqPtr, reqLen, outPtr, outCap uint32) int32
 //go:wasmimport cove_v1 send_location
 func hostSendLocation(reqPtr, reqLen, outPtr, outCap uint32) int32
 
+//go:wasmimport cove_v1 send_contact
+func hostSendContact(reqPtr, reqLen, outPtr, outCap uint32) int32
+
 //go:wasmimport cove_v1 edit_message
 func hostEditMessage(reqPtr, reqLen, outPtr, outCap uint32) int32
 
@@ -64,7 +67,7 @@ func hostLog(reqPtr, reqLen, outPtr, outCap uint32) int32
 func hostResult(outPtr, outCap uint32) int32
 
 var imports = map[string]func(reqPtr, reqLen, outPtr, outCap uint32) int32{
-	"send_message": hostSendMessage, "send_location": hostSendLocation, "edit_message": hostEditMessage, "delete_message": hostDeleteMessage,
+	"send_message": hostSendMessage, "send_location": hostSendLocation, "send_contact": hostSendContact, "edit_message": hostEditMessage, "delete_message": hostDeleteMessage,
 	"react": hostReact, "pin_message": hostPinMessage, "create_sub_bot": hostCreateSubBot,
 	"kv_get": hostKVGet, "kv_set": hostKVSet, "kv_delete": hostKVDelete, "kv_list": hostKVList,
 	"http_fetch": hostHTTPFetch, "set_timer": hostSetTimer, "cancel_timer": hostCancelTimer,

@@ -49,8 +49,18 @@ type sent struct{ channel, text, replyTo, format string }
 type fakeServices struct {
 	mu        sync.Mutex
 	sent      []sent
+	contacts  []string
+	conReply  []string
 	locations []Location
 	locReply  []string
+}
+
+func (f *fakeServices) SendContact(_, _, userID, replyTo string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.contacts = append(f.contacts, userID)
+	f.conReply = append(f.conReply, replyTo)
+	return "m4", nil
 }
 
 func (f *fakeServices) SendLocation(_, _ string, loc Location, replyTo string) (string, error) {
@@ -177,6 +187,49 @@ func TestSandbox_LocationEventReachesTheGuest(t *testing.T) {
 	}
 	if len(svc.locations) != 1 || svc.locations[0].Lat != 42.5 || svc.locReply[0] != "m9" {
 		t.Fatalf("answer = %+v reply to %v", svc.locations, svc.locReply)
+	}
+}
+
+func TestSandbox_BotSendsAContactCard(t *testing.T) {
+	svc := &fakeServices{}
+	inst := newTestInstance(t, svc, nil, sendPerm, defaultLimits)
+	if _, err := inst.Call(context.Background(), cmdEvent("card", "u42"), 2*time.Second); err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if len(svc.contacts) != 1 || svc.contacts[0] != "u42" {
+		t.Fatalf("contacts = %+v", svc.contacts)
+	}
+	// Without the send_message permission the same call is refused before it reaches the chat.
+	svc2 := &fakeServices{}
+	denied := newTestInstance(t, svc2, nil, models.BotPermissions{Events: []string{"commands"}}, defaultLimits)
+	_, _ = denied.Call(context.Background(), cmdEvent("card", "u42"), 2*time.Second)
+	if len(svc2.contacts) != 0 {
+		t.Fatalf("a bot without send_message sent a card: %+v", svc2.contacts)
+	}
+}
+
+func TestSandbox_ContactEventReachesTheGuest(t *testing.T) {
+	svc := &fakeServices{}
+	perm := models.BotPermissions{Events: []string{"messages"}, Actions: []string{"send_message"}}
+	tr := newTranslator("b1", "testbot", perm, nil)
+	payload := []byte(`{"id":"m9","channel_id":"c1","author":{"id":"u1","username":"ali"},"type":"contact","contact":{"user_id":"u1","username":"ali","domain":"chat.example","self":true,"phone":"+905551234567"}}`)
+	ev, ok := tr.translate("message_create", payload)
+	if !ok {
+		t.Fatal("a contact message was not delivered to a bot that asked for messages")
+	}
+	if !strings.Contains(string(ev), `"type":"message.contact"`) || !strings.Contains(string(ev), `"self":true`) || !strings.Contains(string(ev), `"phone":"+905551234567"`) {
+		t.Fatalf("event = %s", ev)
+	}
+	other := newTranslator("b1", "testbot", models.BotPermissions{Events: []string{"commands"}}, nil)
+	if _, ok := other.translate("message_create", payload); ok {
+		t.Fatal("a contact was delivered to a bot that did not ask for messages")
+	}
+	inst := newTestInstance(t, svc, nil, perm, defaultLimits)
+	if _, err := inst.Call(context.Background(), ev, 2*time.Second); err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if len(svc.contacts) != 1 || svc.contacts[0] != "u1" || svc.conReply[0] != "m9" {
+		t.Fatalf("answer = %+v reply to %v", svc.contacts, svc.conReply)
 	}
 }
 

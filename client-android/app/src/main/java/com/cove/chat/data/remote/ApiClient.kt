@@ -589,6 +589,27 @@ class ApiClient(private val prefs: PreferencesManager) {
         client.get(url("/api/users/lookup")) { bearer(); parameter("username", username) }.ok().body()
     }
 
+    /** One account by id (a contact card reads it live); 404 when it was deleted or may not be seen by the caller. */
+    suspend fun getUserById(id: String): Result<UserSummary> = runCatching {
+        client.get(url("/api/users/${id.encodeURLPath()}")) { bearer() }.ok().body()
+    }
+
+    /** My private phone and email (`GET /api/me/contact-details`); only I can read them. */
+    suspend fun getContactDetails(): Result<com.cove.chat.contacts.ContactDetails> = runCatching {
+        client.get(url("/api/me/contact-details")) { bearer() }.ok().body()
+    }
+
+    /** Saves my phone and email; an empty value removes it. Answers with what the server stored (normalised). */
+    suspend fun saveContactDetails(phone: String, email: String): Result<com.cove.chat.contacts.ContactDetails> = runCatching {
+        client.put(url("/api/me/contact-details")) {
+            contentType(ContentType.Application.Json); bearer()
+            setBody(kotlinx.serialization.json.buildJsonObject {
+                put("phone", kotlinx.serialization.json.JsonPrimitive(phone))
+                put("email", kotlinx.serialization.json.JsonPrimitive(email))
+            })
+        }.ok().body()
+    }
+
     /** Server admin or owner: lists or unlists a server bot. */
     suspend fun setBotListed(id: String, listed: Boolean): Result<Unit> = runCatching {
         client.put(url("/api/admin/bots/${id.encodeURLPath()}/listed")) {

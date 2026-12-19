@@ -3886,7 +3886,7 @@ const docTemplate = `{
                         "BotAuth": []
                     }
                 ],
-                "description": "Posts text (up to 4000 characters) and optionally up to 5x5 buttons, or a place instead of text:\n` + "`" + `location: {lat, lng, name?, address?}` + "`" + ` (exactly one of text and location; no buttons with a location). The text is Markdown by default\n(bold, italic, code, fenced code blocks with a language, ` + "`" + `$x^2$` + "`" + ` and ` + "`" + `$$...$$` + "`" + ` maths, quotes); send\n` + "`" + `format: \"plain\"` + "`" + ` to show it exactly as typed. With buttons or plain format the message type is\n` + "`" + `bot` + "`" + `. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only\nwrite to a user who interacted with it. At most 5 messages per second per channel.\n**Access:** Bot with the ` + "`" + `messages.send` + "`" + ` scope in the channel.",
+                "description": "Posts text (up to 4000 characters) and optionally up to 5x5 buttons, or a place instead of text:\n` + "`" + `location: {lat, lng, name?, address?}` + "`" + ` or a contact card ` + "`" + `contact: {user_id}` + "`" + ` (exactly one of text, location and\ncontact; no buttons with them). A card may be for the bot itself, a member of the chat or a user who has used the bot\n(403 ` + "`" + `contact_not_allowed` + "`" + ` otherwise) and never carries a phone number or email. The text is Markdown by default\n(bold, italic, code, fenced code blocks with a language, ` + "`" + `$x^2$` + "`" + ` and ` + "`" + `$$...$$` + "`" + ` maths, quotes); send\n` + "`" + `format: \"plain\"` + "`" + ` to show it exactly as typed. With buttons or plain format the message type is\n` + "`" + `bot` + "`" + `. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only\nwrite to a user who interacted with it. At most 5 messages per second per channel.\n**Access:** Bot with the ` + "`" + `messages.send` + "`" + ` scope in the channel.",
                 "consumes": [
                     "application/json"
                 ],
@@ -8728,6 +8728,116 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/me/contact-details": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The phone number and email the caller saved for their own contact card. They are private: only their\nowner can read them. They never appear in a profile, a user listing, a search, an admin list, a bot or\nanother server; they travel only on a ` + "`" + `contact` + "`" + ` message the owner sends of their own card.\n**Access:** Authenticated (self only).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Get my private contact details",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ContactDetailsResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces the caller's phone number (5 to 20 characters of digits, spaces, ` + "`" + `+` + "`" + `, ` + "`" + `-` + "`" + `, ` + "`" + `(` + "`" + ` and ` + "`" + `)` + "`" + `; stored\nas digits with an optional leading ` + "`" + `+` + "`" + `) and email (at most 254 characters). An empty field removes it.\nInvalid values are 400 ` + "`" + `contact_details_invalid` + "`" + `.\n**Access:** Authenticated (self only). Bots cannot have contact details.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Save my private contact details",
+                "parameters": [
+                    {
+                        "description": "Phone and email",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ContactDetailsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ContactDetailsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/me/drafts": {
             "get": {
                 "security": [
@@ -11284,6 +11394,29 @@ const docTemplate = `{
                 }
             }
         },
+        "cove_backend_internal_bots.ContactDTO": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                },
+                "self": {
+                    "type": "boolean"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
         "cove_backend_internal_bots.LocationDTO": {
             "type": "object",
             "properties": {
@@ -11325,6 +11458,14 @@ const docTemplate = `{
                 },
                 "channel_id": {
                     "type": "string"
+                },
+                "contact": {
+                    "description": "Contact is the card of a ` + "`" + `contact` + "`" + ` message.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/cove_backend_internal_bots.ContactDTO"
+                        }
+                    ]
                 },
                 "content": {
                     "type": "string"
@@ -11797,6 +11938,10 @@ const docTemplate = `{
                 "reply_to_id": {
                     "type": "string"
                 },
+                "self": {
+                    "description": "Self is set by the server on a ` + "`" + `contact` + "`" + ` message whose card is the sender's own account. Clients and bots\ntrust only this flag, never the body.",
+                    "type": "boolean"
+                },
                 "sender_id": {
                     "type": "string"
                 },
@@ -11823,6 +11968,7 @@ const docTemplate = `{
         "cove_backend_internal_models.MessageType": {
             "type": "string",
             "enum": [
+                "bot",
                 "text",
                 "file",
                 "voice",
@@ -11831,9 +11977,10 @@ const docTemplate = `{
                 "sticker",
                 "poll",
                 "location",
-                "bot"
+                "contact"
             ],
             "x-enum-varnames": [
+                "MessageTypeBot",
                 "MessageTypeText",
                 "MessageTypeFile",
                 "MessageTypeVoice",
@@ -11842,7 +11989,7 @@ const docTemplate = `{
                 "MessageTypeSticker",
                 "MessageTypePoll",
                 "MessageTypeLocation",
-                "MessageTypeBot"
+                "MessageTypeContact"
             ]
         },
         "cove_backend_internal_models.PollSettings": {
@@ -12333,6 +12480,14 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.BotContactRequest": {
+            "type": "object",
+            "properties": {
+                "user_id": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.BotDMRequest": {
             "type": "object",
             "properties": {
@@ -12420,6 +12575,14 @@ const docTemplate = `{
                         }
                     }
                 },
+                "contact": {
+                    "description": "Contact sends a contact card (a Cove account) instead of text. The card never carries a phone number or email.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.BotContactRequest"
+                        }
+                    ]
+                },
                 "format": {
                     "description": "Format is \"markdown\" (default) or \"plain\". Plain text is shown exactly as sent, without formatting.",
                     "type": "string",
@@ -12429,7 +12592,7 @@ const docTemplate = `{
                     ]
                 },
                 "location": {
-                    "description": "Location sends a place instead of text (exactly one of text and location; no buttons or format with it).",
+                    "description": "Location sends a place instead of text (exactly one of text, location and contact; no buttons or format with it).",
                     "allOf": [
                         {
                             "$ref": "#/definitions/internal_api.BotLocationRequest"
@@ -13669,6 +13832,32 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "value": {}
+            }
+        },
+        "internal_api.ContactDetailsRequest": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "ali@example.com"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "+90 555 123 45 67"
+                }
+            }
+        },
+        "internal_api.ContactDetailsResponse": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "ali@example.com"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "+905551234567"
+                }
             }
         },
         "internal_api.CreateBotRequest": {

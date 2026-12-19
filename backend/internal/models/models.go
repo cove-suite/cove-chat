@@ -353,12 +353,16 @@ const (
 	// `{v:1, lat, lng, acc?, name?, address?, live?:{until}}` the server validates). A live location's moving
 	// position is kept in a side record (internal/db/location.go). It cannot be edited and stays on this server.
 	MessageTypeLocation MessageType = "location"
+	// MessageTypeContact carries a contact card: a Cove account (encrypted JSON body
+	// `{v:1, user_id, username, domain, phone?, email?}` the server validates). Phone and email travel only on the
+	// sender's own card. It cannot be edited and stays on this server.
+	MessageTypeContact MessageType = "contact"
 )
 
 // Valid reports whether t is one of the message types clients may send.
 func (t MessageType) Valid() bool {
 	switch t {
-	case MessageTypeText, MessageTypeFile, MessageTypeVoice, MessageTypeVideo, MessageTypeInvite, MessageTypeSticker, MessageTypePoll, MessageTypeLocation:
+	case MessageTypeText, MessageTypeFile, MessageTypeVoice, MessageTypeVideo, MessageTypeInvite, MessageTypeSticker, MessageTypePoll, MessageTypeLocation, MessageTypeContact:
 		return true
 	}
 	return false
@@ -392,6 +396,9 @@ type Message struct {
 	// LiveState is the current position of a live location message, filled in only when messages are listed (the
 	// position lives under its own key, see internal/db/location.go).
 	LiveState *LiveState `json:"live_state,omitempty"`
+	// Self is set by the server on a `contact` message whose card is the sender's own account. Clients and bots
+	// trust only this flag, never the body.
+	Self bool `json:"self,omitempty"`
 	// Mentions, MentionEveryone and MentionHere say who the message mentions. They are plaintext metadata sent by the
 	// author's client next to the ciphertext, validated by the server (members only, @everyone / @here only when the
 	// sender may). The server therefore knows WHO is mentioned, like it knows the sender and the recipients, but still

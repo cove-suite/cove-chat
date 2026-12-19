@@ -25,6 +25,11 @@ class ServerFeatures {
     /** True while the server knows `location` messages (older servers do not). */
     val location: StateFlow<Boolean> = _location.asStateFlow()
 
+    private val _contacts = MutableStateFlow(false)
+
+    /** True while the server knows `contact` messages and the private contact details (older servers do not). */
+    val contacts: StateFlow<Boolean> = _contacts.asStateFlow()
+
     private val _maps = MutableStateFlow(false)
 
     /** True while the server's map proxy is on; without it locations show as coordinates and there is no map picker. */
@@ -42,6 +47,7 @@ class ServerFeatures {
     fun update(capabilities: List<String>?): Boolean {
         _botUploads.value = ApiStandard.hasCapability(capabilities, "bot_uploads")
         _location.value = ApiStandard.hasCapability(capabilities, "location")
+        _contacts.value = ApiStandard.hasCapability(capabilities, "contacts")
         _maps.value = ApiStandard.hasCapability(capabilities, "maps")
         val on = ApiStandard.supportsWhisper(capabilities)
         val changed = _whisper.value != on
@@ -53,6 +59,7 @@ class ServerFeatures {
     fun reset() {
         _botUploads.value = false
         _location.value = false
+        _contacts.value = false
         _maps.value = false
         _whisper.value = true
     }

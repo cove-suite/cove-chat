@@ -271,17 +271,17 @@ phases:
         title: "Location sharing"
         note: "Send a place, your current location or a live location for up to 8 hours. Maps come through your server."
         date: "2026-12-18"
+      - id: contacts
+        area: chat
+        title: "Contact cards"
+        note: "Share your own Cove account or someone else's. Your phone or email is added only if you tick them. Bots can ask for your contact with a button."
+        date: "2026-12-19"
 
   - id: now
     title: In progress
     subtitle: Being worked on right now
     status: progress
     items:
-      - id: contacts
-        area: chat
-        title: "Contact cards"
-        note: "Share your own Cove account or someone else's. Your phone or email is added only if you tick them. Bots can ask for your contact with a button."
-        date: "2027-01-02"
       - id: sos
         area: privacy
         title: "SOS"

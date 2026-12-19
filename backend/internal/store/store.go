@@ -219,6 +219,11 @@ func (s *Store) DeleteUser(userID string) error {
 		logger.Warnf("store: DeleteUser(%s): failed to remove drafts: %v", userID, err)
 	}
 
+	// 1d. Their private contact details (phone and email)
+	if err := s.DeleteContactDetails(userID); err != nil {
+		logger.Warnf("store: DeleteUser(%s): failed to remove contact details: %v", userID, err)
+	}
+
 	// 2. Clear presence
 	if err := s.db.DeletePresence(userID); err != nil {
 		logger.Warnf("store: DeleteUser(%s): failed to clear presence: %v", userID, err)

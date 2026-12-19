@@ -236,7 +236,9 @@ data class Message(
     /** Vote tally of a poll as history lists it (live `poll_update` / `poll_me` events change it); null = no votes. */
     @SerialName("poll_state") val pollState: com.cove.chat.polls.PollState? = null,
     /** Moving position of a live `location` message as history lists it (`location_live` events change it); null otherwise. */
-    @SerialName("live_state") val liveState: com.cove.chat.location.LiveState? = null
+    @SerialName("live_state") val liveState: com.cove.chat.location.LiveState? = null,
+    /** Set by the server on a `contact` message that is the sender's own card: only then may its phone and email be shown. */
+    val self: Boolean = false
 )
 
 /** Payload of the `message_delete` WebSocket event. */

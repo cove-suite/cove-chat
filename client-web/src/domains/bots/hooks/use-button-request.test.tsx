@@ -3,6 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendLocationMessage = vi.fn(async () => true);
 vi.mock('@/domains/location/utils/send-location', () => ({ sendLocationMessage: (...a: unknown[]) => (sendLocationMessage as any)(...a) }));
+const sendContactMessage = vi.fn(async () => true);
+vi.mock('@/domains/contacts/utils/send-contact', () => ({ sendContactMessage: (...a: unknown[]) => (sendContactMessage as any)(...a) }));
+vi.mock('@/domains/contacts/hooks/use-contact-details', () => ({
+	useContactDetails: () => ({ data: { phone: '+905320000000', email: 'd@example.org' }, isLoading: false }),
+}));
+vi.mock('@/components/Avatar', () => ({ Avatar: () => <span /> }));
+vi.mock('@/store/store', () => ({
+	useAuthStore: (sel: (s: unknown) => unknown) => sel({ user: { id: 'me', username: 'deniz', domain: 'cove.example.org' } }),
+}));
 vi.mock('react-i18next', async (importOriginal) => ({
 	...(await importOriginal<typeof import('react-i18next')>()),
 	useTranslation: () => ({ t: (k: string, o?: { bot?: string }) => (o?.bot ? `${k}:${o.bot}` : k) }),
@@ -65,13 +74,70 @@ describe('location request buttons', () => {
 	});
 });
 
+function ContactHarness() {
+	const r = useButtonRequest('chan1', 'parcelbot');
+	return (
+		<>
+			<BotButtonGrid rows={[[{ label: 'Share my contact', request: 'contact' }]]} onPress={() => undefined} onRequest={r.onRequest} />
+			{r.dialog}
+		</>
+	);
+}
+
+describe('contact request buttons', () => {
+	beforeEach(() => sendContactMessage.mockClear());
+
+	it('shares nothing until the person confirms, and lists a box per saved field, both off', async () => {
+		render(<ContactHarness />);
+		fireEvent.click(screen.getByRole('button', { name: 'Share my contact' }));
+		const dialog = await screen.findByRole('dialog');
+		expect(dialog.getAttribute('aria-label')).toBe('contacts.consent_title:parcelbot');
+		expect(screen.getByRole('checkbox', { name: 'contacts.phone' }).getAttribute('aria-checked')).toBe('false');
+		expect(screen.getByRole('checkbox', { name: 'contacts.email' }).getAttribute('aria-checked')).toBe('false');
+		expect(sendContactMessage).not.toHaveBeenCalled();
+	});
+
+	it('Cancel sends nothing and closes the dialog', async () => {
+		render(<ContactHarness />);
+		fireEvent.click(screen.getByRole('button', { name: 'Share my contact' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'common.cancel' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		expect(sendContactMessage).not.toHaveBeenCalled();
+	});
+
+	it('Share with nothing ticked sends the account alone', async () => {
+		render(<ContactHarness />);
+		fireEvent.click(screen.getByRole('button', { name: 'Share my contact' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'contacts.consent_send' }));
+		await waitFor(() => expect(sendContactMessage).toHaveBeenCalledTimes(1));
+		expect(sendContactMessage).toHaveBeenCalledWith(
+			'chan1',
+			{ id: 'me', username: 'deniz', domain: 'cove.example.org' },
+			{ own: true, details: { phone: '+905320000000', email: 'd@example.org' }, chosen: { phone: false, email: false } },
+		);
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	});
+
+	it('Share sends exactly the ticked fields', async () => {
+		render(<ContactHarness />);
+		fireEvent.click(screen.getByRole('button', { name: 'Share my contact' }));
+		fireEvent.click(await screen.findByRole('checkbox', { name: 'contacts.phone' }));
+		fireEvent.click(screen.getByRole('button', { name: 'contacts.consent_send' }));
+		await waitFor(() => expect(sendContactMessage).toHaveBeenCalledTimes(1));
+		expect((sendContactMessage.mock.calls[0] as unknown[])[2]).toMatchObject({ chosen: { phone: true, email: false } });
+	});
+});
+
 describe('bot message parsing of request buttons', () => {
 	const parse = (buttons: unknown) => parseBotMessage(JSON.stringify({ v: 1, text: 'hi', buttons }));
 	it('keeps a location request button', () => {
 		expect(parse([[{ label: 'Where', request: 'location' }]])?.buttons?.[0][0]).toMatchObject({ label: 'Where', request: 'location' });
 	});
+	it('keeps a contact request button', () => {
+		expect(parse([[{ label: 'Share', request: 'contact' }]])?.buttons?.[0][0]).toMatchObject({ label: 'Share', request: 'contact' });
+	});
 	it('drops a request that this client does not know, and a button that mixes a request with a callback or link', () => {
-		expect(parse([[{ label: 'Hi', request: 'contact' }]])?.buttons).toEqual([]);
+		expect(parse([[{ label: 'Hi', request: 'teleport' }]])?.buttons).toEqual([]);
 		expect(parse([[{ label: 'Hi', request: 'location', custom_id: 'x' }]])?.buttons).toEqual([]);
 		expect(parse([[{ label: 'Hi', request: 'location', url: 'https://example.com' }]])?.buttons).toEqual([]);
 	});

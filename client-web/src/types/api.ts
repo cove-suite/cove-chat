@@ -34,7 +34,7 @@ export interface InvitePreview {
 }
 
 /** Message types a server may send; the client renders the ones in message-types.ts and shows a placeholder for others. */
-export type MessageType = 'text' | 'file' | 'voice' | 'video' | 'invite' | 'sticker' | 'bot' | 'poll' | 'location';
+export type MessageType = 'text' | 'file' | 'voice' | 'video' | 'invite' | 'sticker' | 'bot' | 'poll' | 'location' | 'contact';
 
 export interface Channel {
 	id: string;
@@ -151,6 +151,8 @@ export interface Message {
 	poll_state?: PollState;
 	/** `location` messages as listed by the server: the moving position of a live share. Kept up to date by location_live. */
 	live_state?: LiveState;
+	/** Set by the server on a `contact` message whose card is the sender's own account; trust only this flag. */
+	self?: boolean;
 }
 
 export interface PollSettings {

@@ -22,6 +22,11 @@ func handle(ev *covebot.Event) error {
 		_, err := covebot.ReplyLocation(ev, covebot.Location{Lat: ev.Location.Lat + 1, Lng: ev.Location.Lng, Name: "north"})
 		return err
 	}
+	if ev.Type == "message.contact" && ev.Contact != nil {
+		// Hands the same account back as a card, so a test can see the event arrived with its fields.
+		_, err := covebot.ReplyContact(ev, ev.Contact.UserID)
+		return err
+	}
 	if ev.Type != "command" {
 		return nil
 	}
@@ -62,6 +67,9 @@ func handle(ev *covebot.Event) error {
 		return e
 	case "where":
 		_, err := covebot.SendLocation(ev.ChannelID, covebot.Location{Lat: 41.0082, Lng: 28.9784, Name: arg})
+		return err
+	case "card":
+		_, err := covebot.SendContact(ev.ChannelID, arg)
 		return err
 	case "say":
 		_, err := covebot.Reply(ev, arg)

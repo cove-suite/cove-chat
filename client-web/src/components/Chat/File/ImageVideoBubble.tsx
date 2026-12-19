@@ -54,8 +54,8 @@ export const ImageVideoBubble: React.FC<ImageVideoBubbleProps> = ({
 			<div
 				className={
 					bubble
-						? // Inside a bubble the picture runs edge to edge: it cancels the bubble's padding and the bubble clips the corners.
-							`relative -mx-3 -mb-1.5 cursor-pointer overflow-hidden bg-secondary group select-none ${bubble.hasHeader ? 'mt-1' : '-mt-1.5'}`
+						? // Inside a bubble the picture runs edge to edge: a bleed bubble has no padding, so it simply fills the bubble, which clips the corners.
+							`relative cursor-pointer overflow-hidden bg-secondary group select-none ${bubble.hasHeader ? 'mt-1' : ''}`
 						: 'relative rounded-lg overflow-hidden bg-secondary border border-border cursor-pointer hover:border-primary transition group select-none max-w-[400px]'
 				}
 				onClick={(e) => {
@@ -69,13 +69,13 @@ export const ImageVideoBubble: React.FC<ImageVideoBubbleProps> = ({
 			>
 				{/* Top-left compact size badge when unopened */}
 				{meta.size > 0 && !isOpened && (
-					<span className="absolute top-2 start-2 z-20 pointer-events-none inline-flex items-center justify-center h-5 px-1.5 rounded text-[10px] font-medium leading-none text-overlay-foreground/90 bg-overlay/60 backdrop-blur-sm shadow-sm tabular-nums">
+					<span className="absolute top-1.5 start-1.5 z-20 pointer-events-none inline-flex items-center justify-center h-5 px-1.5 rounded text-[10px] font-medium leading-none text-overlay-foreground/90 bg-overlay/60 backdrop-blur-sm shadow-sm tabular-nums">
 						<bdi dir="ltr">{animated ? `${t('gifs.badge')} · ` : ''}{(meta.size / 1024).toFixed(0)} KB</bdi>
 					</span>
 				)}
 
 				{isVideo && meta.duration ? (
-					<span className="pointer-events-none absolute bottom-2 start-2 z-20 rounded bg-overlay/60 px-1.5 py-0.5 text-[10px] font-medium leading-none tabular-nums text-overlay-foreground backdrop-blur-sm" data-testid="video-duration">
+					<span className="pointer-events-none absolute bottom-1.5 start-1.5 z-20 rounded bg-overlay/60 px-1.5 py-0.5 text-[10px] font-medium leading-none tabular-nums text-overlay-foreground backdrop-blur-sm" data-testid="video-duration">
 						<bdi dir="ltr">{formatDuration(meta.duration)}</bdi>
 					</span>
 				) : null}

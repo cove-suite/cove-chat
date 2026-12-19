@@ -30,7 +30,7 @@ object BotLogic {
     }
 
     /** What a request button may ask for. */
-    val REQUESTS = setOf("location")
+    val REQUESTS = setOf("location", "contact")
 
     private fun parseButton(e: JsonElement): BotButton? {
         val o = e as? JsonObject ?: return null

@@ -57,6 +57,13 @@ const (
 	// CodeLocationInvalid means a location message body is malformed or out of range (coordinates, accuracy, text
 	// length, live end time).
 	CodeLocationInvalid = "location_invalid"
+	// CodeContactInvalid means a contact message body is malformed, names an account that does not exist or does
+	// not match it, or carries a phone number or email that is not the sender's own saved value.
+	CodeContactInvalid = "contact_invalid"
+	// CodeContactDetailsInvalid means a phone number or email address in the private contact details is not valid.
+	CodeContactDetailsInvalid = "contact_details_invalid"
+	// CodeContactNotAllowed means a bot may not send a card for that account.
+	CodeContactNotAllowed = "contact_not_allowed"
 	// CodeMapsDisabled means the admin switched the maps proxy off.
 	CodeMapsDisabled = "maps_disabled"
 	// CodeBotsDisabled means the admin switched the Bot API off (or, for creation, to a policy that excludes the caller).
@@ -125,6 +132,9 @@ const (
 	CapBots = "bots"
 	// CapLocation means the `location` message type (a place, the current position or a live position) is supported.
 	CapLocation = "location"
+	// CapContacts means the `contact` message type (a Cove account as a card) and the private contact details
+	// (/api/me/contact-details) are supported.
+	CapContacts = "contacts"
 	// CapMaps means the maps proxy is on (/api/maps/*): clients can draw maps and search places. Without it a location
 	// message is shown as coordinates and an "Open in maps" link.
 	CapMaps = "maps"
@@ -169,7 +179,7 @@ func CodeForStatus(status int) string {
 // Capabilities lists what this server supports. webrtc reports whether the in-process SFU is running; otherwise
 // calls fall back to the audio-only UDP router.
 func Capabilities(webrtc bool) []string {
-	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation}
+	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts}
 	if webrtc {
 		caps = append(caps, CapWebRTCSFU)
 	} else {

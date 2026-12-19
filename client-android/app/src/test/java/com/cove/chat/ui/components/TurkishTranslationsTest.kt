@@ -80,6 +80,7 @@ class TurkishTranslationsTest {
             "3 votes", "3 voters", "Option 2", "📊 Poll: Where?", "Send GIF: happy cat",
             "42 min left", "1 h 5 min left", "updated just now", "updated 5 min ago", "updated 2 h ago", "Last seen here at 10:30", "Accurate to about 12 m",
             "Share your location with Weatherbot?", "Weatherbot gets the position you send. It is posted in this chat, so you can always see what you shared.", "📍 Location: Cafe",
+            "bob · you choose what it shows", "Share your contact with Parcelbot?", "Parcelbot gets your username and what you tick. The card is posted in this chat so you can always see what you shared.", "Contact: deniz",
             "Reading messages: 12", "Saving attachments: 3 (1.5 MB)", "Messages: 5, attachments: 2", "Attachments left out (size limit or failed download): 2",
         )
         val used = mutableSetOf<Pattern>()

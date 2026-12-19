@@ -40,6 +40,8 @@ import { PollMessage } from '@/domains/polls/components/poll-message';
 
 // The map is drawn by its own chunk, loaded when the first location message scrolls in.
 const LocationMessage = lazyLocation(() => import('@/domains/location/components/location-message'));
+// The contact card is drawn by its own chunk, loaded when the first one scrolls in.
+const ContactMessage = lazyContacts(() => import('@/domains/contacts/components/contact-message'));
 import { PackShareCard } from '@/domains/stickers/components/pack-share-card';
 import { BotBadge } from '@/domains/bots/components/bot-badge';
 import { useOpenProfileByUsername } from '@/domains/users/hooks/use-open-profile-by-username';
@@ -50,6 +52,7 @@ import type { SeenInfo } from '@/domains/messages/utils/seen';
 import { RemoteBadge } from '@/domains/federation/components/remote-badge';
 import { otherServers } from '@/domains/federation/utils/federation';
 import { lazyLocation } from '@/domains/location/lazy';
+import { lazyContacts } from '@/domains/contacts/lazy';
 import { BotMessage } from '@/domains/bots/components/bot-message';
 import { parsePackShare } from '@/domains/stickers/utils/pack-share';
 import { useEmojiMessageClass } from '@/domains/emoji/hooks/use-emoji-message-class';
@@ -498,6 +501,11 @@ export const MessageItem = memo(
 				{msg.type === 'invite' && <InviteMessage text={msg.text} />}
 			{msg.type === 'sticker' && <StickerMessage text={msg.text} />}
 				{msg.type === 'poll' && <PollMessage msg={msg} channel={channel} />}
+				{msg.type === 'contact' && (
+					<Suspense fallback={<div className="h-14 w-[280px]" />}>
+						<ContactMessage msg={msg} channel={channel} />
+					</Suspense>
+				)}
 				{msg.type === 'location' && (
 					<Suspense fallback={<div className="h-28 w-full" />}>
 						<LocationMessage msg={msg} channel={channel} />

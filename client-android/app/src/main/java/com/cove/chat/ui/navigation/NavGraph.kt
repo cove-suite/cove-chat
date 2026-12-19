@@ -224,6 +224,7 @@ fun NavGraph() {
                     val enc = java.net.URLEncoder.encode(name, "UTF-8")
                     navController.navigate("chat/$id/$enc") { launchSingleTop = true }
                 },
+                onOpenSettings = { navController.navigate("settings") },
                 onStartCall = { withVideo ->
                     val encodedName = java.net.URLEncoder.encode(channelName, "UTF-8")
                     openCall("call/$channelId/$encodedName/$withVideo")

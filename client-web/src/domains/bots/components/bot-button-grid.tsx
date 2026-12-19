@@ -1,6 +1,7 @@
 import { IconArrowUpRight, IconLoader } from '@cove-suite/icons';
 import { useTranslation } from 'react-i18next';
 
+import { IconContact } from '@/components/icons/cove-extra-icons';
 import { cn } from '@/lib/utils';
 import type { BotButton } from '../types/bots.types';
 import { isSafeButtonUrl } from '../utils/bot-message';
@@ -61,9 +62,13 @@ export function BotButtonGrid({ rows, onPress, onRequest, pendingId, disabled, v
 									onClick={() => onRequest?.(b)}
 									className={common}
 								>
-									<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 opacity-70" aria-hidden>
-										<path d="M3.6 11.2 20.4 3.6l-7.6 16.8-1.8-7z" />
-									</svg>
+									{b.request === 'contact' ? (
+										<IconContact size={13} className="shrink-0 opacity-70" />
+									) : (
+										<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 opacity-70" aria-hidden>
+											<path d="M3.6 11.2 20.4 3.6l-7.6 16.8-1.8-7z" />
+										</svg>
+									)}
 									<span className="truncate">{b.label}</span>
 								</button>
 							);

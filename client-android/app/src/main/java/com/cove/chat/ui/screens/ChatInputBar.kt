@@ -203,6 +203,8 @@ fun ChatInputBar(
     onPoll: (() -> Unit)? = null,
     /** Opens the location picker; null hides the item (a shared chat, or a server without locations). */
     onLocation: (() -> Unit)? = null,
+    /** Opens the contact picker; null hides the item (a shared chat, or a server without contact cards). */
+    onContact: (() -> Unit)? = null,
     /** Opens the Schedule dialog for the typed text (long-press on Send); null hides the option (Whisper, edits, shared chats). */
     onSchedule: (() -> Unit)? = null,
     /** How many scheduled messages of this chat are pending; above 0 a button with a badge opens their list. */
@@ -275,6 +277,7 @@ fun ChatInputBar(
                 AttachAction(CoveStyledIcons.Video, "Video message", Color(0xFFA594F9), onVideo),
                 onPoll?.let { AttachAction(CoveStyledIcons.Poll, "Poll", Color(0xFFF2A45B), it) },
                 onLocation?.let { AttachAction(com.cove.chat.ui.icons.CoveLocationIcons.MapPin, "Location", Color(0xFF5FB98A), it) },
+                onContact?.let { AttachAction(com.cove.chat.ui.icons.CoveContactIcons.Contact, "Contact", Color(0xFF6B8FD6), it) },
                 // Only where scheduling exists; greyed out until there is text to schedule.
                 onSchedule?.let { AttachAction(CoveStyledIcons.Clock, "Schedule message", Color(0xFF8E9AAF), it, enabled = hasText) }
             ),

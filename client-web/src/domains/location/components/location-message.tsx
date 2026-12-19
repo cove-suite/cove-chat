@@ -142,7 +142,8 @@ export function LocationMessage({ msg, channel }: LocationMessageProps) {
 					zoom={view.kind === 'place' ? 15 : 16}
 					markers={[marker]}
 					attribution={attribution}
-					className={cn('h-28 w-full', view.kind === 'ended' && 'grayscale', bubble?.hasHeader && 'mt-1')}
+					grey={view.kind === 'ended'}
+					className={cn('block h-28 w-full', bubble?.hasHeader && 'mt-1')}
 					aria-label={body.name ?? t('location.map')}
 				/>
 			) : null}

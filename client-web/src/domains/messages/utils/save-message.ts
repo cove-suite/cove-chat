@@ -37,7 +37,7 @@ interface SaveArgs {
  */
 export function canSaveMessage(message: CopyableMessage, source: Channel | undefined): boolean {
 	if (!source || isSavedChannel(source)) return false;
-	if (message.type === 'poll' || message.type === 'location') return false;
+	if (message.type === 'poll' || message.type === 'location' || message.type === 'contact') return false;
 	return message.text !== '[decryption failed]';
 }
 

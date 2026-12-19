@@ -125,3 +125,31 @@ func TestLocationEventAndSendLocation(t *testing.T) {
 		t.Fatalf("sent = %+v", sent)
 	}
 }
+
+func TestContactEventAndSendContact(t *testing.T) {
+	var sent []map[string]any
+	restore := SetTestHost(func(name string, req map[string]any) (any, *Error) {
+		if name == "send_contact" {
+			sent = append(sent, req)
+			return map[string]any{"message_id": "m3"}, nil
+		}
+		return nil, &Error{Code: "invalid_request", Message: "unknown " + name}
+	})
+	defer restore()
+
+	OnEvent(func(ev *Event) error {
+		if ev.Type != "message.contact" || ev.Contact == nil || !ev.Contact.Self || ev.Contact.Phone != "+905551234567" {
+			t.Errorf("event = %+v", ev)
+			return nil
+		}
+		_, err := ReplyContact(ev, ev.Contact.UserID)
+		return err
+	})
+	rc := Dispatch([]byte(`{"v":1,"type":"message.contact","channel_id":"c1","message":{"id":"m0"},"contact":{"user_id":"u7","username":"ali","domain":"chat.example","self":true,"phone":"+905551234567"}}`))
+	if rc != 0 {
+		t.Fatalf("handler returned %d", rc)
+	}
+	if len(sent) != 1 || sent[0]["user_id"] != "u7" || sent[0]["reply_to"] != "m0" || sent[0]["channel_id"] != "c1" {
+		t.Fatalf("sent = %+v", sent)
+	}
+}

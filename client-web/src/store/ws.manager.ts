@@ -448,6 +448,10 @@ export function initWebSocket() {
 			void location().then((m) => m.onLocationRefused(code, (payload as { channel_id?: string }).channel_id));
 			if (code === 'location_invalid') return;
 		}
+		if (code === 'contact_invalid') {
+			toast.error(i18n.t('apiErrors.contact_invalid'));
+			return;
+		}
 		if (code === 'poll_unsupported' || code === 'poll_invalid') {
 			toast.error(i18n.t(pollErrorKey(code)));
 			return;

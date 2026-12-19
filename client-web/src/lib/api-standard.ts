@@ -80,7 +80,8 @@ export type Capability =
 	| 'bot_uploads'
 	| 'bot_code'
 	| 'location'
-	| 'maps';
+	| 'maps'
+	| 'contacts';
 
 /** Payload of {@link CLIENT_OUTDATED_EVENT}. */
 export interface ClientOutdatedDetail {

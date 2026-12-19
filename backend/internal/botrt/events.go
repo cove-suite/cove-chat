@@ -26,6 +26,7 @@ type Timer struct {
 // The guest sees one JSON object per event. "v" is the ABI version. Which keys are present depends on "type":
 //
 //	message      channel_id, message{id,text,reply_to,mentioned}, user
+//	message.contact   channel_id, message{id,reply_to,mentioned}, contact{user_id,username,domain,self,phone?,email?}, user
 //	message.location  channel_id, message{id,reply_to,mentioned}, location{lat,lng,acc,name,address,live}, user
 //	command      channel_id, command{name,args,options}, message{id,...} (a typed !name), user
 //	member_join  channel_id, user
@@ -39,6 +40,7 @@ type guestEvent struct {
 	User      *bots.Author   `json:"user,omitempty"`
 	Message   *guestMessage  `json:"message,omitempty"`
 	Location  *bots.LocationDTO `json:"location,omitempty"`
+	Contact   *bots.ContactDTO  `json:"contact,omitempty"`
 	Command   *guestCommand  `json:"command,omitempty"`
 	Reaction  *guestReaction `json:"reaction,omitempty"`
 	Schedule  *Timer         `json:"schedule,omitempty"`
@@ -95,7 +97,7 @@ func (t *translator) translate(eventType string, payload json.RawMessage) ([]byt
 	switch eventType {
 	case bots.EventMessageCreate:
 		var m bots.MessageDTO
-		if json.Unmarshal(payload, &m) != nil || m.Author.IsBot || (m.Type != string(models.MessageTypeText) && m.Type != string(models.MessageTypeLocation)) {
+		if json.Unmarshal(payload, &m) != nil || m.Author.IsBot || (m.Type != string(models.MessageTypeText) && m.Type != string(models.MessageTypeLocation) && m.Type != string(models.MessageTypeContact)) {
 			return nil, false
 		}
 		ev.ChannelID, ev.User = m.ChannelID, &m.Author
@@ -105,6 +107,14 @@ func (t *translator) translate(eventType string, payload json.RawMessage) ([]byt
 				return nil, false
 			}
 			ev.Type, ev.Location = "message.location", m.Location
+			ev.Message = &guestMessage{ID: m.ID, ReplyTo: m.ReplyToID, Mentioned: m.Mentioned}
+			break
+		}
+		if m.Type == string(models.MessageTypeContact) {
+			if m.Contact == nil || (!t.events[botpkg.EventMessages] && (!t.events[botpkg.EventMentions] || !m.Mentioned)) {
+				return nil, false
+			}
+			ev.Type, ev.Contact = "message.contact", m.Contact
 			ev.Message = &guestMessage{ID: m.ID, ReplyTo: m.ReplyToID, Mentioned: m.Mentioned}
 			break
 		}

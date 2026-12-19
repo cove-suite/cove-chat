@@ -164,6 +164,13 @@ export function toExportMessage(
 		out.invite = { name: inv?.name };
 	} else if (src.type === 'bot') {
 		out.text = parseBotMessage(text)?.text ?? '';
+	} else if (src.type === 'contact') {
+		try {
+			const c = JSON.parse(text ?? '') as { username?: string; domain?: string };
+			out.text = [c.username, c.domain].filter(Boolean).join('@');
+		} catch {
+			out.text = '';
+		}
 	} else if (src.type === 'location') {
 		try {
 			const loc = JSON.parse(text ?? '') as { name?: string; address?: string; lat: number; lng: number };

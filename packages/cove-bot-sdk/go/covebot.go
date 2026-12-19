@@ -25,7 +25,7 @@ import (
 // ABIVersion is the host API version this SDK speaks (the import module is named cove_v1).
 const ABIVersion = 1
 
-// Event is what the server delivers to the bot. Type is "message", "message.location", "command", "member_join",
+// Event is what the server delivers to the bot. Type is "message", "message.location", "message.contact", "command", "member_join",
 // "reaction" or "schedule"; the fields that go with the type are set, the others are nil.
 type Event struct {
 	V         int       `json:"v"`
@@ -35,6 +35,7 @@ type Event struct {
 	User      *User     `json:"user"`
 	Message   *Message  `json:"message"`
 	Location  *Location `json:"location"`
+	Contact   *Contact  `json:"contact"`
 	Command   *Command  `json:"command"`
 	Reaction  *Reaction `json:"reaction"`
 	Schedule  *Schedule `json:"schedule"`
@@ -70,6 +71,18 @@ type Location struct {
 	Name    string  `json:"name,omitempty"`
 	Address string  `json:"address,omitempty"`
 	Live    bool    `json:"live,omitempty"`
+}
+
+// Contact is a contact card a person sent (Event.Type "message.contact"): a Cove account. Self is true when the server
+// checked that the card is the sender's own account; trust only that flag. Phone and Email are set only on such a card
+// and only when the person ticked them before sharing.
+type Contact struct {
+	UserID   string `json:"user_id"`
+	Username string `json:"username"`
+	Domain   string `json:"domain"`
+	Self     bool   `json:"self"`
+	Phone    string `json:"phone,omitempty"`
+	Email    string `json:"email,omitempty"`
 }
 
 // Command is a slash command (or a typed !name) addressed to the bot.
@@ -250,6 +263,30 @@ func sendLocation(channelID, replyTo string, loc Location) (string, error) {
 	}
 	req := map[string]any{"channel_id": channelID, "reply_to": replyTo, "lat": loc.Lat, "lng": loc.Lng, "name": loc.Name, "address": loc.Address}
 	err := call("send_location", req, &out)
+	return out.MessageID, err
+}
+
+// SendContact posts a contact card for the account userID in a channel the bot is in and returns the new message's id.
+// The card may be for the bot itself, for a member of that chat or for a user who has used the bot (else the call is
+// refused with permission_denied). It never carries a phone number or email. It needs the send_message permission.
+func SendContact(channelID, userID string) (string, error) {
+	return sendContact(channelID, "", userID)
+}
+
+// ReplyContact posts a contact card in the event's channel as a reply to the event's message (when it has one).
+func ReplyContact(ev *Event, userID string) (string, error) {
+	to := ""
+	if ev.Message != nil {
+		to = ev.Message.ID
+	}
+	return sendContact(ev.ChannelID, to, userID)
+}
+
+func sendContact(channelID, replyTo, userID string) (string, error) {
+	var out struct {
+		MessageID string `json:"message_id"`
+	}
+	err := call("send_contact", map[string]any{"channel_id": channelID, "reply_to": replyTo, "user_id": userID}, &out)
 	return out.MessageID, err
 }
 

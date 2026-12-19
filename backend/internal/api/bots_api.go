@@ -98,6 +98,20 @@ func sealBotLocation(l *BotLocationRequest) ([]byte, *botFail) {
 	return plain, nil
 }
 
+// sealBotContact builds the body of a card a bot sends for the account userID (never with phone or email).
+func (h *Handler) sealBotContact(ch *models.Channel, bot *models.User, c *BotContactRequest) ([]byte, *botFail) {
+	plain, err := h.Store.BotContactBody(bot.ID, ch.ID, c.UserID)
+	switch {
+	case errors.Is(err, store.ErrContactInvalid):
+		return nil, &botFail{http.StatusBadRequest, apistd.CodeContactInvalid, "that account does not exist"}
+	case errors.Is(err, store.ErrContactNotAllowed):
+		return nil, &botFail{http.StatusForbidden, apistd.CodeContactNotAllowed, "a bot can send a card for itself, for a member of this chat or for someone who has used the bot"}
+	case err != nil:
+		return nil, &botFail{http.StatusInternalServerError, apistd.CodeInternal, "apiErrors.message_send_failed"}
+	}
+	return plain, nil
+}
+
 // postBotBody stores and announces a message whose plaintext body is already validated: it applies the DM rules, checks
 // the reply target, encrypts with the channel key, saves, broadcasts and tells the other bots.
 func (h *Handler) postBotBody(ch *models.Channel, bot *models.User, typ models.MessageType, plain []byte, replyTo string) (*models.Message, *botFail) {
@@ -117,6 +131,10 @@ func (h *Handler) postBotBody(ch *models.Channel, bot *models.User, typ models.M
 	msg := &models.Message{
 		ID: store.NewMessageID(), ChannelID: ch.ID, SenderID: bot.ID, Type: typ,
 		Ciphertext: ct, Nonce: nonce, Compression: "none", ReplyToID: replyTo, SentAt: time.Now().UTC(),
+	}
+	if typ == models.MessageTypeContact {
+		var card store.ContactBody
+		msg.Self = json.Unmarshal(plain, &card) == nil && card.UserID == bot.ID
 	}
 	if err := h.Store.SaveMessage(msg); err != nil {
 		logger.Errorf("api: save bot message in %s: %v", ch.ID, err)
@@ -352,7 +370,9 @@ func (h *Handler) SetChannelCommands(w http.ResponseWriter, r *http.Request) {
 //
 //	@Summary     Send a message
 //	@Description Posts text (up to 4000 characters) and optionally up to 5x5 buttons, or a place instead of text:
-//	@Description `location: {lat, lng, name?, address?}` (exactly one of text and location; no buttons with a location). The text is Markdown by default
+//	@Description `location: {lat, lng, name?, address?}` or a contact card `contact: {user_id}` (exactly one of text, location and
+//	@Description contact; no buttons with them). A card may be for the bot itself, a member of the chat or a user who has used the bot
+//	@Description (403 `contact_not_allowed` otherwise) and never carries a phone number or email. The text is Markdown by default
 //	@Description (bold, italic, code, fenced code blocks with a language, `$x^2$` and `$$...$$` maths, quotes); send
 //	@Description `format: "plain"` to show it exactly as typed. With buttons or plain format the message type is
 //	@Description `bot`. The server encrypts it with the channel key; the bot never handles keys. In a DM the bot may only
@@ -381,18 +401,26 @@ func (h *Handler) PostBotMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Invalid requests are refused before they use up the posting budget.
-	var locPlain []byte
-	if body.Location != nil {
-		if strings.TrimSpace(body.Text) != "" || len(body.Buttons) > 0 || body.Format != "" {
-			(&botFail{http.StatusBadRequest, apistd.CodeValidationFailed, "send either text or a location, not both"}).write(w)
+	var special []byte
+	var specialType models.MessageType
+	if body.Location != nil || body.Contact != nil {
+		if (body.Location != nil && body.Contact != nil) || strings.TrimSpace(body.Text) != "" || len(body.Buttons) > 0 || body.Format != "" {
+			(&botFail{http.StatusBadRequest, apistd.CodeValidationFailed, "send exactly one of text, location and contact"}).write(w)
 			return
 		}
 		if ch.IsFederated() {
-			(&botFail{http.StatusBadRequest, "federation_unsupported_type", "locations are not available in shared channels"}).write(w)
+			(&botFail{http.StatusBadRequest, "federation_unsupported_type", "locations and contacts are not available in shared channels"}).write(w)
 			return
 		}
 		var fail *botFail
-		if locPlain, fail = sealBotLocation(body.Location); fail != nil {
+		if body.Location != nil {
+			specialType = models.MessageTypeLocation
+			special, fail = sealBotLocation(body.Location)
+		} else {
+			specialType = models.MessageTypeContact
+			special, fail = h.sealBotContact(ch, u, body.Contact)
+		}
+		if fail != nil {
 			fail.write(w)
 			return
 		}
@@ -406,8 +434,8 @@ func (h *Handler) PostBotMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	var msg *models.Message
 	var fail *botFail
-	if body.Location != nil {
-		msg, fail = h.postBotBody(ch, u, models.MessageTypeLocation, locPlain, body.ReplyToID)
+	if special != nil {
+		msg, fail = h.postBotBody(ch, u, specialType, special, body.ReplyToID)
 	} else {
 		msg, fail = h.sendBotMessage(ch, u, body.Text, body.Buttons, body.ReplyToID, body.Format)
 	}

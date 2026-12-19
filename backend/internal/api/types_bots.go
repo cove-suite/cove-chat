@@ -162,8 +162,16 @@ type BotMessageRequest struct {
 	ReplyToID string            `json:"reply_to_id,omitempty"`
 	// Format is "markdown" (default) or "plain". Plain text is shown exactly as sent, without formatting.
 	Format string `json:"format,omitempty" enums:"markdown,plain"`
-	// Location sends a place instead of text (exactly one of text and location; no buttons or format with it).
+	// Location sends a place instead of text (exactly one of text, location and contact; no buttons or format with it).
 	Location *BotLocationRequest `json:"location,omitempty"`
+	// Contact sends a contact card (a Cove account) instead of text. The card never carries a phone number or email.
+	Contact *BotContactRequest `json:"contact,omitempty"`
+}
+
+// BotContactRequest is the card a bot sends: the account may be the bot itself, a member of the chat or a user who has
+// used the bot.
+type BotContactRequest struct {
+	UserID string `json:"user_id"`
 }
 
 // BotLocationRequest is a place a bot sends: a latitude and longitude with an optional name and address.

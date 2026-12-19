@@ -41,6 +41,7 @@ import androidx.compose.material3.SwitchDefaults
 import com.cove.chat.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -239,6 +240,9 @@ fun AccountSettings(onLogout: () -> Unit) {
         }
 
         if (dirty) UnsavedStrip(saving, onReset = { me?.let { apply(it) } }, onSave = { save() })
+
+        // The private phone and email for my own contact card; only on servers that know contact cards.
+        if (app.serverFeatures.contacts.collectAsState().value) ContactDetailsSection()
 
         Column {
             GroupLabel("Change password")

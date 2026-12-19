@@ -147,13 +147,14 @@ type Button struct {
 	Request string `json:"request,omitempty"`
 }
 
-// Requests a button can make (Button.Request). "contact" joins this list with contact messages.
+// Requests a button can make (Button.Request).
 const (
 	ButtonRequestLocation = "location"
+	ButtonRequestContact  = "contact"
 )
 
 // ButtonRequests lists every valid Button.Request.
-var ButtonRequests = []string{ButtonRequestLocation}
+var ButtonRequests = []string{ButtonRequestLocation, ButtonRequestContact}
 
 // ValidButtonRequest reports whether r is a known Button.Request.
 func ValidButtonRequest(r string) bool {

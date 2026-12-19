@@ -116,12 +116,12 @@ func TestBotLocation_RequestButtons(t *testing.T) {
 	// A request button has a label and a known request, and nothing else.
 	wantStatus(t, e.asBot(t, "POST", msgs, b.Token, map[string]any{"text": "Where are you?", "buttons": rows(map[string]any{"label": "Share location", "request": "location"})}), http.StatusCreated)
 	for name, btn := range map[string]map[string]any{
-		"unknown request":   {"label": "x", "request": "teleport"},
-		"with custom id":    {"label": "x", "request": "location", "custom_id": "a"},
-		"with url":          {"label": "x", "request": "location", "url": "https://example.com"},
-		"without label":     {"request": "location"},
-		"blank label":       {"label": "  ", "request": "location"},
-		"contact is not yet": {"label": "x", "request": "contact"},
+		"unknown request": {"label": "x", "request": "teleport"},
+		"with custom id":  {"label": "x", "request": "location", "custom_id": "a"},
+		"with url":        {"label": "x", "request": "location", "url": "https://example.com"},
+		"without label":   {"request": "location"},
+		"blank label":     {"label": "  ", "request": "location"},
+		"contact_withurl": {"label": "x", "request": "contact", "url": "https://example.com"},
 	} {
 		if resp := e.asBot(t, "POST", msgs, b.Token, map[string]any{"text": "?", "buttons": rows(btn)}); resp.StatusCode != http.StatusBadRequest {
 			t.Errorf("message button %s = %d, want 400", name, resp.StatusCode)

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconLoader, IconPalette } from '@cove-suite/icons';
 
@@ -9,12 +9,17 @@ import { ImageUploadDialog } from '@/domains/uploads/components/image-upload-dia
 import { ProfilePhotoViewerModal } from '@/components/ProfilePhotoViewerModal';
 import { useAuthStore } from '@/store/store';
 import { logger } from '@/utils/logger';
+import { useServerCapabilities } from '@/domains/system/api/use-server-capabilities';
+import { lazyContacts } from '@/domains/contacts/lazy';
 import { useAvatarGallery } from '../hooks/use-avatar-gallery';
 import { usePasswordChange } from '../hooks/use-password-change';
 import { useProfileForm } from '../hooks/use-profile-form';
 import { BannerColorPicker } from './banner-color-picker';
 import { ProfileAvatar, PhotoStrip } from './profile-photos';
 import { StatusPicker } from './status-picker';
+
+// The private contact details form (phone, email) has its own chunk and words.
+const ContactDetailsSection = lazyContacts(() => import('@/domains/contacts/components/contact-details-section'));
 
 /** Largest profile photo accepted before cropping. */
 const MAX_AVATAR_MB = 5;
@@ -38,6 +43,7 @@ export const AccountTab = () => {
 	const profile = useProfileForm();
 	const photos = useAvatarGallery();
 	const password = usePasswordChange();
+	const supportsContacts = useServerCapabilities().supports('contacts');
 
 	const [showColorPicker, setShowColorPicker] = useState(false);
 	const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -218,6 +224,12 @@ export const AccountTab = () => {
 						</Button>
 					</div>
 				</div>
+			)}
+
+			{supportsContacts && (
+				<Suspense fallback={null}>
+					<ContactDetailsSection />
+				</Suspense>
 			)}
 
 			{/* Password */}

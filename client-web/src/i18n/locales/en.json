@@ -2164,7 +2164,10 @@
 		"map_tile_invalid": "That map tile does not exist.",
 		"maps_unavailable": "The map service is not reachable right now. Try again in a moment.",
 		"map_query_invalid": "Type a place or address to search for (up to 200 characters).",
-		"map_place_not_found": "No place was found there."
+		"map_place_not_found": "No place was found there.",
+		"contact_invalid": "That contact is not valid.",
+		"contact_details_invalid": "That phone number or email is not valid.",
+		"contact_not_allowed": "A bot can only send a card for itself, a member of this chat or someone who used the bot."
 	},
 	"drafts": {
 		"prefix": "Draft:"
@@ -3122,5 +3125,9 @@
 			"federated": "Locations cannot be sent to chats shared with another server.",
 			"failed": "The location could not be sent."
 		}
+	},
+	"contacts": {
+		"attach": "Contact",
+		"label": "Contact"
 	}
 }

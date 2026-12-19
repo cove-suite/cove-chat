@@ -2164,7 +2164,10 @@
 		"map_tile_invalid": "Bu harita karosu yok.",
 		"maps_unavailable": "Harita hizmetine şu anda ulaşılamıyor. Biraz sonra tekrar deneyin.",
 		"map_query_invalid": "Aramak için bir yer veya adres yazın (en fazla 200 karakter).",
-		"map_place_not_found": "Orada bir yer bulunamadı."
+		"map_place_not_found": "Orada bir yer bulunamadı.",
+		"contact_invalid": "Bu kişi geçerli değil.",
+		"contact_details_invalid": "Bu telefon numarası veya e-posta geçerli değil.",
+		"contact_not_allowed": "Bir bot yalnızca kendi kartını, bu sohbetin bir üyesini veya botu kullanmış birini gönderebilir."
 	},
 	"drafts": {
 		"prefix": "Taslak:"
@@ -3122,5 +3125,9 @@
 			"federated": "Konumlar başka bir sunucuyla paylaşılan sohbetlere gönderilemez.",
 			"failed": "Konum gönderilemedi."
 		}
+	},
+	"contacts": {
+		"attach": "Kişi",
+		"label": "Kişi"
 	}
 }
