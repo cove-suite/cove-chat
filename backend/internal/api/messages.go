@@ -102,6 +102,9 @@ func (h *Handler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		if err := h.Store.AttachLive(ch.ID, msgs); err != nil {
 			logger.Warnf("api: live locations of channel %s: %v", ch.ID, err)
 		}
+		if err := h.Store.AttachSOS(ch.ID, msgs); err != nil {
+			logger.Warnf("api: SOS of channel %s: %v", ch.ID, err)
+		}
 	}
 
 	next := ""

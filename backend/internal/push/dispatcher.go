@@ -224,7 +224,50 @@ func (d *Dispatcher) planMessage(msg *models.Message) {
 		if d.o.Online(m.UserID) {
 			continue
 		}
+		if d.urgentFor(m.UserID, msg) {
+			d.offerUrgent(m.UserID, msg)
+			continue
+		}
 		d.offer(m.UserID, msg)
+	}
+}
+
+// emergencyChecker is implemented by the store: whether contact accepted being owner's emergency contact. Storage
+// implementations without it (tests) simply never mark a wake-up urgent.
+type emergencyChecker interface {
+	IsEmergencyContact(ownerID, contactID string) bool
+}
+
+// urgentFor reports whether msg is an SOS alert (not a contact request) from a person whose emergency contact the user
+// accepted to be. Only then the wake-up rings through a muted chat; a member of a help channel gets an ordinary one.
+func (d *Dispatcher) urgentFor(userID string, msg *models.Message) bool {
+	if msg.Type != models.MessageTypeSOS || msg.SOSState == nil || msg.SOSState.Kind != "" {
+		return false
+	}
+	ec, ok := d.o.Storage.(emergencyChecker)
+	return ok && ec.IsEmergencyContact(msg.SenderID, userID)
+}
+
+// offerUrgent wakes every live device of the user at once: no mute rule, no coalescing window.
+func (d *Dispatcher) offerUrgent(userID string, msg *models.Message) {
+	subs, err := d.o.Storage.ListPushSubscriptions(userID)
+	if err != nil {
+		return
+	}
+	var targets []*models.PushSubscription
+	for _, s := range subs {
+		if d.o.Alive != nil && !d.o.Alive(s.SessionID) {
+			_ = d.o.Storage.DeletePushSubscription(s.UserID, s.SessionID)
+			continue
+		}
+		targets = append(targets, s)
+	}
+	if len(targets) == 0 {
+		return
+	}
+	payload := encodePayload(Payload{Type: PayloadTypeMessage, ChannelID: msg.ChannelID, MessageID: msg.ID, Unread: 1, Urgent: true})
+	for _, s := range targets {
+		d.queueSend(sendJob{sub: s, payload: payload})
 	}
 }
 

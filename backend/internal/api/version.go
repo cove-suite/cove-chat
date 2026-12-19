@@ -56,6 +56,9 @@ func (h *Handler) capabilities() []string {
 	if h.maps().Enabled {
 		caps = append(caps, apistd.CapMaps)
 	}
+	if h.safety().SOSEnabled {
+		caps = append(caps, apistd.CapSOS)
+	}
 	if h.Federation.Enabled() {
 		caps = append(caps, apistd.CapFederation)
 	}

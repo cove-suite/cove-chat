@@ -274,6 +274,15 @@ func (h *Hub) PublishChannelEvent(channelID, eventType string, payload any) {
 	h.enqueue(&envelope{channelID: channelID, msg: &models.WSMessage{Type: eventType, Payload: raw}})
 }
 
+// PublishUserEvent sends an arbitrary JSON event to every connection of the user, on whichever nodes they are.
+func (h *Hub) PublishUserEvent(userID, eventType string, payload any) {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	h.SendToUser(userID, &models.WSMessage{Type: eventType, Payload: raw})
+}
+
 // SetRTCManager wires the WebRTC group-calling SFU in after construction.
 func (h *Hub) SetRTCManager(r RTCSignalHandler) {
 	h.rtc = r

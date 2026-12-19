@@ -338,6 +338,14 @@ mode = "open"
 # cache_mb = 200                # tile cache on disk (under the data directory); least recently used tiles go first
 # cache_days = 7                # how long a cached tile is used before it is fetched again
 
+# SOS and emergency contacts (Settings > Safety). People ask up to 5 others to be their emergency contacts; an SOS sends
+# them the person's live location and a note, even when they muted the chat. It never calls emergency services. Both
+# keys can be changed live from the admin panel. sos_enabled = false turns it off: the endpoints answer 404 sos_disabled
+# and clients hide it (nothing is deleted).
+[safety]
+# sos_enabled = true
+# help_channel_id = ""          # a channel of this server (a campus or company safety team) every SOS is also posted in
+
 # Bot API (docs/bots-api.md). Bots are accounts run by a person's own program; once installed in a channel they can read
 # what the install allows, in plaintext. Every key can be changed live from the admin panel.
 [bots]

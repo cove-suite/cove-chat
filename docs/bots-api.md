@@ -221,6 +221,8 @@ Cove's encryption is **server-trusted**: channel keys are generated, wrapped by 
 
 `bots` is a capability: clients hide bot UI without it and servers without it simply lack the routes. `member_bots` (channel), `is_bot` (users) and the sub-bot fields `member_bot_parents`, `parent_bot_id`, `parent_username`, `sub_bot_count` are optional additive fields; the `bot` message type and the `keyboard_update` event are ignorable by older clients per the additive-change rules. Android and desktop-native clients do not render buttons or the action menu yet (the desktop app gets the web UI).
 
+Bots get no SOS API in v1: messages of type `sos` (SOS alerts and emergency contact requests) are never delivered to bots, by gateway, webhook or the message history endpoint, even in the help channel a bot is installed in.
+
 ## 12. Sub-bots
 
 A bot can create bots of its own, called **sub-bots**, with its own token (`Authorization: Bot <token>`). This is for bots that run a fleet of helpers, for example one bot per team or per tenant.

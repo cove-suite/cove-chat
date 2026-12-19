@@ -299,7 +299,8 @@ func (d *Dispatcher) botMembers(channelID string) []botAccess {
 // the messages.read scope, or when the message mentions it, replies to it, or sits in a DM with it. The sender
 // never receives its own message. Work is queued so the caller (a user's socket or a REST handler) is not slowed.
 func (d *Dispatcher) EmitMessage(eventType string, msg *models.Message) {
-	if !d.enabled() {
+	// SOS alerts and emergency contact requests are between people: bots never receive them.
+	if !d.enabled() || msg.Type == models.MessageTypeSOS {
 		return
 	}
 	d.enqueue(func() {

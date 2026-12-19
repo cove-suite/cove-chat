@@ -287,6 +287,9 @@ func (d *DB) DeleteMessage(channelID string, messageID string) error {
 		if err := deleteLocTxn(txn, channelID, messageID); err != nil {
 			return err
 		}
+		if err := deleteSOSPointerTxn(txn, channelID, messageID); err != nil {
+			return err
+		}
 		return removePinTxn(txn, channelID, messageID)
 	})
 }

@@ -35,6 +35,7 @@ type Config struct {
 	Marketplace  MarketplaceConfig  `toml:"marketplace"`
 	Whisper      WhisperConfig      `toml:"whisper"`
 	Maps         MapsConfig         `toml:"maps"`
+	Safety       SafetyConfig       `toml:"safety"`
 	Metrics      MetricsConfig      `toml:"metrics"`
 	Retention    RetentionConfig    `toml:"retention"`
 	Privacy      PrivacyConfig      `toml:"privacy"`
@@ -352,6 +353,7 @@ func defaults() *Config {
 		Marketplace: DefaultMarketplace(),
 		Whisper: WhisperConfig{Enabled: true},
 		Maps:    DefaultMaps(),
+		Safety:  DefaultSafety(),
 		Packs:   PacksConfig{UserUploadsEnabled: true, MaxPacksPerUser: 10, MaxStickersPerPack: 60, MaxUserStorageMB: 20},
 		Sessions: SessionsConfig{LoginNotifications: true},
 		Update:   UpdateConfig{ManifestURL: "https://covechat.dev/releases/manifest.json", GitHubFallback: true, NotifyAdmins: true},
@@ -591,6 +593,9 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("config: packs limits cannot be negative")
 	}
 	if err := ValidateMaps(c.Maps); err != nil {
+		return err
+	}
+	if err := ValidateSafety(c.Safety); err != nil {
 		return err
 	}
 	if err := ValidateMarketplace(c.Marketplace); err != nil {

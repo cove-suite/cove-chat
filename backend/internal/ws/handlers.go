@@ -132,6 +132,11 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 
 	ch, chErr := h.store.GetChannel(body.ChannelID)
 	federated := chErr == nil && ch.IsFederated()
+	if body.Type == models.MessageTypeSOS {
+		// Only the server writes SOS messages (POST /api/safety/sos), so nobody can fake an alert or a contact request.
+		// This also keeps them off shared channels and out of scheduling.
+		return nil, s.reject(body.ChannelID, &messageRejection{Code: sosErrNotSendable, Err: "sos messages are sent with POST /api/safety/sos"})
+	}
 	var pollSettings *models.PollSettings
 	if body.Type == models.MessageTypePoll {
 		// Votes are not relayed to the other server, so a poll there would show different results on each side.
@@ -389,6 +394,9 @@ func (c *Client) handleEditMessage(raw *models.WSMessage) error {
 	}
 	if msg.Type == models.MessageTypeContact {
 		return fmt.Errorf("contact messages cannot be edited")
+	}
+	if msg.Type == models.MessageTypeSOS {
+		return fmt.Errorf("sos messages cannot be edited")
 	}
 
 	ch, err := c.hub.store.GetChannel(body.ChannelID)

@@ -109,6 +109,10 @@ var schema = []Setting{
 		get: func(c *Config) any { return c.Maps.CacheMB }},
 	{Key: "maps.cache_days", Group: "maps", Type: "int", Min: 1, Max: 3650,
 		get: func(c *Config) any { return c.Maps.CacheDays }},
+	{Key: "safety.sos_enabled", Group: "safety", Type: "bool",
+		get: func(c *Config) any { return c.Safety.SOSEnabled }},
+	{Key: "safety.help_channel_id", Group: "safety", Type: "string",
+		get: func(c *Config) any { return c.Safety.HelpChannelID }},
 	{Key: "bots.enabled", Group: "bots", Type: "bool",
 		get: func(c *Config) any { return c.Bots.Enabled }},
 	{Key: "bots.creation", Group: "bots", Type: "enum", Options: []string{BotCreationAdmins, BotCreationUsers, BotCreationDisabled},
@@ -320,6 +324,9 @@ func coerce(s Setting, v any) (any, error) {
 			if err := ValidateMaps(probe); err != nil {
 				return nil, fmt.Errorf("must be an http or https address (the tile address needs {z}, {x} and {y})")
 			}
+		}
+		if s.Key == "safety.help_channel_id" && len(str) > MaxHelpChannelIDLen {
+			return nil, fmt.Errorf("is too long")
 		}
 		if s.Key == "marketplace.url" {
 			// A bad address would make the whole file fail validation on the next read.

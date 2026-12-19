@@ -277,6 +277,8 @@ func (h *Handler) applyRelationshipAction(actorID, targetID, action string) erro
 		if err := h.Store.BlockUser(actorID, targetID); err != nil {
 			return err
 		}
+		// Neither is the other's emergency contact any more.
+		h.dropSafetyBetween(actorID, targetID)
 		// The target learns that any friendship or request was cleared.
 		notify(targetID, actorID, targetID, models.RelNone, false)
 	case "unblock":

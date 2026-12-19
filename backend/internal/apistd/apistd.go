@@ -64,6 +64,17 @@ const (
 	CodeContactDetailsInvalid = "contact_details_invalid"
 	// CodeContactNotAllowed means a bot may not send a card for that account.
 	CodeContactNotAllowed = "contact_not_allowed"
+	// CodeSOSDisabled means the admin switched SOS and emergency contacts off.
+	CodeSOSDisabled = "sos_disabled"
+	// CodeSOSInvalid means an SOS request is malformed (a note over 200 characters, a position out of range), or a client
+	// tried to send an `sos` message itself: only the server writes them.
+	CodeSOSInvalid = "sos_invalid"
+	// CodeSOSContactLimit means the person already asked the most emergency contacts allowed (5).
+	CodeSOSContactLimit = "sos_contact_limit"
+	// CodeSOSEnded means the SOS is not active any more (safe, cancelled or timed out).
+	CodeSOSEnded = "sos_ended"
+	// CodeSOSMaxDuration means the SOS already runs for the longest time allowed (8 hours).
+	CodeSOSMaxDuration = "sos_max_duration"
 	// CodeMapsDisabled means the admin switched the maps proxy off.
 	CodeMapsDisabled = "maps_disabled"
 	// CodeBotsDisabled means the admin switched the Bot API off (or, for creation, to a policy that excludes the caller).
@@ -135,6 +146,9 @@ const (
 	// CapContacts means the `contact` message type (a Cove account as a card) and the private contact details
 	// (/api/me/contact-details) are supported.
 	CapContacts = "contacts"
+	// CapSOS means SOS and emergency contacts are on (`sos` message type, /api/safety/*). Absent while the admin has
+	// switched them off ([safety] sos_enabled).
+	CapSOS = "sos"
 	// CapMaps means the maps proxy is on (/api/maps/*): clients can draw maps and search places. Without it a location
 	// message is shown as coordinates and an "Open in maps" link.
 	CapMaps = "maps"

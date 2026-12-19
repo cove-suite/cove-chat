@@ -357,12 +357,17 @@ const (
 	// `{v:1, user_id, username, domain, phone?, email?}` the server validates). Phone and email travel only on the
 	// sender's own card. It cannot be edited and stays on this server.
 	MessageTypeContact MessageType = "contact"
+	// MessageTypeSOS carries an SOS alert, or the request to become someone's emergency contact (an encrypted JSON body
+	// `{v:1, note?, started_at, phone?}` or `{v:1, kind:"contact_request", started_at}` that only the server writes).
+	// Its live state is a side record (internal/db/safety.go), listed as `sos_state`. Clients cannot send, edit or
+	// schedule it, it never crosses to another server and bots never receive it.
+	MessageTypeSOS MessageType = "sos"
 )
 
 // Valid reports whether t is one of the message types clients may send.
 func (t MessageType) Valid() bool {
 	switch t {
-	case MessageTypeText, MessageTypeFile, MessageTypeVoice, MessageTypeVideo, MessageTypeInvite, MessageTypeSticker, MessageTypePoll, MessageTypeLocation, MessageTypeContact:
+	case MessageTypeText, MessageTypeFile, MessageTypeVoice, MessageTypeVideo, MessageTypeInvite, MessageTypeSticker, MessageTypePoll, MessageTypeLocation, MessageTypeContact, MessageTypeSOS:
 		return true
 	}
 	return false
@@ -396,6 +401,9 @@ type Message struct {
 	// LiveState is the current position of a live location message, filled in only when messages are listed (the
 	// position lives under its own key, see internal/db/location.go).
 	LiveState *LiveState `json:"live_state,omitempty"`
+	// SOSState is the live state of an `sos` message, filled in when messages are listed and on the message event
+	// (see internal/db/safety.go).
+	SOSState *SOSState `json:"sos_state,omitempty"`
 	// Self is set by the server on a `contact` message whose card is the sender's own account. Clients and bots
 	// trust only this flag, never the body.
 	Self bool `json:"self,omitempty"`
@@ -507,6 +515,67 @@ type LiveState struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	Until     time.Time `json:"until"`
 	Ended     bool      `json:"ended"`
+}
+
+// SOS limits, enforced by the server.
+const (
+	// MaxSOSNote is the longest note of an SOS, in characters.
+	MaxSOSNote = 200
+	// SOSDuration is how long an SOS stays active; SOSExtendBy is what one extension adds and SOSMaxTotal the longest an
+	// SOS may run in all.
+	SOSDuration = time.Hour
+	SOSExtendBy = time.Hour
+	SOSMaxTotal = 8 * time.Hour
+	// SOSPositionInterval is the least time between two accepted position updates of one SOS.
+	SOSPositionInterval = 5 * time.Second
+	// MaxEmergencyContacts is how many people one account can ask to be emergency contacts.
+	MaxEmergencyContacts = 5
+	// MaxEmergencyNumber is the longest local emergency number, in characters.
+	MaxEmergencyNumber = 16
+)
+
+// SOS statuses.
+const (
+	SOSActive    = "active"
+	SOSSafe      = "safe"
+	SOSCancelled = "cancelled"
+	SOSEnded     = "ended"
+)
+
+// Emergency contact statuses.
+const (
+	ECWaiting  = "waiting"
+	ECAccepted = "accepted"
+)
+
+// SOSKindContactRequest is the kind of an sos message that asks someone to be an emergency contact. An empty kind is
+// an SOS alert.
+const SOSKindContactRequest = "contact_request"
+
+// SOSState is the live state of an `sos` message. For an alert: the status (computed at read time, so an SOS nobody
+// swept yet still reads as ended), the last position, and who is on the way. For a contact request (kind
+// "contact_request", user_id is who asked): status waiting, accepted or closed (declined or removed).
+type SOSState struct {
+	ID        string     `json:"id,omitempty"`
+	Kind      string     `json:"kind,omitempty"`
+	UserID    string     `json:"user_id"`
+	Status    string     `json:"status"`
+	StartedAt time.Time  `json:"started_at"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	EndedAt   *time.Time `json:"ended_at,omitempty"`
+	Lat       *float64   `json:"lat,omitempty"`
+	Lng       *float64   `json:"lng,omitempty"`
+	Acc       float64    `json:"acc,omitempty"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	OnMyWay   []string   `json:"on_my_way"`
+}
+
+// SOSUpdate is the payload of an `sos_update` event: the state of one sos message. For an SOS posted nowhere (nobody to
+// tell) channel_id and message_id are empty and the event goes to the owner's own connections only.
+type SOSUpdate struct {
+	ChannelID string    `json:"channel_id"`
+	MessageID string    `json:"message_id"`
+	SOSState  *SOSState `json:"sos_state"`
 }
 
 // Delivery states of a message sent to another server.

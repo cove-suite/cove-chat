@@ -310,6 +310,8 @@ func main() {
 			Marketplace:           cfg.Marketplace,
 			WhisperDisabled:       !cfg.Whisper.Enabled,
 			Maps:                  cfg.Maps,
+			Safety:                cfg.Safety,
+			SafetySet:             true,
 			RetentionMessagesDays: cfg.Retention.MessagesDays,
 		}),
 		Demo:               cfg.Demo,
@@ -339,6 +341,9 @@ func main() {
 		var caps []string
 		if apiHandler.Settings.Maps().Enabled {
 			caps = append(caps, apistd.CapMaps)
+		}
+		if apiHandler.Settings.Safety().SOSEnabled {
+			caps = append(caps, apistd.CapSOS)
 		}
 		cfg := apiHandler.Settings.Bots()
 		if !cfg.Enabled || !cfg.Uploads.Enabled {
@@ -614,6 +619,8 @@ func main() {
 		run(func() { hub.RunScheduledSender(ctx, 5*time.Second) })
 		// End live locations whose time ran out and tell their chats.
 		run(func() { every(ctx, 20*time.Second, hub.SweepLiveLocations) })
+		// End SOS alerts whose time ran out and tell the chats they were posted in.
+		run(func() { every(ctx, 20*time.Second, hub.SweepSOS) })
 		// Marketplace bots that post on a schedule or from a feed.
 		run(func() { marketEngine.Run(ctx, 30*time.Second) })
 		// Code bots of uploaded packages run on this node only while it leads.

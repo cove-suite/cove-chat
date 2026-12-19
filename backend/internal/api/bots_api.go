@@ -565,6 +565,9 @@ func (h *Handler) ListBotMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	out := BotMessagePageResponse{Items: make([]bots.MessageDTO, 0, len(msgs))}
 	for _, m := range msgs {
+		if m.Type == models.MessageTypeSOS {
+			continue // never shown to bots
+		}
 		out.Items = append(out.Items, bots.BuildMessageDTO(h.Store, h.KEK, m, u))
 	}
 	if hasMore && len(msgs) > 0 {

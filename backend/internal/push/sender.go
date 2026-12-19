@@ -32,6 +32,10 @@ type Payload struct {
 	// Unread is how many new messages this wake-up covers (more than one when several arrived within the
 	// coalescing window).
 	Unread int `json:"unread,omitempty"`
+	// Urgent is true on the wake-up of an SOS sent to an accepted emergency contact: it went through a muted chat, and
+	// the device should alert at once (Android: the high-priority "SOS alerts" channel). It is left out otherwise, so
+	// older clients, which ignore unknown fields, see the same payload as before. It still carries no text.
+	Urgent bool `json:"urgent,omitempty"`
 }
 
 // Sender delivers one payload to one subscription and reports the HTTP status of the push service (0 when it could

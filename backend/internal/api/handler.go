@@ -41,6 +41,8 @@ type ChannelBroadcaster interface {
 	PublishMessage(eventType string, msg *models.Message)
 	// PublishChannelEvent broadcasts a JSON event (keyboard updates) to the channel's members.
 	PublishChannelEvent(channelID, eventType string, payload any)
+	// PublishUserEvent sends a JSON event to every connection of one user, on every node.
+	PublishUserEvent(userID, eventType string, payload any)
 	// BroadcastCapabilities sends every connected client the current capability list (a "hello" event) after an
 	// admin changed a feature switch.
 	BroadcastCapabilities()
@@ -378,6 +380,22 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/bots/me/dm", protectBot(h.OpenBotDM))
 	mux.Handle("POST /api/interactions/{id}/{token}/callback", protectBot(h.InteractionCallback))
 
+	mux.Handle("GET /api/safety/settings", protect(h.GetSafetySettings))
+	mux.Handle("PUT /api/safety/settings", protect(h.PutSafetySettings))
+	mux.Handle("GET /api/safety/contacts", protect(h.ListSafetyContacts))
+	mux.Handle("PUT /api/safety/contacts/{user_id}", protect(h.AskSafetyContact))
+	mux.Handle("DELETE /api/safety/contacts/{user_id}", protect(h.RemoveSafetyContact))
+	mux.Handle("GET /api/safety/requests", protect(h.ListSafetyRequests))
+	mux.Handle("POST /api/safety/requests/{user_id}/accept", protect(h.AcceptSafetyRequest))
+	mux.Handle("POST /api/safety/requests/{user_id}/decline", protect(h.DeclineSafetyRequest))
+	mux.Handle("DELETE /api/safety/requests/{user_id}", protect(h.StopSafetyRequest))
+	mux.Handle("POST /api/safety/sos", protect(h.StartSOS))
+	mux.Handle("GET /api/safety/sos/active", protect(h.GetActiveSOS))
+	mux.Handle("POST /api/safety/sos/{id}/position", protect(h.SOSPosition))
+	mux.Handle("POST /api/safety/sos/{id}/extend", protect(h.SOSExtend))
+	mux.Handle("POST /api/safety/sos/{id}/safe", protect(h.SOSSafe))
+	mux.Handle("POST /api/safety/sos/{id}/cancel", protect(h.SOSCancel))
+	mux.Handle("POST /api/safety/sos/{id}/on-my-way", protect(h.SOSOnMyWay))
 	mux.Handle("GET /api/maps/tiles/{z}/{x}/{y}", protect(h.MapTile))
 	mux.Handle("GET /api/maps/search", protect(h.MapSearch))
 	mux.Handle("GET /api/maps/reverse", protect(h.MapReverse))

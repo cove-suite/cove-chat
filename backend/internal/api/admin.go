@@ -112,6 +112,9 @@ type ConfigChanges struct {
 	MapsCacheMB       *int    `json:"maps.cache_mb,omitempty"`
 	MapsCacheDays     *int    `json:"maps.cache_days,omitempty"`
 
+	SafetySOSEnabled     *bool   `json:"safety.sos_enabled,omitempty"`
+	SafetyHelpChannelID *string `json:"safety.help_channel_id,omitempty"`
+
 	BotsEnabled                       *bool   `json:"bots.enabled,omitempty"`
 	BotsCreation                      *string `json:"bots.creation,omitempty" enums:"admins,users,disabled"`
 	BotsMaxPerUser                    *int    `json:"bots.max_per_user,omitempty"`
@@ -491,6 +494,9 @@ func (h *Handler) applyLiveSettings() {
 		h.Hub.BroadcastCapabilities()
 	}
 	if h.Settings.SetMaps(cfg.Maps) && h.Hub != nil {
+		h.Hub.BroadcastCapabilities()
+	}
+	if h.Settings.SetSafety(cfg.Safety) && h.Hub != nil {
 		h.Hub.BroadcastCapabilities()
 	}
 	h.Settings.SetMarketplace(cfg.Marketplace)

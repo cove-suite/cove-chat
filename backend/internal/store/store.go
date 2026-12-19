@@ -224,6 +224,14 @@ func (s *Store) DeleteUser(userID string) error {
 		logger.Warnf("store: DeleteUser(%s): failed to remove contact details: %v", userID, err)
 	}
 
+	// 1e. Their emergency contact links and safety settings
+	if _, err := s.DropEmergencyLinksOfUser(userID); err != nil {
+		logger.Warnf("store: DeleteUser(%s): failed to remove emergency contacts: %v", userID, err)
+	}
+	if err := s.db.DeleteKey(safetySettingsKey(userID)); err != nil {
+		logger.Warnf("store: DeleteUser(%s): failed to remove safety settings: %v", userID, err)
+	}
+
 	// 2. Clear presence
 	if err := s.db.DeletePresence(userID); err != nil {
 		logger.Warnf("store: DeleteUser(%s): failed to clear presence: %v", userID, err)
@@ -808,6 +816,9 @@ func (s *Store) BlockUser(actorID, targetID string) error {
 		return rule("cannot block yourself")
 	}
 	now := time.Now().UTC()
+
+	// Neither may be the other's emergency contact any more.
+	_, _ = s.db.DeleteEmergencyLinksBetween(actorID, targetID)
 
 	// Clean up any existing friendship or pending request between the two
 	_ = s.db.DeleteRelationship(targetID, actorID)
