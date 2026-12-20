@@ -91,7 +91,7 @@ private enum class SettingsPage(val title: String) {
         Account -> CoveStyledIcons.User
         Friends -> CoveStyledIcons.Users
         Privacy -> CoveStyledIcons.Shield
-        Safety -> androidx.compose.ui.graphics.vector.ImageVector.vectorResource(com.cove.chat.R.drawable.ic_cove_life_buoy)
+        Safety -> CoveStyledIcons.LifeBuoy
         Devices -> CoveStyledIcons.Devices
         Appearance -> CoveStyledIcons.Palette
         Notifications -> CoveStyledIcons.Bell

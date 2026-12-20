@@ -1,11 +1,10 @@
 import '../strings/register';
 import { useMemo, useState } from 'react';
-import { IconCheck, IconClose, IconCopy, IconMessageSquare, IconPhone, IconWarning } from '@cove-suite/icons';
+import { IconCheck, IconClose, IconCopy, IconMessageSquare, IconNavigation, IconPhone, IconWarning } from '@cove-suite/icons';
 import { Button } from '@cove-suite/ui';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-import { IconNavigation } from '@/components/icons/cove-extra-icons';
 import { OpenInMaps } from '@/domains/location/components/open-in-maps';
 import { TileMap } from '@/domains/location/components/tile-map';
 import { useMapsInfo } from '@/domains/location/hooks/use-maps-info';

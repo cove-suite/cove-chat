@@ -98,7 +98,7 @@ internal object SosPalette {
 /** The life-buoy mark. */
 @Composable
 internal fun BuoyIcon(tint: Color, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    Icon(painterResource(R.drawable.ic_cove_life_buoy), null, tint = tint, modifier = modifier.size(size))
+    Icon(dev.cove.kit.icons.CoveStyledIcons.LifeBuoy, null, tint = tint, modifier = modifier.size(size))
 }
 
 /** Opens the dialler with [uri] filled in. It never places the call and needs no permission. */

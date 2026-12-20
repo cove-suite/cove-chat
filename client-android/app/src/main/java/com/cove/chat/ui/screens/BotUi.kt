@@ -174,7 +174,7 @@ private fun GlassButton(
         )
         if (isRequest) {
             Spacer(Modifier.width(6.dp))
-            Icon(com.cove.chat.ui.icons.CoveLocationIcons.Navigation, null, tint = c.textPrimary.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
+            Icon(dev.cove.kit.icons.CoveStyledIcons.Navigation, null, tint = c.textPrimary.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
         }
         if (isLink) {
             Spacer(Modifier.width(4.dp))

@@ -1,7 +1,6 @@
-import { IconArrowUpRight, IconLoader } from '@cove-suite/icons';
+import { IconArrowUpRight, IconContact, IconLoader } from '@cove-suite/icons';
 import { useTranslation } from 'react-i18next';
 
-import { IconContact } from '@/components/icons/cove-extra-icons';
 import { cn } from '@/lib/utils';
 import type { BotButton } from '../types/bots.types';
 import { isSafeButtonUrl } from '../utils/bot-message';

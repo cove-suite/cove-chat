@@ -72,9 +72,8 @@ import com.cove.chat.ui.components.UserAvatar
 import com.cove.chat.ui.components.filled
 import com.cove.chat.ui.components.rtlRun
 import com.cove.chat.ui.components.t
-import com.cove.chat.ui.icons.CoveLocationIcons
-import com.cove.chat.ui.theme.CoveTheme
 import dev.cove.kit.icons.CoveStyledIcons
+import com.cove.chat.ui.theme.CoveTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -307,7 +306,7 @@ internal fun SosBubble(
                 SosMap(eff, ghost = false, mapsOn = mapsOn, attribution = attribution, height = 150.dp)
                 val fresh = freshness(eff, now)
                 if (fresh.isNotEmpty()) Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(CoveLocationIcons.Navigation, null, tint = c.textMuted, modifier = Modifier.size(15.dp))
+                    Icon(CoveStyledIcons.Navigation, null, tint = c.textMuted, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(fresh, color = c.textMuted, fontSize = 13.sp)
                 }

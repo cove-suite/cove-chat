@@ -96,11 +96,10 @@ import com.cove.chat.ui.components.LocalBubbleMeta
 import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.bubblePalette
 import com.cove.chat.ui.components.t
-import com.cove.chat.ui.icons.CoveLocationIcons
+import dev.cove.kit.icons.CoveStyledIcons
 import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.CoveType
 import com.cove.chat.ui.theme.Spacing
-import dev.cove.kit.icons.CoveStyledIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -213,7 +212,7 @@ internal fun TileMapView(
                 if (x < -80 || y < -80 || x > w + 80 || y > h + 80) return@forEach
                 when (m.kind) {
                     MapMarker.Kind.Pin -> Icon(
-                        CoveLocationIcons.MapPin, null, tint = MaterialTheme.colorScheme.error,
+                        CoveStyledIcons.MapPin, null, tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.offset(x = x.dp - 16.dp, y = y.dp - 30.dp).size(32.dp)
                     )
                     else -> {
@@ -228,7 +227,7 @@ internal fun TileMapView(
             }
             if (centerPin) {
                 Icon(
-                    CoveLocationIcons.MapPin, null, tint = MaterialTheme.colorScheme.error,
+                    CoveStyledIcons.MapPin, null, tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.align(Alignment.Center).offset(y = (-17).dp).size(36.dp)
                 )
             }
@@ -309,7 +308,7 @@ internal fun LocationBubble(
                     // With maps off there is no picture: a pin icon stands in for the map above the name.
                     if (!mapsOn) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(CoveLocationIcons.MapPin, null, tint = textColor, modifier = Modifier.size(16.dp))
+                            Icon(CoveStyledIcons.MapPin, null, tint = textColor, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(body.name.ifBlank { "Location" }, color = textColor, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
@@ -359,7 +358,7 @@ internal fun LocationBubble(
 @Composable
 private fun TitleRow(text: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(CoveLocationIcons.Navigation, null, tint = color, modifier = Modifier.size(15.dp))
+        Icon(CoveStyledIcons.Navigation, null, tint = color, modifier = Modifier.size(15.dp))
         Spacer(Modifier.width(6.dp))
         Text(text, color = color, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
     }
@@ -387,7 +386,7 @@ internal fun LiveShareBar(channelId: String, modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().background(c.card).border(width = 1.dp, color = c.border).padding(horizontal = Spacing.md, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(CoveLocationIcons.Navigation, null, tint = c.success, modifier = Modifier.size(20.dp))
+        Icon(CoveStyledIcons.Navigation, null, tint = c.success, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Sharing your live location", color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -535,10 +534,10 @@ internal fun LocationPickerSheet(mapsOn: Boolean, attribution: String, onSend: (
                 ) {
                     Column(Modifier.align(Alignment.TopEnd).padding(12.dp).clip(RoundedCornerShape(10.dp)).background(c.card).border(1.dp, c.border, RoundedCornerShape(10.dp))) {
                         CoveIconButton(CoveStyledIcons.Plus, "Zoom in", { zoom = min(LocationLogic.MAX_ZOOM, zoom + 1); picked = null }, size = 36.dp, iconSize = 18.dp)
-                        CoveIconButton(CoveLocationIcons.Minus, "Zoom out", { zoom = max(LocationLogic.MIN_ZOOM, zoom - 1); picked = null }, size = 36.dp, iconSize = 18.dp)
+                        CoveIconButton(CoveStyledIcons.Minus, "Zoom out", { zoom = max(LocationLogic.MIN_ZOOM, zoom - 1); picked = null }, size = 36.dp, iconSize = 18.dp)
                     }
                     CoveIconButton(
-                        CoveLocationIcons.Locate, "Use my position",
+                        CoveStyledIcons.Locate, "Use my position",
                         { gate.request { f -> lat = f.lat; lng = f.lng; zoom = 16; fixAcc = f.acc; picked = null } },
                         Modifier.align(Alignment.BottomEnd).padding(12.dp, 12.dp, 12.dp, 28.dp).clip(RoundedCornerShape(10.dp)).background(c.card),
                         size = 36.dp, iconSize = 18.dp
@@ -552,10 +551,10 @@ internal fun LocationPickerSheet(mapsOn: Boolean, attribution: String, onSend: (
             }
             Spacer(Modifier.height(4.dp))
             PickerRow(
-                CoveLocationIcons.Locate, c.accent.copy(alpha = 0.2f), "Send my current location",
+                CoveStyledIcons.Locate, c.accent.copy(alpha = 0.2f), "Send my current location",
                 if (fixAcc > 0) "Accurate to about ${fixAcc.roundToInt()} m" else "Uses your phone's position"
             ) { gate.request { f -> fixAcc = f.acc; onSend(LocationChoice(f.lat, f.lng, f.acc)) } }
-            PickerRow(CoveLocationIcons.Navigation, c.success.copy(alpha = 0.25f), "Share my live location", "15 min, 1 hour or 8 hours", chevron = true) { liveOpen = !liveOpen }
+            PickerRow(CoveStyledIcons.Navigation, c.success.copy(alpha = 0.25f), "Share my live location", "15 min, 1 hour or 8 hours", chevron = true) { liveOpen = !liveOpen }
             if (liveOpen) {
                 Row(Modifier.fillMaxWidth().padding(start = 76.dp, end = Spacing.lg, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("15 min" to LocationLogic.LIVE_DURATIONS_MS[0], "1 hour" to LocationLogic.LIVE_DURATIONS_MS[1], "8 hours" to LocationLogic.LIVE_DURATIONS_MS[2]).forEach { (label, ms) ->
@@ -566,7 +565,7 @@ internal fun LocationPickerSheet(mapsOn: Boolean, attribution: String, onSend: (
             if (mapsOn) {
                 val pin = picked ?: named
                 val line = listOfNotNull(pin?.name?.takeIf { it.isNotBlank() }, LocationLogic.shortAddress(pin?.name, pin?.address).takeIf { it.isNotBlank() }).joinToString(" · ")
-                PickerRow(CoveLocationIcons.MapPin, c.border, "Send the pinned place", line.ifBlank { LocationLogic.formatCoords(lat, lng) }) {
+                PickerRow(CoveStyledIcons.MapPin, c.border, "Send the pinned place", line.ifBlank { LocationLogic.formatCoords(lat, lng) }) {
                     onSend(LocationChoice(lat, lng, name = pin?.name.orEmpty(), address = LocationLogic.shortAddress(pin?.name, pin?.address)))
                 }
             }

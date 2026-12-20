@@ -1,13 +1,12 @@
 import '../strings/register';
 import { useState } from 'react';
-import { IconCheck, IconClock, IconLoader, IconPhone, IconTrash, IconUserPlus } from '@cove-suite/icons';
+import { IconCheck, IconClock, IconLifeBuoy, IconLoader, IconPhone, IconTrash, IconUserPlus } from '@cove-suite/icons';
 import { Button, Input, Switch, Textarea } from '@cove-suite/ui';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { Avatar } from '@/components/Avatar';
 import { SettingsRow, SettingsSection } from '@/components/settings-group';
-import { IconLifeBuoy } from '@/components/icons/cove-extra-icons';
 import { useContactDetails } from '@/domains/contacts/hooks/use-contact-details';
 import { useActiveSos } from '../store/active-sos';
 import { openSosDialog } from '../store/sos-ui';

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@cove-suite/ui';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { IconCode } from '@/components/icons/cove-extra-icons';
+import { IconCode } from '@cove-suite/icons';
 import { MarkdownText } from '@/components/markdown-text';
 
 interface FormattingHelpProps {

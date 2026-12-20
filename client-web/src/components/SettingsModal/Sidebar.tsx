@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { IconBell, IconBot, IconHardDrive, IconLogout, IconMic, IconPalette, IconServerCog, IconShield, IconSmile, IconUser, IconUsers } from '@cove-suite/icons';
+import { IconBell, IconBot, IconHardDrive, IconLifeBuoy, IconLogout, IconMic, IconPalette, IconServerCog, IconShield, IconSmile, IconUser, IconUsers } from '@cove-suite/icons';
 import { useAuthStore } from '@/store/store';
 import { isStaff } from '@/domains/admin/lib/roles';
 import { TabButton } from './TabButton';
@@ -14,7 +14,6 @@ interface SidebarProps {
 import { useState } from 'react';
 import { ConfirmModal } from '../ConfirmModal';
 import { useBotsSupported } from '@/domains/bots/hooks/use-bots';
-import { IconLifeBuoy } from '@/components/icons/cove-extra-icons';
 import { usePendingSafetyRequests, useSosSupported } from '@/domains/sos/hooks/use-safety';
 
 export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => {

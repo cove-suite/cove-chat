@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { IconLifeBuoy } from '@/components/icons/cove-extra-icons';
+import { IconLifeBuoy } from '@cove-suite/icons';
 import { cn } from '@/lib/utils';
 import { useHold } from '../hooks/use-hold';
 import { HOLD_MS } from '../utils/sos-core';

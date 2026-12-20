@@ -2,7 +2,7 @@ import '../strings/register';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { IconMapPin, IconNavigation } from '@/components/icons/cove-extra-icons';
+import { IconMapPin, IconNavigation } from '@cove-suite/icons';
 import { useBubble, useClaimBubble } from '@/domains/messages/components/bubble-context';
 import { useVisibleInterval } from '@/lib/page-activity';
 import { cn } from '@/lib/utils';

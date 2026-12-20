@@ -1,11 +1,10 @@
 import '../strings/register';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { IconLock, IconMinus, IconPlus, IconSearch } from '@cove-suite/icons';
+import { IconLocate, IconLock, IconMapPin, IconMinus, IconNavigation, IconPlus, IconSearch } from '@cove-suite/icons';
 import { Button, Input, Tabs, TabsList, TabsTrigger } from '@cove-suite/ui';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-import { IconLocate, IconMapPin, IconNavigation } from '@/components/icons/cove-extra-icons';
 import { ModalShell } from '@/components/modal-shell';
 import { cn } from '@/lib/utils';
 import { apiReversePlace, apiSearchPlaces } from '../api/maps.api';

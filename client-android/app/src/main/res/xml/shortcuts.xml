@@ -4,7 +4,7 @@
     <shortcut
         android:shortcutId="sos_send"
         android:enabled="true"
-        android:icon="@drawable/ic_cove_life_buoy"
+        android:icon="@drawable/ic_sos_system"
         android:shortcutShortLabel="@string/sos_shortcut_short"
         android:shortcutLongLabel="@string/sos_shortcut_long">
         <intent

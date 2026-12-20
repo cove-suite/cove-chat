@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { IconCalendarClock, IconFileText, IconImage, IconMusic, IconPlus, IconPoll } from '@cove-suite/icons';
+import { IconCalendarClock, IconContact, IconFileText, IconImage, IconMusic, IconPlus, IconPoll } from '@cove-suite/icons';
 
-import { IconContact } from '@/components/icons/cove-extra-icons';
 
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@cove-suite/ui';

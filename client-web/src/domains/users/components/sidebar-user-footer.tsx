@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconBookmark, IconLogout, IconSettings, IconUser } from '@cove-suite/icons';
+import { IconBookmark, IconLifeBuoy, IconLogout, IconSettings, IconUser } from '@cove-suite/icons';
 
 import { Avatar } from '@/components/Avatar';
 import { IconButton, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@cove-suite/ui';
@@ -8,7 +8,6 @@ import { BOTTOM_BAR_HEIGHT_CLASS } from '@/lib/layout';
 import { cn } from '@/lib/utils';
 import type { AuthUser } from '@/types/api';
 import { normalizeStatus } from '../utils/status';
-import { IconLifeBuoy } from '@/components/icons/cove-extra-icons';
 import { StatusDot } from './status-dot';
 
 interface SidebarUserFooterProps {

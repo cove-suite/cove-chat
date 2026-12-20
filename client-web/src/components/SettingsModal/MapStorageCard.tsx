@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconLoader } from '@cove-suite/icons';
-import { IconMapPin } from '@/components/icons/cove-extra-icons';
+import { IconLoader, IconMapPin } from '@cove-suite/icons';
 
 import { SwitchRow } from '@/components/setting-row';
 import { cn } from '@/lib/utils';

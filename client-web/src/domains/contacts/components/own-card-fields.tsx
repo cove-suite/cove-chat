@@ -1,9 +1,8 @@
-import { IconAtSign, IconLock, IconPhone } from '@cove-suite/icons';
+import { IconAtSign, IconContact, IconLock, IconPhone } from '@cove-suite/icons';
 import { Checkbox } from '@cove-suite/ui';
 import { useTranslation } from 'react-i18next';
 
 import { Avatar } from '@/components/Avatar';
-import { IconContact } from '@/components/icons/cove-extra-icons';
 import { offeredFields, type ContactDetails, type FieldChoice } from '../utils/contact';
 
 interface OwnCardFieldsProps {

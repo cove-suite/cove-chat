@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-import { IconLifeBuoy } from '@/components/icons/cove-extra-icons';
+import { IconLifeBuoy } from '@cove-suite/icons';
 import { useBubble, useClaimBubble } from '@/domains/messages/components/bubble-context';
 import { mapPollMessage } from '@/domains/polls/utils/polls';
 import { useAuthStore } from '@/store/store';

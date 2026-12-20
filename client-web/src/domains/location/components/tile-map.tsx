@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { IconMapPin } from '@/components/icons/cove-extra-icons';
+import { IconMapPin } from '@cove-suite/icons';
 import { cn } from '@/lib/utils';
 import { useMapsInfo } from '../hooks/use-maps-info';
 import { noteSharedArea } from '../store/offline-areas';

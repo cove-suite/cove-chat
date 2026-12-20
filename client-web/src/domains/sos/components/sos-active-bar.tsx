@@ -4,7 +4,7 @@ import { Button } from '@cove-suite/ui';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-import { IconLifeBuoy } from '@/components/icons/cove-extra-icons';
+import { IconLifeBuoy } from '@cove-suite/icons';
 import { useVisibleInterval } from '@/lib/page-activity';
 import { addHour, markMistake, markSafe, useActiveSos } from '../store/active-sos';
 import { useSafetyContacts } from '../hooks/use-safety';
