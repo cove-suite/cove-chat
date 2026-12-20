@@ -65,7 +65,7 @@ items:
   plugins: { title: "Eklenti mimarisi", note: "Botlar, .covebot paketleri, temalar ve çıkartma paketleri Cove'u zaten genişletiyor. Topluluk uzantıları için tek bir eklenti sistemi henüz gelmedi." }
   s3: { title: "PostgreSQL ve S3 uyumlu depolama", note: "Veriler için Badger veya PostgreSQL, dosyalar için yerel disk veya S3 uyumlu herhangi bir hizmet (AWS, MinIO, Cloudflare R2, Garage) seçin. Mevcut dosyalar tek komutla taşınabilir." }
   rich-markdown: { title: "Zengin Markdown", note: "Kalın, italik, kod blokları ve matematik hazır. Henüz gelmeyenler: spoilerlar, altı çizili metin ve biçimlendirme araç çubuğu." }
-  in-app-calls: { title: "Uygulama içi ve sunucu geneli aramalar", note: "Grup bağlantısı paylaşmak yerine doğrudan Cove içinden arama başlatın." }
+  in-app-calls: { title: "Sunucu geneli arama odası", note: "Tüm sunucu için tek bir açık arama odası. Kanallarda ve doğrudan mesajlarda aramalar zaten çalışıyor." }
   email-notif: { title: "E-posta bildirimleri", note: "Sunucu yöneticisi tarafından yapılandırılan isteğe bağlı uyarı e-postaları." }
   federation: { title: "Sunucudan sunucuya federasyon", note: "Farklı Cove sunucularındaki kişiler birbirine ad@sunucu olarak yazabilir: doğrudan mesajlarda ve paylaşılan kanallarda; metin, dosya ve sesli veya görüntülü mesajlarla. Varsayılan olarak kapalıdır, izin listesi ve imzalı istekler kullanır; web, masaüstü ve Android uygulamalarında çalışır. Aramalar, Whisper, botlar, tepkiler, anketler ve sabitlemeler tek sunucuda kalır." }
   relay-mode: { title: "Aktarıcı sunucu modu", note: "Ağları birbirine bağlayan hafif aktarım sunucuları." }

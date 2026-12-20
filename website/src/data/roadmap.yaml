@@ -375,8 +375,8 @@ phases:
         note: "Bold, italic, code blocks and maths are done. Still to come: spoilers, underline and a formatting toolbar."
       - id: in-app-calls
         area: calls
-        title: "In-app and server-wide calls"
-        note: "Start calls inside Cove instead of sharing group links."
+        title: "Server-wide call room"
+        note: "One open call room for the whole server. Calls in channels and direct messages already work."
       - id: email-notif
         area: ops
         title: "Email notifications"
