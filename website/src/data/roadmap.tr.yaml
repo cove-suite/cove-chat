@@ -4,7 +4,7 @@ phases:
   now: { title: "Şimdi", subtitle: "Şu anda üzerinde çalışılıyor" }
   next: { title: "Sırada", subtitle: "İyileştirmeler, gizlilik ve medya" }
   later: { title: "Sonra", subtitle: "Platformlar ve ekosistem" }
-  future: { title: "Gelecek", subtitle: "Aktarıcılar, federasyon ve yeniden tasarım" }
+  future: { title: "Gelecek", subtitle: "Aktarıcılar ve köprüler" }
 items:
   encrypted-chat: { title: "Şifreli mesajlaşma", note: "İstemcide AES-256-GCM, anahtarlar ana anahtarınızla sarılı." }
   realtime: { title: "Gerçek zamanlı iletim ve durum", note: "Çevrimiçi durumu ve yazıyor göstergeleri ile WebSocket merkezi (yazıyor göstergeleri federe sunucularla paylaşılmaz)." }
@@ -13,7 +13,7 @@ items:
   voice-notes: { title: "Sesli notlar ve emoji seçici", note: "Ses kaydedip gönderin ve emoji seçin." }
   files: { title: "Dosyalar, görseller ve video mesajlar", note: "Boyut sınırlarıyla yükleme ve ffmpeg kodlama." }
   webrtc-calls: { title: "Grup aramaları ve ekran paylaşımı", note: "DTLS-SRTP ve yerleşik TURN içeren dahili WebRTC SFU." }
-  raw-udp: { title: "İzole ağlar için ham UDP ses", note: "İzole yerel ağlar için ilk yalnızca sesli mod. Şu anda Şimdiki bölümündeki şifreli UDP medya yönlendiricisiyle değiştirildi." }
+  raw-udp: { title: "İzole ağlar için ham UDP ses", note: "İzole yerel ağlar için ilk yalnızca sesli mod. Yukarıda listelenen şifreli UDP medya yönlendiricisiyle değiştirildi." }
   whisper: { title: "Whisper sohbetleri", note: "Sıfır kalıcılıklı uçtan uca şifreli odalar." }
   admin-panel: { title: "Sunucu yönetim paneli", note: "Roller, kayıt modları, yapılandırma düzenleyici, denetim günlüğü." }
   invites: { title: "Yalnızca davetiye ile kayıt", note: "Panelden veya config.toml dosyasından davet kodları." }
@@ -57,20 +57,27 @@ items:
   security-tab: { title: "Gizlilik ayarları", note: "Size kimlerin mesaj gönderebileceğini, kanallara ekleyebileceğini ve arkadaşlık isteği gönderebileceğini seçin: web, masaüstü ve Android'de." }
   link-previews: { title: "Güvenli bağlantı önizlemeleri", note: "Mesajdaki ilk bağlantının başlığını, açıklamasını ve görselini gösteren bir kart. Sayfayı gönderenin uygulaması alır (masaüstü ve Android uygulamalarında cihazda; yalnızca yönetici açarsa, varsayılan olarak kapalı, sunucunuz üzerinden) ve önizlemeyi şifreli mesajın içinde gönderir; böylece diğer üyeler siteyle hiç iletişime geçmez ve sunucu bağlantıyı asla öğrenmez. Kapatabilir veya tek bir mesaj için kaldırabilirsiniz." }
   push-notifications: { title: "Anlık bildirimler", note: "Cove kapalıyken bildirim alın. Sunucuda varsayılan olarak kapalıdır: web uygulaması Web Push, Android ise UnifiedPush kullanır; Google hizmetlerine gerek yoktur. Bir uyandırma yalnızca cihaza şifrelenmiş bir sohbet kimliği ve bir mesaj kimliği taşır, asla mesaj metni ya da isimler taşımaz; mesajı cihaz kendisi alır ve çözer. Android gün boyu açık bağlantı tutmak zorunda kalmaz." }
-  voice-dsp: { title: "Gürültü bastırma ve AGC kontrolleri", note: "Uygulama içi ses işleme seçenekleri." }
-  opus-vad: { title: "Opus ve ses etkinliği algılama", note: "İzole ağlarda ses ve UDP aramaları için daha düşük bant genişliği." }
+  voice-dsp: { title: "Gürültü bastırma ve AGC kontrolleri", note: "Android'de gürültü bastırma anahtarı var ve aramalar yankı engelleme, gürültü bastırma ve otomatik ses seviyesini varsayılan olarak açar. Web ve masaüstü şimdilik bunları sisteme bırakıyor; asıl kontroller henüz gelmedi." }
+  opus-vad: { title: "Opus ve ses etkinliği algılama", note: "Opus, kapalı ağlardaki Android UDP aramalarında zaten kullanılıyor. Ses etkinliği algılama ve her arama yolunda Opus henüz gelmedi." }
   video-player: { title: "Satır içi video oynatıcı", note: "Videolar doğrudan sohbette oynatılır: web, masaüstü ve Android'de." }
-  pwa: { title: "Progressive Web App", note: "Web istemcisini uygulama olarak yükleyin." }
+  pwa: { title: "Progressive Web App", note: "Web istemcisini uygulama olarak yükleyin. Web uygulamasında anlık bildirimler için bir service worker var, ancak henüz yükleme bildirimi (manifest) yok." }
   ios: { title: "iOS istemcisi", note: "Aynı şifreleme çekirdeğine sahip yerel uygulama." }
-  plugins: { title: "Eklenti mimarisi", note: "Çıkartmalarla başlayan topluluk uzantıları." }
-  s3: { title: "S3 uyumlu depolama", note: "Büyük dosyalar için AWS, MinIO veya DigitalOcean." }
-  rich-markdown: { title: "Zengin Markdown", note: "Kalın, italik, kod ve alıntıların yanı sıra spoilerlar, altı çizili metin ve biçimlendirme araç çubuğu." }
+  plugins: { title: "Eklenti mimarisi", note: "Botlar, .covebot paketleri, temalar ve çıkartma paketleri Cove'u zaten genişletiyor. Topluluk uzantıları için tek bir eklenti sistemi henüz gelmedi." }
+  s3: { title: "PostgreSQL ve S3 uyumlu depolama", note: "Veriler için Badger veya PostgreSQL, dosyalar için yerel disk veya S3 uyumlu herhangi bir hizmet (AWS, MinIO, Cloudflare R2, Garage) seçin. Mevcut dosyalar tek komutla taşınabilir." }
+  rich-markdown: { title: "Zengin Markdown", note: "Kalın, italik, kod blokları ve matematik hazır. Henüz gelmeyenler: spoilerlar, altı çizili metin ve biçimlendirme araç çubuğu." }
   in-app-calls: { title: "Uygulama içi ve sunucu geneli aramalar", note: "Grup bağlantısı paylaşmak yerine doğrudan Cove içinden arama başlatın." }
   email-notif: { title: "E-posta bildirimleri", note: "Sunucu yöneticisi tarafından yapılandırılan isteğe bağlı uyarı e-postaları." }
-  federation: { title: "Sunucu federasyonu", note: "Birbirine güvenen ve mesaj aktaran bağımsız Cove sunucuları." }
+  federation: { title: "Sunucudan sunucuya federasyon", note: "Farklı Cove sunucularındaki kişiler birbirine ad@sunucu olarak yazabilir: doğrudan mesajlarda ve paylaşılan kanallarda; metin, dosya ve sesli veya görüntülü mesajlarla. Varsayılan olarak kapalıdır, izin listesi ve imzalı istekler kullanır; web, masaüstü ve Android uygulamalarında çalışır. Aramalar, Whisper, botlar, tepkiler, anketler ve sabitlemeler tek sunucuda kalır." }
   relay-mode: { title: "Aktarıcı sunucu modu", note: "Ağları birbirine bağlayan hafif aktarım sunucuları." }
-  ui-redesign: { title: "Arayüz yeniden tasarımı", note: "Tüm istemcilerde yenilenmiş arayüz." }
+  ui-redesign: { title: "Yenilenen arayüz", note: "Web, masaüstü ve Android'de yeni bir görünüm: Harbour Blue renkleri, yeni sohbet desenleri, yeni simge seti, çizimli boş ekranlar ve yenilenen web sitesi." }
   code-maths: { title: "Kod renklendirme ve matematik", note: "Web, masaüstü ve Android'de yaklaşık 15 dilde renklendirilmiş kod blokları ve LaTeX tarzı matematik; yalnızca bir mesaj gerektirdiğinde yüklenir. Botlar da kullanabilir." }
   location: { title: "Konum paylaşma", note: "Bir yer, mevcut konumunuz veya 8 saate kadar canlı konum gönderin. Haritalar sunucunuz üzerinden gelir." }
   contacts: { title: "Kişi kartları", note: "Kendi Cove hesabınızı ya da başkasının hesabını paylaşın. Telefonunuz veya e-postanız yalnızca işaretlerseniz eklenir. Botlar bir düğmeyle kişi bilginizi isteyebilir." }
   sos: { title: "SOS", note: "Seçtiğiniz kişilerden canlı konumunuz ve bir notla yardım isteyin. Sohbet sessize alınmış olsa bile onlara ulaşır. Acil servisleri aramaz." }
+  clustering: { title: "Tek adres arkasında birden çok sunucu", note: "İki veya daha fazla Cove düğümünü Redis, PostgreSQL ve S3 paylaşarak bir yük dengeleyicinin arkasında çalıştırın. Farklı düğümlerdeki kişiler tek sunucudaymış gibi sohbet eder ve arar." }
+  marketplace: { title: "Bot pazarı", note: "Yöneticiler imzalı bir bot kataloğuna göz atar ve birkaç tıkla kurar. Kurulan botlar kendi avatarını gösterir, resmî botlarda doğrulanmış rozeti bulunur." }
+  uploaded-bots: { title: "Kendi botlarınızı yükleyin", note: "Sunucu yöneticileri .covebot paketleri yükleyebilir. Paketler belirli sınırlarla bir korumalı alanda çalışır ve yönetici günlüklerini görür. Yükleme şimdilik yalnızca web'de var." }
+  official-instance: { title: "Resmî sunucu", note: "chat.covechat.dev, Cove ekibinin işlettiği resmî Cove sunucusudur." }
+  roles: { title: "Sahip, yönetici ve moderatör rolleri", note: "Sahip ekibi yönetir, yöneticiler ayrıca bot kurabilir, moderatörler bot kurmadan günlük moderasyonu yürütür." }
+  ip-location: { title: "Cihazlar için IP konumu", note: "Oturum açık her cihazın yaklaşık yerini ve giriş bildirimlerindeki yeri görün. Arama kendi sunucunuzda ücretsiz bir veritabanıyla yapılır, adresler başka yere gönderilmez." }
+  offline-maps: { title: "Daha hızlı haritalar ve çevrimdışı alanlar", note: "Daha geniş harita önizlemeleri, cihazınızda saklanan kutucuklar ve isteğe bağlı çevrimdışı alanlar; hepsi sunucunuz üzerinden yüklenir." }
