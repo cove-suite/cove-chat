@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.4](https://github.com/cove-suite/cove-chat/compare/v0.13.3...v0.13.4) (2026-12-20)
+
+
+### Miscellaneous Chores
+
+* release 0.13.4 with the cove-kit chat icons ([#267](https://github.com/cove-suite/cove-chat/issues/267)) ([74f119e](https://github.com/cove-suite/cove-chat/commit/74f119ee5c3005a9fb7cc5f255f0ffd1fc2d268d))
+
 ## [0.13.3](https://github.com/cove-suite/cove-chat/compare/v0.13.2...v0.13.3) (2026-12-19)
 
 
