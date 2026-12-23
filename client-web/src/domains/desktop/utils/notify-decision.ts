@@ -18,12 +18,12 @@ export interface MessageNotifyPlan {
 }
 
 /**
- * Decides whether an incoming message counts as seen and whether it gets a popup. A window hidden in the tray
- * shows nothing, so the conversation that was open before it was hidden must not suppress notifications: nobody
- * is looking at it.
+ * Decides whether an incoming message counts as seen and whether it gets a popup. A window hidden in the tray, a
+ * background tab or an unfocused window shows nothing the user is looking at, so the conversation that was open
+ * there must not suppress notifications or unread badges: nobody is looking at it.
  */
 export function planMessageNotification(i: MessageNotifyInput): MessageNotifyPlan {
-	const viewing = !i.windowHidden && i.activeChannelId === i.messageChannelId;
+	const viewing = !i.windowHidden && i.pageVisible && i.pageFocused && i.activeChannelId === i.messageChannelId;
 	const unseen = i.windowHidden || !i.pageVisible || !i.pageFocused;
 	return { viewing, showPopup: !viewing && unseen };
 }

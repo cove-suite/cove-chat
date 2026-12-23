@@ -46,6 +46,19 @@ import { postAuthTarget } from './lib/post-auth-target';
 function AppContent() {
   const lock = useLockStore(state => state.status);
   useAutoLock();
+  // Unread messages put a red dot on the browser tab's icon until everything is read (Slack/Discord style).
+  // Loaded on demand: it is not needed for the first paint, and the entry chunk has a size budget.
+  React.useEffect(() => {
+    let stop: (() => void) | undefined;
+    let unmounted = false;
+    void import('./utils/tab-notify').then((m) => {
+      if (!unmounted) stop = m.initTabNotifications();
+    });
+    return () => {
+      unmounted = true;
+      stop?.();
+    };
+  }, []);
   const mode = useAppStore(state => state.mode);
   const themeId = useAppStore(state => state.themeId);
   const customTheme = useAppStore(state => state.customTheme);

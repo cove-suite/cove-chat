@@ -24,8 +24,10 @@ describe('planMessageNotification', () => {
 	it('notifies for every conversation while hidden, even if the page still reports visible and focused', () => {
 		expect(planMessageNotification({ ...base, messageChannelId: 'c9', windowHidden: true }).showPopup).toBe(true);
 	});
-	it('keeps the existing behaviour for an unfocused but not hidden window: the open chat counts as seen', () => {
-		expect(planMessageNotification({ ...base, pageFocused: false }).viewing).toBe(true);
-		expect(planMessageNotification({ ...base, pageFocused: false }).showPopup).toBe(false);
+	it('does not treat the open chat as seen when the window is unfocused', () => {
+		expect(planMessageNotification({ ...base, pageFocused: false })).toEqual({ viewing: false, showPopup: true });
+	});
+	it('does not treat the open chat as seen in a background tab', () => {
+		expect(planMessageNotification({ ...base, pageVisible: false })).toEqual({ viewing: false, showPopup: true });
 	});
 });
