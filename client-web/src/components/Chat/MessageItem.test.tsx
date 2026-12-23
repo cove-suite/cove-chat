@@ -1,12 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 
 const wsSetReaction = vi.hoisted(() => vi.fn());
 vi.mock('@/ws', () => ({ wsEditMessage: vi.fn(), wsDeleteMessage: vi.fn(), wsSetReaction }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
-vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
+const media = vi.hoisted(() => ({ mobile: false }));
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => media.mobile }));
+// Records how the popovers are placed: jsdom has no layout, so the edge clamping is the popover's collision settings.
+const popover = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }));
+vi.mock('@cove-suite/ui', async (load) => {
+	const ui = await load<typeof import('@cove-suite/ui')>();
+	const { createElement, forwardRef } = await import('react');
+	return {
+		...ui,
+		PopoverContent: forwardRef<HTMLDivElement, Record<string, unknown>>((props, ref) => {
+			popover.props = props;
+			return createElement(ui.PopoverContent, { ...props, ref });
+		}),
+	};
+});
 vi.mock('../Avatar', () => ({ Avatar: () => null }));
 vi.mock('./FileBubble', () => ({ FileBubble: () => null }));
 vi.mock('./VideoMessageBubble', () => ({ VideoMessageBubble: () => null }));
@@ -46,6 +60,7 @@ vi.mock('@/store/store', () => ({
 }));
 
 import { MessageItem } from './MessageItem';
+import { useQuickBarStore } from '@/domains/reactions/store/quick-bar.store';
 
 // Mentions and names resolve through React Query, so every render sits in a provider.
 const render = (ui: ReactElement) =>
@@ -136,6 +151,8 @@ describe('MessageItem', () => {
 		it('has no hover toolbar, only one subtle more button', () => {
 			renderItem('hello');
 			expect(screen.queryByTitle('chat.action_reply')).toBeNull();
+			expect(screen.queryByRole('toolbar')).toBeNull();
+			expect(screen.queryByRole('button', { name: 'chat.menu.react_with' })).toBeNull();
 			expect(screen.getAllByRole('button', { name: 'chat.menu.more' })).toHaveLength(1);
 		});
 
@@ -358,6 +375,191 @@ describe('MessageItem', () => {
 			row();
 			await screen.findByTestId('message-menu');
 			expect(screen.queryByTestId('menu-seen')).toBeNull();
+		});
+	});
+
+	describe('quick reaction bar', () => {
+		const item = (id: string, text: string, extra: Partial<Parameters<typeof MessageItem>[0]> = {}) => (
+			<MessageItem key={id} msg={{ ...msg(text), id }} channel={channel} grouped={false} formatTime={() => '12:00'} {...extra} />
+		);
+		/** A real press and release on an element, at a viewport point. */
+		const click = (el: Element, x = 40, y = 50, init: Record<string, unknown> = {}) => {
+			fireEvent.pointerDown(el, { clientX: x, clientY: y, button: 0, pointerType: 'mouse', ...init });
+			fireEvent.pointerUp(el, { clientX: x, clientY: y, button: 0, pointerType: 'mouse', ...init });
+			fireEvent.click(el, { clientX: x, clientY: y, detail: 1 });
+		};
+		const bar = () => screen.queryByRole('toolbar', { name: 'chat.menu.quick_reactions' });
+		const anchor = () => document.querySelector<HTMLElement>('body > span[aria-hidden].fixed')!;
+		beforeEach(() => {
+			vi.useRealTimers();
+			media.mobile = false;
+			useQuickBarStore.setState({ bar: null });
+			wsSetReaction.mockClear();
+			window.getSelection()?.removeAllRanges();
+		});
+
+		it('opens at the clicked point, with six reactions and more', () => {
+			render(item('m1', 'hello there'));
+			expect(bar()).toBeNull();
+			click(screen.getByText('hello there'), 123, 234);
+			expect(bar()).toBeInTheDocument();
+			expect(screen.getAllByRole('button', { name: 'chat.menu.react_with' })).toHaveLength(6);
+			expect(anchor().style.left).toBe('123px');
+			expect(anchor().style.top).toBe('234px');
+		});
+
+		it('is centred above the point and kept 8px inside the message feed', () => {
+			render(<div style={{ overflowY: 'auto' }} data-testid="feed">{item('m1', 'hello there')}</div>);
+			click(screen.getByText('hello there'));
+			expect(popover.props).toMatchObject({ side: 'top', align: 'center', sideOffset: 8, collisionPadding: 8 });
+			expect(popover.props?.collisionBoundary).toBe(screen.getByTestId('feed'));
+		});
+
+		it('leaves focus and the draft in the composer', () => {
+			render(<><textarea defaultValue="draft" />{item('m1', 'hello there')}</>);
+			const box = screen.getByRole('textbox');
+			box.focus();
+			const text = screen.getByText('hello there');
+			fireEvent.pointerDown(text, { button: 0, pointerType: 'mouse' });
+			box.blur();
+			fireEvent.click(text, { detail: 1 });
+			expect(bar()).toBeInTheDocument();
+			expect(box).toHaveFocus();
+			expect(box).toHaveValue('draft');
+		});
+
+		it('puts the caret back where it was in an editable composer', () => {
+			render(<><div contentEditable suppressContentEditableWarning tabIndex={0} data-testid="editor">draft</div>{item('m1', 'hello there')}</>);
+			const editor = screen.getByTestId('editor');
+			// jsdom does not compute isContentEditable.
+			Object.defineProperty(editor, 'isContentEditable', { value: true });
+			editor.focus();
+			window.getSelection()!.collapse(editor.firstChild, 5);
+			const text = screen.getByText('hello there');
+			fireEvent.pointerDown(text, { button: 0, pointerType: 'mouse' });
+			editor.blur();
+			window.getSelection()!.collapse(text, 0);
+			fireEvent.click(text, { detail: 1 });
+			expect(editor).toHaveFocus();
+			expect(window.getSelection()!.anchorNode).toBe(editor.firstChild);
+			expect(window.getSelection()!.anchorOffset).toBe(5);
+		});
+
+		it('does not open on links, mentions, names or code copy buttons', () => {
+			render(item('m1', 'see https://example.org and @alice\n```\ncode\n```'));
+			click(screen.getByRole('link'));
+			click(screen.getByText('@alice'));
+			click(screen.getByText('Alice', { selector: 'span[role="button"]' }));
+			for (const b of screen.getAllByRole('button').filter((b) => b.closest('pre, [data-bubble]'))) click(b);
+			expect(bar()).toBeNull();
+		});
+
+		it('does not open on the empty chat beside a bubble', () => {
+			render(item('m1', 'hello', { layout: 'bubbles' }));
+			click(document.querySelector('[data-message-row]')!);
+			expect(bar()).toBeNull();
+			click(screen.getByText('hello'));
+			expect(bar()).toBeInTheDocument();
+		});
+
+		it('does not open after a drag, with text selected, or by touch', () => {
+			render(item('m1', 'hello there'));
+			const text = screen.getByText('hello there');
+			fireEvent.pointerDown(text, { clientX: 10, clientY: 10, button: 0, pointerType: 'mouse' });
+			fireEvent.click(text, { clientX: 60, clientY: 10, detail: 1 });
+			click(text, 10, 10, { pointerType: 'touch' });
+			const range = document.createRange();
+			range.selectNodeContents(text);
+			window.getSelection()!.addRange(range);
+			click(text);
+			expect(bar()).toBeNull();
+		});
+
+		it('closes again on a double click', () => {
+			render(item('m1', 'hello there'));
+			const text = screen.getByText('hello there');
+			click(text);
+			expect(bar()).toBeInTheDocument();
+			// The second press can arrive before the popover listens for outside presses: the click itself closes it.
+			fireEvent.click(text, { detail: 2 });
+			fireEvent.click(text, { detail: 3 });
+			expect(bar()).toBeNull();
+		});
+
+		it('does not open on mobile, while selecting, for pending messages or where reactions are off', () => {
+			media.mobile = true;
+			const first = render(item('m1', 'on a phone'));
+			click(screen.getByText('on a phone'));
+			first.unmount();
+			media.mobile = false;
+			render(
+				<>
+					{item('m2', 'still sending', { msg: { ...msg('still sending'), id: 'm2', pending: 'sending' } as never })}
+					{item('m3', 'from afar', { channel: { ...channel, federated_domain: 'talk.example.org' } as never })}
+				</>,
+			);
+			click(screen.getByText('still sending'));
+			click(screen.getByText('from afar'));
+			expect(bar()).toBeNull();
+		});
+
+		it('is open on one message at a time', () => {
+			render(<>{item('m1', 'first one')}{item('m2', 'second one')}</>);
+			click(screen.getByText('first one'));
+			click(screen.getByText('second one'), 70, 80);
+			expect(screen.getAllByRole('toolbar')).toHaveLength(1);
+			expect(useQuickBarStore.getState().bar?.messageId).toBe('m2');
+		});
+
+		it('picks a reaction, marks it, removes it on the next pick and closes each time', () => {
+			const { unmount } = render(item('m1', 'hello'));
+			click(screen.getByText('hello'));
+			fireEvent.click(screen.getAllByRole('button', { name: 'chat.menu.react_with' })[0]);
+			expect(wsSetReaction).toHaveBeenLastCalledWith('c1', 'm1', '👍', true);
+			expect(bar()).toBeNull();
+			unmount();
+			render(item('m1', 'hello', { msg: { ...msg('hello'), reactions: [{ emoji: '👍', count: 1, me: true, user_ids: ['me'] }] } }));
+			click(screen.getByText('hello'));
+			const mine = screen.getAllByRole('button', { name: 'chat.menu.react_with' })[0];
+			expect(mine).toHaveAttribute('aria-current', 'true');
+			fireEvent.click(mine);
+			expect(wsSetReaction).toHaveBeenLastCalledWith('c1', 'm1', '👍', false);
+		});
+
+		it('opens the full menu from more', async () => {
+			render(item('m1', 'hello'));
+			click(screen.getByText('hello'));
+			const more = screen.getAllByRole('button', { name: 'chat.menu.more' }).find((b) => bar()!.contains(b))!;
+			fireEvent.click(more);
+			expect(await screen.findByRole('menu', { name: 'chat.menu.label' })).toBeInTheDocument();
+			expect(bar()).toBeNull();
+		});
+
+		it('closes on Escape, a press elsewhere, scrolling the feed, right-click and unmounting', async () => {
+			const view = render(<div style={{ overflowY: 'auto' }} data-testid="feed">{item('m1', 'hello')}</div>);
+			const reopen = async () => {
+				click(screen.getByText('hello'));
+				expect(bar()).toBeInTheDocument();
+				// The popover listens for outside presses from the next task on.
+				await new Promise((r) => setTimeout(r, 0));
+			};
+			await reopen();
+			fireEvent.keyDown(document, { key: 'Escape' });
+			expect(bar()).toBeNull();
+			await reopen();
+			fireEvent.pointerDown(document.body, { button: 0 });
+			fireEvent.pointerUp(document.body, { button: 0 });
+			fireEvent.click(document.body);
+			await waitFor(() => expect(bar()).toBeNull());
+			await reopen();
+			fireEvent.scroll(screen.getByTestId('feed'));
+			expect(bar()).toBeNull();
+			await reopen();
+			fireEvent.contextMenu(document.querySelector('[data-message-row]')!);
+			expect(bar()).toBeNull();
+			act(() => useQuickBarStore.getState().open({ messageId: 'm1', x: 1, y: 1, row: document.body, feed: null }));
+			view.unmount();
+			expect(useQuickBarStore.getState().bar).toBeNull();
 		});
 	});
 });
