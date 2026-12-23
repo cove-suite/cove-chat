@@ -56,6 +56,11 @@ vi.mock('./channels.slice', () => ({
 	},
 }));
 
+const mockResetWhisper = vi.fn();
+vi.mock('./whisperStore', () => ({
+	useWhisperStore: { getState: () => ({ resetWhisper: mockResetWhisper }) },
+}));
+
 // Imported after the mocks above so the module under test picks them up.
 const { useAuthStore } = await import('./auth.slice');
 
@@ -147,6 +152,12 @@ describe('auth.slice login — desktop (Wails)', () => {
 });
 
 describe('auth.slice logout', () => {
+	it('drops the Whisper session held in memory, so the next account sees none of it', async () => {
+		mockApiLogout.mockResolvedValue(undefined);
+		await useAuthStore.getState().logout();
+		expect(mockResetWhisper).toHaveBeenCalledTimes(1);
+	});
+
 	it('clears the desktop session and wipes cached data on logout under Wails', async () => {
 		mockIsWails.mockReturnValue(true);
 		mockApiLogout.mockResolvedValue(undefined);

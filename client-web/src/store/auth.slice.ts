@@ -9,6 +9,7 @@ import { isWails } from '@/utils/wails';
 
 import { connectWS, disconnectWS } from './ws.manager';
 import { useChannelStore } from './channels.slice';
+import { useWhisperStore } from './whisperStore';
 import { clearDesktopSession, loadDesktopSession, saveDesktopSession } from '@/lib/desktop-session';
 import { wipeLocalData } from '@/lib/wipe';
 import { dropLocalSubscription } from '@/domains/push/lib/push-client';
@@ -171,6 +172,7 @@ export const useAuthStore = create<AuthSlice>()(
 
 				disconnectWS();
 				useChannelStore.getState().resetChannels();
+				useWhisperStore.getState().resetWhisper();
 				queryClient.clear();
 				clearDesktopToken();
 				// The server dropped this session's push subscription with the session; drop the browser's own too.
@@ -243,6 +245,7 @@ export const useAuthStore = create<AuthSlice>()(
 				await apiDeleteAccount(password);
 				disconnectWS();
 				useChannelStore.getState().resetChannels();
+				useWhisperStore.getState().resetWhisper();
 				set({ user: null, relationships: [], incomingRequests: [] });
 			},
 		}),
