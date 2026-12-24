@@ -92,7 +92,7 @@ export const TrimTimeline = ({
 				className="group absolute inset-y-0 z-30 -ml-1.5 flex w-3 cursor-ew-resize touch-none items-center justify-center"
 				title={handle === 'start' ? startHandleLabel : endHandleLabel}
 			>
-				<div className="h-6 w-1.5 rounded-full bg-primary transition-transform group-hover:scale-110" />
+				<div className="h-6 w-1.5 rounded-full bg-primary transition-colors group-hover:bg-link" />
 			</div>
 		))}
 	</div>

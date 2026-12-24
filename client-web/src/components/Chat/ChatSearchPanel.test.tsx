@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 
@@ -8,6 +8,8 @@ import { NO_FILTERS, type SearchFilters } from '@/lib/history-filter';
 import type { IndexedMessage } from '@/lib/history-index';
 import type { Channel } from '@/types/api';
 
+const size = vi.hoisted(() => ({ width: 800 }));
+vi.mock('@/hooks/use-element-size', () => ({ useElementSize: () => [{ current: null }, { width: size.width, height: 40 }] }));
 const history = vi.hoisted(() => ({
 	view: { entries: [] as IndexedMessage[], scanning: false, complete: true, failed: false, scanMore: () => {} },
 }));
@@ -19,6 +21,7 @@ Element.prototype.releasePointerCapture ??= () => {};
 Element.prototype.scrollIntoView ??= () => {};
 
 import { ChatSearchBar } from './ChatSearchBar';
+import { ChatSearchFilters } from './ChatSearchFilters';
 import { ChatSearchPanel } from './ChatSearchPanel';
 
 const entry = (id: string, sender: string, sent_at: string, text: string, kinds: IndexedMessage['kinds'] = []): IndexedMessage => ({
@@ -41,7 +44,6 @@ function Harness({ initial, onJump, onClose = () => {} }: { initial: SearchFilte
 	return (
 		<>
 			<ChatSearchBar
-				channel={channel}
 				filters={filters}
 				onFiltersChange={(f) => {
 					setFilters(f);
@@ -59,6 +61,14 @@ function Harness({ initial, onJump, onClose = () => {} }: { initial: SearchFilte
 					}
 				}}
 				onClose={onClose}
+			/>
+			<ChatSearchFilters
+				channel={channel}
+				filters={filters}
+				onFiltersChange={(f) => {
+					setFilters(f);
+					setListShown(true);
+				}}
 			/>
 			<div data-testid="current">{search.currentId ?? ''}</div>
 			{listShown && (
@@ -96,8 +106,12 @@ const seed = () => {
 		scanMore: () => {},
 	};
 };
-const openFilters = () => fireEvent.click(screen.getByRole('button', { name: 'Search filters' }));
 const rows = () => screen.queryAllByRole('listitem');
+const tab = (name: string) => screen.getByRole('button', { name });
+const pickSender = async (name: string) => {
+	fireEvent.keyDown(screen.getByRole('combobox', { name: 'Sender' }), { key: 'ArrowDown' });
+	fireEvent.keyDown(await screen.findByRole('option', { name }), { key: 'Enter' });
+};
 
 describe('in-chat search: results list', () => {
 	it('shows a hint, not results, until something is set', () => {
@@ -135,50 +149,81 @@ describe('in-chat search: results list', () => {
 	});
 });
 
-describe('in-chat search: filter popover', () => {
-	it('keeps the filters hidden until the filter button is pressed', () => {
-		seed();
-		render(<Harness initial={{ ...NO_FILTERS, query: 'budget' }} onJump={() => {}} />);
-		expect(screen.queryByTestId('chat-search-filters')).toBeNull();
-		expect(screen.queryByRole('combobox', { name: 'Sender' })).toBeNull();
-		openFilters();
-		expect(screen.getByTestId('chat-search-filters')).toBeInTheDocument();
+describe('in-chat search: filter row', () => {
+	beforeEach(() => {
+		size.width = 800;
 	});
 
-	it('combines the text with sender and media filters, shows a count on the button and clears them', async () => {
+	it('narrows by kind with the tabs, one at a time, and "All" lifts it', () => {
 		seed();
 		render(<Harness initial={{ ...NO_FILTERS, query: 'budget' }} onJump={() => {}} />);
-		expect(rows()).toHaveLength(2);
-		openFilters();
-
-		// The sender filter is the app's Select (a combobox), not a native <select>.
-		const sender = screen.getByRole('combobox', { name: 'Sender' });
-		expect(sender.tagName).toBe('BUTTON');
-		fireEvent.keyDown(sender, { key: 'ArrowDown' });
-		fireEvent.keyDown(await screen.findByRole('option', { name: 'Alice' }), { key: 'Enter' });
-		await waitFor(() => expect(rows()).toHaveLength(1));
-		expect(screen.getByText('sheet')).toBeInTheDocument();
-		expect(screen.getByTestId('chat-search-filters-button')).toHaveTextContent('1');
-
-		fireEvent.click(screen.getByRole('button', { name: 'Media' }));
+		expect(tab('All')).toHaveAttribute('aria-pressed', 'true');
+		fireEvent.click(tab('Media'));
+		expect(rows()).toHaveLength(1);
+		expect(tab('Media')).toHaveAttribute('aria-pressed', 'true');
+		expect(tab('All')).toHaveAttribute('aria-pressed', 'false');
+		fireEvent.click(tab('Files'));
+		expect(tab('Media')).toHaveAttribute('aria-pressed', 'false');
+		expect(rows()[0]).toHaveTextContent('Alice');
+		fireEvent.click(tab('Links'));
 		expect(screen.getByText('No messages match.')).toBeInTheDocument();
-
-		fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-		await waitFor(() => expect(rows()).toHaveLength(2));
-		expect(screen.getByDisplayValue('budget')).toBeInTheDocument();
+		fireEvent.click(tab('All'));
+		expect(rows()).toHaveLength(2);
 	});
 
-	it('filters by date range with the custom calendar', async () => {
+	it('shows the picked sender on the sender button', async () => {
 		seed();
+		render(<Harness initial={{ ...NO_FILTERS, query: 'budget' }} onJump={() => {}} />);
+		const sender = screen.getByRole('combobox', { name: 'Sender' });
+		expect(sender).toHaveTextContent('Anyone');
+		await pickSender('Alice');
+		await waitFor(() => expect(rows()).toHaveLength(1));
+		expect(sender).toHaveTextContent('Alice');
+	});
+
+	it('labels the date button with the range, filters with the calendar and clears the dates', async () => {
+		seed();
+		const year = new Date().getFullYear() === 2026 ? '' : ', 2026';
 		render(<Harness initial={{ ...NO_FILTERS, from: '2026-03-05', to: '2026-03-10' }} onJump={() => {}} />);
 		expect(rows()).toHaveLength(2);
-		openFilters();
+		const button = screen.getByTestId('chat-search-dates');
+		expect(button).toHaveTextContent(`Mar 5${year} – Mar 10${year}`);
+		fireEvent.click(button);
 		fireEvent.click(screen.getByRole('button', { name: 'To' }));
 		// The range is bounded: days before "from" are disabled.
 		expect(await screen.findByRole('gridcell', { name: /March 4, 2026/ })).toBeDisabled();
 		fireEvent.click(screen.getByRole('gridcell', { name: /March 9, 2026/ }));
 		await waitFor(() => expect(rows()).toHaveLength(1));
+		expect(button).toHaveTextContent(`Mar 5${year} – Mar 9${year}`);
+		fireEvent.click(screen.getByRole('button', { name: 'Clear dates' }));
+		await waitFor(() => expect(button).toHaveTextContent('Any date'));
 	}, 30_000);
+
+	it('folds sender and dates into one button with a count in a narrow column', () => {
+		seed();
+		size.width = 400;
+		render(<Harness initial={{ ...NO_FILTERS, query: 'budget', senderId: 'u1', from: '2026-03-05' }} onJump={() => {}} />);
+		expect(screen.queryByRole('combobox', { name: 'Sender' })).toBeNull();
+		const button = screen.getByTestId('chat-search-filters-button');
+		expect(button).toHaveTextContent('2');
+		fireEvent.click(button);
+		expect(screen.getByRole('combobox', { name: 'Sender' })).toHaveTextContent('Alice');
+		fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+		expect(rows()).toHaveLength(2);
+		expect(screen.getByDisplayValue('budget')).toBeInTheDocument();
+	});
+});
+
+describe('in-chat search: result dates', () => {
+	it('says today with the time, yesterday, then the day, with the year when it is not this one', () => {
+		const now = new Date();
+		const at = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 12, 5).toISOString();
+		history.view = { ...history.view, entries: [entry('a', 'u1', at(0), 'x one'), entry('b', 'u1', at(1), 'x two'), entry('c', 'u1', '2020-12-18T12:00:00Z', 'x three')], scanning: false };
+		render(<Harness initial={{ ...NO_FILTERS, query: 'x' }} onJump={() => {}} />);
+		expect(rows()[0]).toHaveTextContent(/Today, 12:05/);
+		expect(rows()[1]).toHaveTextContent('Yesterday');
+		expect(rows()[2]).toHaveTextContent('Dec 18, 2020');
+	});
 });
 
 describe('in-chat search: navigator and keyboard', () => {
@@ -236,15 +281,6 @@ describe('in-chat search: navigator and keyboard', () => {
 		fireEvent.keyDown(field(), { key: 'Escape' });
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});
-
-	it('clears the text with the small clear button inside the field and keeps the focus there', () => {
-		seed();
-		render(<Harness initial={{ ...NO_FILTERS, query: 'budget' }} onJump={() => {}} />);
-		fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
-		expect(field()).toHaveValue('');
-		expect(field()).toHaveFocus();
-		expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
-	});
 });
 
 describe('in-chat search: focus and Escape', () => {
@@ -265,7 +301,6 @@ describe('in-chat search: focus and Escape', () => {
 				</button>
 				{open && (
 					<ChatSearchBar
-						channel={channel}
 						filters={NO_FILTERS}
 						onFiltersChange={() => {}}
 						total={0}

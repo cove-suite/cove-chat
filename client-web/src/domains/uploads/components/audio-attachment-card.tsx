@@ -80,7 +80,7 @@ export const AudioAttachmentCard = ({ file, url, className }: Props) => {
 				type="button"
 				onClick={toggle}
 				aria-label={playing ? t('uploads.pause') : t('uploads.play')}
-				className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:scale-105 active:scale-95"
+				className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80"
 			>
 				{playing ? <IconPause size={18} fill="currentColor" /> : <IconPlay size={18} fill="currentColor" className="rtl:-scale-x-100" />}
 			</button>

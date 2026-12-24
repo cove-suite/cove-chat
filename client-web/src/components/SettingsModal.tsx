@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	Dialog,
@@ -25,6 +25,9 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 // Settings > Safety has its own chunk and words.
 const SafetyTab = lazySos(() => import('@/domains/sos/components/safety-tab'));
+
+// Settings > Formatting draws maths, so it loads when opened.
+const FormattingTab = lazy(() => import('./SettingsModal/FormattingTab').then((m) => ({ default: m.FormattingTab })));
 
 interface SettingsModalProps {
 	onClose: () => void;
@@ -102,6 +105,7 @@ export default function SettingsModal({ onClose, initialTab = 'account' }: Setti
 										{activeTab === 'safety' && t('settings.safety')}
 										{activeTab === 'emoji' && t('emoji.settings.tab')}
 										{activeTab === 'bots' && t('settings.bots')}
+										{activeTab === 'formatting' && t('settings.formatting')}
 										{activeTab === 'appearance' && t('settings.appearance')}
 										{activeTab === 'notifications' &&
 											t('settings.notifications')}
@@ -131,6 +135,11 @@ export default function SettingsModal({ onClose, initialTab = 'account' }: Setti
 								)}
 								{activeTab === 'emoji' && <EmojiStickersTab />}
 								{activeTab === 'bots' && <BotsTab />}
+								{activeTab === 'formatting' && (
+									<Suspense fallback={null}>
+										<FormattingTab />
+									</Suspense>
+								)}
 								{activeTab === 'notifications' && <NotificationsTab />}
 								{activeTab === 'voice' && <VoiceTab />}
 								{activeTab === 'storage' && <StorageTab />}

@@ -24,7 +24,11 @@ vi.mock('@cove-suite/ui', async (load) => {
 vi.mock('../Avatar', () => ({ Avatar: () => null }));
 vi.mock('./FileBubble', () => ({ FileBubble: () => null }));
 vi.mock('./VideoMessageBubble', () => ({ VideoMessageBubble: () => null }));
-vi.mock('./JoinPreview', () => ({ JoinPreview: () => null }));
+vi.mock('./JoinPreview', () => ({
+	JoinPreview: ({ inviteCode, underText }: { inviteCode: string; underText?: boolean }) => (
+		<div data-testid="invite-stub" data-code={inviteCode} data-under-text={String(!!underText)} />
+	),
+}));
 vi.mock('@/domains/bots/components/bot-message', () => ({ BotMessage: () => null }));
 vi.mock('../ConfirmModal', () => ({ ConfirmModal: () => null }));
 vi.mock('@/domains/reports/components/report-dialog', () => ({ ReportDialog: () => null }));
@@ -561,5 +565,41 @@ describe('MessageItem', () => {
 			view.unmount();
 			expect(useQuickBarStore.getState().bar).toBeNull();
 		});
+	});
+});
+
+describe('MessageItem with an invite link', () => {
+	const link = 'https://cove.example.org/join/abc123';
+	const card = () => screen.getByTestId('invite-stub');
+
+	it.each([link, `  ${link}\\ `, `${link}.`, `${link}/,`])('hides a message that is only the link (%j)', (text) => {
+		const { container } = renderItem(text);
+		expect(card().dataset.code).toBe('abc123');
+		expect(card().dataset.underText).toBe('false');
+		expect(container.textContent).not.toContain('/join/');
+		expect(container.querySelector('a[href]')).toBeNull();
+	});
+
+	it.each([`Join us here tonight ${link}`, `${link}\nJoin us here tonight`])('keeps the words and drops the link at either end (%j)', (text) => {
+		const { container } = renderItem(text);
+		expect(screen.getByText('Join us here tonight')).toBeTruthy();
+		expect(card().dataset.underText).toBe('true');
+		expect(container.textContent).not.toContain('/join/');
+	});
+
+	it('leaves a link in the middle of a sentence', () => {
+		const { container } = renderItem(`Use ${link} to get in`);
+		expect(container.textContent).toContain(`Use ${link} to get in`);
+		expect(card().dataset.underText).toBe('true');
+	});
+
+	it('copies the original text from the menu', async () => {
+		vi.useRealTimers();
+		const writeText = vi.fn().mockResolvedValue(undefined);
+		Object.assign(navigator, { clipboard: { writeText } });
+		renderItem(link);
+		fireEvent.contextMenu(card());
+		fireEvent.click(await screen.findByText('chat.menu.copy'));
+		expect(writeText).toHaveBeenCalledWith(link);
 	});
 });

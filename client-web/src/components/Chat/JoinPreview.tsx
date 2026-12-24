@@ -1,50 +1,77 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconGlobe, IconLoader, IconLock, IconUsers } from '@cove-suite/icons';
+import { IconLoader, IconUsers } from '@cove-suite/icons';
 
-import { Button, Card } from '@cove-suite/ui';
-import { useBubble } from '@/domains/messages/components/bubble-context';
+import { Card } from '@cove-suite/ui';
+import { APIError, NetworkError } from '@/api/client';
+import { useBubble, useClaimBubble } from '@/domains/messages/components/bubble-context';
 import { ChannelAvatar } from '@/components/Avatar';
 import { useGetInvitePreview, useJoinInvite } from '@/domains/channels/hooks/use-invite';
+import { cn } from '@/lib/utils';
 import { useChannelStore } from '@/store/store';
 import type { Channel } from '@/types/api';
 
-/**
- * The invite card's frame inside a message bubble: a lightly tinted surface with an accent bar on the leading edge,
- * like the link preview card. The tint is made from the bubble's own text colour, so it works on own (blue) and
- * incoming bubbles, in light and dark themes.
- */
-const BubbleShell = ({ own, children }: { own: boolean; children: React.ReactNode }) => (
-	<div
-		data-bubble-chrome-ok
-		data-testid="invite-card"
-		className={`mt-1.5 flex w-72 max-w-full min-w-0 flex-col gap-2.5 rounded-lg border-s-[3px] py-2.5 pe-3 ps-3 text-start ${
-			own ? 'border-message-own-foreground/60 bg-message-own-foreground/[0.10]' : 'border-primary bg-foreground/[0.05]'
-		}`}
-	>
-		{children}
+const HAIRLINE = 'border-t border-[color:color-mix(in_srgb,currentColor_16%,transparent)]';
+const ACTION =
+	'flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 px-2 py-1.5 text-[14px] font-semibold text-link hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current disabled:cursor-default disabled:opacity-75';
+const SKELETON = 'animate-pulse rounded bg-[color-mix(in_srgb,currentColor_12%,transparent)] motion-reduce:animate-none';
+/** Answers that mean the code itself is no good; anything else may work on a second try. */
+const DEAD_INVITE = [400, 404, 410];
+
+/** The dashed circle that stands in for the picture when there is no channel to show. */
+const NoChannel = () => (
+	<span className="flex size-[42px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-dashed border-current opacity-70" aria-hidden>
+		<IconUsers size={20} />
+	</span>
+);
+
+interface RowProps {
+	avatar: ReactNode;
+	title: ReactNode;
+	subline: ReactNode;
+	time: ReactNode;
+}
+
+/** Picture, then the name (with the time at its end) over one muted line. */
+const Row = ({ avatar, title, subline, time }: RowProps) => (
+	<div className="flex items-center gap-3">
+		{avatar}
+		<div className="min-w-0 flex-1">
+			<div className="flex items-baseline gap-2">
+				<div className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-5">{title}</div>
+				{time && <span className="flex shrink-0 items-center gap-1 text-[11px] leading-5 opacity-80">{time}</span>}
+			</div>
+			<div className="break-words text-[13px] leading-5 opacity-70">{subline}</div>
+		</div>
 	</div>
 );
+
+/** The flat full-width action under a hairline. */
+const ActionRow = ({ children }: { children: ReactNode }) => <div className={cn('-mx-3.5 -mb-2.5 mt-2.5', HAIRLINE)}>{children}</div>;
 
 interface JoinPreviewProps {
 	inviteCode: string;
 	/** Called after joining or opening, with the channel that is now in the user's list (if found). */
 	onDone?: (channel: Channel | undefined) => void;
+	/** In a bubble, the message text sits above the card: a hairline separates them and the text carries the time. */
+	underText?: boolean;
+	/** The message was edited; said beside the time when the card carries it. */
+	edited?: boolean;
 }
 
 /**
  * Invite card: shows the channel behind an invite code (name, avatar, member count) and lets the
- * user join, or open it when they already belong. Backend error messages are shown as-is.
+ * user join, or open it when they already belong. Inside a message bubble the bubble is the card;
+ * elsewhere it has its own frame.
  *
  * @param inviteCode - The code from a `/join/<code>` link.
  * @param onDone - Notified once the user has joined or chosen to open the channel.
  */
-export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone }) => {
+export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, underText = false, edited = false }) => {
 	const { t } = useTranslation();
 	const bubble = useBubble();
-	/** Frames the card: the tinted bubble form inside a message, a plain Card elsewhere. */
-	const frame = (className: string, children: React.ReactNode) =>
-		bubble ? <BubbleShell own={bubble.own}>{children}</BubbleShell> : <Card className={className}>{children}</Card>;
+	const ownsTime = !!bubble && !underText;
+	useClaimBubble(ownsTime ? bubble : null, 'inline');
 	const refreshChannels = useChannelStore((state) => state.refreshChannels);
 	const setActiveChannel = useChannelStore((state) => state.setActiveChannel);
 	const preview = useGetInvitePreview(inviteCode);
@@ -66,69 +93,98 @@ export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone }) 
 		}
 	};
 
+	const time = ownsTime ? (
+		<>
+			{edited && <span>{t('chat.edited')}</span>}
+			{bubble.time}
+		</>
+	) : null;
+
+	const frame = (children: ReactNode) =>
+		bubble ? (
+			<div data-testid="invite-card" className={cn('text-start', underText && cn('-mx-3.5 mt-2.5 px-3.5 pt-[11px]', HAIRLINE))}>
+				<div className="flex w-[272px] min-w-full max-w-full flex-col">{children}</div>
+			</div>
+		) : (
+			// In a dialog (onDone) the card fills it; in the Rows feed it keeps the bubble card's width.
+			<Card data-testid="invite-card" className={cn('flex max-w-full flex-col overflow-hidden px-3.5 py-2.5 text-start', onDone ? 'w-full' : 'mt-2 w-[300px]')}>
+				{children}
+			</Card>
+		);
+
 	if (preview.isLoading) {
 		return frame(
-			'mt-2 flex max-w-sm items-center justify-center bg-background p-4',
-			<div className="flex items-center justify-center py-2">
-				<IconLoader size={18} className="animate-spin text-muted-foreground" />
+			<div role="status" aria-label={t('channel.invite.preview.loading')}>
+				<Row
+					avatar={<span className={cn('size-[42px] shrink-0 !rounded-full', SKELETON)} />}
+					title={<span className={cn('my-1 block h-3 w-32 max-w-full', SKELETON)} />}
+					subline={<span className={cn('my-1 block h-3 w-44 max-w-full', SKELETON)} />}
+					time={time}
+				/>
+				<ActionRow>
+					<div className="h-[42px]" />
+				</ActionRow>
 			</div>,
 		);
 	}
 
-	if (preview.isError || !preview.data) {
+	const data = preview.data;
+	if (!data) {
+		const dead = preview.error instanceof APIError && DEAD_INVITE.includes(preview.error.status);
+		const reason = preview.error instanceof NetworkError ? t('channel.invite.preview.offline') : preview.error?.message;
 		return frame(
-			'mt-2 max-w-sm border-destructive/40 bg-background p-4',
-			<span className="text-xs font-medium text-destructive">
-				{preview.error?.message || t('channel.invite.preview.load_failed')}
-			</span>,
+			<>
+				<Row
+					avatar={<NoChannel />}
+					title={t(dead ? 'channel.invite.preview.expired' : 'channel.invite.preview.unavailable')}
+					subline={<span dir="auto">{dead ? t('channel.invite.preview.expired_hint') : reason}</span>}
+					time={time}
+				/>
+				{!dead && (
+					<ActionRow>
+						<button type="button" className={ACTION} onClick={() => void preview.refetch()}>
+							{t('channel.invite.preview.retry')}
+						</button>
+					</ActionRow>
+				)}
+			</>,
 		);
 	}
 
-	const data = preview.data;
-	/** On an own (blue) bubble the button is a translucent wash of the bubble's text colour, not a dark slab. */
-	const actionTone = bubble?.own
-		? 'border-0 bg-message-own-foreground/[0.18] text-message-own-foreground shadow-none hover:bg-message-own-foreground/[0.28]'
-		: '';
 	return frame(
-		'mt-2 flex max-w-sm flex-col gap-3 border-primary/20 bg-background p-4',
 		<>
-			<div className="flex items-center gap-3">
-				<ChannelAvatar id={data.id} name={data.name} avatarId={data.avatar_id} size={40} />
-				<div className="flex min-w-0 flex-1 flex-col">
-					<span dir="auto" className="align-ui-start truncate text-sm font-bold text-foreground">{data.name}</span>
-					<span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-						<span className="flex items-center gap-1">
-							<IconUsers size={12} />
-							{t('channel.invite.preview.members', { count: data.member_count })}
-						</span>
-						<span className="flex items-center gap-1">
-							{data.is_private ? <IconLock size={12} /> : <IconGlobe size={12} />}
-							{data.is_private ? t('channel.invite.preview.private') : t('channel.invite.preview.public')}
-						</span>
-					</span>
-				</div>
-			</div>
+			<Row
+				avatar={<ChannelAvatar id={data.id} name={data.name} avatarId={data.avatar_id} size={42} />}
+				title={<p dir="auto" className="align-ui-start truncate">{data.name}</p>}
+				subline={t('channel.invite.preview.group_line', {
+					type: t(data.is_private ? 'channel.invite.preview.private' : 'channel.invite.preview.public'),
+					members: t('channel.invite.preview.members', { count: data.member_count }),
+				})}
+				time={time}
+			/>
 
 			{data.description && (
-				<p dir="auto" className="align-ui-start line-clamp-2 break-words text-xs text-muted-foreground">{data.description}</p>
+				<p dir="auto" className="align-ui-start mt-[9px] line-clamp-3 break-words text-[14px] leading-5">{data.description}</p>
 			)}
 
 			{join.error && (
-				<span className="px-1 text-[11px] font-medium text-destructive">
+				<p role="alert" className="mt-2 text-[12px] font-medium leading-4 text-destructive">
 					{join.error.message || t('channel.invite.preview.join_failed')}
-				</span>
+				</p>
 			)}
 
-			{data.already_member ? (
-				<Button size="sm" variant="secondary" className={`w-full font-bold ${actionTone}`} onClick={() => openChannel(data.id)}>
-					{t('channel.invite.preview.open')}
-				</Button>
-			) : (
-				<Button size="sm" className={`w-full gap-2 font-bold ${actionTone}`} onClick={handleJoin} disabled={join.isPending}>
-					{join.isPending ? t('channel.invite.preview.joining') : t('channel.invite.preview.join')}
-				</Button>
-			)}
+			<ActionRow>
+				{data.already_member ? (
+					<button type="button" className={ACTION} onClick={() => void openChannel(data.id)}>
+						{t('channel.invite.preview.open')}
+					</button>
+				) : (
+					<button type="button" className={ACTION} onClick={() => void handleJoin()} disabled={join.isPending}>
+						{join.isPending && <IconLoader size={14} className="animate-spin motion-reduce:animate-none" aria-hidden />}
+						{join.isPending ? t('channel.invite.preview.joining') : t('channel.invite.preview.join')}
+					</button>
+				)}
+			</ActionRow>
 		</>,
 	);
 };
-

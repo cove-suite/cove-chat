@@ -39,6 +39,7 @@ import { useTypingSender } from '../hooks/use-typing-sender';
 import { TypingIndicator } from './typing-indicator';
 import { AttachMenu } from '@/components/attach-menu';
 import { useFilePicker } from '@/hooks/use-file-picker';
+import { composerButtonClass, composerButtonOpenClass, COMPOSER_ICON_SIZE } from '@/components/composer-button';
 import { AttachmentPreviews } from './attachment-previews';
 import { ReplyPreview, SendErrorBanner } from './composer-banners';
 import { UploadDropOverlay } from '@/domains/uploads/components/upload-drop-overlay';
@@ -77,9 +78,6 @@ const LocationSender = lazyLocation(() => import('@/domains/location/components/
 // The contact picker loads on demand.
 const ContactSender = lazyContacts(() => import('@/domains/contacts/components/contact-sender'));
 
-// The formatting help (button content and cheat sheet) loads on demand; the composer shows an empty slot meanwhile.
-const FormattingHelp = React.lazy(() => import('./formatting-help').then((m) => ({ default: m.FormattingHelp })));
-
 interface ChatInputAreaProps {
 	channel: Channel;
 	channelKey: Uint8Array;
@@ -104,7 +102,6 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 	const user = useAuthStore((state) => state.user);
 	const { supports } = useServerCapabilities();
 	const isSmall = useMediaQuery('(max-width: 400px)');
-	const isTiny = useMediaQuery('(max-width: 340px)');
 
 	// Unsent text lives in a per-chat store so it survives the layout switching between phone and desktop widths,
 	// which remounts this component.
@@ -174,7 +171,6 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 	const isDirect = isDirectMessage(channel);
 	const displayName = getChannelDisplayName(channel, user?.id || '');
 	const target = isSavedChannel(channel) ? displayName : `${isDirect ? '@' : '#'}${displayName}`;
-	const iconSize = isTiny ? 17 : isSmall ? 18 : 22;
 
 	const slow = useSlowMode(channel);
 	const handleSend = useCallback(async () => {
@@ -380,8 +376,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 	}, [replyTo, channel.id]);
 
 	const hasContent = inputText.trim() !== '' || attachments.files.length > 0;
-	const iconButtonClass =
-		'group flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition hover:bg-hover hover:text-foreground';
+	const emojiOpen = useDock ? dockOpen : showEmoji;
 
 	return (
 		// The composer is a bar that runs flush to the bottom of the chat column (Telegram style): same fill, hairline and
@@ -419,7 +414,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 			) : (
 			<div
 				className={cn(
-					'relative flex min-h-[38px] flex-col justify-center overflow-hidden rounded-[19px] border border-field hover:border-input bg-background text-flat transition-all',
+					'relative flex min-h-[38px] flex-col justify-center overflow-hidden rounded-[19px] border border-field hover:border-input bg-background text-flat transition-colors',
 				)}
 			>
 			{slash.hint && (
@@ -439,9 +434,9 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 					<LinkPreviewChip url={preview.url} status={preview.status} page={preview.page} onRemove={preview.dismiss} />
 				)}
 
-				<div className={cn('flex items-end', isTiny ? 'gap-0 px-0.5' : 'gap-0.5 px-1')}>
-					<AttachMenu
-							compact={isSmall}
+				<div className="flex items-end gap-1 px-0.5">
+					<div className="flex h-9 shrink-0 items-center">
+						<AttachMenu
 							onPick={filePicker.open}
 							onLocation={canLocation ? () => setLocationOpen(true) : undefined}
 							onContact={canContact ? () => setContactOpen(true) : undefined}
@@ -449,12 +444,13 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 							onSchedule={scheduleAvailable(channel) ? () => setScheduleText(inputText.trim()) : undefined}
 							scheduleDisabled={!canSchedule}
 						/>
+					</div>
 					<input {...filePicker.inputProps} />
 
 					<RichInput
 						ref={inputRef}
 						data-chat-input
-						className="max-h-[140px] min-h-[36px] min-w-0 flex-1 bg-transparent px-1.5 py-[6px] text-[15px] leading-6 text-foreground"
+						className="max-h-[140px] min-h-[36px] min-w-0 flex-1 bg-transparent px-1 py-[6px] text-[15px] leading-6 text-foreground"
 						placeholder={isSmall ? t('composer.message_short') : t('composer.message_to', { target })}
 						aria-label={t('composer.message_to', { target })}
 						value={inputText}
@@ -462,17 +458,17 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 						onKeyDown={handleKeyDown}
 					/>
 
-					<div className={cn('flex shrink-0 items-center gap-0')}>
+					<div className="flex h-9 shrink-0 items-center gap-1">
 						{botKeyboard.view.showToggle && (
 							<button
 								type="button"
 								onMouseDown={(e) => e.preventDefault()}
 								onClick={botKeyboard.showMenu}
-								className={iconButtonClass}
+								className={composerButtonClass}
 								title={t('bots.keyboard.show')}
 								aria-label={t('bots.keyboard.show')}
 							>
-								<IconKeyboard size={iconSize} />
+								<IconKeyboard size={COMPOSER_ICON_SIZE} />
 							</button>
 						)}
 						{scheduled.length > 0 && (
@@ -480,22 +476,19 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 								type="button"
 								onMouseDown={(e) => e.preventDefault()}
 								onClick={() => setScheduledListOpen(true)}
-								className={cn(iconButtonClass, 'relative')}
+								className={composerButtonClass}
 								title={t('scheduled.title')}
 								aria-label={`${t('scheduled.title')} (${scheduled.length})`}
 							>
-								<IconCalendarClock size={iconSize} className="transition-transform group-hover:scale-110" />
+								<IconCalendarClock size={COMPOSER_ICON_SIZE} />
 <CountBadge count={scheduled.length} className="pointer-events-none absolute -end-0.5 top-0 h-4 min-w-4 text-[10px]" />
 							</button>
 						)}
-						<React.Suspense fallback={<span className={iconButtonClass} aria-hidden />}>
-							<FormattingHelp buttonClass={iconButtonClass} iconSize={iconSize} />
-						</React.Suspense>
 						<button
 								type="button"
 								data-emoji-toggle
 								ref={emojiButtonRef}
-								aria-pressed={useDock ? dockOpen : showEmoji}
+								aria-pressed={emojiOpen}
 								onMouseEnter={() => void preloadComposerEmojiPanel()}
 								onFocus={() => void preloadComposerEmojiPanel()}
 								// Keep the caret in the composer when the button is pressed.
@@ -505,22 +498,22 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 									if (useDock) setDockOpen(!dockOpen);
 									else openEmoji(!showEmoji);
 								}}
-								className={iconButtonClass}
+								className={cn(composerButtonClass, emojiOpen && composerButtonOpenClass)}
 								title={t('composer.add_emoji')}
 								aria-label={t('composer.add_emoji')}
 							>
-								<IconSmile size={iconSize} className="transition-transform group-hover:scale-110" />
+								<IconSmile size={COMPOSER_ICON_SIZE} />
 							</button>
 							<VoiceRecorder
 								channelId={channel.id}
 								onFile={(file) => attachments.add([file])}
 								onSendVoice={sendVoice}
-								size={iconSize}
+								size={COMPOSER_ICON_SIZE}
 								renderIdle={(start) => (
 									<ComposerActionButton
 										hasContent={hasContent}
 										sending={sending}
-										size={iconSize}
+										size={COMPOSER_ICON_SIZE}
 										onSend={handleSend}
 										onRecordVoice={start}
 										onRecordVideo={() => setShowVideoRecorder(true)}

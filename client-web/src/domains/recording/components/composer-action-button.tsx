@@ -4,6 +4,7 @@ import { IconCalendarClock, IconLoader, IconMic, IconSend, IconVideo } from '@co
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@cove-suite/ui';
 import { useLongPress } from '@/hooks/use-long-press';
+import { composerButtonClass } from '@/components/composer-button';
 import { cn } from '@/lib/utils';
 import { loadRecordMode, saveRecordMode, toggleRecordMode, type RecordMode } from '../utils/record-mode';
 
@@ -31,8 +32,7 @@ interface ComposerActionButtonProps {
 /** How long the button must be held to switch voice / video. */
 const HOLD_MS = 450;
 
-const buttonClass =
-	'group relative flex shrink-0 cursor-pointer select-none items-center justify-center h-9 min-w-9 rounded-full text-muted-foreground transition [-webkit-touch-callout:none] [touch-action:manipulation] hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted-foreground';
+const buttonClass = cn(composerButtonClass, 'select-none [-webkit-touch-callout:none] [touch-action:manipulation]');
 
 /**
  * The composer's single action button, like the Android client: with nothing to send it records
@@ -80,8 +80,8 @@ export function ComposerActionButton({
 				disabled={disabled || sending || Boolean(waitLabel)}
 				className={cn(
 					buttonClass,
-					'text-link hover:text-link',
-					waitLabel && 'px-2 text-xs font-medium tabular-nums text-muted-foreground',
+					'text-link hover:text-link active:text-link',
+					waitLabel && 'w-auto min-w-8 px-2 text-xs font-medium tabular-nums text-muted-foreground',
 				)}
 				title={sendLabel}
 				aria-label={sendLabel}
@@ -101,7 +101,7 @@ export function ComposerActionButton({
 				) : waitLabel ? (
 					<span data-testid="send-wait">{waitLabel}</span>
 				) : (
-					<IconSend size={size} className="transition-transform group-hover:scale-110 rtl:-scale-x-100" />
+					<IconSend size={size} className="rtl:-scale-x-100" />
 				)}
 			</button>
 		);
@@ -167,12 +167,7 @@ export function ComposerActionButton({
 					/>
 				</svg>
 			)}
-			<Icon key={mode} size={size} className="animate-in zoom-in-50 duration-150 transition-transform group-hover:scale-110" />
-			{/* ...and two tiny dots under the icon showing which mode (voice or video) is active. */}
-			<span className="pointer-events-none absolute -bottom-1 start-1/2 flex -translate-x-1/2 gap-[3px] rtl:translate-x-1/2" aria-hidden="true">
-				<i className={cn('h-[3px] w-[3px] rounded-full bg-current transition-opacity', isVideo ? 'opacity-25' : 'opacity-80')} />
-				<i className={cn('h-[3px] w-[3px] rounded-full bg-current transition-opacity', isVideo ? 'opacity-80' : 'opacity-25')} />
-			</span>
+			<Icon key={mode} size={size} className="animate-in zoom-in-50 duration-150" />
 		</button>
 	);
 }

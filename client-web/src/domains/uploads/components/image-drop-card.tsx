@@ -121,7 +121,7 @@ export const ImageUploadPanel = ({ upload, onRemove, compact, onReady, className
 							type="button"
 							onClick={remove}
 							aria-label={t('uploads.remove')}
-							className="-my-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground transition hover:text-foreground"
+							className="-my-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground transition-colors hover:text-foreground"
 						>
 							<IconClose size={13} />
 						</button>
