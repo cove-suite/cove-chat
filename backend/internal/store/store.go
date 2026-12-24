@@ -188,6 +188,11 @@ func (s *Store) SearchUsers(query string) ([]*models.User, error) {
 // so they don't clutter member lists, but we keep them in DMs so that
 // the other participant can still see the conversation history.
 func (s *Store) DeleteUser(userID string) error {
+	// Reminders go first: the reminder sender relies on that to not remake the Saved Messages removed below.
+	if err := s.db.DeleteUserReminders(userID); err != nil {
+		return fmt.Errorf("store: DeleteUser(%s): failed to remove reminders: %w", userID, err)
+	}
+
 	// 1. Remove from Group Channels (keep DMs)
 	channels, err := s.ListUserChannels(userID)
 	if err != nil {

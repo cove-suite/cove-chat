@@ -25,3 +25,9 @@ Current versions of Chrome, Edge, Firefox and Safari. Calls, voice notes and scr
 ## Sign-in
 
 Web sessions use an httpOnly cookie with CSRF protection, so no tokens are stored in local storage.
+
+## Install it like an app
+
+Open **Settings > Install app**. In Safari on iPhone and iPad, use **Share > Add to Home Screen**. Cove then has its own window and icon, and it opens without a connection. New messages still need one.
+
+The site must be served over HTTPS. If the button is missing, your browser can't install web apps.

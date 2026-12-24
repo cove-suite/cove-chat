@@ -33,7 +33,7 @@ export function selectionActions(
 		canDelete: selected.every((m) => m.sender_id === userId || isChannelAdmin),
 		canForward: selected.every((m) => FORWARDABLE.has(m.type)),
 		canCopy: selected.every((m) => m.type === 'text'),
-		canReply: selected.length === 1,
+		canReply: selected.length === 1 && selected[0].type !== 'reminder',
 	};
 }
 

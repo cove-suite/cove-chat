@@ -2164,6 +2164,11 @@
     "keyboard_save_failed": "ذخیرهٔ صفحه‌کلید ممکن نشد.",
     "message_delete_failed": "حذف پیام ممکن نشد.",
     "message_not_found": "پیام پیدا نشد.",
+    "reminder_invalid": "یادآوری معتبر نیست.",
+    "reminder_time_invalid": "زمانی بین ۱ دقیقه تا ۱ سال بعد انتخاب کنید.",
+    "reminder_limit_reached": "شما از قبل ۱۰۰ یادآوری دارید.",
+    "reminder_not_found": "این یادآوری دیگر وجود ندارد.",
+    "reminder_failed": "یادآوری ذخیره نشد. دوباره تلاش کنید.",
     "message_send_failed": "ارسال پیام ممکن نشد.",
     "rate_limited": "درخواست‌ها بیش از حد است. کمی آهسته‌تر.",
     "reply_not_found": "پیامی که به آن پاسخ داده‌اید پیدا نشد.",
@@ -2842,6 +2847,11 @@
     "messages_count_other": "{{count}} پیام"
   },
   "settings_nav": {
+    "install_app": "نصب برنامه",
+    "install_done": "انجام شد",
+    "install_share": "منوی هم‌رسانی مرورگر را باز کنید.",
+    "install_add": "«Add to Home Screen» را انتخاب کنید.",
+    "install_open": "Cove را از نماد تازه‌اش باز کنید.",
     "friends": "دوستان",
     "logout_title": "خروج",
     "logout_message": "آیا مطمئنید که می‌خواهید خارج شوید؟ برای دسترسی به پیام‌هایتان باید دوباره وارد شوید."

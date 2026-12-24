@@ -25,7 +25,7 @@ Sunucunun yanındaki `data/` dizininde: veritabanı `data/db`, yüklemeler `data
 
 ## Sunucular birbiriyle konuşabilir mi?
 
-Henüz değil. Federasyon [yol haritasında](https://github.com/cove-suite/cove-chat#roadmap).
+Evet. İki sunucunun yöneticileri de izin verdiğinde farklı Cove sunucularındaki kişiler birbirine yazabilir. Bkz. [Federasyon](/tr/docs/self-hosting/federation/).
 
 ## Cove hangi lisans altında?
 

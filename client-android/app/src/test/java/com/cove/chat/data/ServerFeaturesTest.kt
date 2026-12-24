@@ -8,6 +8,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ServerFeaturesTest {
+    @Test fun theWebAddressIsForgottenOnReset() {
+        val f = ServerFeatures()
+        f.setWebAddress("https://chat.example.org/app-sign-in")
+        assertEquals("https://chat.example.org/app-sign-in", f.webAddress.value)
+        f.reset()
+        assertEquals("", f.webAddress.value)
+    }
+
     @Test fun whisperIsOnWhenListed() {
         assertTrue(ApiStandard.supportsWhisper(listOf("invite_messages", "whisper", "bots")))
     }

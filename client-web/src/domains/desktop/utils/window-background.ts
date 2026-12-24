@@ -19,6 +19,12 @@ export function hslTokenToRgb(value: string): [number, number, number] | null {
 	return [channel(h + 1 / 3), channel(h), channel(h - 1 / 3)].map((v) => Math.round(v * 255)) as [number, number, number];
 }
 
+/** Installed web app and phone browsers: the bar around the page follows the theme's header colour. */
+export function syncThemeColor(root: HTMLElement): void {
+	const rgb = hslTokenToRgb(getComputedStyle(root).getPropertyValue('--secondary'));
+	if (rgb) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', `rgb(${rgb.join(', ')})`);
+}
+
 /**
  * Desktop shell only: tells the native window the theme's background colour so it paints that before the web view
  * does on the next start (no dark flash on a light theme) and recolours any gap while resizing.

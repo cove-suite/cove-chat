@@ -20,10 +20,30 @@ fun signInError(raw: String?): String = when (raw) {
     "security.errors.not_on" -> t("Two-step sign-in is already off.")
     "security.errors.setup_expired" -> t("Setup took too long. Start again.")
     "security.errors.not_allowed" -> t("This account can't use two-step sign-in.")
+    "security.errors.confirm_required" -> t("Confirm it's you first.")
     PROTECTION_REQUIRED -> t("Add a passkey or two-step sign-in first.")
     "auth.errors.password_off" -> t("Password sign-in is turned off on this server.")
     "auth.errors.sso_no_account" -> t("There is no account for you here yet. Ask your admin for one.")
     else -> adminError(raw ?: "Something went wrong.").let { if (UNKNOWN_KEY.matches(it)) t("Something went wrong.") else it }
+}
+
+/** What a change that asks "who are you" needs from this account. */
+enum class PasswordStep {
+    /** Type the password. */
+    Ask,
+
+    /** No password, and the server already counts this session as confirmed: send the change with an empty one. */
+    Confirmed,
+
+    /** No password and nothing to confirm with in the app: the change is made on the website. */
+    Website
+}
+
+/** Only a server that says there is no password skips the field. */
+fun passwordStep(hasPassword: Boolean?, confirmed: Boolean): PasswordStep = when {
+    hasPassword != false -> PasswordStep.Ask
+    confirmed -> PasswordStep.Confirmed
+    else -> PasswordStep.Website
 }
 
 /** A sign-in key this app has no words for. */
@@ -48,6 +68,10 @@ class SecurityViewModel : ViewModel() {
 
     /** What the server says about this account's password; null when it does not say. */
     var hasPassword by mutableStateOf<Boolean?>(null)
+
+    /** The server counts this session as confirmed, which is all an account without a password needs. */
+    var confirmed by mutableStateOf(false)
+    val step: PasswordStep get() = passwordStep(hasPassword, confirmed)
 
     /** The web client, set while the server has single sign-on: where people without a password go instead. */
     var ssoWebsite by mutableStateOf<String?>(null)
@@ -107,8 +131,9 @@ class SecurityViewModel : ViewModel() {
 
     suspend fun submitPassword(api: SecurityApi) {
         val wanted = action ?: return
-        val typed = password
-        if (busy || typed.isEmpty()) return
+        val step = step
+        val typed = if (step == PasswordStep.Ask) password else ""
+        if (busy || step == PasswordStep.Website || (step == PasswordStep.Ask && typed.isEmpty())) return
         busy = true
         error = null
         val result: Result<Any> = when (wanted) {
@@ -123,7 +148,10 @@ class SecurityViewModel : ViewModel() {
         busy = false
         result.fold(
             onSuccess = { password = "" },
-            onFailure = { error = signInError(it.message) }
+            onFailure = {
+                if (it.message == "security.errors.confirm_required") confirmed = false
+                error = signInError(it.message)
+            }
         )
     }
 

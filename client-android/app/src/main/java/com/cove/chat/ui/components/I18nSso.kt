@@ -14,7 +14,9 @@ internal val SsoFa: Map<String, String> = mapOf(
     "No password on this account" to "این حساب گذرواژه ندارد",
     "Make this change on the server's website, in Settings, Sign-in." to "این تغییر را در وب‌سایت سرور، در تنظیمات و «ورود به حساب» انجام دهید.",
     "No password? Make this change on the server's website." to "گذرواژه ندارید؟ این تغییر را در وب‌سایت سرور انجام دهید.",
-    "Your account has no password. Set one or delete the account on the server's website, in Settings, Sign-in." to "حساب شما گذرواژه ندارد. در وب‌سایت سرور، در تنظیمات و «ورود به حساب»، گذرواژه بسازید یا حساب را حذف کنید."
+    "Your account has no password. Set one or delete the account on the server's website, in Settings, Sign-in." to "حساب شما گذرواژه ندارد. در وب‌سایت سرور، در تنظیمات و «ورود به حساب»، گذرواژه بسازید یا حساب را حذف کنید.",
+    "Confirmed it's you" to "هویت شما تأیید شد",
+    "Confirm it's you first." to "ابتدا تأیید کنید که خودتان هستید."
 )
 
 internal val SsoAr: Map<String, String> = mapOf(
@@ -29,7 +31,9 @@ internal val SsoAr: Map<String, String> = mapOf(
     "No password on this account" to "لا كلمة مرور لهذا الحساب",
     "Make this change on the server's website, in Settings, Sign-in." to "أجرِ هذا التغيير على موقع الخادم، في الإعدادات ثم تسجيل الدخول.",
     "No password? Make this change on the server's website." to "ليست لديك كلمة مرور؟ أجرِ هذا التغيير على موقع الخادم.",
-    "Your account has no password. Set one or delete the account on the server's website, in Settings, Sign-in." to "ليست لحسابك كلمة مرور. أنشئ واحدة أو احذف الحساب على موقع الخادم، في الإعدادات ثم تسجيل الدخول."
+    "Your account has no password. Set one or delete the account on the server's website, in Settings, Sign-in." to "ليست لحسابك كلمة مرور. أنشئ واحدة أو احذف الحساب على موقع الخادم، في الإعدادات ثم تسجيل الدخول.",
+    "Confirmed it's you" to "تم التأكد من هويتك",
+    "Confirm it's you first." to "أكّد أنك أنت أولًا."
 )
 
 internal val SsoRu: Map<String, String> = mapOf(
@@ -44,7 +48,9 @@ internal val SsoRu: Map<String, String> = mapOf(
     "No password on this account" to "У этой учётной записи нет пароля",
     "Make this change on the server's website, in Settings, Sign-in." to "Сделайте это на сайте сервера: «Настройки», «Вход».",
     "No password? Make this change on the server's website." to "Нет пароля? Сделайте это на сайте сервера.",
-    "Your account has no password. Set one or delete the account on the server's website, in Settings, Sign-in." to "У вашей учётной записи нет пароля. Задайте его или удалите учётную запись на сайте сервера: «Настройки», «Вход»."
+    "Your account has no password. Set one or delete the account on the server's website, in Settings, Sign-in." to "У вашей учётной записи нет пароля. Задайте его или удалите учётную запись на сайте сервера: «Настройки», «Вход».",
+    "Confirmed it's you" to "Личность подтверждена",
+    "Confirm it's you first." to "Сначала подтвердите, что это вы."
 )
 
 internal val SsoTr: Map<String, String> = mapOf(
@@ -59,5 +65,7 @@ internal val SsoTr: Map<String, String> = mapOf(
     "No password on this account" to "Bu hesabın parolası yok",
     "Make this change on the server's website, in Settings, Sign-in." to "Bu değişikliği sunucunun web sitesinde, Ayarlar, Giriş bölümünden yapın.",
     "No password? Make this change on the server's website." to "Parolanız yok mu? Bu değişikliği sunucunun web sitesinde yapın.",
-    "Your account has no password. Set one or delete the account on the server's website, in Settings, Sign-in." to "Hesabınızın parolası yok. Sunucunun web sitesinde, Ayarlar, Giriş bölümünden bir parola belirleyin veya hesabı silin."
+    "Your account has no password. Set one or delete the account on the server's website, in Settings, Sign-in." to "Hesabınızın parolası yok. Sunucunun web sitesinde, Ayarlar, Giriş bölümünden bir parola belirleyin veya hesabı silin.",
+    "Confirmed it's you" to "Kimliğiniz onaylandı",
+    "Confirm it's you first." to "Önce siz olduğunuzu onaylayın."
 )

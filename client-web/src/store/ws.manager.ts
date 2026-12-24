@@ -236,6 +236,11 @@ export function initWebSocket() {
 			debouncedRefresh();
 		}
 
+		// A due reminder is posted in the user's own name and still notifies.
+		if (msg.type === 'reminder' && msg.sender_id === currentUserId) {
+			void import('@/domains/reminders/load').then((m) => m.onReminderDue(msg));
+		}
+
 		// 1. NEVER increment unread for our own messages
 		if (currentUserId && msg.sender_id === currentUserId) return;
 

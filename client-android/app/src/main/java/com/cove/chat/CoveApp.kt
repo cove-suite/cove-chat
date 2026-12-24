@@ -73,6 +73,8 @@ class CoveApp : Application() {
         webSocketManager.disconnect()
         draftSync.reset()
         folderStore.reset()
+        com.cove.chat.data.ReminderStore.reset()
+        com.cove.chat.ui.screens.forgetQuoted()
         com.cove.chat.push.PushRegistration.forget(this)
         whisperManager.reset()
         serverFeatures.reset()
@@ -131,7 +133,8 @@ class CoveApp : Application() {
             webSocketManager.messageFlow.collect { m ->
                 // My own live location came back from the server: start sending positions for it.
                 if (m.type == "location" && m.senderId == preferencesManager.userId) com.cove.chat.location.LiveShareManager.bind(this@CoveApp, m.channelId, m.id)
-                notifyIncoming(m)
+                // A reminder looks up the message it quotes first; that must not hold up the alerts behind it.
+                if (m.type == "reminder") launch { notifyIncoming(m) } else notifyIncoming(m)
             }
         }
         // The server's capability list (on connect, and again when an admin switches Whisper): hide its UI at once.
@@ -139,6 +142,9 @@ class CoveApp : Application() {
             webSocketManager.capabilitiesFlow.collect { caps ->
                 serverFeatures.update(caps)
                 // Every hello (also after a reconnect) may follow changes this phone missed.
+                // The reminders load on their own, so a slow answer does not hold up what follows.
+                if (serverFeatures.reminders.value) launch { com.cove.chat.data.ReminderStore.refresh { apiClient.getReminders() } }
+                else com.cove.chat.data.ReminderStore.reset()
                 if (serverFeatures.chatFolders.value) withContext(Dispatchers.Main) { folderStore.refresh() }
                 if (serverFeatures.sos.value && !preferencesManager.authToken.isNullOrBlank()) com.cove.chat.sos.SosManager.refresh(this@CoveApp)
                 if (!serverFeatures.whisper.value) withContext(Dispatchers.Main) { whisperManager.dropPendingInvites() }
@@ -164,6 +170,11 @@ class CoveApp : Application() {
                         this@CoveApp, inviteRefusedText(refused.address), android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
+            }
+        }
+        appScope.launch {
+            webSocketManager.reminderFlow.collect {
+                if (serverFeatures.reminders.value) com.cove.chat.data.ReminderStore.refresh { apiClient.getReminders() }
             }
         }
         appScope.launch { webSocketManager.foldersFlow.collect { withContext(Dispatchers.Main) { folderStore.onServerState(it) } } }

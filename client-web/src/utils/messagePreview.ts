@@ -103,6 +103,7 @@ export async function buildMessagePreview(
 	nonce: string,
 	currentUserId: string,
 ): Promise<string> {
+	if (type === 'reminder') return (await import('@/domains/reminders/load')).reminderPreview();
 	const text = type === 'text' || type === 'bot' || type === 'poll' || type === 'location' || type === 'contact' || type === 'sos' || type === 'file' ? await decryptText(channel.id, ciphertext, nonce) : '';
 	const body = bodyForType(type, text, type === 'contact' && (await cardIsDeleted(text)));
 

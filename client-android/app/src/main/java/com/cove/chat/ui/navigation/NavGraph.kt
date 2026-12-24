@@ -75,8 +75,10 @@ fun NavGraph() {
         val id = pending ?: return@LaunchedEffect
         if (!prefs.authToken.isNullOrBlank()) {
             val name = java.net.URLEncoder.encode(OpenChatRequest.channelName.ifBlank { "Chat" }, "UTF-8")
+            OpenChatRequest.messageId?.let { com.cove.chat.ui.screens.PendingMessageJump.target.value = com.cove.chat.ui.screens.PendingMessageJump.Target(id, it, wait = true) }
             navController.navigate("chat/$id/$name") { launchSingleTop = true }
         }
+        OpenChatRequest.messageId = null
         OpenChatRequest.channelId = null
     }
 
@@ -225,6 +227,11 @@ fun NavGraph() {
                     navController.navigate("chat/$id/$enc") { launchSingleTop = true }
                 },
                 onOpenSettings = { navController.navigate("settings") },
+                // A new entry, so Back returns to the reminder.
+                onGoToChat = { id, name ->
+                    val enc = java.net.URLEncoder.encode(name, "UTF-8")
+                    navController.navigate("chat/$id/$enc")
+                },
                 onStartCall = { withVideo ->
                     val encodedName = java.net.URLEncoder.encode(channelName, "UTF-8")
                     openCall("call/$channelId/$encodedName/$withVideo")

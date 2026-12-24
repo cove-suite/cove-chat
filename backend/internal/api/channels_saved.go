@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"cove/backend/internal/auth"
+	"cove/backend/internal/models"
 )
 
 // apiErrSavedRestricted answers every request that would add people to, share, or delete a Saved Messages chat.
@@ -30,22 +31,31 @@ const apiErrSavedRestricted = "apiErrors.saved_channel_restricted"
 //	@Router      /api/me/saved [post]
 func (h *Handler) GetOrCreateSavedChannel(w http.ResponseWriter, r *http.Request) {
 	session := auth.SessionFromContext(r.Context())
-	ch, prefs, created, err := h.Store.GetOrCreateSavedChannel(session.UserID, h.KEK)
+	ch, created, err := h.ensureSavedChannel(session.UserID)
 	if err != nil {
 		writeInternal(w, "saved channel", err, "apiErrors.channel_create_failed")
 		return
 	}
 	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, h.toChannelResponse(ch, session.UserID))
+}
+
+// ensureSavedChannel is GetOrCreateSavedChannel that also tells the user's devices what it changed.
+func (h *Handler) ensureSavedChannel(userID string) (*models.Channel, bool, error) {
+	ch, prefs, created, err := h.Store.GetOrCreateSavedChannel(userID, h.KEK)
+	if err != nil {
+		return nil, false, err
+	}
 	// Placing the new chat at the top moved the user's other pinned chats down: their devices get the new order.
 	for _, uc := range prefs {
 		h.publishPrefs(uc)
 	}
-	if created {
-		status = http.StatusCreated
-		// The user's other devices learn of the new chat the way they learn of any channel.
-		if h.Hub != nil {
-			h.Hub.BroadcastChannelCreated(ch)
-		}
+	// The user's other devices learn of the new chat the way they learn of any channel.
+	if created && h.Hub != nil {
+		h.Hub.BroadcastChannelCreated(ch)
 	}
-	writeJSON(w, status, h.toChannelResponse(ch, session.UserID))
+	return ch, created, nil
 }

@@ -482,6 +482,7 @@ definitions:
     type: object
   cove_backend_internal_models.MessageType:
     enum:
+    - bot
     - text
     - file
     - voice
@@ -492,9 +493,10 @@ definitions:
     - location
     - contact
     - sos
-    - bot
+    - reminder
     type: string
     x-enum-varnames:
+    - MessageTypeBot
     - MessageTypeText
     - MessageTypeFile
     - MessageTypeVoice
@@ -505,7 +507,7 @@ definitions:
     - MessageTypeLocation
     - MessageTypeContact
     - MessageTypeSOS
-    - MessageTypeBot
+    - MessageTypeReminder
   cove_backend_internal_models.PollSettings:
     properties:
       anonymous:
@@ -2013,6 +2015,16 @@ definitions:
         example: My cats
         type: string
     type: object
+  internal_api.CreateReminderRequest:
+    properties:
+      channel_id:
+        type: string
+      message_id:
+        type: string
+      remind_at:
+        description: RemindAt is RFC 3339, between 1 minute and 365 days from now.
+        type: string
+    type: object
   internal_api.CreateReportRequest:
     properties:
       channel_id:
@@ -3209,6 +3221,26 @@ definitions:
       user:
         $ref: '#/definitions/internal_api.UserResponse'
     type: object
+  internal_api.ReminderListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/internal_api.ReminderResponse'
+        type: array
+    type: object
+  internal_api.ReminderResponse:
+    properties:
+      channel_id:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      message_id:
+        type: string
+      remind_at:
+        type: string
+    type: object
   internal_api.ReorderItemsRequest:
     properties:
       item_ids:
@@ -4027,6 +4059,11 @@ definitions:
         type: string
       order:
         type: integer
+    type: object
+  internal_api.UpdateReminderRequest:
+    properties:
+      remind_at:
+        type: string
     type: object
   internal_api.UpdateScheduledRequest:
     properties:
@@ -9233,6 +9270,52 @@ paths:
       summary: List messages of a channel
       tags:
       - messages
+  /api/channels/{id}/messages/{mid}:
+    get:
+      description: |-
+        One message in exactly the shape of an item of `GET /api/channels/{id}/messages`, with the same access rules.
+        Anything the list would not show the caller (no such message or chat, not a member, cleared history) answers the
+        same 404 `apiErrors.message_not_found`.
+        **Access:** Channel Member.
+      parameters:
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message ID
+        in: path
+        name: mid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cove_backend_internal_models.Message'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One message of a channel
+      tags:
+      - messages
   /api/channels/{id}/pins:
     get:
       description: |-
@@ -11191,6 +11274,182 @@ paths:
       summary: Start adding a passkey
       tags:
       - security
+  /api/me/reminders:
+    get:
+      description: |-
+        The caller's reminders that have not been posted yet, soonest first (at most 100, so not paged).
+        **Access:** Authenticated.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.ReminderListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List your waiting reminders
+      tags:
+      - messages
+    post:
+      consumes:
+      - application/json
+      description: |-
+        At `remind_at` (RFC 3339, from 1 minute to 365 days ahead, else 400 `reminder_time_invalid`) the server posts a
+        `reminder` message into the caller's Saved Messages (created if they have none yet) with the encrypted body
+        `{channel_id, message_id}`. The caller must see the message: otherwise 404, the same whether it does not exist
+        or may not be seen. One reminder waits per message: setting it again moves it (200). At most 100 wait per user
+        (409 `reminder_limit_reached`). The caller's devices get `reminder_update`.
+        **Access:** Authenticated, member of the chat.
+      parameters:
+      - description: Message and time
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.CreateReminderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: an existing reminder moved
+          schema:
+            $ref: '#/definitions/internal_api.ReminderResponse'
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.ReminderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Set a reminder about a message
+      tags:
+      - messages
+  /api/me/reminders/{id}:
+    delete:
+      description: |-
+        Cancels a waiting reminder, whatever chat it is about (even one the caller has left). 404 when it is gone or
+        already posted.
+        **Access:** Owner.
+      parameters:
+      - description: Reminder ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.StatusResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove a reminder
+      tags:
+      - messages
+    patch:
+      consumes:
+      - application/json
+      description: |-
+        Sets a new `remind_at` (same window as when setting it). 404 when it is gone or already posted.
+        **Access:** Owner.
+      parameters:
+      - description: Reminder ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: New time
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.UpdateReminderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.ReminderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Move a reminder
+      tags:
+      - messages
   /api/me/saved:
     post:
       description: |-

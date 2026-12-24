@@ -1,35 +1,13 @@
 package com.cove.chat.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.cove.chat.CoveApp
 import com.cove.chat.crypto.CryptoManager
-import com.cove.chat.data.model.Channel
 import com.cove.chat.data.model.HasKind
 import com.cove.chat.data.model.HistoryIndexState
 import com.cove.chat.data.model.HistorySource
@@ -37,27 +15,15 @@ import com.cove.chat.data.model.IndexedMessage
 import com.cove.chat.data.model.Message
 import com.cove.chat.data.model.PageResponse
 import com.cove.chat.data.model.SCAN_PAGE_SIZE
-import com.cove.chat.data.model.SearchFilters
-import com.cove.chat.data.model.filterIndexed
 import com.cove.chat.data.model.scanHistory
 import com.cove.chat.data.local.ClientCache
-import com.cove.chat.ui.components.ButtonSize
-import com.cove.chat.ui.components.ButtonVariant
-import com.cove.chat.ui.components.CoveButton
-import com.cove.chat.ui.components.CoveDatePickerDialog
-import com.cove.chat.ui.components.Text
-import com.cove.chat.ui.components.t
-import com.cove.chat.ui.theme.CoveShapes
-import com.cove.chat.ui.theme.CoveTheme
-import com.cove.chat.ui.theme.CoveType
-import com.cove.chat.ui.theme.Spacing
-import java.time.Instant
+import com.cove.chat.ui.components.foldForSearch
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -130,5 +96,66 @@ internal fun snippet(text: String, max: Int = 160): String {
     return if (flat.length > max) flat.take(max) + "…" else flat
 }
 
+
+/** A result's text split around the first match: show [match] highlighted between [before] and [after]. */
+internal data class Snippet(val before: String, val match: String, val after: String)
+
+private fun isMark(ch: Char): Boolean = Character.getType(ch).toByte().let {
+    it == Character.NON_SPACING_MARK || it == Character.COMBINING_SPACING_MARK || it == Character.ENCLOSING_MARK
+}
+
+/**
+ * One line of [text] around the first match of [query], matched the way the search matches (ignoring case, accents and
+ * Arabic harakat), keeping about [lead] characters before it so the match stays visible when the row is clipped.
+ * Without a match it is the whole line with an empty match.
+ */
+internal fun snippetAround(text: String, query: String, lead: Int = 24): Snippet {
+    val flat = text.replace(Regex("\\s+"), " ").trim()
+    val q = foldForSearch(query.trim())
+    if (q.isEmpty()) return Snippet("", "", flat)
+
+    // Fold one character at a time, remembering where each folded one came from, so the match maps back.
+    val folded = StringBuilder()
+    val origin = ArrayList<Int>()
+    var offset = 0
+    while (offset < flat.length) {
+        val n = Character.charCount(flat.codePointAt(offset))
+        val f = foldForSearch(flat.substring(offset, offset + n))
+        repeat(f.length) { origin.add(offset) }
+        folded.append(f)
+        offset += n
+    }
+    val at = folded.indexOf(q)
+    if (at < 0) return Snippet("", "", flat)
+
+    val start = origin[at]
+    var end = origin[at + q.length - 1]
+    end += Character.charCount(flat.codePointAt(end))
+    while (end < flat.length && isMark(flat[end])) end++
+
+    var from = (start - lead).coerceAtLeast(0)
+    if (from > 0 && Character.isLowSurrogate(flat[from])) from--
+    return Snippet((if (from > 0) "…" else "") + flat.substring(from, start), flat.substring(start, end), flat.substring(end))
+}
+
+/**
+ * The date of a result row: the time for today ([todayAt] is "Today, %s"), [yesterday], otherwise "Dec 18", with the
+ * year when it is not this one. Empty when [sentAt] does not parse.
+ */
+internal fun searchRowDate(
+    sentAt: String, today: LocalDate, zone: ZoneId, locale: Locale, yesterday: String, todayAt: String
+): String {
+    val at = runCatching { OffsetDateTime.parse(sentAt).atZoneSameInstant(zone) }.getOrNull() ?: return ""
+    val day = at.toLocalDate()
+    return when (day) {
+        today -> todayAt.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at))
+        today.minusDays(1) -> yesterday
+        else -> {
+            val monthDay = if (locale.language == "en") "MMM d" else "d MMM"
+            val year = if (day.year == today.year) "" else if (locale.language == "en") ", yyyy" else " yyyy"
+            DateTimeFormatter.ofPattern(monthDay + year, locale).format(day)
+        }
+    }
+}
 
 internal fun kindLabel(k: HasKind) = when (k) { HasKind.Link -> "Link"; HasKind.File -> "File"; HasKind.Media -> "Media"; HasKind.Voice -> "Voice" }

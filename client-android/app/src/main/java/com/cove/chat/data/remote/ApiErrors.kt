@@ -131,6 +131,11 @@ object ApiErrors {
         "keyboard_save_failed" to "Couldn't save the keyboard.",
         "message_delete_failed" to "Couldn't delete the message.",
         "message_not_found" to "Message not found.",
+        "reminder_invalid" to "The reminder is not valid.",
+        "reminder_time_invalid" to "Pick a time between 1 minute and 1 year from now.",
+        "reminder_limit_reached" to "You already have 100 reminders.",
+        "reminder_not_found" to "This reminder no longer exists.",
+        "reminder_failed" to "The reminder could not be saved. Try again.",
         "message_send_failed" to "Couldn't send the message.",
         "rate_limited" to "Too many requests. Please slow down.",
         "reply_not_found" to "The message you replied to was not found.",
@@ -202,6 +207,10 @@ object ApiErrors {
     )
 
     val fa: Map<String, String> = mapOf(
+        "The reminder is not valid." to "یادآوری معتبر نیست.",
+        "You already have 100 reminders." to "شما از قبل ۱۰۰ یادآوری دارید.",
+        "This reminder no longer exists." to "این یادآوری دیگر وجود ندارد.",
+        "The reminder could not be saved. Try again." to "یادآوری ذخیره نشد. دوباره تلاش کنید.",
         "Couldn't delete the account." to "حذف حساب انجام نشد.",
         "This account can't be added to chats." to "این حساب را نمی‌توان به گفتگو اضافه کرد.",
         "You don't have permission to add members." to "شما اجازه افزودن عضو را ندارید.",
@@ -382,6 +391,10 @@ object ApiErrors {
     )
 
     val ar: Map<String, String> = mapOf(
+        "The reminder is not valid." to "التذكير غير صالح.",
+        "You already have 100 reminders." to "لديك بالفعل 100 تذكير.",
+        "This reminder no longer exists." to "لم يعد هذا التذكير موجودًا.",
+        "The reminder could not be saved. Try again." to "تعذّر حفظ التذكير. حاول مرة أخرى.",
         "Couldn't delete the account." to "تعذر حذف الحساب.",
         "This account can't be added to chats." to "لا يمكن إضافة هذا الحساب إلى المحادثات.",
         "You don't have permission to add members." to "ليس لديك صلاحية لإضافة أعضاء.",
@@ -562,6 +575,10 @@ object ApiErrors {
     )
 
     val ru: Map<String, String> = mapOf(
+        "The reminder is not valid." to "Неверное напоминание.",
+        "You already have 100 reminders." to "У вас уже 100 напоминаний.",
+        "This reminder no longer exists." to "Этого напоминания больше нет.",
+        "The reminder could not be saved. Try again." to "Не удалось сохранить напоминание. Попробуйте ещё раз.",
         "Couldn't delete the account." to "Не удалось удалить аккаунт.",
         "This account can't be added to chats." to "Этот аккаунт нельзя добавить в чаты.",
         "You don't have permission to add members." to "У вас нет права добавлять участников.",
@@ -742,6 +759,10 @@ object ApiErrors {
     )
 
     val tr: Map<String, String> = mapOf(
+        "The reminder is not valid." to "Hatırlatıcı geçerli değil.",
+        "You already have 100 reminders." to "Zaten 100 hatırlatıcınız var.",
+        "This reminder no longer exists." to "Bu hatırlatıcı artık yok.",
+        "The reminder could not be saved. Try again." to "Hatırlatıcı kaydedilemedi. Tekrar deneyin.",
         "Couldn't delete the account." to "Hesap silinemedi.",
         "This account can't be added to chats." to "Bu hesap sohbetlere eklenemez.",
         "You don't have permission to add members." to "Üye ekleme izniniz yok.",

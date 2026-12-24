@@ -14,7 +14,9 @@ data class SecurityInfo(
     val passkeys: List<PasskeyInfo> = emptyList(),
     val protection: Protection = Protection(),
     /** False for an account made by single sign-on; null when the server does not say. */
-    @SerialName("has_password") val hasPassword: Boolean? = null
+    @SerialName("has_password") val hasPassword: Boolean? = null,
+    /** True while this session can make changes without a password, for an account that has none. */
+    val confirmed: Boolean = false
 )
 
 @Serializable

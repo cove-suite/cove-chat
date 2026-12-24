@@ -29,7 +29,7 @@ export interface FirstUnread {
  * @param hasNextPage - Whether older history can still be loaded.
  */
 export function findFirstUnread(
-	messages: Pick<Message, 'id' | 'sender_id' | 'sent_at'>[],
+	messages: Pick<Message, 'id' | 'sender_id' | 'sent_at' | 'type'>[],
 	lastReadAt: string,
 	myId: string,
 	hasNextPage: boolean,
@@ -40,7 +40,8 @@ export function findFirstUnread(
 	for (const m of messages) {
 		const sentMs = Date.parse(m.sent_at);
 		if (sentMs <= readMs) return { id, settled: true };
-		if (m.sender_id !== myId) id = m.id;
+		// A reminder is posted in one's own name, but arrives unread.
+		if (m.sender_id !== myId || m.type === 'reminder') id = m.id;
 	}
 	return { id, settled: !hasNextPage };
 }

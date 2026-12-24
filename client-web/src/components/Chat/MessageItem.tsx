@@ -61,6 +61,7 @@ import { otherServers } from '@/domains/federation/utils/federation';
 import { lazyLocation } from '@/domains/location/lazy';
 import { lazySos } from '@/domains/sos/lazy';
 import { lazyContacts } from '@/domains/contacts/lazy';
+import { Reminders } from '@/domains/reminders/lazy';
 import { BotMessage } from '@/domains/bots/components/bot-message';
 import { parsePackShare } from '@/domains/stickers/utils/pack-share';
 import { useEmojiMessageClass } from '@/domains/emoji/hooks/use-emoji-message-class';
@@ -126,7 +127,10 @@ export const MessageItem = memo(
 		const [showReport, setShowReport] = useState(false);
 		// The full emoji picker opens where the context menu was (the "+" of its quick strip).
 		const [picker, setPicker] = useState<{ x: number; y: number } | null>(null);
-		const isOwn = user?.id === msg.sender_id;
+		const mine = user?.id === msg.sender_id;
+		// A reminder is posted in the user's name but reads as something that arrived.
+		const isReminder = msg.type === 'reminder';
+		const isOwn = mine && !isReminder;
 		const packShareId = msg.type === 'text' ? parsePackShare(msg.text) : null;
 		const emojiClass = useEmojiMessageClass(msg.type === 'text' ? msg.text : undefined);
 
@@ -142,7 +146,7 @@ export const MessageItem = memo(
 		const { handlers: swipeHandlers } = useSwipeGesture({
 				bodyRef: swipeBodyRef,
 				stripRef: swipeStripRef,
-			enabled: !selecting && !isEditing && !msg.pending,
+			enabled: !selecting && !isEditing && !msg.pending && !isReminder,
 			onCommit: (action) => (action === 'reply' ? onReply?.(msg) : onForward?.(msg)),
 		});
 		// What the menu was opened on: a link under the pointer, or text the user had selected in this message.
@@ -177,7 +181,12 @@ export const MessageItem = memo(
 			return () => window.removeEventListener('edit-message', handler);
 		}, [msg.id, msg.text]);
 
-		const invite = useMemo(() => (msg.type === 'text' ? findInvite(msg.text) : null), [msg.type, msg.text]);
+		// The code this server does not know: the link may lead to another one, so the message is shown as it was written.
+		const [deadInvite, setDeadInvite] = useState<string | null>(null);
+		const invite = useMemo(() => {
+			const found = msg.type === 'text' ? findInvite(msg.text) : null;
+			return found && found.code === deadInvite ? { ...found, text: msg.text ?? '' } : found;
+		}, [msg.type, msg.text, deadInvite]);
 
 		const isMentioned = useMemo(() => {
 			if (!user) return false;
@@ -338,8 +347,8 @@ export const MessageItem = memo(
 
 		const canAct = !isEditing && !msg.pending && !selecting;
 		const actions: MessageMenuAction[] = [];
-		if (onReply) actions.push({ id: 'reply', label: t('chat.action_reply'), icon: <IconReply size={16} className="rtl:-scale-x-100" />, onSelect: () => onReply(msg) });
-		if (onForward) actions.push({ id: 'forward', label: t('chat.menu.forward'), icon: <IconForward size={16} className="rtl:-scale-x-100" />, onSelect: () => onForward(msg) });
+		if (onReply && !isReminder) actions.push({ id: 'reply', label: t('chat.action_reply'), icon: <IconReply size={16} className="rtl:-scale-x-100" />, onSelect: () => onReply(msg) });
+		if (onForward && !isReminder) actions.push({ id: 'forward', label: t('chat.menu.forward'), icon: <IconForward size={16} className="rtl:-scale-x-100" />, onSelect: () => onForward(msg) });
 		if (msg.type === 'text' && msg.text) {
 			actions.push({ id: 'copy', label: t('chat.menu.copy'), icon: <IconCopy size={16} />, onSelect: () => void copy(menuTarget.selection ?? msg.text) });
 		}
@@ -347,7 +356,10 @@ export const MessageItem = memo(
 			const link = menuTarget.link;
 			actions.push({ id: 'copy-link', label: t('chat.menu.copy_link'), icon: <IconLink size={16} />, onSelect: () => void copy(link) });
 		}
-		if (pinAllowed) {
+		if (!isReminder) {
+			actions.push({ id: 'remind', custom: <Reminders key="remind" part="menu" channelId={channel.id} messageId={msg.id} /> } as MessageMenuAction);
+		}
+		if (pinAllowed && !isReminder) {
 			actions.push({
 				id: 'pin',
 				label: isPinned ? t('chat.pins.unpin') : t('chat.pins.pin'),
@@ -368,7 +380,7 @@ export const MessageItem = memo(
 			});
 		}
 		actions.push({ id: 'select', label: t('chat.action_select'), icon: <IconCheckCircle size={16} />, onSelect: () => toggleSelect(channel.id, msg.id) });
-		if (isOwn) actions.push({ id: 'delete', label: t('chat.action_delete'), icon: <IconTrash size={16} />, tone: 'danger', onSelect: () => setShowDeleteConfirm(true) });
+		if (mine) actions.push({ id: 'delete', label: t('chat.action_delete'), icon: <IconTrash size={16} />, tone: 'danger', onSelect: () => setShowDeleteConfirm(true) });
 		if (canReportMessage(msg, user?.id, channel)) {
 			actions.push({ id: 'report', label: t('reports.report'), icon: <IconFlag size={16} />, tone: 'danger', onSelect: () => setShowReport(true) });
 		}
@@ -406,7 +418,7 @@ export const MessageItem = memo(
 			</>
 		);
 		const senderName = channel.member_names?.[msg.sender_id] || msg.sender_id;
-		const showName = bubble && !isOwn && !grouped && !isDM;
+		const showName = bubble && !isOwn && !grouped && !isDM && !isReminder;
 		const hasHeader = showName || !!msg.reply_to_id;
 		const bubbleCtx = { time: <span className="flex items-center gap-1">{renderMeta('overlay')}</span>, claim: setClaim, hasHeader, own: isOwn };
 		const replyName = replyTarget ? channel.member_names?.[replyTarget.sender_id] || replyTarget.sender_id : t('chat.unknown_user');
@@ -520,7 +532,7 @@ export const MessageItem = memo(
 						</div>
 						{invite && !isEditing && (
 							<div data-no-quick-bar className={`${cardFollowed ? 'mb-2.5' : ''} ${msg.pending ? 'opacity-60' : ''}`}>
-								<JoinPreview inviteCode={invite.code} underText={!cardOnly} edited={!!msg.edited_at} />
+								<JoinPreview inviteCode={invite.code} onDead={() => setDeadInvite(invite.code)} underText={!cardOnly} edited={!!msg.edited_at} />
 							</div>
 						)}
 						{msg.pending === 'failed' && (
@@ -562,6 +574,7 @@ export const MessageItem = memo(
 						pending={!!msg.pending}
 					/>
 				)}
+				{isReminder && <Reminders part="card" msg={msg} channel={channel} />}
 				{!isKnownMessageType(msg.type) && <UnknownMessage />}
 				{(msg.type === 'file' || msg.type === 'voice') && (
 					<FileBubble msg={msg} />
@@ -690,7 +703,7 @@ export const MessageItem = memo(
 					{bubble ? (
 						<>
 							{/* Others sit on the leading side; in groups the avatar stands beside the last bubble of a block. */}
-							{!isOwn && !isDM && (
+							{!isOwn && !isDM && !isReminder && (
 								<div className={`flex shrink-0 self-end ${isMobile ? 'w-8' : 'w-10'}`}>
 									{last && (
 										<button type="button" onClick={openSender} aria-label={senderName} className="cursor-pointer rounded-full">

@@ -15,6 +15,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 		measurementsCache: Array.from({ length: opts.count }, (_, index) => ({ start: index * 80, end: index * 80 + 80 })),
 		scrollOffset: 0,
 		scrollRect: { height: 0 },
+		getOffsetForIndex: () => [0, 'center'],
 		scrollToIndex: () => {},
 		scrollToOffset: () => {},
 		options: {},
@@ -103,5 +104,43 @@ describe('ChatMessageFeed reading place', () => {
 
 	it('does not move when older history is loaded', () => {
 		expect(feedAt(-1000, [3, 2], [3, 2, 1])).toBe(-1000);
+	});
+});
+
+describe('ChatMessageFeed jump to a message', () => {
+	it('does not say the message is gone before the chat has loaded', () => {
+		Element.prototype.scrollTo = vi.fn() as never;
+		const done = vi.fn();
+		const feed = (loaded: boolean, messages: unknown[]) => (
+			<ChatMessageFeed
+				messages={messages as never}
+				channel={group}
+				historyLoaded={loaded}
+				historyFresh={loaded}
+				jumpTo={{ id: 'm1', n: 1 }}
+				onJumpDone={done}
+			/>
+		);
+		const { rerender } = render(feed(false, []));
+		expect(done).not.toHaveBeenCalled();
+		rerender(feed(true, [{ id: 'm1', sender_id: 'a', sent_at: new Date(2026, 0, 1).toISOString() }]));
+		expect(done).toHaveBeenCalledWith(true);
+	});
+
+	it('waits for the server while only the kept copy is shown', () => {
+		const done = vi.fn();
+		const feed = (busy: boolean) => (
+			<ChatMessageFeed messages={[]} channel={group} historyLoaded historyFresh isFetching={busy} jumpTo={{ id: 'm1', n: 1 }} onJumpDone={done} />
+		);
+		const { rerender } = render(feed(true));
+		expect(done).not.toHaveBeenCalled();
+		rerender(feed(false));
+		expect(done).toHaveBeenCalledWith(false);
+	});
+
+	it('says so when a loaded chat does not have it', () => {
+		const done = vi.fn();
+		render(<ChatMessageFeed messages={[]} channel={group} historyLoaded historyFresh jumpTo={{ id: 'm1', n: 1 }} onJumpDone={done} />);
+		expect(done).toHaveBeenCalledWith(false);
 	});
 });

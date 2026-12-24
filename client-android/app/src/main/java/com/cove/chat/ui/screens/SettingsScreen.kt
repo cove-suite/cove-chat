@@ -81,6 +81,7 @@ private enum class SettingsPage(val title: String) {
     SignIn("Sign-in"),
     Devices("Devices"),
     Appearance("Appearance"),
+    Formatting("Formatting"),
     Notifications("Notifications"),
     Voice("Voice & Video"),
     Bots("Bots"),
@@ -96,6 +97,7 @@ private enum class SettingsPage(val title: String) {
         SignIn -> CoveStyledIcons.Lock
         Devices -> CoveStyledIcons.Devices
         Appearance -> CoveStyledIcons.Palette
+        Formatting -> CoveStyledIcons.Type
         Notifications -> CoveStyledIcons.Bell
         Voice -> CoveStyledIcons.SoundWave
         Bots -> CoveStyledIcons.Bot
@@ -179,7 +181,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
                     )
                 }
                 Text("APP SETTINGS", color = c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
-                listOf(SettingsPage.Appearance, SettingsPage.Notifications, SettingsPage.Voice, SettingsPage.Storage).plus(if (botsSupported) listOf(SettingsPage.Bots) else emptyList()).plus(if (app.updateManager.enabled) listOf(SettingsPage.Updates) else emptyList()).forEach { item ->
+                listOf(SettingsPage.Appearance, SettingsPage.Formatting, SettingsPage.Notifications, SettingsPage.Voice, SettingsPage.Storage).plus(if (botsSupported) listOf(SettingsPage.Bots) else emptyList()).plus(if (app.updateManager.enabled) listOf(SettingsPage.Updates) else emptyList()).forEach { item ->
                     CoveListRow(
                         title = item.title,
                         selected = item == SettingsPage.Account,
@@ -229,6 +231,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
                 }
                 when (current) {
                     SettingsPage.Appearance -> AppearancePage()
+                    SettingsPage.Formatting -> FormattingPage()
                     SettingsPage.Friends -> FriendsPage(onOpenChat, onStartWhisper)
                     SettingsPage.Account -> AccountSettings(onLogout = { logout() })
                     SettingsPage.Privacy -> PrivacySettings()

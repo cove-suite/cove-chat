@@ -25,3 +25,9 @@ Chrome, Edge, Firefox ve Safari'nin güncel sürümleri. Aramalar, sesli notlar 
 ## Oturum açma
 
 Web oturumları CSRF korumalı bir httpOnly çerezi kullanır, böylece yerel depolamada hiçbir token saklanmaz.
+
+## Uygulama gibi yükleyin
+
+**Ayarlar > Uygulamayı yükle** seçeneğini açın. iPhone ve iPad'de Safari'de **Paylaş > Ana Ekrana Ekle** seçeneğini kullanın. Cove'un kendi penceresi ve simgesi olur, bağlantı olmadan da açılır. Yeni mesajlar için bağlantı gerekir.
+
+Site HTTPS üzerinden sunulmalıdır. Düğme yoksa tarayıcınız web uygulaması yükleyemiyordur.

@@ -40,6 +40,7 @@ object ActiveChat {
 object OpenChatRequest {
     var channelId by mutableStateOf<String?>(null)
     var channelName by mutableStateOf("")
+    var messageId: String? = null
 }
 
 /**
@@ -67,6 +68,8 @@ class NotificationHelper(private val app: Application) {
         val lines = ArrayList<Line>(); var unread = 0
         /** "<Sender> mentioned you in <chat>" while the latest alert here was a mention; shown instead of the chat name. */
         var headline: String? = null
+        /** A reminder to open the chat at. */
+        var openMessageId: String? = null
     }
     private val conversations = LinkedHashMap<String, Conversation>()
 
@@ -133,11 +136,12 @@ class NotificationHelper(private val app: Application) {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private fun openChatIntent(channelId: String, name: String, requestCode: Int): PendingIntent {
+    private fun openChatIntent(channelId: String, name: String, requestCode: Int, messageId: String? = null): PendingIntent {
         val open = Intent(app, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_CHANNEL_ID, channelId)
             putExtra(EXTRA_CHANNEL_NAME, name)
+            if (messageId != null) putExtra(EXTRA_MESSAGE_ID, messageId)
         }
         return PendingIntent.getActivity(app, requestCode, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
@@ -152,12 +156,13 @@ class NotificationHelper(private val app: Application) {
      * Shows (or updates) the notification for [channelId]. [sender] is the author's display name (null for the
      * user's own lines); DMs read as a plain chat, groups get a conversation title.
      */
-    fun showMessage(channelId: String, title: String, isGroup: Boolean, sender: String, text: String, silent: Boolean = false, avatar: android.graphics.Bitmap? = null, mentionHeadline: String? = null) {
+    @Synchronized fun showMessage(channelId: String, title: String, isGroup: Boolean, sender: String, text: String, silent: Boolean = false, avatar: android.graphics.Bitmap? = null, mentionHeadline: String? = null, openMessageId: String? = null) {
         val prefs = (app as CoveApp).preferencesManager
         if (!prefs.notificationsEnabled || !canNotify()) return
         val convo = conversations.getOrPut(channelId) { Conversation(title, isGroup) }
         convo.title = title; convo.isGroup = isGroup
         if (mentionHeadline != null) convo.headline = mentionHeadline
+        convo.openMessageId = openMessageId
         convo.lines.add(Line(sender, text, System.currentTimeMillis(), avatar))
         convo.unread++
         while (convo.lines.size > MAX_LINES) convo.lines.removeAt(0)
@@ -165,7 +170,7 @@ class NotificationHelper(private val app: Application) {
     }
 
     /** Appends the user's own inline reply to the visible notification without alerting again. */
-    fun onReplySent(channelId: String, text: String) {
+    @Synchronized fun onReplySent(channelId: String, text: String) {
         val convo = conversations[channelId] ?: return
         convo.lines.add(Line(null, text, System.currentTimeMillis()))
         while (convo.lines.size > MAX_LINES) convo.lines.removeAt(0)
@@ -212,7 +217,7 @@ class NotificationHelper(private val app: Application) {
             .setContentTitle(convo.headline ?: convo.title)
             .setLargeIcon(convo.lines.lastOrNull { it.avatar != null }?.avatar?.let { circleCrop(it) })
             .setContentText(convo.lines.lastOrNull()?.text)
-            .setContentIntent(openChatIntent(channelId, convo.title, channelId.hashCode()))
+            .setContentIntent(openChatIntent(channelId, convo.title, channelId.hashCode(), convo.openMessageId))
             .setDeleteIntent(actionIntent(ACTION_DISMISSED, channelId))
             .addAction(reply).addAction(markRead)
             .setAutoCancel(true)
@@ -261,14 +266,14 @@ class NotificationHelper(private val app: Application) {
     }
 
     /** Clears the notification (and its in-memory history) once the chat is read or opened. */
-    fun clear(channelId: String) {
+    @Synchronized fun clear(channelId: String) {
         conversations.remove(channelId)
         manager.cancel(channelId.hashCode())
         postSummary()
     }
 
     /** Called when the user swipes a conversation notification away. */
-    fun dismissed(channelId: String) {
+    @Synchronized fun dismissed(channelId: String) {
         conversations.remove(channelId)
         postSummary()
     }
@@ -379,6 +384,7 @@ class NotificationHelper(private val app: Application) {
 
         const val EXTRA_CHANNEL_ID = "open_channel_id"
         const val EXTRA_CHANNEL_NAME = "open_channel_name"
+        const val EXTRA_MESSAGE_ID = "open_message_id"
         const val KEY_REPLY = "reply_text"
         const val ACTION_REPLY = "com.cove.chat.REPLY"
         const val ACTION_MARK_READ = "com.cove.chat.MARK_READ"

@@ -35,7 +35,7 @@ export interface InvitePreview {
 }
 
 /** Message types a server may send; the client renders the ones in message-types.ts and shows a placeholder for others. */
-export type MessageType = 'text' | 'file' | 'voice' | 'video' | 'invite' | 'sticker' | 'bot' | 'poll' | 'location' | 'contact' | 'sos';
+export type MessageType = 'text' | 'file' | 'voice' | 'video' | 'invite' | 'sticker' | 'bot' | 'poll' | 'location' | 'contact' | 'sos' | 'reminder';
 
 export interface Channel {
 	id: string;

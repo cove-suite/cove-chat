@@ -1,5 +1,7 @@
 package com.cove.chat.ui.screens
 
+import com.cove.chat.ui.doodles.Doodle
+import com.cove.chat.ui.components.EmptyState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +46,8 @@ fun ForwardDialog(currentChannelId: String, onDismiss: () -> Unit, onPick: (chan
     val me = app.preferencesManager.userId
     var channels by remember { mutableStateOf<List<Channel>>(emptyList()) }
     var query by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { app.apiClient.getChannels().onSuccess { channels = it } }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { app.apiClient.getChannels().onSuccess { channels = it; loaded = true } }
     val shown = channels.filter { it.displayName(me).contains(query, ignoreCase = true) }
 
     // Every element lines up 24dp from the dialog edge (title, search field, row content); the row's pressed wash starts
@@ -60,6 +63,7 @@ fun ForwardDialog(currentChannelId: String, onDismiss: () -> Unit, onPick: (chan
                 contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
+                if (loaded && shown.isEmpty()) item(key = "none") { EmptyState(title = "No conversations match your search", doodle = Doodle.NoSearchResults) }
                 items(shown, key = { it.id }) { ch ->
                     val peer = if (ch.isDirectMessage) ch.members.firstOrNull { it != me } else null
                     CoveListRow(

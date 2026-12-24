@@ -108,8 +108,11 @@ fun bubbleShadow(c: CoveExtendedColors): Color = if (c.dark) Color(0x9C101010) e
 object BubbleGeometry {
     val Radius: Dp = 15.dp
     val SmallRadius: Dp = 6.dp
-    val PaddingH: Dp = 14.dp
-    val PaddingV: Dp = 10.dp
+    /** Tight around text, with more air for cards (web `BUBBLE_PAD`). */
+    val PaddingH: Dp = 12.dp
+    val PaddingV: Dp = 7.dp
+    val CardPaddingH: Dp = 14.dp
+    val CardPaddingV: Dp = 10.dp
     /** Gap between bubbles of one group, and between groups. */
     val GroupGap: Dp = 6.dp
     val BlockGap: Dp = 10.dp
@@ -221,9 +224,11 @@ fun ProvideBubble(scope: BubbleScope, meta: Color, content: @Composable () -> Un
 }
 
 /** Padding of the bubble's content (none for edge-to-edge media and bare content). */
-fun bubblePadding(claim: BubbleClaim?): PaddingValues =
-    if (claim == BubbleClaim.Bleed || claim == BubbleClaim.Bare) PaddingValues(0.dp)
-    else PaddingValues(horizontal = BubbleGeometry.PaddingH, vertical = BubbleGeometry.PaddingV)
+fun bubblePadding(claim: BubbleClaim?): PaddingValues = when (claim) {
+    BubbleClaim.Bleed, BubbleClaim.Bare -> PaddingValues(0.dp)
+    BubbleClaim.Inline -> PaddingValues(horizontal = BubbleGeometry.CardPaddingH, vertical = BubbleGeometry.CardPaddingV)
+    null -> PaddingValues(horizontal = BubbleGeometry.PaddingH, vertical = BubbleGeometry.PaddingV)
+}
 
 @Composable
 internal fun BubblePad(claim: BubbleClaim?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {

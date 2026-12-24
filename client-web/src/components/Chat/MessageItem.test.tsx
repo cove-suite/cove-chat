@@ -30,6 +30,7 @@ vi.mock('./JoinPreview', () => ({
 	),
 }));
 vi.mock('@/domains/bots/components/bot-message', () => ({ BotMessage: () => null }));
+vi.mock('@/domains/reminders/lazy', () => ({ Reminders: () => null }));
 vi.mock('../ConfirmModal', () => ({ ConfirmModal: () => null }));
 vi.mock('@/domains/reports/components/report-dialog', () => ({ ReportDialog: () => null }));
 const lookup = vi.hoisted(() => vi.fn());

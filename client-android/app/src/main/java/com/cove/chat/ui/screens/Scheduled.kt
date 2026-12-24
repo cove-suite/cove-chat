@@ -213,7 +213,7 @@ fun ScheduledMessagesSheet(channel: Channel, mentionMembers: List<MentionMember>
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = Spacing.lg)) {
             Text("Scheduled messages", style = CoveType.title, color = c.textPrimary, modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm))
             if (items.isEmpty()) {
-                EmptyState("No scheduled messages", message = "Messages you schedule in this chat show up here until they are sent.", icon = CoveStyledIcons.Clock)
+                EmptyState("No scheduled messages", message = "Messages you schedule in this chat will wait here until they are sent.", doodle = com.cove.chat.ui.doodles.Doodle.NoScheduled, paper = c.popover)
             } else {
                 LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
                     items(items, key = { it.id }) { item ->

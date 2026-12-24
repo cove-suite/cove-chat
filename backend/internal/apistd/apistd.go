@@ -107,6 +107,10 @@ const (
 	CodeScheduledTimeInvalid = "scheduled_time_invalid"
 	// CodeScheduledBusy means the server is sending the scheduled message right now, so it cannot be changed.
 	CodeScheduledBusy = "scheduled_busy"
+	// CodeReminderLimitReached means the user already has the most reminders waiting.
+	CodeReminderLimitReached = "reminder_limit_reached"
+	// CodeReminderTimeInvalid means the reminder time is not between 1 minute and 365 days from now.
+	CodeReminderTimeInvalid = "reminder_time_invalid"
 	// CodeDraftLimitReached means the user already has the most drafts saved.
 	CodeDraftLimitReached = "draft_limit_reached"
 	// CodeScheduledDropped means a scheduled message could no longer be sent and was removed; details.reason says why.
@@ -165,6 +169,9 @@ const (
 	CapPasskeys = "passkeys"
 	// CapChatFolders means chat folders are synced (/api/me/folders, `folders_update`).
 	CapChatFolders = "chat_folders"
+	// CapReminders means message reminders (/api/me/reminders, the `reminder` message type) and reading one message
+	// (GET /api/channels/{id}/messages/{mid}) are supported.
+	CapReminders = "reminders"
 )
 
 // CodeForStatus maps an HTTP status to the generic error code used when a handler did not pick a specific one.
@@ -200,7 +207,7 @@ func CodeForStatus(status int) string {
 // Capabilities lists what this server supports. webrtc reports whether the in-process SFU is running; otherwise
 // calls fall back to the audio-only UDP router.
 func Capabilities(webrtc bool) []string {
-	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts, CapTwoFactor, CapChatFolders}
+	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts, CapTwoFactor, CapChatFolders, CapReminders}
 	if webrtc {
 		caps = append(caps, CapWebRTCSFU)
 	} else {

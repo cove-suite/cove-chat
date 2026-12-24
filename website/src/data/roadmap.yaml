@@ -331,18 +331,103 @@ phases:
         title: "Faster maps and offline areas"
         note: "Wider map previews, tiles saved on your device and optional offline areas, all loaded through your server."
         date: "2026-12-19"
+      - id: scheduled-messages
+        area: chat
+        title: "Scheduled messages"
+        note: "Write a message now and send it later. Up to 100 can wait, and you can change, send or delete them any time."
+        date: "2026-12-07"
+      - id: gifs
+        area: chat
+        title: "GIFs"
+        note: "Search and send GIFs from the picker when the admin turns it on. Searches go through your server."
+        date: "2026-12-07"
+      - id: chat-refinements
+        area: chat
+        title: "Tidier chats"
+        note: "New group invite cards, chat search with filters, a clearer pinned messages bar, tighter message bubbles and small illustrations on empty screens."
+        date: "2026-12-24"
+      - id: two-step
+        area: security
+        title: "Two-step sign-in"
+        note: "Ask for a code from an authenticator app as well as your password. Recovery codes let you in if you lose your phone."
+        date: "2026-12-24"
+      - id: passkeys
+        area: security
+        title: "Passkeys"
+        note: "Sign in with your fingerprint, face or device PIN instead of a password. Admins can turn passkeys off, or require extra protection for the team or for everyone."
+        date: "2026-12-24"
+      - id: sso
+        area: admin
+        title: "Single sign-on"
+        note: "People can sign in with the account they already have at work or school. Works with OpenID Connect providers, and admins set it up in the admin panel."
+        date: "2026-12-24"
+      - id: chat-folders
+        area: chat
+        title: "Chat folders and unread filter"
+        note: "Sort chats into your own folders, show only unread ones, and mark a chat as unread to come back to it. Folders follow you to all your devices."
+        date: "2026-12-24"
+      - id: reminders
+        area: chat
+        title: "Message reminders"
+        note: "Ask to be reminded of a message later. It arrives in your Saved Messages at the time you picked, and only you can see it."
+        date: "2026-12-24"
+      - id: pwa
+        area: clients
+        title: "Install the web app"
+        note: "Add Cove to your computer or phone from the browser, with its own window and icon. It also opens without a connection."
+        date: "2026-12-24"
 
   - id: now
     title: In progress
     subtitle: Being worked on right now
     status: progress
-    items: []
+    items:
+      - id: faster-start
+        area: platform
+        title: "Faster start"
+        note: "Smaller downloads and an app that opens at once, even on slow connections."
+      - id: offline-messages
+        area: chat
+        title: "Recent chats without a connection"
+        note: "Recent messages stay on your device, encrypted, so chats open instantly and can be read offline."
 
   - id: next
     title: Next
     subtitle: Polish, privacy and media
     status: planned
     items:
+      - id: silent-send
+        area: chat
+        title: "Send without sound"
+        note: "For late-night messages that can wait until morning."
+      - id: partial-quotes
+        area: chat
+        title: "Quote part of a message"
+        note: "Reply to just the sentence you mean."
+      - id: spoilers
+        area: chat
+        title: "Hidden text and photos"
+        note: "Cover a spoiler until someone taps it."
+      - id: albums
+        area: files
+        title: "Photo albums"
+        note: "Several photos and videos sent together as one message."
+      - id: qr-sign-in
+        area: security
+        title: "Sign in with a QR code"
+        note: "Add a computer by scanning a code with your phone."
+      - id: join-requests
+        area: admin
+        title: "Requests to join a group"
+        note: "People who open an invite link wait until an admin lets them in."
+      - id: disappearing-messages
+        area: privacy
+        title: "Disappearing messages"
+        note: "Messages that delete themselves in any chat, and photos that can be viewed once. Whisper chats already do this."
+      - id: quiz-welcome
+        area: chat
+        title: "Quiz polls and welcome messages"
+        note: "Polls with a right answer, and a greeting for new group members."
       - id: voice-dsp
         area: calls
         title: "Noise suppression and AGC controls"
@@ -357,10 +442,6 @@ phases:
     subtitle: Platforms and ecosystem
     status: planned
     items:
-      - id: pwa
-        area: clients
-        title: "Progressive Web App"
-        note: "Install the web client like an app. The web app has a service worker for push notifications, but no install manifest yet."
       - id: ios
         area: clients
         title: "iOS client"
@@ -372,7 +453,7 @@ phases:
       - id: rich-markdown
         area: chat
         title: "Advanced markdown"
-        note: "Bold, italic, code blocks and maths are done. Still to come: spoilers, underline and a formatting toolbar."
+        note: "Bold, italic, code blocks and maths are done. Still to come: underline and a formatting toolbar."
       - id: in-app-calls
         area: calls
         title: "Server-wide call room"
@@ -381,6 +462,14 @@ phases:
         area: ops
         title: "Email notifications"
         note: "Optional email alerts configured by the server admin."
+      - id: topics
+        area: chat
+        title: "Topics in large groups"
+        note: "Separate conversations inside one group."
+      - id: on-device-ai
+        area: privacy
+        title: "Search by meaning and translation on your device"
+        note: "Optional downloads. Your messages stay on your device."
 
   - id: future
     title: Future

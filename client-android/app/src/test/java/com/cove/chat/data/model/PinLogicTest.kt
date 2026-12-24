@@ -59,12 +59,20 @@ class PinLogicTest {
     }
 
     @Test fun theCounterIsOneBasedAndStaysInsideTheList() {
-        assertEquals(1 to 5, PinLogic.position(0, 5))
-        assertEquals(5 to 5, PinLogic.position(4, 5))
-        assertEquals(5 to 5, PinLogic.position(9, 5))
+        // Newest first in the list, numbered in pinning order.
+        assertEquals(5 to 5, PinLogic.position(0, 5))
+        assertEquals(1 to 5, PinLogic.position(4, 5))
+        assertEquals(1 to 5, PinLogic.position(9, 5))
         assertEquals(0 to 0, PinLogic.position(0, 0))
         assertEquals(2, PinLogic.clamp(7, 3))
         assertEquals(0, PinLogic.clamp(-1, 3))
+    }
+
+    @Test fun theMarksSlideWithTheCurrentPin() {
+        assertEquals(0, PinLogic.firstMark(0, 3, 4))
+        assertEquals(0, PinLogic.firstMark(1, 9, 4))
+        assertEquals(3, PinLogic.firstMark(4, 9, 4))
+        assertEquals(5, PinLogic.firstMark(8, 9, 4))
     }
 
     @Test fun withoutDropsAPinAndKeepsTheSameListWhenNotPinned() {
@@ -113,12 +121,12 @@ class PinLogicTest {
 
     @Test fun counterAndEventLineAreTranslated() {
         AppLanguage.code = "ru"
-        assertEquals("Закреплено 2/5", AppLanguage.translate("Pinned 2/5"))
+        assertEquals("Закреплённое сообщение 2 из 5", AppLanguage.translate("Pinned message 2 of 5"))
         assertEquals("Alice закрепил(а) сообщение", AppLanguage.translate("Alice pinned a message"))
         AppLanguage.code = "tr"
-        assertEquals("Sabitlenen 2/5", AppLanguage.translate("Pinned 2/5"))
+        assertEquals("Sabitlenmiş mesaj 2/5", AppLanguage.translate("Pinned message 2 of 5"))
         AppLanguage.code = "ar"
-        assertEquals("مثبّتة 2/5", AppLanguage.translate("Pinned 2/5"))
+        assertEquals("رسالة مثبّتة 2 من 5", AppLanguage.translate("Pinned message 2 of 5"))
         AppLanguage.code = "fa"
         assertEquals("اعضا می‌توانند پیام سنجاق کنند", AppLanguage.translate("Members can pin messages"))
     }

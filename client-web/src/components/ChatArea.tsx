@@ -43,6 +43,8 @@ import { pinEvents } from '@/domains/pins/utils/pins';
 import { ForwardModal } from './Chat/ForwardModal';
 import { ChatBackgroundPattern } from './Chat/ChatBackgroundPattern';
 import { useServerFeature } from '@/domains/system/hooks/use-server-feature';
+import { useServerCapabilities } from '@/domains/system/api/use-server-capabilities';
+import { Reminders } from '@/domains/reminders/lazy';
 import { WhisperChatArea } from '@/domains/whisper/components/whisper-chat-area';
 import { VoiceCallStage } from './Voice/VoiceCallStage';
 import { useVoiceStore } from '@/store/voiceStore';
@@ -81,8 +83,11 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 		hideList,
 	} = useChatSearchSession(channel.id);
 	// The message the chat should scroll to (picked from a search result or a link); `n` re-triggers the same one.
-	const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
-	const requestJump = useCallback((id: string) => setJump((j) => ({ id, n: (j?.n ?? 0) + 1 })), []);
+	const [jump, setJump] = useState<{ id: string; channelId: string; n: number } | null>(null);
+	const requestJump = useCallback(
+		(id: string) => setJump((j) => ({ id, channelId: channel.id, n: (j?.n ?? 0) + 1 })),
+		[channel.id],
+	);
 	const reportJump = useReportJump((s) => s.request);
 	useEffect(() => {
 		if (!reportJump || reportJump.channelId !== channel.id) return;
@@ -115,6 +120,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 		? channel.members?.find((m) => m !== user?.id) || channel.members?.[0]
 		: undefined;
 	const whisperEnabled = useServerFeature('whisper');
+	const remindersOn = useServerCapabilities().supports('reminders');
 	const isWhisperActive = whisperEnabled && isDM && isWhisperModeActive && Boolean(otherMemberId && whisperPeerId === otherMemberId);
 	const peerBlocked = useAuthStore((state) => Boolean(otherMemberId && state.relationships.some((r) => r.to_user_id === otherMemberId && r.type === 'blocked')));
 	const restriction = composerRestriction(channel, peerBlocked);
@@ -124,7 +130,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 	);
 
 
-	const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchedAfterMount, isError } = useMessages(channel.id);
+	const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchedAfterMount, isFetching, isError } = useMessages(channel.id);
 
 	const messages = useMemo(() => {
 		if (!data) return [];
@@ -197,7 +203,8 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 			if (msg.channel_id === channel.id) {
 				// Read now, before anything asynchronous: an update that arrives later is newer than this event.
 				const notedBefore = deliveryNow();
-				if (msg.sender_id === user?.id) {
+				// A due reminder is in the user's name but answers no pending send.
+				if (msg.sender_id === user?.id && msg.type !== 'reminder') {
 					resolveOldestPending(queryClient, channel.id);
 				}
 				addMessage(msg, notedBefore);
@@ -378,10 +385,11 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 				)}
 				<VoicePlayer />
 					<PinnedBar key={channel.id} channel={channel} onJump={requestJump} />
+				{remindersOn && <Reminders part="host" channel={channel} />}
 				<div className="relative flex min-h-0 flex-1 flex-col">
 				<ChatMessageFeed
 					messages={messages}
-					jumpTo={jump}
+					jumpTo={jump?.channelId === channel.id ? jump : null}
 					searchHighlightId={searchOpen ? search.currentId : null}
 					searchTerm={filters.query}
 					onJumpDone={(found) => {
@@ -398,6 +406,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 					isFetchingNextPage={isFetchingNextPage}
 					historyLoaded={!!data || isError}
 					historyFresh={isFetchedAfterMount}
+					isFetching={isFetching}
 				/>
 				<NextMentionButton channelId={channel.id} onJump={requestJump} />
 				{searchPanelOpen && (

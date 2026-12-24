@@ -1,0 +1,30 @@
+{
+	"reminders": {
+		"title": "Hatırlatıcı",
+		"list": "Hatırlatıcılar",
+		"remind_me": "Bana hatırlat",
+		"hour": "1 saat sonra",
+		"evening": "Bu akşam",
+		"tomorrow": "Yarın sabah",
+		"monday": "Gelecek pazartesi",
+		"pick": "Zaman seç",
+		"when": "Zaman",
+		"set": "Hatırlatıcı kur",
+		"go": "Mesaja git",
+		"snooze": "Ertele",
+		"unavailable": "Bu mesaj artık mevcut değil",
+		"load_failed": "Mesaj yüklenemedi.",
+		"change": "Zamanı değiştir",
+		"remove": "Kaldır",
+		"removed": "Hatırlatıcı kaldırıldı",
+		"set_for": "Hatırlatıcı kuruldu: {{time}}",
+		"today_at": "Bugün, {{time}}",
+		"tomorrow_at": "Yarın, {{time}}",
+		"notify_body": "{{chat}} sohbetinde bir mesaj",
+		"notify_generic": "Görmek için Cove'u aç.",
+		"too_soon": "En az 2 dakika sonrası için bir zaman seç.",
+		"too_far": "En fazla bir yıl sonrasına hatırlatıcı kurabilirsin.",
+		"limit": "100 hatırlatıcın var. Önce birini kaldır.",
+		"failed": "Hatırlatıcı kaydedilemedi. Tekrar dene."
+	}
+}

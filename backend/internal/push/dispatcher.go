@@ -213,7 +213,7 @@ func (d *Dispatcher) planMessage(msg *models.Message) {
 		return
 	}
 	for _, m := range members {
-		if m.UserID == msg.SenderID {
+		if m.UserID == msg.SenderID && msg.Type != models.MessageTypeReminder {
 			continue
 		}
 		// Cheapest checks first: most members have no push subscription at all.

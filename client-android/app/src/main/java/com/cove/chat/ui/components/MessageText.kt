@@ -164,7 +164,9 @@ private fun MessageTextBody(
     // Formulas become inline content too (laid out once, cached); at most 50 are drawn per message.
     val math = remember(text, mathCtx, color) { MathInline(mathCtx, color, codeBackground) }
     val hasBadge = endBadge != null
-    val body = remember(nodes, linkColor, onInvite != null, inline, hasBadge, strongMentions, math) {
+    // Which links are this server's invites follows its addresses.
+    val ownHosts = com.cove.chat.ui.screens.rememberOwnHosts()
+    val body = remember(nodes, linkColor, onInvite != null, ownHosts, inline, hasBadge, strongMentions, math) {
         buildAnnotatedString {
             appendInlines(nodes, linkColor, codeBackground, { onMentionState.value(it) }, if (onInvite != null) ({ code -> onInviteState.value?.invoke(code) }) else null, inline, strongMentions, math)
             // The end badge (delivery tick) rides along after two non-breaking spaces so it hugs the last glyph.

@@ -66,6 +66,20 @@ describe('rail', () => {
 		expect(applied().map((f) => f.id)).toEqual(['f2', 'f1']);
 	});
 
+	it('shows where a dragged folder will land and moves it there', () => {
+		render(<FolderRail />);
+		const [family, work] = [screen.getByTitle('Family'), screen.getByTitle('Work')];
+		const data: Record<string, string> = {};
+		const dataTransfer = { setData: (k: string, v: string) => void (data[k] = v), getData: (k: string) => data[k] ?? '', get types() { return Object.keys(data); } };
+		fireEvent.dragStart(family, { dataTransfer });
+		fireEvent.dragEnter(work, { dataTransfer });
+		expect(family).toHaveAttribute('data-dragging');
+		expect(work).toHaveAttribute('data-drop', 'after');
+		fireEvent.drop(work, { dataTransfer });
+		expect(applied().map((f) => f.name)).toEqual(['Work', 'Family']);
+		expect(work).not.toHaveAttribute('data-drop');
+	});
+
 	it('takes a dragged chat onto a folder', () => {
 		render(<FolderRail />);
 		const data: Record<string, string> = { 'application/x-cove-chat': 'c9' };

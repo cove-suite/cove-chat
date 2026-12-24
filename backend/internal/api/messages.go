@@ -6,7 +6,6 @@ import (
 
 	"cove/backend/internal/apistd"
 	"cove/backend/internal/auth"
-	"cove/backend/internal/logger"
 	"cove/backend/internal/models"
 )
 
@@ -77,34 +76,14 @@ func (h *Handler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	// Messages are newest-first, so everything older than the user's "clear history" mark is a suffix: once one is
 	// dropped there is nothing further to page to.
 	if session != nil {
-		if uc, err := h.Store.GetUserChannel(session.UserID, ch.ID); err == nil && uc != nil && !uc.ClearedAt.IsZero() {
-			filtered := make([]*models.Message, 0, len(msgs))
-			for _, m := range msgs {
-				if m.SentAt.After(uc.ClearedAt) {
-					filtered = append(filtered, m)
-				}
-			}
-			if len(filtered) < len(msgs) {
+		if uc, err := h.Store.GetUserChannel(session.UserID, ch.ID); err == nil {
+			visible := visibleHistory(uc, msgs)
+			if len(visible) < len(msgs) {
 				hasMore = false
 			}
-			msgs = filtered
+			msgs = visible
 		}
-	}
-
-	if session != nil {
-		// Reactions are metadata: a failure here must not take the history down with it.
-		if err := h.Store.AttachReactions(ch.ID, session.UserID, msgs); err != nil {
-			logger.Warnf("api: reactions of channel %s: %v", ch.ID, err)
-		}
-		if err := h.Store.AttachPolls(ch.ID, session.UserID, msgs); err != nil {
-			logger.Warnf("api: polls of channel %s: %v", ch.ID, err)
-		}
-		if err := h.Store.AttachLive(ch.ID, msgs); err != nil {
-			logger.Warnf("api: live locations of channel %s: %v", ch.ID, err)
-		}
-		if err := h.Store.AttachSOS(ch.ID, msgs); err != nil {
-			logger.Warnf("api: SOS of channel %s: %v", ch.ID, err)
-		}
+		h.attachMessageState(ch.ID, session.UserID, msgs)
 	}
 
 	next := ""

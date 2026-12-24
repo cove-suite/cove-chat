@@ -35,5 +35,7 @@ fun Message.previewText(): String = when (type) {
     "location" -> com.cove.chat.location.LocationLogic.previewText(CryptoManager.decryptMessage(channelId, ciphertext, nonce))
     "contact" -> com.cove.chat.contacts.ContactLogic.previewText(CryptoManager.decryptMessage(channelId, ciphertext, nonce))
     "sos" -> com.cove.chat.sos.SosLogic.previewText(CryptoManager.decryptMessage(channelId, ciphertext, nonce))
+    // The body only says which message it is about, so it is never shown as it is.
+    "reminder" -> "Reminder"
     else -> "Sent a $type"
 }

@@ -1,5 +1,7 @@
 package com.cove.chat.ui.screens
 
+import com.cove.chat.ui.doodles.Doodle
+import com.cove.chat.ui.components.EmptyState
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -169,8 +171,11 @@ internal fun MarketplacePanel(canInstall: Boolean) {
         val items = MarketplaceLogic.filter(data.items, query, category, language)
         if (items.isEmpty()) {
             val none = data.items.isEmpty()
-            Text(adm(if (none) "admin.marketplace.empty_title" else "admin.marketplace.no_match_title"), color = c.textPrimary, style = CoveType.body, fontWeight = FontWeight.Medium)
-            Text(adm(if (none) "admin.marketplace.empty_description" else "admin.marketplace.no_match_description"), color = c.textMuted, style = CoveType.label)
+            EmptyState(
+                title = adm(if (none) "admin.marketplace.empty_title" else "admin.marketplace.no_match_title"),
+                message = adm(if (none) "admin.marketplace.empty_description" else "admin.marketplace.no_match_description"),
+                doodle = if (none) Doodle.NoBots else Doodle.NoSearchResults,
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             items.forEach { item -> MarketCard(item, language) { openId = item.id } }

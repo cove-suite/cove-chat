@@ -73,16 +73,93 @@ describe('cove-sw.js', () => {
 
 	it('registers its handlers and takes control straight away', async () => {
 		const sw = setup();
-		expect(Object.keys(sw.listeners).sort()).toEqual(['activate', 'install', 'message', 'notificationclick', 'push', 'pushsubscriptionchange']);
+		expect(Object.keys(sw.listeners).sort()).toEqual(['activate', 'fetch', 'install', 'message', 'notificationclick', 'push', 'pushsubscriptionchange']);
 		sw.listeners.install({});
 		expect(sw.self.skipWaiting).toHaveBeenCalled();
 		await sw.fire('activate', {});
 		expect(sw.self.clients.claim).toHaveBeenCalled();
 	});
 
-	it('does not touch fetches (it caches nothing)', () => {
-		const sw = setup();
-		expect(sw.listeners.fetch).toBeUndefined();
+	describe('the copy that opens without a connection', () => {
+		const O = 'https://chat.example.org';
+		const page = (v: string) => `<!doctype html><script src="/assets/main-${v}.js"></script>`;
+
+		/** A worker with a working cache and a server that can go away. */
+		function app() {
+			const sw = setup();
+			const kept = new Map<string, Response>();
+			const key = (k: string | Request) => new URL(typeof k === 'string' ? k : k.url, O).href;
+			const server = { up: true, version: 'one', status: 200, files: 200 };
+			const fetched = vi.fn(async (input: string | { url: string }) => {
+				const url = new URL(typeof input === 'string' ? input : input.url, O);
+				if (!server.up) throw new TypeError('offline');
+				if (url.pathname.startsWith('/assets/')) return new Response(`file ${url.pathname}`, { status: server.files });
+				return new Response(page(server.version), { status: server.status });
+			});
+			const cache = {
+				match: async (k: string) => kept.get(key(k))?.clone(),
+				put: async (k: string, r: Response) => void kept.set(key(k), r),
+				add: async (k: string) => void kept.set(key(k), await fetched(k)),
+				keys: async () => [...kept.keys()].map((url) => ({ url })),
+				delete: async (k: string | { url: string }) => kept.delete(key(typeof k === 'string' ? k : k.url)),
+			};
+			Object.assign(sw.self, { fetch: fetched, caches: { open: async () => cache } });
+			const get = (path: string, extra: Record<string, unknown> = {}) => {
+				const respondWith = vi.fn();
+				sw.listeners.fetch({ request: { method: 'GET', url: new URL(path, O).href, mode: 'cors', headers: new Headers(), ...extra }, respondWith });
+				return respondWith.mock.calls[0]?.[0] as Promise<Response> | undefined;
+			};
+			const open = (path = '/') => get(path, { mode: 'navigate' });
+			const keep = (...files: string[]) => sw.fire('message', { data: { type: 'cove-keep-app', files: files.map((f) => O + f) } });
+			return { server, kept, get, open, keep };
+		}
+
+		it('opens the kept start page and files when the server cannot be reached', async () => {
+			const a = app();
+			await a.keep('/assets/main-one.js');
+			a.server.up = false;
+			expect(await (await a.open('/join/abc'))!.text()).toBe(page('one'));
+			expect(await (await a.get('/assets/main-one.js'))!.text()).toBe('file /assets/main-one.js');
+		});
+
+		it('always prefers the server, so an update shows at once', async () => {
+			const a = app();
+			await a.keep('/assets/main-one.js');
+			a.server.version = 'two';
+			expect(await (await a.open())!.text()).toBe(page('two'));
+		});
+
+		it('shows the kept page while the server restarts', async () => {
+			const a = app();
+			await a.keep('/assets/main-one.js');
+			a.server.status = 502;
+			expect((await a.open())!.status).toBe(200);
+			a.server.files = 502;
+			expect(await (await a.get('/assets/main-one.js'))!.text()).toBe('file /assets/main-one.js');
+		});
+
+		it('drops the old version only once the new one is complete', async () => {
+			const a = app();
+			await a.keep('/assets/main-one.js');
+			a.server.version = 'two';
+			await a.keep('/assets/main-one.js'); // the old page is still open: its files stay, but it is not opened again
+			expect([...a.kept.keys()]).toEqual([`${O}/assets/main-one.js`]);
+			await a.keep('/assets/main-two.js');
+			expect([...a.kept.keys()].sort()).toEqual([`${O}/assets/main-two.js`, `${O}/index.html`]);
+		});
+
+		it('never touches the API, server pages, uploads, partial or foreign requests', () => {
+			const a = app();
+			expect(a.open('/api/auth/sso/start')).toBeUndefined();
+			expect(a.open('/file.pdf')).toBeUndefined();
+			expect(a.open('/healthz')).toBeUndefined();
+			expect(a.open('/grafana/')).toBeUndefined();
+			expect(a.get('/api/channels')).toBeUndefined();
+			expect(a.get('/uploads/x.png')).toBeUndefined();
+			expect(a.get('https://elsewhere.example/assets/a.js')).toBeUndefined();
+			expect(a.get('/assets/a.js', { method: 'POST' })).toBeUndefined();
+			expect(a.get('/assets/a.mp3', { headers: new Headers({ range: 'bytes=0-' }) })).toBeUndefined();
+		});
 	});
 
 	it('shows a generic notification for a message wake-up, without any content', async () => {

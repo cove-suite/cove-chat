@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.cove.chat.data.remote.AppSignIn
 import com.cove.chat.data.remote.ProtectionState
 import com.cove.chat.security.AppLock
+import com.cove.chat.security.PermissionRules
 import com.cove.chat.ui.components.ClientOutdatedDialog
 import com.cove.chat.ui.screens.LockScreen
 import com.cove.chat.notify.NotificationHelper
@@ -161,25 +162,14 @@ class MainActivity : ComponentActivity() {
             return
         }
         OpenChatRequest.channelName = name
+        OpenChatRequest.messageId = intent.getStringExtra(NotificationHelper.EXTRA_MESSAGE_ID)
         OpenChatRequest.channelId = id
     }
 
     private fun checkAndRequestPermissions() {
-        val permissions = mutableListOf(
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.CAMERA
-        )
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-
-        val needed = permissions.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-
-        if (needed.isNotEmpty()) {
-            requestPermissionsLauncher.launch(needed.toTypedArray())
-        }
+        val notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val needed = PermissionRules.atLaunch(Build.VERSION.SDK_INT, notificationsGranted)
+        if (needed.isNotEmpty()) requestPermissionsLauncher.launch(needed.toTypedArray())
     }
 }

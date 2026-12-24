@@ -195,7 +195,7 @@ describe('in-chat search: filter row', () => {
 		fireEvent.click(screen.getByRole('gridcell', { name: /March 9, 2026/ }));
 		await waitFor(() => expect(rows()).toHaveLength(1));
 		expect(button).toHaveTextContent(`Mar 5${year} – Mar 9${year}`);
-		fireEvent.click(screen.getByRole('button', { name: 'Clear dates' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'Clear dates' }));
 		await waitFor(() => expect(button).toHaveTextContent('Any date'));
 	}, 30_000);
 

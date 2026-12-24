@@ -258,7 +258,7 @@ fun GifTab(info: GifInfo?, onGif: (GifResult) -> Unit) {
                         modifier = Modifier.padding(top = 8.dp).clickable { attempt++ }.padding(8.dp))
                 }
                 items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No GIFs found. Try other words.", color = c.textMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
+                    com.cove.chat.ui.components.EmptyState(title = "No GIFs found. Try other words.", doodle = com.cove.chat.ui.doodles.Doodle.NoSearchResults, paper = c.popover)
                 }
                 else -> LazyVerticalGrid(
                     GridCells.Fixed(cols), Modifier.fillMaxSize().padding(horizontal = 8.dp), state = grid,

@@ -66,6 +66,7 @@ export type WSEventType =
 	| 'report_update'
 	| 'draft_update'
 	| 'folders_update'
+	| 'reminder_update'
 	| 'presence'
 	| 'typing'
 	| 'typing_stop'
@@ -437,6 +438,7 @@ function handleInbound(msg: { type: string; payload: unknown }) {
 		case 'report_update':
 		case 'draft_update':
 		case 'folders_update':
+		case 'reminder_update':
 			emit(msg.type as WSEventType, msg.payload);
 			break;
 		case 'presence':
