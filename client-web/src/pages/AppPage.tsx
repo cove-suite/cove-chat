@@ -16,7 +16,7 @@ import { NavStrip } from '@/components/Layout/NavStrip';
 import ChatArea from '@/components/ChatArea';
 import { ChatBackgroundPattern } from '@/components/Chat/ChatBackgroundPattern';
 import { EmptyState } from '@cove-suite/ui';
-import { NoChatOpenDoodle, OfflineDoodle } from '@/components/doodles';
+import { loadDoodles, NoChatOpenDoodle, OfflineDoodle } from '@/components/doodles';
 import { useEverConnected } from '@/hooks/use-ever-connected';
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
@@ -63,6 +63,8 @@ export default function AppPage() {
 	}, [capabilitiesLoaded, whisperEnabled]);
 	// Warm the emoji picker chunk and data in idle time so the first open is instant.
 	useEffect(() => preloadComposerEmojiPanelWhenIdle(), []);
+	// Fetched while online, so the offline screen has its illustration.
+	useEffect(() => void loadDoodles(), []);
 	const isMobile = useMediaQuery('(max-width: 768px)');
 	// The desktop shell has no title bar here: the macOS traffic lights sit in the nav strip. The phone-width
 	// layout has no such column, so it keeps the bar.

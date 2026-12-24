@@ -8,7 +8,7 @@ import {
 	NoSearchResultsDoodle,
 	NoStickersDoodle,
 	SearchStartDoodle,
-} from './doodles.generated';
+} from './doodles';
 import type { DoodleProps } from './doodle-svg';
 
 /* The quiet size (96px high) for lists, pickers and panels, where the full-size illustration would be too much. */

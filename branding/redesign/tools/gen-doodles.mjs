@@ -46,6 +46,7 @@ const DOODLES = {
 };
 
 const blocks = [];
+const wrappers = [];
 for (const [name, [component, drop, cuts = []]] of Object.entries(DOODLES)) {
 	const s = fs.readFileSync(path.join(root, 'doodles', name + '.svg'), 'utf8');
 	let paths = [...s.matchAll(/<path\b[^>]*?\/>/g)].map((m) => m[0]);
@@ -84,6 +85,7 @@ for (const [name, [component, drop, cuts = []]] of Object.entries(DOODLES)) {
 			return `\t\t<path${f || ' fill="currentColor"'} d="${d}" />`;
 		})
 		.join('\n');
+	wrappers.push(`/** Illustration: ${name}. */\nexport const ${component}: React.FC<DoodleProps> = (props) => <LazyDoodle name="${component}" viewBox="${vb}" {...props} />;`);
 	blocks.push(`/** Illustration: ${name}. */\nexport const ${component}: React.FC<DoodleProps> = (props) => (\n\t<DoodleSvg viewBox="${vb}" {...props}>\n${body}\n\t</DoodleSvg>\n);`);
 }
 
@@ -95,4 +97,9 @@ import { DoodleSvg, type DoodleProps } from './doodle-svg';
 `;
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, header + blocks.join('\n\n') + '\n');
+// What the app imports: small wrappers that load the drawings above in their own chunk.
+fs.writeFileSync(
+	OUT.replace('doodles.generated.tsx', 'doodles.tsx'),
+	header.replace("import { DoodleSvg, type DoodleProps } from './doodle-svg';", "import type { DoodleProps } from './doodle-svg';\nimport { LazyDoodle } from './lazy-doodle';") + wrappers.join('\n\n') + '\n',
+);
 console.log('wrote', OUT, Math.round(fs.statSync(OUT).size / 1024) + ' KB');
