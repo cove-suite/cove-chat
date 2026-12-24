@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -73,7 +71,6 @@ import com.cove.chat.ui.components.ButtonVariant
 import com.cove.chat.ui.components.ChannelAvatar
 import com.cove.chat.ui.components.CoveBadge
 import com.cove.chat.ui.components.CoveButton
-import com.cove.chat.ui.components.CoveChip
 import com.cove.chat.ui.components.CoveDialog
 import com.cove.chat.ui.components.CoveIconButton
 import com.cove.chat.ui.components.CoveTextField
@@ -165,7 +162,16 @@ fun Modifier.swipeTabs(keys: List<String>, current: String, rtl: Boolean, onSele
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Tab(label: String, translate: Boolean, selected: Boolean, badge: Int, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
+private fun Tab(
+    label: String,
+    translate: Boolean,
+    selected: Boolean,
+    badge: Int,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    /** A plain number after the label, in place of the badge. */
+    count: Int = 0
+) {
     val c = CoveTheme.extendedColors
     val color = if (selected) c.textPrimary else c.textMuted
     Column(
@@ -173,7 +179,7 @@ private fun Tab(label: String, translate: Boolean, selected: Boolean, badge: Int
     ) {
         Row(Modifier.height(40.dp).padding(horizontal = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             PlainText(
-                if (translate) t(label) else label, color = color, style = CoveType.label, fontWeight = FontWeight.Medium,
+                (if (translate) t(label) else label) + if (count > 0) " $count" else "", color = color, style = CoveType.label, fontWeight = FontWeight.Medium,
                 maxLines = 1, softWrap = false
             )
             if (badge > 0) {
@@ -240,11 +246,10 @@ fun FolderTabs(
 @Composable
 fun UnreadFilterRow(unreadOnly: Boolean, unread: Int, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = Spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.xs).padding(bottom = Spacing.xs)
     ) {
-        CoveChip("All", !unreadOnly, { onChange(false) })
-        CoveChip("Unread", unreadOnly, { onChange(true) }, count = unread.takeIf { it > 0 })
+        Tab("All", true, !unreadOnly, 0, { onChange(false) })
+        Tab("Unread", true, unreadOnly, 0, { onChange(true) }, count = unread)
     }
 }
 
@@ -370,12 +375,12 @@ private fun FolderEditor(ui: FolderUi, target: FolderEditorTarget, channels: Lis
                     CoveTextField(name, { if (it.codePointCount(0, it.length) <= FolderRules.MAX_NAME) name = it })
                     Spacer(Modifier.height(Spacing.lg))
                     FieldLabel("Icon")
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Row(Modifier.fillMaxWidth()) {
                         FolderRules.ICONS.forEach { key ->
                             val on = key == icon
                             val label = t(key.replaceFirstChar { it.uppercase() })
                             Box(
-                                Modifier.size(40.dp).clip(CoveShapes.inset)
+                                Modifier.weight(1f).height(40.dp).clip(CoveShapes.inset)
                                     .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent)
                                     .then(if (on) Modifier.border(1.dp, MaterialTheme.colorScheme.primary, CoveShapes.inset) else Modifier)
                                     .clickable(role = Role.RadioButton) { icon = key }
