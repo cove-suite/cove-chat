@@ -178,7 +178,8 @@ jobs:
         working-directory: client-android
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease :app:bundleRelease
+          # gradle.properties keeps 2 GB for developer machines; packing the APK and the bundle together needs more.
+          ./gradlew -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8" :app:assembleRelease :app:bundleRelease
       - name: Collect
         env:
           VERSION: ${{ needs.prepare.outputs.version }}

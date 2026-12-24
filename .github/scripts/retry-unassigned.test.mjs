@@ -47,3 +47,14 @@ test('success and plain failures do nothing', () => {
   assert.equal(decide({ run: run(), jobs: [ok, ok], latestSha: SHA, isRelease: false }).retry, false);
   assert.equal(decide({ run: run(), jobs: [ok, failed], latestSha: SHA, isRelease: false }).retry, false);
 });
+
+test('a missing runner is retried when only ci-gate failed because of it', () => {
+  const gate = { ...failed, name: 'ci-gate' };
+  assert.equal(decide({ run: run(), jobs: [ok, noRunnerCancel, gate], latestSha: SHA, isRelease: false }).retry, true);
+});
+
+test('a missing runner next to a real failure is not retried', () => {
+  const d = decide({ run: run(), jobs: [failed, noRunnerCancel], latestSha: SHA, isRelease: false });
+  assert.equal(d.retry, false);
+  assert.match(d.reason, /really failed: web/);
+});
