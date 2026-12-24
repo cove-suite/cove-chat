@@ -25,7 +25,7 @@ In the `data/` directory next to the server: the database in `data/db` and uploa
 
 ## Can servers talk to each other?
 
-Not yet. Federation is on the [roadmap](https://github.com/cove-suite/cove-chat#roadmap).
+Yes. People on different Cove servers can message each other once both admins allow it. See [Federation](/docs/self-hosting/federation/).
 
 ## What license is Cove under?
 

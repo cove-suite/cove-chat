@@ -25,7 +25,7 @@ description: إجابات عن الأسئلة الشائعة حول تشغيل C
 
 ## هل تستطيع الخوادم التحدث إلى بعضها؟
 
-ليس بعد. الاتحاد (Federation) ضمن [خارطة الطريق](https://github.com/cove-suite/cove-chat#roadmap).
+نعم. يستطيع الأشخاص على خوادم Cove مختلفة مراسلة بعضهم بعد أن يسمح المشرفان بذلك. راجع [الاتحاد (Federation)](/ar/docs/self-hosting/federation/).
 
 ## ما الترخيص الذي يستخدمه Cove؟
 

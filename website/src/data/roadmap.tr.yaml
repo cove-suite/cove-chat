@@ -64,7 +64,7 @@ items:
   ios: { title: "iOS istemcisi", note: "Aynı şifreleme çekirdeğine sahip yerel uygulama." }
   plugins: { title: "Eklenti mimarisi", note: "Botlar, .covebot paketleri, temalar ve çıkartma paketleri Cove'u zaten genişletiyor. Topluluk uzantıları için tek bir eklenti sistemi henüz gelmedi." }
   s3: { title: "PostgreSQL ve S3 uyumlu depolama", note: "Veriler için Badger veya PostgreSQL, dosyalar için yerel disk veya S3 uyumlu herhangi bir hizmet (AWS, MinIO, Cloudflare R2, Garage) seçin. Mevcut dosyalar tek komutla taşınabilir." }
-  rich-markdown: { title: "Zengin Markdown", note: "Kalın, italik, kod blokları ve matematik hazır. Henüz gelmeyenler: spoilerlar, altı çizili metin ve biçimlendirme araç çubuğu." }
+  rich-markdown: { title: "Zengin Markdown", note: "Kalın, italik, kod blokları ve matematik hazır. Henüz gelmeyenler: altı çizili metin ve biçimlendirme araç çubuğu." }
   in-app-calls: { title: "Sunucu geneli arama odası", note: "Tüm sunucu için tek bir açık arama odası. Kanallarda ve doğrudan mesajlarda aramalar zaten çalışıyor." }
   email-notif: { title: "E-posta bildirimleri", note: "Sunucu yöneticisi tarafından yapılandırılan isteğe bağlı uyarı e-postaları." }
   federation: { title: "Sunucudan sunucuya federasyon", note: "Farklı Cove sunucularındaki kişiler birbirine ad@sunucu olarak yazabilir: doğrudan mesajlarda ve paylaşılan kanallarda; metin, dosya ve sesli veya görüntülü mesajlarla. Varsayılan olarak kapalıdır, izin listesi ve imzalı istekler kullanır; web, masaüstü ve Android uygulamalarında çalışır. Aramalar, Whisper, botlar, tepkiler, anketler ve sabitlemeler tek sunucuda kalır." }
@@ -81,3 +81,23 @@ items:
   roles: { title: "Sahip, yönetici ve moderatör rolleri", note: "Sahip ekibi yönetir, yöneticiler ayrıca bot kurabilir, moderatörler bot kurmadan günlük moderasyonu yürütür." }
   ip-location: { title: "Cihazlar için IP konumu", note: "Oturum açık her cihazın yaklaşık yerini ve giriş bildirimlerindeki yeri görün. Arama kendi sunucunuzda ücretsiz bir veritabanıyla yapılır, adresler başka yere gönderilmez." }
   offline-maps: { title: "Daha hızlı haritalar ve çevrimdışı alanlar", note: "Daha geniş harita önizlemeleri, cihazınızda saklanan kutucuklar ve isteğe bağlı çevrimdışı alanlar; hepsi sunucunuz üzerinden yüklenir." }
+  scheduled-messages: { title: "Zamanlanmış mesajlar", note: "Mesajı şimdi yazın, daha sonra gönderilsin. En fazla 100 mesaj bekleyebilir; istediğiniz zaman değiştirebilir, gönderebilir veya silebilirsiniz." }
+  gifs: { title: "GIF'ler", note: "Yönetici açtığında seçiciden GIF arayıp gönderin. Aramalar sunucunuz üzerinden yapılır." }
+  chat-refinements: { title: "Daha düzenli sohbetler", note: "Yeni grup davet kartları, filtreli sohbet araması, daha anlaşılır sabitlenen mesajlar çubuğu, daha derli toplu mesaj balonları ve boş ekranlarda küçük çizimler." }
+  two-step: { title: "İki adımlı giriş", note: "Parolanızın yanında bir doğrulama uygulamasından kod istenir. Telefonunuzu kaybederseniz kurtarma kodlarıyla girebilirsiniz." }
+  passkeys: { title: "Geçiş anahtarları", note: "Parola yerine parmak iziniz, yüzünüz veya cihaz PIN'inizle girin. Yöneticiler geçiş anahtarlarını kapatabilir ya da ekip veya herkes için ek koruma isteyebilir." }
+  sso: { title: "Tek oturum açma (SSO)", note: "Kişiler iş yerinde veya okulda kullandıkları hesapla girebilir. OpenID Connect sağlayıcılarıyla çalışır ve yönetici panelinden ayarlanır." }
+  chat-folders: { title: "Sohbet klasörleri ve okunmamış filtresi", note: "Sohbetleri kendi klasörlerinize ayırın, yalnızca okunmamışları gösterin ve sonra dönmek için bir sohbeti okunmadı olarak işaretleyin. Klasörler tüm cihazlarınızda görünür." }
+  reminders: { title: "Mesaj hatırlatıcıları", note: "Bir mesajın size daha sonra hatırlatılmasını isteyin. Seçtiğiniz saatte Kayıtlı Mesajlar'a gelir ve onu yalnızca siz görürsünüz." }
+  faster-start: { title: "Daha hızlı açılış", note: "Daha küçük indirmeler ve yavaş bağlantıda bile hemen açılan bir uygulama." }
+  offline-messages: { title: "Bağlantısız son sohbetler", note: "Son mesajlar cihazınızda şifreli olarak kalır; sohbetler anında açılır ve çevrimdışı okunabilir." }
+  silent-send: { title: "Sessiz gönderme", note: "Sabaha kadar bekleyebilecek gece mesajları için." }
+  partial-quotes: { title: "Mesajın bir bölümünü alıntılama", note: "Yalnızca kastettiğiniz cümleye yanıt verin." }
+  spoilers: { title: "Gizli metin ve fotoğraflar", note: "Biri dokunana kadar sürprizi gizleyin." }
+  albums: { title: "Fotoğraf albümleri", note: "Birkaç fotoğraf ve video tek mesajda." }
+  qr-sign-in: { title: "QR koduyla giriş", note: "Telefonunuzla bir kod tarayarak bilgisayar ekleyin." }
+  join-requests: { title: "Gruba katılma istekleri", note: "Davet bağlantısını açanlar bir yönetici onaylayana kadar bekler." }
+  disappearing-messages: { title: "Kaybolan mesajlar", note: "Her sohbette kendiliğinden silinen mesajlar ve bir kez görülebilen fotoğraflar. Whisper sohbetleri bunu zaten yapıyor." }
+  quiz-welcome: { title: "Test anketleri ve karşılama mesajları", note: "Doğru yanıtı olan anketler ve yeni grup üyeleri için bir karşılama." }
+  topics: { title: "Büyük gruplarda konular", note: "Tek grup içinde ayrı konuşmalar." }
+  on-device-ai: { title: "Cihazınızda anlama göre arama ve çeviri", note: "İsteğe bağlı indirmeler. Mesajlarınız cihazınızda kalır." }
