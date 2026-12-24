@@ -375,12 +375,15 @@ func (p *Participant) addICECandidate(target PCTarget, candidate webrtc.ICECandi
 		pc, pending = p.subscribePC, &p.pendingSubscribeCandidates
 	}
 
+	// Checked under the same lock flushPendingCandidates takes. Otherwise the description can be set and the queue
+	// flushed between the check and the append, and the candidate is never used: that person hears nobody.
+	p.mu.Lock()
 	if pc.RemoteDescription() == nil {
-		p.mu.Lock()
 		*pending = append(*pending, candidate)
 		p.mu.Unlock()
 		return nil
 	}
+	p.mu.Unlock()
 	return pc.AddICECandidate(candidate)
 }
 

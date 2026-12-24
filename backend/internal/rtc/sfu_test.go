@@ -174,6 +174,7 @@ func (c *testClient) signal(msgType string, payload any) {
 }
 
 func (c *testClient) run() {
+	early := map[*webrtc.PeerConnection][]webrtc.ICECandidateInit{}
 	for {
 		select {
 		case <-c.done:
@@ -195,6 +196,10 @@ func (c *testClient) run() {
 					c.t.Errorf("%s: set subscribe remote desc: %v", c.userID, err)
 					continue
 				}
+				for _, cand := range early[c.subscribePC] {
+					_ = c.subscribePC.AddICECandidate(cand)
+				}
+				delete(early, c.subscribePC)
 				answer, err := c.subscribePC.CreateAnswer(nil)
 				if err != nil {
 					select {
@@ -225,6 +230,11 @@ func (c *testClient) run() {
 					pc = c.publishPC
 				} else {
 					pc = c.subscribePC
+				}
+				// Like the real clients: a candidate can overtake the description it belongs to, and is kept until then.
+				if pc.RemoteDescription() == nil {
+					early[pc] = append(early[pc], p.Candidate)
+					continue
 				}
 				_ = pc.AddICECandidate(p.Candidate)
 
@@ -979,6 +989,60 @@ func TestSFU_ScreenShareAlongsideCameraAndMic(t *testing.T) {
 	// before mgr.Stop() (deferred) tears down the connections — otherwise
 	// it's a benign but noisy "connection closed" error in the logs.
 	time.Sleep(300 * time.Millisecond)
+}
+
+// TestParticipant_KeepsCandidateThatArrivesWithTheOffer holds a candidate exactly between "is there a description yet"
+// and "set it aside" while the offer is applied. It used to be set aside after the waiting ones had been used, and
+// stayed there for good.
+func TestParticipant_KeepsCandidateThatArrivesWithTheOffer(t *testing.T) {
+	t.Parallel()
+	mgr, err := NewManager(Config{LoopbackOnly: true, MaxParticipantsPerCall: 2}, &fakeMembership{}, newFakeSender())
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	defer mgr.Stop()
+
+	for i := 0; i < 10; i++ {
+		p, err := newParticipant(mgr, newRoom(mgr, "chan"), "user", "user")
+		if err != nil {
+			t.Fatalf("newParticipant: %v", err)
+		}
+		client, err := newLoopbackPeerConnection()
+		if err != nil {
+			t.Fatalf("client pc: %v", err)
+		}
+		if _, err := client.CreateDataChannel("x", nil); err != nil {
+			t.Fatalf("data channel: %v", err)
+		}
+		offer, err := client.CreateOffer(nil)
+		if err != nil {
+			t.Fatalf("offer: %v", err)
+		}
+
+		p.mu.Lock()
+		added := make(chan error, 1)
+		go func() {
+			added <- p.addICECandidate(TargetPublish, webrtc.ICECandidateInit{Candidate: "candidate:1 1 udp 1 127.0.0.1 9 typ host"})
+		}()
+		time.Sleep(20 * time.Millisecond) // the candidate is now waiting for the lock
+		err = p.publishPC.SetRemoteDescription(offer)
+		p.mu.Unlock()
+		if err != nil {
+			t.Fatalf("SetRemoteDescription: %v", err)
+		}
+		p.flushPendingCandidates(p.publishPC, &p.pendingPublishCandidates)
+		if err := <-added; err != nil {
+			t.Fatalf("addICECandidate: %v", err)
+		}
+		p.mu.Lock()
+		left := len(p.pendingPublishCandidates)
+		p.mu.Unlock()
+		_ = client.Close()
+		p.close()
+		if left != 0 {
+			t.Fatalf("round %d: the candidate was set aside and never used", i)
+		}
+	}
 }
 
 // TestSFU_TenParticipantsFullMeshAudio is the load-bearing correctness test
