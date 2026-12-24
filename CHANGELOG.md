@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.13.9](https://github.com/cove-suite/cove-chat/compare/v0.13.8...v0.13.9) (2026-12-24)
+
+
+### Features
+
+* an open room for the whole server that anyone can join at any time ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+* email alerts about missed messages, set up by admins ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+* install plugins (bots, themes and stickers in one file) from server admin ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+* plugins, text formatting with hidden text, open room, email alerts and grouped files ([#298](https://github.com/cove-suite/cove-chat/issues/298)) ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+* send up to 10 photos or files as one message, with a new drop area and send window ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+* smoother motion for menus, dialogs, lists and messages ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+* underline, quotes, lists, links and hidden text, with a toolbar over the selected text ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+* unread number on the app icon on Windows, macOS, Linux and Android ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+
+
+### Bug Fixes
+
+* a message is never sent without the key of its chat ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+* **android:** chats open at the newest message, settings scroll to the end, full-size viewer for grouped photos ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+* reading on one device clears the number on the others ([31fbbe8](https://github.com/cove-suite/cove-chat/commit/31fbbe8c21c036e67c2fa5fcbd178c1792397822))
+
 ## [0.13.8](https://github.com/cove-suite/cove-chat/compare/v0.13.7...v0.13.8) (2026-12-24)
 
 
