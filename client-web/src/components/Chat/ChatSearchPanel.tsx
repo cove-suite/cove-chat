@@ -75,11 +75,11 @@ export function ChatSearchPanel({ channel, results, query, active, scanning, com
 											</span>
 											<span className="truncate text-sm text-muted-foreground">
 												{snippet ? (
-													<>
+													<bdi>
 														{snippet.before}
 														{snippet.match && <mark className="rounded-[3px] bg-message-own px-0.5 text-message-own-foreground dark:bg-primary dark:text-primary-foreground">{snippet.match}</mark>}
 														{snippet.after}
-													</>
+													</bdi>
 												) : (
 													t(`chat_search.has_${m.kinds[0] ?? 'file'}`)
 												)}

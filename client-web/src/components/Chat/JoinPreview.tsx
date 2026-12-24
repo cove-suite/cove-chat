@@ -41,7 +41,7 @@ const Row = ({ avatar, title, subline, time }: RowProps) => (
 				<div className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-5">{title}</div>
 				{time && <span className="flex shrink-0 items-center gap-1 text-[11px] leading-5 opacity-80">{time}</span>}
 			</div>
-			<div className="break-words text-[13px] leading-5 opacity-70">{subline}</div>
+			<div className="w-fit max-w-full break-words text-[13px] leading-5 opacity-70">{subline}</div>
 		</div>
 	</div>
 );
@@ -155,7 +155,7 @@ export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, un
 		<>
 			<Row
 				avatar={<ChannelAvatar id={data.id} name={data.name} avatarId={data.avatar_id} size={42} />}
-				title={<p dir="auto" className="align-ui-start truncate">{data.name}</p>}
+				title={<p dir="auto" className="w-fit max-w-full truncate">{data.name}</p>}
 				subline={t('channel.invite.preview.group_line', {
 					type: t(data.is_private ? 'channel.invite.preview.private' : 'channel.invite.preview.public'),
 					members: t('channel.invite.preview.members', { count: data.member_count }),

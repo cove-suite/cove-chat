@@ -74,7 +74,7 @@ export const FormattingTab: React.FC = () => {
 				<p className="text-xs leading-5 text-muted-foreground">
 					<Trans
 						i18nKey="chat.format_help.dollar_note"
-						components={{ code: <code className="rounded border border-border bg-[var(--code-bg)] px-1 py-px font-mono text-foreground" dir="ltr" /> }}
+						components={{ code: <code className="rounded border border-border bg-[var(--code-bg)] px-1 py-px font-mono text-foreground" dir="ltr" style={{ unicodeBidi: 'isolate' }} /> }}
 					/>
 				</p>
 				<a href={formattingGuideUrl(i18n.language)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-link underline">
