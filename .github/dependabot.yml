@@ -15,6 +15,8 @@ updates:
     directory: /client-web
     schedule: { interval: daily }
     cooldown: { default-days: 7, exclude: ['@cove-suite/*'] }
+    # Vitest cannot read Blobs from jsdom 31.1+ yet; remove this once it can.
+    ignore: [{ dependency-name: jsdom, versions: ['>=31.1.0'] }]
     groups:
       cove-kit: { patterns: ['@cove-suite/*'] }
       npm-minor-patch: { update-types: [minor, patch], exclude-patterns: ['@cove-suite/*'] }
