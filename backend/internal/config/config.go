@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -265,7 +266,25 @@ type ServerConfig struct {
 type SecurityConfig struct {
 	MasterPassword   string `toml:"master_password"`
 	TokenExpireHours int    `toml:"token_expire_hours"`
+	// Passkeys lets people sign in with passkeys. They also need a frontend_origin with HTTPS.
+	Passkeys bool `toml:"passkeys"`
+	// RequireProtection says who must protect their account with two-step sign-in or a passkey.
+	RequireProtection string `toml:"require_protection"`
+	// ProtectionDays is how long they have from the first time the server asks them.
+	ProtectionDays int `toml:"protection_days"`
 }
+
+// Who security.require_protection covers.
+const (
+	ProtectNobody   = "nobody"
+	ProtectTeam     = "team" // owner, admins and moderators
+	ProtectEveryone = "everyone"
+
+	DefaultProtectionDays = 7
+)
+
+// ProtectionDayChoices are the accepted values of security.protection_days.
+var ProtectionDayChoices = []int{0, 3, 7, 14, 30}
 
 type DatabaseConfig struct {
 	// Driver selects the database: "badger" (default, embedded, nothing to install) or "postgres".
@@ -371,7 +390,10 @@ func defaults() *Config {
 		},
 		Security: SecurityConfig{
 			MasterPassword:   "",
-			TokenExpireHours: 24,
+			TokenExpireHours:  24,
+			Passkeys:          true,
+			RequireProtection: ProtectNobody,
+			ProtectionDays:    DefaultProtectionDays,
 		},
 		Database: DatabaseConfig{
 			Driver:     DriverBadger,
@@ -580,6 +602,14 @@ func (c *Config) Validate() error {
 	}
 	if err := c.Gifs.validate(); err != nil {
 		return err
+	}
+	switch c.Security.RequireProtection {
+	case "", ProtectNobody, ProtectTeam, ProtectEveryone:
+	default:
+		return fmt.Errorf("config: security.require_protection must be \"nobody\", \"team\" or \"everyone\", got %q", c.Security.RequireProtection)
+	}
+	if !slices.Contains(ProtectionDayChoices, c.Security.ProtectionDays) {
+		return fmt.Errorf("config: security.protection_days must be one of %v, got %d", ProtectionDayChoices, c.Security.ProtectionDays)
 	}
 	switch c.Captcha.Difficulty {
 	case "low", "medium", "high":

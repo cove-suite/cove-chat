@@ -12,7 +12,15 @@ const api = vi.hoisted(() => ({
 	apiTwoFactorEnable: vi.fn(),
 	apiTwoFactorDisable: vi.fn(),
 	apiNewRecoveryCodes: vi.fn(),
+	apiStartPasskey: vi.fn(),
+	apiAddPasskey: vi.fn(),
+	apiRemovePasskey: vi.fn(),
 }));
+const server = vi.hoisted(() => ({ capabilities: [] as string[], create: vi.fn() }));
+vi.mock('@/domains/system/api/use-server-capabilities', () => ({
+	useServerCapabilities: () => ({ supports: (name: string) => server.capabilities.includes(name) }),
+}));
+vi.mock('../utils/webauthn', async (original) => ({ ...(await original<object>()), createPasskey: server.create }));
 vi.mock('../api/sign-in.api', () => ({ ...api, securityKey: ['security'] }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -166,5 +174,41 @@ describe('SignInTab', () => {
 		press('Change');
 		expect(await screen.findByLabelText('New Password')).toBeInTheDocument();
 		expect(screen.getByLabelText('Current password')).toBeInTheDocument();
+	});
+
+	it('shows no passkey section without the capability', async () => {
+		show();
+		await screen.findByText('Authenticator app');
+		expect(screen.queryByText('Passkeys')).not.toBeInTheDocument();
+	});
+
+	it('lists, adds and removes passkeys', async () => {
+		server.capabilities = ['passkeys'];
+		vi.stubGlobal('PublicKeyCredential', class {});
+		api.apiGetSecurity.mockResolvedValue({ ...off, passkeys: [{ id: 'p1', name: 'Laptop', created_at: '2020-12-03T10:00:00Z', last_used_at: new Date().toISOString() }] });
+		api.apiStartPasskey.mockResolvedValue({ options: {}, state: 'st' });
+		api.apiRemovePasskey.mockResolvedValue(undefined);
+		server.create.mockResolvedValue({ authenticatorAttachment: 'cross-platform', response: { transports: ['usb'] } });
+		show();
+		expect(await screen.findByText('Added Dec 3, 2020, used today')).toBeInTheDocument();
+		press('Add a passkey');
+		await password('Confirm');
+		await waitFor(() => expect(api.apiAddPasskey).toHaveBeenCalledWith('st', expect.anything(), 'Security key'));
+		expect(api.apiStartPasskey).toHaveBeenCalledWith('pw');
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+		// A closed device prompt saves nothing and says nothing.
+		api.apiAddPasskey.mockClear();
+		server.create.mockRejectedValue(new DOMException('x', 'NotAllowedError'));
+		press('Add a passkey');
+		await password('Confirm');
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+		expect(api.apiAddPasskey).not.toHaveBeenCalled();
+
+		press('Remove Laptop');
+		await password('Remove');
+		await waitFor(() => expect(api.apiRemovePasskey).toHaveBeenCalledWith('p1', 'pw'));
+		server.capabilities = [];
+		vi.unstubAllGlobals();
 	});
 });

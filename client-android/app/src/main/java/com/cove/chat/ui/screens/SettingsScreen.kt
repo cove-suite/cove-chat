@@ -78,6 +78,7 @@ private enum class SettingsPage(val title: String) {
     Friends("Friends"),
     Privacy("Privacy & Safety"),
     Safety("Safety"),
+    SignIn("Sign-in"),
     Devices("Devices"),
     Appearance("Appearance"),
     Notifications("Notifications"),
@@ -92,6 +93,7 @@ private enum class SettingsPage(val title: String) {
         Friends -> CoveStyledIcons.Users
         Privacy -> CoveStyledIcons.Shield
         Safety -> CoveStyledIcons.LifeBuoy
+        SignIn -> CoveStyledIcons.Lock
         Devices -> CoveStyledIcons.Devices
         Appearance -> CoveStyledIcons.Palette
         Notifications -> CoveStyledIcons.Bell
@@ -119,6 +121,8 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
     var botsSupported by remember { mutableStateOf(false) }
     // The Safety page (emergency contacts and SOS) exists only while the server has SOS on.
     val sosOn by app.serverFeatures.sos.collectAsState()
+    val twoFactorOn by app.serverFeatures.twoFactor.collectAsState()
+    val passkeysOn by app.serverFeatures.passkeys.collectAsState()
     LaunchedEffect(Unit) { app.apiClient.getVersion().onSuccess { botsSupported = com.cove.chat.data.remote.ApiStandard.supportsBots(it.capabilities) } }
     LaunchedEffect(Unit) { app.apiClient.getMe().onSuccess { serverRole = app.preferencesManager.serverRole } }
 
@@ -158,7 +162,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
             Column(Modifier.padding(horizontal = 12.dp)) {
                 // Quiet entry, only while a newer version exists (never a dialog).
                 UpdateSettingsEntry { page = SettingsPage.Updates }
-                listOf(SettingsPage.Account, SettingsPage.Friends, SettingsPage.Privacy).plus(if (sosOn) listOf(SettingsPage.Safety) else emptyList()).plus(SettingsPage.Devices).forEach { item ->
+                listOf(SettingsPage.Account, SettingsPage.Friends, SettingsPage.Privacy).plus(if (sosOn) listOf(SettingsPage.Safety) else emptyList()).plus(if (twoFactorOn || passkeysOn) listOf(SettingsPage.SignIn) else emptyList()).plus(SettingsPage.Devices).forEach { item ->
                     CoveListRow(
                         title = item.title,
                         selected = item == SettingsPage.Account,
@@ -223,6 +227,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
                     SettingsPage.Account -> AccountSettings(onLogout = { logout() })
                     SettingsPage.Privacy -> PrivacySettings()
                     SettingsPage.Safety -> SafetySettings()
+                    SettingsPage.SignIn -> SignInPage()
                     SettingsPage.Devices -> DevicesPage()
                     SettingsPage.Notifications -> NotificationSettings()
                     SettingsPage.Voice -> VoiceSettings()

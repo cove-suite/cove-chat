@@ -13,12 +13,15 @@ import (
 // publicRoutes are the only routes that may answer without a session. Anything NewRouter registers that is not
 // listed here must reject an anonymous request, so a new route that forgets protect(...) fails this test.
 var publicRoutes = map[string]bool{
-	"GET /api/version":            true,
-	"GET /api/server-info":        true,
-	"POST /api/register":          true,
-	"POST /api/login":             true,
-	"GET /api/captcha/challenge":  true,
-	"POST /api/login/second-step": true,
+	"GET /api/version":               true,
+	"GET /api/server-info":           true,
+	"POST /api/register":             true,
+	"POST /api/login":                true,
+	"GET /api/captcha/challenge":     true,
+	"POST /api/login/second-step":    true,
+	"POST /api/login/passkey/start":  true,
+	"POST /api/login/passkey/finish": true,
+	"POST /api/login/app":            true,
 }
 
 var routePattern = regexp.MustCompile(`mux\.Handle\("([A-Z]+ )?(/[^"]*)"`)

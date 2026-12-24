@@ -5,11 +5,13 @@ import { IconEye, IconEyeOff } from '@cove-suite/icons';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Button, Label } from '@cove-suite/ui';
 import { isWails } from '@/utils/wails';
 import { useAuthStore } from '@/store/store';
-import { BASE_URL, secondStepChallenge } from '@/api/client';
+import { BASE_URL, secondStepChallenge, type APIError } from '@/api/client';
 import { APP_NAME } from '@/lib/brand';
+import { usePasskeys } from '@/domains/sign-in/hooks/use-passkeys';
 import { lazySignIn } from '@/domains/sign-in/lazy';
 
 const SecondStep = lazySignIn(() => import('@/domains/sign-in/components/second-step'));
+const PasskeyLogin = lazySignIn(() => import('@/domains/sign-in/components/passkey-login'));
 
 export default function LoginPage() {
 	const { t } = useTranslation();
@@ -21,7 +23,8 @@ export default function LoginPage() {
 	const [error, setError] = useState('');
 	const [loading, setLoading] = useState(false);
 	// Kept in memory only.
-	const [challenge, setChallenge] = useState<string | null>(null);
+	const [second, setSecond] = useState<{ challenge: string; methods?: string[] } | null>(null);
+	const passkeys = usePasskeys();
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -36,7 +39,7 @@ export default function LoginPage() {
 		} catch (err: unknown) {
 			const next = secondStepChallenge(err);
 			if (next) {
-				setChallenge(next);
+				setSecond({ challenge: next, methods: ((err as APIError).data as { methods?: string[] }).methods });
 				setPassword('');
 				setShowPassword(false);
 			} else {
@@ -50,7 +53,7 @@ export default function LoginPage() {
 	return (
 		<div className="flex h-screen w-full flex-col items-center justify-center bg-background relative overflow-hidden">
 			<Card className="w-full max-w-[480px] bg-background border-0 sm:border sm:border-border sm:bg-secondary/50 sm:backdrop-blur-md sm:shadow-lg sm:p-4 text-foreground z-10">
-				{challenge ? (
+				{second ? (
 					<Suspense
 						fallback={
 							<CardContent className="flex justify-center py-12">
@@ -59,10 +62,11 @@ export default function LoginPage() {
 						}
 					>
 						<SecondStep
-							challenge={challenge}
-							onBack={() => setChallenge(null)}
+							challenge={second.challenge}
+							methods={second.methods}
+							onBack={() => setSecond(null)}
 							onExpired={() => {
-								setChallenge(null);
+								setSecond(null);
 								setError(t('auth.errors.challenge_expired'));
 							}}
 						/>
@@ -149,6 +153,12 @@ export default function LoginPage() {
 									{loading ? <span className="spinner" /> : t('auth.login')}
 								</Button>
 							</form>
+
+							{passkeys.available && (
+								<Suspense fallback={null}>
+									<PasskeyLogin />
+								</Suspense>
+							)}
 
 							<div className="text-sm text-muted-foreground mt-4 text-center">
 								{t('auth.need_account')}{' '}

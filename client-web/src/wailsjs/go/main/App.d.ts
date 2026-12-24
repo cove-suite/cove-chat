@@ -7,9 +7,13 @@ export function AbortExport(arg1:string):Promise<void>;
 
 export function AppendExport(arg1:string,arg2:string):Promise<void>;
 
+export function AppSignIn(arg1:string,arg2:string):Promise<Record<string, string>>;
+
 export function AppVersion():Promise<string>;
 
 export function BeginExport(arg1:string):Promise<string>;
+
+export function CancelAppSignIn():Promise<void>;
 
 export function CheckForUpdate():Promise<void>;
 

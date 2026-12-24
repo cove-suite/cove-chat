@@ -12,7 +12,7 @@
 export interface SocketManagerCallbacks {
 	onOpen: () => void;
 	onMessage: (raw: string) => void;
-	onClose: (code: number) => void;
+	onClose: (code: number, reason?: string) => void;
 	onError: (err: unknown) => void;
 }
 
@@ -45,6 +45,12 @@ const WAKE_PROBE_TIMEOUT_MS = 2_500;
 const CONNECT_TIMEOUT_MS = 8_000;
 // Close code reported when this side gave up on a socket that stopped answering.
 export const CLOSE_STALE = 4000;
+
+/**
+ * The server's close for an account that must be protected first (sign-in rules). It shares 1008 with an ended
+ * session, so the reason tells them apart.
+ */
+export const isProtectionClose = (code: number, reason?: string) => code === 1008 && reason === 'protection required';
 
 export function createSocketManager(callbacks: SocketManagerCallbacks): SocketManager {
 	let socket: WebSocket | null = null;
@@ -178,8 +184,10 @@ export function createSocketManager(callbacks: SocketManagerCallbacks): SocketMa
 			clearConnectTimer();
 			stopHeartbeat();
 			if (socket === s) socket = null;
-			callbacks.onClose(ev.code);
+			callbacks.onClose(ev.code, ev.reason);
 
+			// Refused until the account is protected: neither a retry nor wake() may try again, only connect().
+			if (isProtectionClose(ev.code, ev.reason)) disconnected = true;
 			if (disconnected || ev.code === 1000 || ev.code === 1001) {
 				return;
 			}

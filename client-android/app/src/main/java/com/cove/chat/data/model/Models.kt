@@ -66,7 +66,9 @@ data class ErrorBody(
     val code: String = "",
     val details: kotlinx.serialization.json.JsonObject? = null,
     /** Sent with `auth.errors.second_step_required`; goes back with the code. Never store or log it. */
-    val challenge: String = ""
+    val challenge: String = "",
+    /** How the second step can be done; left out by older servers (= a code). */
+    val methods: List<String> = emptyList()
 )
 
 @Serializable
@@ -99,7 +101,9 @@ data class ServerVersion(
     /** True while the server keeps the area around shared places cached; with its radius (km) and deepest zoom. */
     @SerialName("maps_area_cache") val mapsAreaCache: Boolean = false,
     @SerialName("maps_area_radius_km") val mapsAreaRadiusKm: Int = 0,
-    @SerialName("maps_area_max_zoom") val mapsAreaMaxZoom: Int = 0
+    @SerialName("maps_area_max_zoom") val mapsAreaMaxZoom: Int = 0,
+    /** The page where the apps sign in through the browser; only with the `passkeys` capability. */
+    @SerialName("app_sign_in_url") val appSignInUrl: String = ""
 )
 
 /** Mirrors `ChannelResponse`. A DM is a channel with 2 members and an empty name. */

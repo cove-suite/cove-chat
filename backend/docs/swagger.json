@@ -3181,7 +3181,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Removes two-step sign-in from an account, for someone who lost their authenticator and recovery codes.\nAn admin cannot reset the owner or another admin; the owner can reset anyone. Audited.\n**Access:** Server Admin.",
+                "description": "Removes two-step sign-in and passkeys from an account, for someone who lost their authenticator,\nrecovery codes or passkeys.\nAn admin cannot reset the owner or another admin; the owner can reset anyone. Audited.\n**Access:** Server Admin.",
                 "consumes": [
                     "application/json"
                 ],
@@ -8416,7 +8416,7 @@
         },
         "/api/login": {
             "post": {
-                "description": "Sets the httpOnly `cove_session` and `cove_csrf` cookies for browsers and also returns the token for Bearer clients.\nAn account with two-step sign-in answers 403 `auth.errors.second_step_required` with a `challenge` and\ncreates no session; finish at /api/login/second-step.\n**Access:** Public.",
+                "description": "Sets the httpOnly `cove_session` and `cove_csrf` cookies for browsers and also returns the token for Bearer clients.\nAn account that needs a second step answers 403 `auth.errors.second_step_required` with a `challenge`\nand `methods`, and creates no session; finish at /api/login/second-step or /api/login/passkey/*.\n**Access:** Public.",
                 "consumes": [
                     "application/json"
                 ],
@@ -8471,6 +8471,192 @@
                     },
                     "429": {
                         "description": "too many requests, or too many wrong passwords for this account (auth.errors.too_many_attempts)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/login/app": {
+            "post": {
+                "description": "Trades the one-time code the browser handed to the app, with the app's verifier, for a session.\nA code lasts 2 minutes and works once; a wrong verifier uses it up too.\n**Access:** Public.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Finish an app sign-in",
+                "parameters": [
+                    {
+                        "description": "Code and verifier",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AppSignInRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.LoginResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "auth.errors.app_code_invalid",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/login/passkey/finish": {
+            "post": {
+                "description": "Needs no password and no code. Answers like /api/login, or with `app` returns a one-time code and no\nsession or cookies. Every refusal is 401 auth.errors.passkey_failed.\n**Access:** Public.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Finish a passkey sign-in",
+                "parameters": [
+                    {
+                        "description": "State and credential",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasskeySignInRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "or AppCodeResponse when app was sent",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.LoginResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "auth.errors.passkey_failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "security.errors.passkeys_off",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/login/passkey/start": {
+            "post": {
+                "description": "With an empty body any passkey of this server may answer. With the `challenge` of a password sign-in\n(403 auth.errors.second_step_required) only that account's passkeys may.\n**Access:** Public.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Start a passkey sign-in",
+                "parameters": [
+                    {
+                        "description": "Empty, or the challenge",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasskeySignInStartRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasskeyStartResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "auth.errors.challenge_expired or auth.errors.passkey_failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "security.errors.passkeys_off",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -9053,6 +9239,220 @@
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/passkeys": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Takes the state from /api/me/passkeys/start and the browser's answer. The name is 1 to 40 characters.\n**Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Add a passkey",
+                "parameters": [
+                    {
+                        "description": "State, credential and name",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AddPasskeyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasskeyResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "security.errors.passkey_invalid",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "security.errors.passkeys_off",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "security.errors.passkey_limit",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/passkeys/start": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the WebAuthn options and a state that lasts 5 minutes and works once.\n**Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Start adding a passkey",
+                "parameters": [
+                    {
+                        "description": "Your password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasswordConfirmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasskeyStartResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "wrong password (admin.errors.password_invalid) or security.errors.passkeys_off",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "security.errors.passkey_limit",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/passkeys/{id}/remove": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "**Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Remove a passkey",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Passkey ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Your password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasswordConfirmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "wrong password (admin.errors.password_invalid) or security.errors.passkeys_off",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "security.errors.passkey_not_found",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -13687,6 +14087,22 @@
                 }
             }
         },
+        "internal_api.AddPasskeyRequest": {
+            "type": "object",
+            "properties": {
+                "credential": {
+                    "description": "Credential is the browser's PublicKeyCredential in its standard JSON form.",
+                    "type": "object"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Windows PC"
+                },
+                "state": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.AdminAccountResponse": {
             "type": "object",
             "properties": {
@@ -13704,6 +14120,10 @@
         "internal_api.AdminConfigResponse": {
             "type": "object",
             "properties": {
+                "passkeys_available": {
+                    "description": "PasskeysAvailable is false when server.frontend_origin has no address passkeys can be tied to (HTTPS).",
+                    "type": "boolean"
+                },
                 "settings": {
                     "type": "array",
                     "items": {
@@ -13820,6 +14240,25 @@
                 "version": {
                     "type": "string",
                     "example": "9a8b7c6d5e4f"
+                }
+            }
+        },
+        "internal_api.AppSignInRequest": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "verifier": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.AppSignInTarget": {
+            "type": "object",
+            "properties": {
+                "challenge": {
+                    "type": "string"
                 }
             }
         },
@@ -15302,6 +15741,27 @@
                 },
                 "safety.sos_enabled": {
                     "type": "boolean"
+                },
+                "security.passkeys": {
+                    "type": "boolean"
+                },
+                "security.protection_days": {
+                    "type": "integer",
+                    "enum": [
+                        0,
+                        3,
+                        7,
+                        14,
+                        30
+                    ]
+                },
+                "security.require_protection": {
+                    "type": "string",
+                    "enum": [
+                        "nobody",
+                        "team",
+                        "everyone"
+                    ]
                 },
                 "security.token_expire_hours": {
                     "type": "integer"
@@ -16804,6 +17264,63 @@
                 }
             }
         },
+        "internal_api.PasskeyResponse": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Windows PC"
+                }
+            }
+        },
+        "internal_api.PasskeySignInRequest": {
+            "type": "object",
+            "properties": {
+                "app": {
+                    "description": "App asks for a one-time code for an app (see /api/login/app) instead of a session here.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.AppSignInTarget"
+                        }
+                    ]
+                },
+                "credential": {
+                    "type": "object"
+                },
+                "state": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PasskeySignInStartRequest": {
+            "type": "object",
+            "properties": {
+                "challenge": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PasskeyStartResponse": {
+            "type": "object",
+            "properties": {
+                "options": {
+                    "description": "Options is the standard WebAuthn JSON, {\"publicKey\": {...}}, with base64url values.",
+                    "type": "object"
+                },
+                "state": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.PasswordConfirmRequest": {
             "type": "object",
             "properties": {
@@ -16916,6 +17433,19 @@
                     "description": "Version identifies the text; send it back as privacy_notice_version when registering.",
                     "type": "string",
                     "example": "2026-01"
+                }
+            }
+        },
+        "internal_api.ProtectionStatus": {
+            "type": "object",
+            "properties": {
+                "due_at": {
+                    "description": "DueAt is when requests start to be refused (security.errors.protection_required).",
+                    "type": "string"
+                },
+                "required": {
+                    "description": "Required is true when the rules cover the person and the account is not protected yet.",
+                    "type": "boolean"
                 }
             }
         },
@@ -17563,14 +18093,34 @@
                 },
                 "error": {
                     "type": "string"
+                },
+                "methods": {
+                    "description": "Methods says what finishes the sign-in: \"code\" (/api/login/second-step), \"passkey\" (/api/login/passkey/*).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "code",
+                        "passkey"
+                    ]
                 }
             }
         },
         "internal_api.SecurityResponse": {
             "type": "object",
             "properties": {
+                "passkeys": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.PasskeyResponse"
+                    }
+                },
                 "password_changed_at": {
                     "type": "string"
+                },
+                "protection": {
+                    "$ref": "#/definitions/internal_api.ProtectionStatus"
                 },
                 "two_factor": {
                     "$ref": "#/definitions/internal_api.TwoFactorStatus"
@@ -18398,6 +18948,11 @@
                     "description": "APIVersion is the integer client/server contract version, bumped only on breaking changes.",
                     "type": "integer",
                     "example": 2
+                },
+                "app_sign_in_url": {
+                    "description": "AppSignInURL is the page desktop and Android apps open in the browser to sign in; only with `passkeys`.",
+                    "type": "string",
+                    "example": "https://chat.example.com/app-sign-in"
                 },
                 "capabilities": {
                     "description": "Capabilities names the optional features this server supports; clients gate UI on these, not on versions.",

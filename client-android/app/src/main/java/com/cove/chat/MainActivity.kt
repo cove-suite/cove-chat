@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import com.cove.chat.data.remote.AppSignIn
+import com.cove.chat.data.remote.ProtectionState
 import com.cove.chat.security.AppLock
 import com.cove.chat.ui.components.ClientOutdatedDialog
 import com.cove.chat.ui.screens.LockScreen
@@ -22,6 +24,10 @@ import com.cove.chat.ui.navigation.NavGraph
 import com.cove.chat.ui.theme.CoveTheme
 
 class MainActivity : ComponentActivity() {
+
+    private companion object {
+        const val KEY_APP_SIGN_IN = "app_sign_in"
+    }
 
     private val requestPermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -34,6 +40,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         checkAndRequestPermissions()
+        // Before the intent: after the process was killed, the sign-in link needs the saved verifier and state.
+        AppSignIn.restore(savedInstanceState?.getStringArrayList(KEY_APP_SIGN_IN))
+        if (!CoveApp.instance.preferencesManager.authToken.isNullOrBlank() && !ProtectionState.signedIn) ProtectionState.start()
         handleOpenIntent(intent)
 
         com.cove.chat.ui.components.ChatBackgroundSettings.id = CoveApp.instance.preferencesManager.chatBackground
@@ -53,11 +62,14 @@ class MainActivity : ComponentActivity() {
                         if (com.cove.chat.ui.components.IconStyleSettings.handDrawn) dev.cove.kit.icons.CoveIconStyle.Doodle else dev.cove.kit.icons.CoveIconStyle.Standard
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        // The SOS bar sits above every screen while my SOS is on.
-                        com.cove.chat.ui.screens.SosBarFrame { NavGraph() }
-                        com.cove.chat.ui.screens.ThemePreviewBar(Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
-                        com.cove.chat.ui.screens.SosSendHost()
-                        com.cove.chat.ui.screens.SosAlertHost()
+                        // Past its due date, "Protect your account" stands in for the whole app.
+                        com.cove.chat.ui.screens.ProtectionHost {
+                            // The SOS bar sits above every screen while my SOS is on.
+                            com.cove.chat.ui.screens.SosBarFrame { NavGraph() }
+                            com.cove.chat.ui.screens.ThemePreviewBar(Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                            com.cove.chat.ui.screens.SosSendHost()
+                            com.cove.chat.ui.screens.SosAlertHost()
+                        }
                         // The alert may show over the lock screen only while it is open.
                         androidx.compose.runtime.LaunchedEffect(com.cove.chat.sos.SosAlertRequest.current == null) {
                             if (com.cove.chat.sos.SosAlertRequest.current == null) showOverLockScreen(false)
@@ -68,6 +80,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        AppSignIn.save()?.let { outState.putStringArrayList(KEY_APP_SIGN_IN, it) }
     }
 
     override fun onStart() {
@@ -111,6 +128,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleOpenIntent(intent: android.content.Intent?) {
+        if (intent?.action == android.content.Intent.ACTION_VIEW && intent.data?.scheme == "cove") {
+            AppSignIn.receive(intent.dataString, !CoveApp.instance.preferencesManager.authToken.isNullOrBlank())
+            return
+        }
         // SOS: the alert for someone else's SOS (full-screen intent or a tap on its notification), and the send flow
         // from the quick-settings tile or the home-screen shortcut. The send flow still needs the hold and the countdown.
         com.cove.chat.sos.SosNotifier.alertFrom(intent)?.let {

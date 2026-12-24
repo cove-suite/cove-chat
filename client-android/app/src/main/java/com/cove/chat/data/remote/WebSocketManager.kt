@@ -261,7 +261,13 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                             heartbeat.cancel()
                         }
                         // The server closes with "policy violation" when it terminates this session.
-                        sessionEnded = closeReason.await()?.code == CloseReason.Codes.VIOLATED_POLICY.code
+                        val closed = closeReason.await()
+                        sessionEnded = closed?.code == CloseReason.Codes.VIOLATED_POLICY.code
+                        // The same code also closes a socket whose account has run out of time to add protection.
+                        if (sessionEnded && closed?.message == PROTECTION_CLOSE_REASON) {
+                            sessionEnded = false
+                            ProtectionState.report()
+                        }
                     }
                 } catch (e: Exception) {
                     // A 401 on the upgrade means the token is no longer valid; anything else is a network blip.

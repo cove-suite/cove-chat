@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.cove.chat.ui.theme.CoveShapes
 import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.CoveType
@@ -55,11 +56,16 @@ fun CoveDialog(
     /** Space before the title text (24dp where the content below uses 24dp edge alignment). */
     titleStart: Dp = Spacing.lg,
     footerContainer: Color = Color.Unspecified,
+    /** Keeps the dialog out of screenshots and the recent-apps view (keys and recovery codes). */
+    secure: Boolean = false,
     footer: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val c = CoveTheme.extendedColors
-    val props = DialogProperties(usePlatformDefaultWidth = false)
+    val props = DialogProperties(
+        usePlatformDefaultWidth = false,
+        securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
+    )
     if (size == DialogSize.Media) {
         Dialog(onDismissRequest = onDismiss, properties = props) {
             Box(modifier.fillMaxSize().background(c.mediaBackground)) {

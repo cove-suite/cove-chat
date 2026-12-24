@@ -71,14 +71,21 @@ import kotlinx.coroutines.launch
 
 /** The second step of sign-in, shown by [LoginScreen] in place of the form. */
 @Composable
-fun SecondStepScreen(state: SecondStepViewModel) {
+fun SecondStepScreen(
+    state: SecondStepViewModel,
+    /** Signs in with a passkey through the browser; null when the server cannot do that. */
+    onPasskey: (() -> Unit)? = null,
+    passkeyBusy: Boolean = false,
+    passkeyError: String? = null
+) {
     val c = CoveTheme.extendedColors
     val focus = remember { FocusRequester() }
     fun send() {
         state.viewModelScope.launch { state.submit(CoveApp.instance.apiClient::secondStep) }
     }
     BackHandler { state.cancel() }
-    LaunchedEffect(state.recovery) { focus.requestFocus() }
+    LaunchedEffect(state.recovery) { if (state.takesCode) focus.requestFocus() }
+    val passkey = onPasskey?.takeIf { state.takesPasskey }
 
     BoxWithConstraints(
         Modifier
@@ -100,17 +107,25 @@ fun SecondStepScreen(state: SecondStepViewModel) {
         ) {
             CoveMark(size = 72.dp)
             Spacer(Modifier.height(16.dp))
-            Text("Enter your code", color = c.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(if (state.takesCode) "Enter your code" else "Use your passkey", color = c.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Text(
-                if (state.recovery) "Type one of your recovery codes." else "Open your authenticator app and type the 6-digit code.",
+                when {
+                    !state.takesCode -> "Sign in with a passkey instead."
+                    state.recovery -> "Type one of your recovery codes."
+                    else -> "Open your authenticator app and type the 6-digit code."
+                },
                 color = c.textMuted, fontSize = CoveType.body.fontSize, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(24.dp))
 
-            state.error?.let { ErrorBanner(it, Modifier.padding(bottom = 16.dp)) }
+            (state.error ?: passkeyError)?.let { ErrorBanner(it, Modifier.padding(bottom = 16.dp)) }
 
-            if (state.recovery) {
+            if (!state.takesCode) {
+                passkey?.let {
+                    CoveButton("Sign in with a passkey", it, Modifier.fillMaxWidth(), size = ButtonSize.Lg, loading = passkeyBusy)
+                }
+            } else if (state.recovery) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FieldLabel("Recovery code")
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -142,21 +157,31 @@ fun SecondStepScreen(state: SecondStepViewModel) {
             }
 
             Spacer(Modifier.height(16.dp))
-            Text(
-                if (state.recovery) "Use your authenticator app" else "Use a recovery code",
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = CoveType.label.fontSize,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.clickable(enabled = !state.busy) { state.switchMode() }.padding(8.dp)
-            )
+            if (state.takesCode) {
+                LinkText(if (state.recovery) "Use your authenticator app" else "Use a recovery code", !state.busy) { state.switchMode() }
+                passkey?.let { LinkText("Sign in with a passkey instead", !state.busy && !passkeyBusy, it) }
+            } else {
+                LinkText("Back", !passkeyBusy) { state.cancel() }
+            }
         }
         if (!imeVisible) OpenSourceFooter(Modifier.align(Alignment.BottomCenter))
     }
 }
 
+@Composable
+private fun LinkText(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.primary,
+        fontSize = CoveType.label.fontSize,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.clickable(enabled = enabled, onClick = onClick).padding(8.dp)
+    )
+}
+
 /** One number field drawn as six boxes, left to right in every language. */
 @Composable
-private fun CodeBoxes(code: String, readOnly: Boolean, focus: FocusRequester, onDone: () -> Unit, onChange: (String) -> Unit) {
+internal fun CodeBoxes(code: String, readOnly: Boolean, focus: FocusRequester, onDone: () -> Unit, onChange: (String) -> Unit) {
     val c = CoveTheme.extendedColors
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BasicTextField(

@@ -112,7 +112,7 @@ class ApiException(
     val details: kotlinx.serialization.json.JsonObject? = null
 ) : Exception(message)
 
-class ApiClient(private val prefs: PreferencesManager) {
+class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -164,7 +164,8 @@ class ApiClient(private val prefs: PreferencesManager) {
         val code = body?.code?.takeIf { it.isNotBlank() }
         // 426 / client_outdated: tell the root UI to explain it instead of leaving every screen with a vague failure.
         if (ApiStandard.isClientOutdated(status.value, code)) ClientOutdatedState.report(ApiStandard.minClientVersion(body?.details))
-        secondStepChallenge(status.value, body)?.let { throw SecondStepRequiredException(it) }
+        if (status.value == 403 && body?.error == PROTECTION_REQUIRED) ProtectionState.report()
+        secondStepChallenge(status.value, body)?.let { throw SecondStepRequiredException(it, secondStepMethods(body)) }
         throw ApiException(msg, status.value, code, body?.details)
     }
 
@@ -199,8 +200,47 @@ class ApiClient(private val prefs: PreferencesManager) {
         client.get(url("/api/me/security")) { bearer() }.ok().body()
     }
 
+    /** Exchanges the code a browser sign-in brought back; the session is made here, with this device's details. */
+    suspend fun appLogin(request: AppCodeRequest): Result<AuthUser> = runCatching {
+        val resp: AuthUser = client.post(url("/api/login/app")) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.ok().body()
+        signedIn(resp)
+    }
+
+    private suspend inline fun <reified T> securityPost(path: String, body: T): HttpResponse =
+        client.post(url(path)) {
+            bearer()
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.ok()
+
+    override suspend fun setupTwoFactor(password: String): Result<TwoFactorSetup> = runCatching {
+        securityPost("/api/me/two-factor/setup", PasswordRequest(password)).body<TwoFactorSetup>()
+    }
+
+    override suspend fun enableTwoFactor(code: String): Result<RecoveryCodes> = runCatching {
+        securityPost("/api/me/two-factor/enable", CodeRequest(code)).body<RecoveryCodes>()
+    }
+
+    override suspend fun disableTwoFactor(password: String): Result<Unit> = runCatching {
+        securityPost("/api/me/two-factor/disable", PasswordRequest(password))
+        Unit
+    }
+
+    override suspend fun newRecoveryCodes(password: String): Result<RecoveryCodes> = runCatching {
+        securityPost("/api/me/two-factor/recovery-codes", PasswordRequest(password)).body<RecoveryCodes>()
+    }
+
+    override suspend fun removePasskey(id: String, password: String): Result<Unit> = runCatching {
+        securityPost("/api/me/passkeys/${id.encodeURLPath()}/remove", PasswordRequest(password))
+        Unit
+    }
+
     private fun signedIn(resp: AuthUser): AuthUser {
         resp.token?.let { prefs.authToken = it }
+        ProtectionState.start()
         prefs.userId = resp.id
         prefs.username = resp.username
         prefs.avatarId = resp.avatarId?.takeIf { it.isNotBlank() }
@@ -218,6 +258,7 @@ class ApiClient(private val prefs: PreferencesManager) {
     }
 
     suspend fun logout(): Result<Unit> = runCatching {
+        ProtectionState.end()
         client.post(url("/api/logout")) { bearer() }.ok()
         Unit
     }

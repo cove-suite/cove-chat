@@ -90,7 +90,8 @@ export type Capability =
 	| 'maps'
 	| 'contacts'
 	| 'sos'
-	| 'two_factor';
+	| 'two_factor'
+	| 'passkeys';
 
 /** Payload of {@link CLIENT_OUTDATED_EVENT}. */
 export interface ClientOutdatedDetail {

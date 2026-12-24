@@ -44,6 +44,7 @@ type App struct {
 	upd       updateState
 	popupOnce sync.Once
 	popups    *popup.Manager
+	signIn    appSignInState
 }
 
 // NewApp creates the application struct.
@@ -92,6 +93,7 @@ func (a *App) DomReady(ctx context.Context) {
 
 // Shutdown is called when the Wails app is about to exit.
 func (a *App) Shutdown(ctx context.Context) {
+	a.CancelAppSignIn()
 	a.stopUpdater()
 	a.notifier().Close()
 	tray.Stop()

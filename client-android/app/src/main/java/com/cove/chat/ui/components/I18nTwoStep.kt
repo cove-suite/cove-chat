@@ -1,6 +1,6 @@
 package com.cove.chat.ui.components
 
-/* Two-step sign-in: the code step of login and its row in Settings > Devices. English source text is the key. */
+/* Two-step sign-in: the code step of login. English source text is the key. */
 
 internal val TwoStepFa: Map<String, String> = mapOf(
     "Enter your code" to "کد را وارد کنید",
@@ -13,7 +13,6 @@ internal val TwoStepFa: Map<String, String> = mapOf(
     "Too many wrong codes. Try again in a few minutes." to "کدهای نادرست زیادی وارد شد. چند دقیقه دیگر دوباره امتحان کنید.",
     "That took too long. Enter your password again." to "زمان زیادی گذشت. رمز عبور را دوباره وارد کنید.",
     "Two-step sign-in" to "ورود دومرحله‌ای",
-    "Turn it on or off in the web or desktop app." to "آن را در نسخهٔ وب یا دسکتاپ روشن یا خاموش کنید.",
 )
 
 internal val TwoStepAr: Map<String, String> = mapOf(
@@ -27,7 +26,6 @@ internal val TwoStepAr: Map<String, String> = mapOf(
     "Too many wrong codes. Try again in a few minutes." to "محاولات خاطئة كثيرة. حاول مجددًا بعد بضع دقائق.",
     "That took too long. Enter your password again." to "استغرق الأمر وقتًا طويلًا. أدخل كلمة المرور مرة أخرى.",
     "Two-step sign-in" to "تسجيل الدخول بخطوتين",
-    "Turn it on or off in the web or desktop app." to "فعّله أو أوقفه من تطبيق الويب أو سطح المكتب.",
 )
 
 internal val TwoStepRu: Map<String, String> = mapOf(
@@ -41,7 +39,6 @@ internal val TwoStepRu: Map<String, String> = mapOf(
     "Too many wrong codes. Try again in a few minutes." to "Слишком много неверных кодов. Повторите через несколько минут.",
     "That took too long. Enter your password again." to "Прошло слишком много времени. Введите пароль ещё раз.",
     "Two-step sign-in" to "Двухэтапный вход",
-    "Turn it on or off in the web or desktop app." to "Включить или выключить его можно в веб-версии или приложении для компьютера.",
 )
 
 internal val TwoStepTr: Map<String, String> = mapOf(
@@ -55,5 +52,4 @@ internal val TwoStepTr: Map<String, String> = mapOf(
     "Too many wrong codes. Try again in a few minutes." to "Çok fazla yanlış kod. Birkaç dakika sonra tekrar deneyin.",
     "That took too long. Enter your password again." to "Süre doldu. Parolanızı tekrar girin.",
     "Two-step sign-in" to "İki adımlı giriş",
-    "Turn it on or off in the web or desktop app." to "Web veya masaüstü uygulamasından açıp kapatabilirsiniz.",
 )

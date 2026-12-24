@@ -316,6 +316,9 @@ func main() {
 			Bots:                  cfg.Bots,
 			Marketplace:           cfg.Marketplace,
 			WhisperDisabled:       !cfg.Whisper.Enabled,
+			PasskeysDisabled:      !cfg.Security.Passkeys,
+			RequireProtection:     cfg.Security.RequireProtection,
+			ProtectionDays:        cfg.Security.ProtectionDays,
 			Maps:                  cfg.Maps,
 			Safety:                cfg.Safety,
 			SafetySet:             true,
@@ -356,6 +359,9 @@ func main() {
 	hub.SetExtraInfo(apiHandler.FillMapsInfo)
 	hub.SetExtraCapabilities(func() []string {
 		var caps []string
+		if apiHandler.PasskeysAvailable() {
+			caps = append(caps, apistd.CapPasskeys)
+		}
 		if apiHandler.Settings.Maps().Enabled {
 			caps = append(caps, apistd.CapMaps)
 		}
@@ -857,10 +863,10 @@ func runRemoveTwoStep(dataStore *store.Store, kek []byte, args []string) int {
 		return 1
 	}
 	if !wasOn {
-		logger.Infof("remove-two-step: two-step sign-in was not on for %q, nothing was changed", args[0])
+		logger.Infof("remove-two-step: %q has no two-step sign-in or passkeys, nothing was changed", args[0])
 		return 0
 	}
-	logger.Infof("remove-two-step: two-step sign-in was removed from %q; they can sign in with their password", args[0])
+	logger.Infof("remove-two-step: two-step sign-in and passkeys were removed from %q; they can sign in with their password", args[0])
 	return 0
 }
 

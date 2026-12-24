@@ -15,6 +15,8 @@ export interface AdminOverview {
 	active_invites: number;
 	registration_mode: RegistrationMode;
 	uptime_seconds: number;
+	/** False when the server has no web address passkeys can work on. */
+	passkeys_available?: boolean;
 	data_size_bytes: number;
 	/** Server default message retention in days (0 = forever); set in config.toml. */
 	retention_messages_days?: number;

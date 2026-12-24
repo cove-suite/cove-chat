@@ -15,6 +15,7 @@ import { applyDelivery, noteDelivery, type DeliveryUpdate } from '@/domains/fede
 import { federationSendErrorKey } from '@/domains/federation/utils/federation';
 import type { Message } from '@/types/api';
 import { useAppStore } from './app.slice';
+import { useProtectionStore } from '@/domains/sign-in/store/protection.store';
 import { useVoiceStore } from './voiceStore';
 import { buildMessagePreview } from '@/utils/messagePreview';
 import { markNewestSendingFailed } from '@/utils/pendingMessages';
@@ -155,6 +156,7 @@ export function initWebSocket() {
 	if (typeof window !== 'undefined') {
 		const comeBack = () => {
 			if (!useAuthStore.getState().user) return; // signed out: nothing to connect
+			if (useProtectionStore.getState().blocked) return; // the server refuses the socket until the account is protected
 			if (useAppStore.getState().wsState !== 'connected') connectWS();
 			wsWake();
 		};

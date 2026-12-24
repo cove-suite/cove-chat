@@ -56,5 +56,21 @@ func (d *DB) UpdateUserSecurity(userID string, fn func(sec *models.UserSecurity)
 	})
 }
 
+// UsersAskedToProtect lists the accounts whose time to set up sign-in protection is running.
+func (d *DB) UsersAskedToProtect() ([]string, error) {
+	var ids []string
+	err := d.eng.Scan([]byte(prefixUserSecurity), engine.ScanOpts{}, func(_, val []byte) error {
+		var sec models.UserSecurity
+		if err := json.Unmarshal(val, &sec); err != nil {
+			return err
+		}
+		if sec.AskedAt != nil {
+			ids = append(ids, sec.UserID)
+		}
+		return nil
+	})
+	return ids, err
+}
+
 // DeleteUserSecurity removes the record (an account being deleted).
 func (d *DB) DeleteUserSecurity(userID string) error { return d.delete(securityKey(userID)) }

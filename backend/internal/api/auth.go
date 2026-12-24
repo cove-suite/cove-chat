@@ -165,8 +165,8 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 //
 //	@Summary     Log in and obtain a session token
 //	@Description Sets the httpOnly `cove_session` and `cove_csrf` cookies for browsers and also returns the token for Bearer clients.
-//	@Description An account with two-step sign-in answers 403 `auth.errors.second_step_required` with a `challenge` and
-//	@Description creates no session; finish at /api/login/second-step.
+//	@Description An account that needs a second step answers 403 `auth.errors.second_step_required` with a `challenge`
+//	@Description and `methods`, and creates no session; finish at /api/login/second-step or /api/login/passkey/*.
 //	@Description **Access:** Public.
 //	@Tags        auth
 //	@Accept      json
@@ -210,6 +210,17 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 // startSession signs u in: session, cookies, login notice and the login answer. Only call it once every check the
 // account asks for has passed.
 func (h *Handler) startSession(w http.ResponseWriter, r *http.Request, u *models.User) {
+	// The time to set up protection starts when a person who must have it signs in.
+	if covered(h.signIn().require, u) {
+		sec, err := h.Store.UserSecurity(u.ID)
+		if err == nil {
+			_, err = h.askProtection(u, sec)
+		}
+		if err != nil {
+			writeInternal(w, "sign-in: apply the rules", err, "auth.errors.session_failed")
+			return
+		}
+	}
 	meta := h.sessionMetaFor(r)
 	token, _, err := h.Sessions.CreateWithMeta(u.ID, u.Username, meta)
 	if err != nil {

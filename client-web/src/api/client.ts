@@ -5,6 +5,7 @@ import i18n from '@/i18n';
 import { localizeApiErrorMessage } from '@/lib/api-error-message';
 import { isWails } from '@/utils/wails';
 import { getBaseUrl } from './base-url';
+import { protectionRefused } from '@/domains/sign-in/store/protection.store';
 import { getDesktopToken } from '@/lib/desktop-session';
 import { AppVersion } from '../wailsjs/go/main/App';
 import axios, { AxiosError } from 'axios';
@@ -141,8 +142,8 @@ apiClient.interceptors.response.use(
 
 		if (status === 401) {
 			logger.warn('Unauthorized API error', { url, data });
-			// A wrong second-step code is not a lost session.
-			if (typeof window !== 'undefined' && !url.includes('/api/logout') && !url.includes('/api/login/second-step')) {
+			// A wrong code or passkey while signing in is not a lost session.
+			if (typeof window !== 'undefined' && !url.includes('/api/logout') && !url.includes('/api/login/')) {
 				window.dispatchEvent(new Event('auth:unauthorized'));
 			}
 			throw new AuthError(message, data);
@@ -150,7 +151,10 @@ apiClient.interceptors.response.use(
 
 		// A link preview that cannot be made (blocked or non-HTML target, rate limit, feature off) is routine: the
 		// composer just shows no chip, so it must not read as an error in the console.
-		if (url.includes('/api/link-preview') && [400, 404, 422, 429, 502].includes(status ?? 0)) {
+		if (status === 403 && data?.error === 'security.errors.protection_required') {
+			// Sign-in rules: any request can be refused. The gate takes over (see protection-gate.tsx).
+			protectionRefused();
+		} else if (url.includes('/api/link-preview') && [400, 404, 422, 429, 502].includes(status ?? 0)) {
 			logger.debug('Link preview unavailable', { status, url });
 		} else {
 			logger.error('API error', { status, url, data: data?.challenge ? { error: data.error } : data });
@@ -211,7 +215,7 @@ export async function apiRegister(
 
 /** Public sign-up policy, so the register page can adapt before the user types. */
 /** Device and app labels the desktop shell sends at login, e.g. "Cove Desktop on Windows" / "Cove Desktop 0.9.0". */
-async function desktopDeviceHeaders(): Promise<Record<string, string>> {
+export async function desktopDeviceHeaders(): Promise<Record<string, string>> {
 	const ua = navigator.userAgent;
 	const os = /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'macOS' : 'Linux';
 	let version = '';
@@ -686,6 +690,8 @@ export interface VersionInfo {
 	api_version?: number;
 	min_client_version?: string;
 	capabilities?: string[];
+	/** Where the apps send the browser to sign in; present with the `passkeys` capability. */
+	app_sign_in_url?: string;
 	/** The credit line to draw on every map; present while the server's `maps` capability is. */
 	maps_attribution?: string;
 	/** True while the server keeps the area around shared places cached (`[maps] area_cache`), with its radius (km) and deepest zoom. */

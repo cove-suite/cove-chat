@@ -111,6 +111,11 @@ type Hub struct {
 	isDev          bool
 	originPatterns []string
 
+	// gate, when set, reports whether the sign-in rules shut a user out; checkEvery is how often open sockets are
+	// checked against it and against their session. Both are set before serving.
+	gate       func(userID string) (bool, error)
+	checkEvery time.Duration
+
 	// minClientVersion is advertised in the hello event; set once at startup, before connections are served.
 	minClientVersion string
 
@@ -475,6 +480,12 @@ func (h *Hub) dispatch(e *envelope) {
 	}
 }
 
+// SetGate wires in the sign-in rules: a user they shut out cannot connect, and an open socket is closed.
+func (h *Hub) SetGate(gate func(userID string) (bool, error)) { h.gate = gate }
+
+// SetSessionCheckInterval changes how often open sockets are checked (30 s by default). Call before serving.
+func (h *Hub) SetSessionCheckInterval(d time.Duration) { h.checkEvery = d }
+
 // ServeHTTP upgrades an HTTP request to a WebSocket connection.
 // Authentication is via the `cove_session` cookie, an Authorization
 // header, or (for the Wails desktop client, whose webview doesn't reliably
@@ -489,6 +500,19 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		apistd.WriteError(w, http.StatusUnauthorized, apistd.CodeUnauthorized, "unauthorized", nil)
 		return
+	}
+
+	if h.gate != nil {
+		blocked, err := h.gate(session.UserID)
+		if err != nil {
+			logger.Errorf("ws: check sign-in rules for user %s: %v", session.UserID, err)
+			apistd.WriteError(w, http.StatusInternalServerError, apistd.CodeInternal, "security.errors.internal", nil)
+			return
+		}
+		if blocked {
+			apistd.WriteError(w, http.StatusForbidden, apistd.CodeForbidden, "security.errors.protection_required", nil)
+			return
+		}
 	}
 
 	opts := &websocket.AcceptOptions{}
@@ -585,7 +609,11 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // writePump handles outgoing messages from the Hub to the Client.
 func (c *Client) writePump(ctx context.Context) {
-	ticker := time.NewTicker(30 * time.Second)
+	every := c.hub.checkEvery
+	if every <= 0 {
+		every = 30 * time.Second
+	}
+	ticker := time.NewTicker(every)
 	var pinging atomic.Bool
 	defer func() {
 		ticker.Stop()
@@ -616,6 +644,13 @@ func (c *Client) writePump(ctx context.Context) {
 			if !c.hub.sessions.Alive(c.SessionID) {
 				_ = c.conn.Close(websocket.StatusPolicyViolation, "session ended")
 				return
+			}
+			if c.hub.gate != nil {
+				// A failed read closes too: the client reconnects and is checked again.
+				if blocked, err := c.hub.gate(c.UserID); blocked || err != nil {
+					_ = c.conn.Close(websocket.StatusPolicyViolation, "protection required")
+					return
+				}
 			}
 			// Heartbeat
 			if !pinging.CompareAndSwap(false, true) {
@@ -924,7 +959,7 @@ func (h *Hub) BroadcastChannelUpdated(ch *models.Channel) {
 		"members_can_pin": ch.MembersCanPin,
 		// Slow mode in seconds (0 = off): clients show the hint and countdown in the composer.
 		"slow_mode_seconds": ch.SlowModeSeconds,
-		"type":            "settings_updated",
+		"type":              "settings_updated",
 	})
 	msg := &models.WSMessage{Type: "channel_update", Payload: payload}
 	h.enqueue(&envelope{channelID: ch.ID, msg: msg})

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"sort"
 
 	"github.com/BurntSushi/toml"
@@ -70,6 +71,12 @@ var schema = []Setting{
 		get: func(c *Config) any { return c.Server.HTTPPort }},
 	{Key: "server.dev", Group: "network", Type: "bool", OwnerOnly: true, RestartRequired: true,
 		get: func(c *Config) any { return c.Server.Dev }},
+	{Key: "security.passkeys", Group: "security", Type: "bool",
+		get: func(c *Config) any { return c.Security.Passkeys }},
+	{Key: "security.require_protection", Group: "security", Type: "enum", Options: []string{ProtectNobody, ProtectTeam, ProtectEveryone},
+		get: func(c *Config) any { return c.Security.RequireProtection }},
+	{Key: "security.protection_days", Group: "security", Type: "int", Min: 0, Max: 30,
+		get: func(c *Config) any { return c.Security.ProtectionDays }},
 	{Key: "captcha.enabled", Group: "security", Type: "bool",
 		get: func(c *Config) any { return c.Captcha.Enabled }},
 	{Key: "captcha.difficulty", Group: "security", Type: "enum", Options: []string{"low", "medium", "high"},
@@ -297,6 +304,9 @@ func coerce(s Setting, v any) (any, error) {
 		n := int(f)
 		if n < s.Min || n > s.Max {
 			return nil, fmt.Errorf("must be between %d and %d", s.Min, s.Max)
+		}
+		if s.Key == "security.protection_days" && !slices.Contains(ProtectionDayChoices, n) {
+			return nil, fmt.Errorf("must be one of %v", ProtectionDayChoices)
 		}
 		return n, nil
 	case "enum":

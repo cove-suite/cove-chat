@@ -37,8 +37,13 @@ class ServerFeatures {
 
     private val _twoFactor = MutableStateFlow(false)
 
-    /** True while the server has two-step sign-in (set up on the web or desktop; older servers do not know it). */
+    /** True while the server has two-step sign-in (older servers do not know it). */
     val twoFactor: StateFlow<Boolean> = _twoFactor.asStateFlow()
+
+    private val _passkeys = MutableStateFlow(false)
+
+    /** True while passkeys are on and the server has a web address they can work on. */
+    val passkeys: StateFlow<Boolean> = _passkeys.asStateFlow()
 
     private val _maps = MutableStateFlow(false)
 
@@ -94,6 +99,7 @@ class ServerFeatures {
         _sos.value = ApiStandard.hasCapability(capabilities, "sos")
         _maps.value = ApiStandard.hasCapability(capabilities, "maps")
         _twoFactor.value = ApiStandard.hasCapability(capabilities, "two_factor")
+        _passkeys.value = ApiStandard.hasCapability(capabilities, "passkeys")
         val on = ApiStandard.supportsWhisper(capabilities)
         val changed = _whisper.value != on
         _whisper.value = on
@@ -108,6 +114,7 @@ class ServerFeatures {
         _sos.value = false
         _maps.value = false
         _twoFactor.value = false
+        _passkeys.value = false
         _mapsArea.value = MapsArea()
         _whisper.value = true
     }

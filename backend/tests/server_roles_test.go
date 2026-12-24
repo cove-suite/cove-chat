@@ -97,21 +97,23 @@ func TestServerRoles_ListShowsModeratorsAndAuditsChanges(t *testing.T) {
 	_ = admin
 }
 
-func TestServerRoles_ModeratorCannotChangeBotSettings(t *testing.T) {
+func TestServerRoles_ModeratorCannotChangeAdminSettings(t *testing.T) {
 	t.Parallel()
 	e := newAdminEnv(t, "open")
 	owner, admin, _ := e.seedRoles(t)
 	mod := e.seedModerator(t, owner)
-	body := map[string]any{"changes": map[string]any{"bots.max_per_user": 3}}
-	resp := e.do(t, "PATCH", "/api/admin/config", mod, body)
-	if resp.StatusCode != http.StatusForbidden || errorCode(t, resp) != "admin.errors.admin_only_setting" {
-		t.Fatalf("moderator changing a bots setting: %d", resp.StatusCode)
+	for key, value := range map[string]any{"bots.max_per_user": 3, "security.passkeys": false, "security.protection_days": 14} {
+		body := map[string]any{"changes": map[string]any{key: value}}
+		resp := e.do(t, "PATCH", "/api/admin/config", mod, body)
+		if resp.StatusCode != http.StatusForbidden || errorCode(t, resp) != "admin.errors.admin_only_setting" {
+			t.Fatalf("moderator changing %s: %d", key, resp.StatusCode)
+		}
+		resp = e.do(t, "PATCH", "/api/admin/config", admin, body)
+		if resp.StatusCode == http.StatusForbidden {
+			t.Fatalf("admin changing %s is refused", key)
+		}
+		resp.Body.Close()
 	}
-	resp = e.do(t, "PATCH", "/api/admin/config", admin, body)
-	if resp.StatusCode == http.StatusForbidden {
-		t.Fatalf("admin changing a bots setting is refused")
-	}
-	resp.Body.Close()
 }
 
 func TestServerRoles_MigrationIsAuditedAsASystemEvent(t *testing.T) {

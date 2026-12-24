@@ -53,7 +53,12 @@ import com.cove.chat.data.model.RegisterRequest
 import com.cove.chat.data.model.ServerInfo
 import com.cove.chat.data.solveCaptcha
 import com.cove.chat.data.remote.SecondStepRequiredException
+import com.cove.chat.data.remote.AppSignIn
+import com.cove.chat.data.remote.canAppSignIn
+import com.cove.chat.ui.components.ButtonVariant
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.cove.chat.ui.components.adm
@@ -102,8 +107,18 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
     // Holds the code step's challenge in memory only.
     val second = viewModel { SecondStepViewModel() }
 
-    LaunchedEffect(second.signedIn) {
-        if (second.signedIn) {
+    // Passkeys: the browser does the signing in and comes back with a one-time code.
+    val context = LocalContext.current
+    val browser = viewModel { AppSignInViewModel() }
+    var appSignInUrl by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        api.getVersion().onSuccess { v -> appSignInUrl = v.appSignInUrl.takeIf { canAppSignIn(v.capabilities, it) } }
+    }
+    // Not in the effect's own coroutine: taking the code restarts the effect.
+    LaunchedEffect(AppSignIn.code) { browser.viewModelScope.launch { browser.exchange(prefs.serverUrl, api::appLogin) } }
+    val usePasskey = appSignInUrl?.let { address -> { browser.start(prefs.serverUrl, address) { openInBrowser(context, it) } } }
+    LaunchedEffect(second.signedIn, browser.signedIn) {
+        if (second.signedIn || browser.signedIn) {
             app.webSocketManager.connect()
             onLoginSuccess()
         }
@@ -142,6 +157,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
         }
         loading = true
         error = null
+        browser.clearError()
         scope.launch {
             val name = username.trim()
             val result = if (isRegister) {
@@ -160,7 +176,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
                 },
                 onFailure = {
                     if (it is SecondStepRequiredException) {
-                        second.start(it.challenge)
+                        second.start(it.challenge, it.methods)
                         return@fold
                     }
                     error = adminError(it.message ?: "Authentication failed.")
@@ -172,7 +188,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
     }
 
     if (second.challenge != null) {
-        SecondStepScreen(second)
+        SecondStepScreen(second, usePasskey, browser.busy, browser.error)
         return
     }
 
@@ -226,7 +242,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
             Spacer(Modifier.height(24.dp))
 
             if (registrationClosed) ErrorBanner(adm("auth.errors.registration_closed"), Modifier.padding(bottom = 16.dp))
-            error?.let {
+            (error ?: browser.error)?.let {
                 ErrorBanner(it, Modifier.padding(bottom = 16.dp))
             }
 
@@ -310,6 +326,25 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
                 enabled = !registrationClosed && (!needsInvite || inviteCode.isNotBlank()) && (!needsCaptcha || captchaPayload != null) && (notice == null || noticeAccepted)
             )
 
+            if (!isRegister && usePasskey != null) {
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).height(1.dp).background(c.border))
+                    Text("or", color = c.textMuted, fontSize = CoveType.label.fontSize, modifier = Modifier.padding(horizontal = 12.dp))
+                    Box(Modifier.weight(1f).height(1.dp).background(c.border))
+                }
+                Spacer(Modifier.height(16.dp))
+                CoveButton(
+                    text = "Sign in with a passkey",
+                    onClick = usePasskey,
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = ButtonVariant.Outline,
+                    size = ButtonSize.Lg,
+                    loading = browser.busy,
+                    enabled = !loading
+                )
+            }
+
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 if (!isRegister) Text("Need an account? ", color = c.textMuted, fontSize = CoveType.label.fontSize)
@@ -343,7 +378,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
                     color = MaterialTheme.colorScheme.primary,
                     fontSize = CoveType.caption.fontSize,
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clickable(onClick = onChangeServer).padding(start = 8.dp)
+                    modifier = Modifier.clickable { AppSignIn.cancel(); onChangeServer() }.padding(start = 8.dp)
                 )
             }
         }

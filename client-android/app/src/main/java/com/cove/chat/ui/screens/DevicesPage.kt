@@ -17,7 +17,6 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,12 +85,6 @@ fun DevicesPage() {
     var pending by remember { mutableStateOf<SessionInfo?>(null) }
     var confirmAll by remember { mutableStateOf(false) }
 
-    val twoStepSupported by CoveApp.instance.serverFeatures.twoFactor.collectAsState()
-    var twoStepOn by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(twoStepSupported) {
-        twoStepOn = if (twoStepSupported) api.getSecurity().getOrNull()?.twoFactor?.enabled else null
-    }
-
     fun load() {
         scope.launch { api.getSessions().onSuccess { sessions = it; failed = false }.onFailure { failed = true } }
     }
@@ -148,17 +141,6 @@ fun DevicesPage() {
                     )
                 }
             }
-        }
-        twoStepOn?.let { on ->
-            Column(Modifier.fillMaxWidth().background(c.card, RoundedCornerShape(12.dp))) {
-                CoveListRow(
-                    title = "Two-step sign-in",
-                    subtitle = if (on) "On" else "Off",
-                    leading = { Icon(CoveStyledIcons.Lock, null, tint = c.textMuted, modifier = Modifier.size(22.dp)) },
-                    contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md)
-                )
-            }
-            Text("Turn it on or off in the web or desktop app.", color = c.textMuted, fontSize = CoveType.label.fontSize)
         }
         list?.firstOrNull { it.locationCredit.isNotBlank() }?.let { credited ->
             val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current

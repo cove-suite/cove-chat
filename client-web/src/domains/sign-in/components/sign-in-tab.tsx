@@ -9,6 +9,8 @@ import { ModalShell } from '@/components/modal-shell';
 import { SettingsRow, SettingsSection } from '@/components/settings-group';
 import { StepUpDialog } from '@/domains/admin/components/step-up-dialog';
 import { PasswordForm } from '@/domains/users/components/password-form';
+import { formatDay } from '../utils/days';
+import PasskeySection from './passkey-section';
 import { apiGetSecurity, apiNewRecoveryCodes, apiTwoFactorDisable, apiTwoFactorSetup, securityKey } from '../api/sign-in.api';
 
 // The setup dialog brings the QR package, so it loads when first opened.
@@ -30,14 +32,7 @@ function Row({ icon: Icon, title, detail, children }: { icon: CoveIcon; title: s
 	);
 }
 
-function formatDay(iso: string | undefined, language: string): string | null {
-	const date = iso ? new Date(iso) : null;
-	if (!date || Number.isNaN(date.getTime())) return null;
-	const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
-	return new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', year }).format(date);
-}
-
-/** Settings "Sign-in": two-step sign-in and the password. Each section stands alone, so more can go above them. */
+/** Settings "Sign-in": passkeys, two-step sign-in and the password. */
 export default function SignInTab() {
 	const { t, i18n } = useTranslation();
 	const qc = useQueryClient();
@@ -83,6 +78,8 @@ export default function SignInTab() {
 				)
 			) : (
 				<>
+					<PasskeySection passkeys={data.passkeys ?? []} onChanged={refresh} />
+
 					<SettingsSection label={t('signin.two_step')}>
 						<Row
 							icon={IconSmartphone}
