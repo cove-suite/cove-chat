@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cove.chat.ui.theme.CoveShapes
@@ -52,7 +53,9 @@ fun CoveButton(
     loading: Boolean = false,
     enabled: Boolean = true,
     containerColor: Color = Color.Unspecified,
-    contentColor: Color = Color.Unspecified
+    contentColor: Color = Color.Unspecified,
+    /** For a label of unknown length: one line, cut with an ellipsis. */
+    singleLine: Boolean = false
 ) {
     val c = CoveTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
@@ -86,7 +89,10 @@ fun CoveButton(
         if (loading) {
             CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(Sizes.icon))
         } else {
-            Text(text, style = if (size == ButtonSize.Sm) CoveType.label else CoveType.body, fontWeight = FontWeight.Medium)
+            Text(
+                text, style = if (size == ButtonSize.Sm) CoveType.label else CoveType.body, fontWeight = FontWeight.Medium,
+                maxLines = if (singleLine) 1 else Int.MAX_VALUE, overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip
+            )
         }
     }
 }

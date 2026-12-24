@@ -264,7 +264,8 @@ jobs:
     # (terminate_darwin.go) cannot be compiled anywhere else. The embedded web build is a placeholder here.
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    runs-on: macos-latest
+    # Intel: GitHub often has no free arm64 Mac for hours, and this check does not depend on the chip.
+    runs-on: macos-15-intel
     # Counts from when a runner picks the job up, not from the queue, so it only catches a hung build.
     timeout-minutes: 30
     defaults:

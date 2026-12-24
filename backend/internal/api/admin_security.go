@@ -68,6 +68,7 @@ func (h *Handler) requireAdmin(level adminLevel, next http.HandlerFunc) http.Han
 			writeError(w, http.StatusForbidden, "admin.errors.forbidden")
 			return
 		}
+		h.loadConfirmation(r, u)
 		next(w, r.WithContext(context.WithValue(r.Context(), adminActorKey{}, u)))
 	}
 }
@@ -143,12 +144,19 @@ func (h *Handler) confirmPassword(w http.ResponseWriter, actor *models.User, pas
 // checkStepUp is confirmPassword without the response: it returns the HTTP status and error key to reject with, or
 // 0 when the password is right. Streaming handlers use it to decide before they read a large request body.
 func (h *Handler) checkStepUp(actor *models.User, password string) (int, string) {
+	// An account without a password proves itself with a passkey or a provider sign-in instead.
+	if len(actor.PwdHash) == 0 {
+		if actor.Confirmed {
+			return 0, ""
+		}
+		return http.StatusForbidden, "security.errors.confirm_required"
+	}
 	now := time.Now()
 	if h.stepUp.locked(actor.ID, now) {
 		return http.StatusTooManyRequests, "admin.errors.too_many_attempts"
 	}
 	ok := false
-	if password != "" && actor.PwdHash != nil {
+	if password != "" {
 		ok, _ = crypto.VerifyPassword(password, actor.PwdHash)
 	}
 	if !ok {

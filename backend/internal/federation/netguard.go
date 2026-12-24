@@ -59,6 +59,9 @@ func blockedAddress(ip netip.Addr, allowPrivate bool) bool {
 	return false
 }
 
+// BlockedAddress is the same check for other requests to hosts that somebody configured (single sign-on).
+func BlockedAddress(ip netip.Addr, allowPrivate bool) bool { return blockedAddress(ip, allowPrivate) }
+
 // dialControl refuses a connection to a blocked address just before it is made.
 func dialControl(allowPrivate bool) func(network, address string, c syscall.RawConn) error {
 	return func(_, address string, _ syscall.RawConn) error {

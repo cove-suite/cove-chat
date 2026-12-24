@@ -2948,6 +2948,277 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/sso": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "**Access:** Server Admin or Owner.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "List sign-in providers",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSOAdminResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "OpenID Connect, at most 5. Needs your password. Audited.\n**Access:** Server Admin or Owner.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Add a sign-in provider",
+                "parameters": [
+                    {
+                        "description": "Provider and your password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSOProviderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSOProviderResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "admin.errors.sso_name, sso_issuer, sso_client_id or sso_secret_required",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "admin.errors.sso_limit or sso_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/sso/test": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Takes the provider fields, or ` + "`" + `id` + "`" + ` with any changes. Open ` + "`" + `url` + "`" + ` in a new tab: one real sign-in that\nends on a page saying what worked. No account, link or session is made. Needs your password.\n**Access:** Server Admin or Owner.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Test a sign-in provider",
+                "parameters": [
+                    {
+                        "description": "Provider and your password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSOProviderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSOTestResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "admin.errors.sso_not_found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "admin.errors.sso_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/sso/{id}": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only the fields sent are changed; without client_secret the old one stays. The issuer cannot change\nwhile people are connected, and a new issuer needs the secret again. Needs your password. Audited.\n**Access:** Server Admin or Owner.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Change a sign-in provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Changes and your password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSOProviderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSOProviderResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "admin.errors.sso_not_found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "admin.errors.sso_issuer_in_use",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/sso/{id}/remove": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Accounts stay; their connections to it go. Needs your password. Audited.\n**Access:** Server Admin or Owner.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Remove a sign-in provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Your password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasswordConfirmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "admin.errors.sso_not_found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/update": {
             "get": {
                 "security": [
@@ -9455,6 +9726,100 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/me/passkeys/confirm": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The session then counts as confirmed for 5 minutes. **Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Prove who you are with a passkey",
+                "parameters": [
+                    {
+                        "description": "State and credential",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasskeyConfirmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "security.errors.passkey_invalid",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "security.errors.passkeys_off",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/passkeys/confirm/start": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For changes that ask an account without a password to confirm. **Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Start proving who you are with a passkey",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasskeyStartResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "security.errors.passkey_invalid: you have no passkey",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "security.errors.passkeys_off",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/me/passkeys/start": {
             "post": {
                 "security": [
@@ -9930,6 +10295,146 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/sso/{id}/link": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs your password, or a passkey or provider sign-in of the last 5 minutes on this session\n(the only choice for an account without a password). Send the browser to ` + "`" + `url` + "`" + `; only the browser and\nsession that asked can finish. It returns to / or to /login?sso_error=\u003ckey\u003e. Web client only.\n**Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Connect a sign-in provider to your account",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Your password, or empty",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasswordConfirmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSOLinkResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "admin.errors.password_invalid or security.errors.confirm_required",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "security.errors.sso_unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "security.errors.sso_already_linked",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "security.errors.sso_failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/sso/{id}/unlink": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Refused when it is the only way you can sign in. **Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Disconnect a sign-in provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Your password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PasswordConfirmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "admin.errors.password_invalid or security.errors.confirm_required",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "security.errors.sso_not_linked",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "security.errors.last_sign_in",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -12647,6 +13152,107 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/sso/done": {
+            "get": {
+                "description": "The one redirect address of every provider. Works once, in the browser that started.\n**Access:** Public.",
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Return from a sign-in provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Authorization code",
+                        "name": "code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "State",
+                        "name": "state",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Found"
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/sso/{id}/start": {
+            "get": {
+                "description": "Opened in a browser, not called by script. It first redirects to the server's own web address, then to\nthe provider. ` + "`" + `to=web` + "`" + ` signs the browser in; ` + "`" + `to=app` + "`" + ` with ` + "`" + `challenge` + "`" + `, ` + "`" + `state` + "`" + ` and ` + "`" + `port` + "`" + ` (a number\nfrom 1024 to 65535, or ` + "`" + `android` + "`" + `) ends in the one-time code of app sign-in; ` + "`" + `to=test` + "`" + ` is the address\nan admin's test returns. With a privacy notice, new accounts need ` + "`" + `privacy_notice_version` + "`" + `.\nFailures redirect to /login?sso_error=\u003ckey\u003e.\n**Access:** Public.",
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign in with a provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "web, app or test",
+                        "name": "to",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "App sign-in challenge",
+                        "name": "challenge",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "App state",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Port, or android",
+                        "name": "port",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Accepted privacy notice",
+                        "name": "privacy_notice_version",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "1 when a signed-in person proves who they are: the provider must have asked them in the last 5 minutes",
+                        "name": "confirm",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Found"
                     },
                     "429": {
                         "description": "Too Many Requests",
@@ -15924,6 +16530,9 @@ const docTemplate = `{
                 "security.passkeys": {
                     "type": "boolean"
                 },
+                "security.password_sign_in": {
+                    "type": "boolean"
+                },
                 "security.protection_days": {
                     "type": "integer",
                     "enum": [
@@ -15941,6 +16550,9 @@ const docTemplate = `{
                         "team",
                         "everyone"
                     ]
+                },
+                "security.sso_allow_private": {
+                    "type": "boolean"
                 },
                 "security.token_expire_hours": {
                     "type": "integer"
@@ -17469,6 +18081,17 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.PasskeyConfirmRequest": {
+            "type": "object",
+            "properties": {
+                "credential": {
+                    "type": "object"
+                },
+                "state": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.PasskeyResponse": {
             "type": "object",
             "properties": {
@@ -18089,6 +18712,143 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.SSOAccountResponse": {
+            "type": "object",
+            "properties": {
+                "connected": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Keycloak"
+                }
+            }
+        },
+        "internal_api.SSOAdminResponse": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available is false while server.frontend_origin has no https address with a host name.",
+                    "type": "boolean"
+                },
+                "password_off_error": {
+                    "description": "PasswordOffError says why password sign-in cannot be switched off by you now; absent when it can.",
+                    "type": "string"
+                },
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.SSOProviderResponse"
+                    }
+                },
+                "redirect_uri": {
+                    "type": "string",
+                    "example": "https://chat.example.com/api/sso/done"
+                }
+            }
+        },
+        "internal_api.SSOButtonEntry": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Keycloak"
+                }
+            }
+        },
+        "internal_api.SSOLinkResponse": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.SSOProviderRequest": {
+            "type": "object",
+            "properties": {
+                "client_id": {
+                    "type": "string"
+                },
+                "client_secret": {
+                    "type": "string"
+                },
+                "create_accounts": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "description": "ID is used by the test only: the saved provider to start from.",
+                    "type": "string"
+                },
+                "issuer": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password is your own.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.SSOProviderResponse": {
+            "type": "object",
+            "properties": {
+                "client_id": {
+                    "type": "string",
+                    "example": "cove"
+                },
+                "create_accounts": {
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "has_secret": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "issuer": {
+                    "type": "string",
+                    "example": "https://id.example.com/realms/cove"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Keycloak"
+                },
+                "people": {
+                    "description": "People is how many accounts are connected.",
+                    "type": "integer"
+                },
+                "tested": {
+                    "description": "Tested is true once a test sign-in worked with this issuer, client ID and secret.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.SSOTestResponse": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.SafetyContactItem": {
             "type": "object",
             "properties": {
@@ -18330,6 +19090,14 @@ const docTemplate = `{
         "internal_api.SecurityResponse": {
             "type": "object",
             "properties": {
+                "confirmed": {
+                    "description": "Confirmed is true while this session can make changes without a password, for an account that has none.",
+                    "type": "boolean"
+                },
+                "has_password": {
+                    "description": "HasPassword is false for an account made by a sign-in provider that never set one.",
+                    "type": "boolean"
+                },
                 "passkeys": {
                     "type": "array",
                     "items": {
@@ -18341,6 +19109,13 @@ const docTemplate = `{
                 },
                 "protection": {
                     "$ref": "#/definitions/internal_api.ProtectionStatus"
+                },
+                "sso": {
+                    "description": "SSO is the enabled sign-in providers and any other one this account is connected to.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.SSOAccountResponse"
+                    }
                 },
                 "two_factor": {
                     "$ref": "#/definitions/internal_api.TwoFactorStatus"
@@ -18514,6 +19289,21 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/cove_backend_internal_models.BotCommand"
+                    }
+                }
+            }
+        },
+        "internal_api.SignInMethods": {
+            "type": "object",
+            "properties": {
+                "password": {
+                    "description": "Password is false while password sign-in is off; the owner can still use one.",
+                    "type": "boolean"
+                },
+                "sso": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.SSOButtonEntry"
                     }
                 }
             }
@@ -19214,6 +20004,14 @@ const docTemplate = `{
                     "description": "MinClientVersion is the oldest client semver the admin supports; empty when none is set.",
                     "type": "string",
                     "example": "0.9.0"
+                },
+                "sign_in": {
+                    "description": "SignIn says how people can sign in. Missing (an older server) means password only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.SignInMethods"
+                        }
+                    ]
                 },
                 "udp_port": {
                     "type": "integer",

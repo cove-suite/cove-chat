@@ -1828,6 +1828,8 @@ definitions:
         type: boolean
       security.passkeys:
         type: boolean
+      security.password_sign_in:
+        type: boolean
       security.protection_days:
         enum:
         - 0
@@ -1842,6 +1844,8 @@ definitions:
         - team
         - everyone
         type: string
+      security.sso_allow_private:
+        type: boolean
       security.token_expire_hours:
         type: integer
       server.dev:
@@ -2912,6 +2916,13 @@ definitions:
         description: Version changes whenever the pack's contents change.
         type: string
     type: object
+  internal_api.PasskeyConfirmRequest:
+    properties:
+      credential:
+        type: object
+      state:
+        type: string
+    type: object
   internal_api.PasskeyResponse:
     properties:
       created_at:
@@ -3346,6 +3357,102 @@ definitions:
         example: Lost near the north gate
         type: string
     type: object
+  internal_api.SSOAccountResponse:
+    properties:
+      connected:
+        type: boolean
+      id:
+        type: string
+      name:
+        example: Keycloak
+        type: string
+    type: object
+  internal_api.SSOAdminResponse:
+    properties:
+      available:
+        description: Available is false while server.frontend_origin has no https
+          address with a host name.
+        type: boolean
+      password_off_error:
+        description: PasswordOffError says why password sign-in cannot be switched
+          off by you now; absent when it can.
+        type: string
+      providers:
+        items:
+          $ref: '#/definitions/internal_api.SSOProviderResponse'
+        type: array
+      redirect_uri:
+        example: https://chat.example.com/api/sso/done
+        type: string
+    type: object
+  internal_api.SSOButtonEntry:
+    properties:
+      id:
+        type: string
+      name:
+        example: Keycloak
+        type: string
+    type: object
+  internal_api.SSOLinkResponse:
+    properties:
+      url:
+        type: string
+    type: object
+  internal_api.SSOProviderRequest:
+    properties:
+      client_id:
+        type: string
+      client_secret:
+        type: string
+      create_accounts:
+        type: boolean
+      enabled:
+        type: boolean
+      id:
+        description: 'ID is used by the test only: the saved provider to start from.'
+        type: string
+      issuer:
+        type: string
+      name:
+        type: string
+      password:
+        description: Password is your own.
+        type: string
+    type: object
+  internal_api.SSOProviderResponse:
+    properties:
+      client_id:
+        example: cove
+        type: string
+      create_accounts:
+        type: boolean
+      created_at:
+        type: string
+      enabled:
+        type: boolean
+      has_secret:
+        type: boolean
+      id:
+        type: string
+      issuer:
+        example: https://id.example.com/realms/cove
+        type: string
+      name:
+        example: Keycloak
+        type: string
+      people:
+        description: People is how many accounts are connected.
+        type: integer
+      tested:
+        description: Tested is true once a test sign-in worked with this issuer, client
+          ID and secret.
+        type: boolean
+    type: object
+  internal_api.SSOTestResponse:
+    properties:
+      url:
+        type: string
+    type: object
   internal_api.SafetyContactItem:
     properties:
       avatar_id:
@@ -3511,6 +3618,14 @@ definitions:
     type: object
   internal_api.SecurityResponse:
     properties:
+      confirmed:
+        description: Confirmed is true while this session can make changes without
+          a password, for an account that has none.
+        type: boolean
+      has_password:
+        description: HasPassword is false for an account made by a sign-in provider
+          that never set one.
+        type: boolean
       passkeys:
         items:
           $ref: '#/definitions/internal_api.PasskeyResponse'
@@ -3519,6 +3634,12 @@ definitions:
         type: string
       protection:
         $ref: '#/definitions/internal_api.ProtectionStatus'
+      sso:
+        description: SSO is the enabled sign-in providers and any other one this account
+          is connected to.
+        items:
+          $ref: '#/definitions/internal_api.SSOAccountResponse'
+        type: array
       two_factor:
         $ref: '#/definitions/internal_api.TwoFactorStatus'
     type: object
@@ -3660,6 +3781,17 @@ definitions:
       commands:
         items:
           $ref: '#/definitions/cove_backend_internal_models.BotCommand'
+        type: array
+    type: object
+  internal_api.SignInMethods:
+    properties:
+      password:
+        description: Password is false while password sign-in is off; the owner can
+          still use one.
+        type: boolean
+      sso:
+        items:
+          $ref: '#/definitions/internal_api.SSOButtonEntry'
         type: array
     type: object
   internal_api.SkippedMember:
@@ -4185,6 +4317,11 @@ definitions:
           empty when none is set.
         example: 0.9.0
         type: string
+      sign_in:
+        allOf:
+        - $ref: '#/definitions/internal_api.SignInMethods'
+        description: SignIn says how people can sign in. Missing (an older server)
+          means password only.
       udp_port:
         example: 9090
         type: integer
@@ -6202,6 +6339,188 @@ paths:
       security:
       - BearerAuth: []
       summary: Restore a backup
+      tags:
+      - admin
+  /api/admin/sso:
+    get:
+      description: '**Access:** Server Admin or Owner.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SSOAdminResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List sign-in providers
+      tags:
+      - admin
+    post:
+      consumes:
+      - application/json
+      description: |-
+        OpenID Connect, at most 5. Needs your password. Audited.
+        **Access:** Server Admin or Owner.
+      parameters:
+      - description: Provider and your password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.SSOProviderRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.SSOProviderResponse'
+        "400":
+          description: admin.errors.sso_name, sso_issuer, sso_client_id or sso_secret_required
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: admin.errors.sso_limit or sso_unavailable
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Add a sign-in provider
+      tags:
+      - admin
+  /api/admin/sso/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: |-
+        Only the fields sent are changed; without client_secret the old one stays. The issuer cannot change
+        while people are connected, and a new issuer needs the secret again. Needs your password. Audited.
+        **Access:** Server Admin or Owner.
+      parameters:
+      - description: Provider ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Changes and your password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.SSOProviderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SSOProviderResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: admin.errors.sso_not_found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: admin.errors.sso_issuer_in_use
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Change a sign-in provider
+      tags:
+      - admin
+  /api/admin/sso/{id}/remove:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Accounts stay; their connections to it go. Needs your password. Audited.
+        **Access:** Server Admin or Owner.
+      parameters:
+      - description: Provider ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Your password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasswordConfirmRequest'
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: admin.errors.sso_not_found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove a sign-in provider
+      tags:
+      - admin
+  /api/admin/sso/test:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Takes the provider fields, or `id` with any changes. Open `url` in a new tab: one real sign-in that
+        ends on a page saying what worked. No account, link or session is made. Needs your password.
+        **Access:** Server Admin or Owner.
+      parameters:
+      - description: Provider and your password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.SSOProviderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SSOTestResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: admin.errors.sso_not_found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: admin.errors.sso_unavailable
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Test a sign-in provider
       tags:
       - admin
   /api/admin/update:
@@ -10765,6 +11084,67 @@ paths:
       summary: Remove a passkey
       tags:
       - security
+  /api/me/passkeys/confirm:
+    post:
+      consumes:
+      - application/json
+      description: The session then counts as confirmed for 5 minutes. **Access:**
+        Authenticated.
+      parameters:
+      - description: State and credential
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasskeyConfirmRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: security.errors.passkey_invalid
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: security.errors.passkeys_off
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Prove who you are with a passkey
+      tags:
+      - security
+  /api/me/passkeys/confirm/start:
+    post:
+      description: For changes that ask an account without a password to confirm.
+        **Access:** Authenticated.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.PasskeyStartResponse'
+        "400":
+          description: 'security.errors.passkey_invalid: you have no passkey'
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: security.errors.passkeys_off
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Start proving who you are with a passkey
+      tags:
+      - security
   /api/me/passkeys/start:
     post:
       consumes:
@@ -11048,6 +11428,100 @@ paths:
       security:
       - BearerAuth: []
       summary: Get your sign-in protection
+      tags:
+      - security
+  /api/me/sso/{id}/link:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs your password, or a passkey or provider sign-in of the last 5 minutes on this session
+        (the only choice for an account without a password). Send the browser to `url`; only the browser and
+        session that asked can finish. It returns to / or to /login?sso_error=<key>. Web client only.
+        **Access:** Authenticated.
+      parameters:
+      - description: Provider ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Your password, or empty
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasswordConfirmRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SSOLinkResponse'
+        "403":
+          description: admin.errors.password_invalid or security.errors.confirm_required
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: security.errors.sso_unavailable
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: security.errors.sso_already_linked
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "502":
+          description: security.errors.sso_failed
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Connect a sign-in provider to your account
+      tags:
+      - security
+  /api/me/sso/{id}/unlink:
+    post:
+      consumes:
+      - application/json
+      description: Refused when it is the only way you can sign in. **Access:** Authenticated.
+      parameters:
+      - description: Provider ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Your password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasswordConfirmRequest'
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: admin.errors.password_invalid or security.errors.confirm_required
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: security.errors.sso_not_linked
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: security.errors.last_sign_in
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Disconnect a sign-in provider
       tags:
       - security
   /api/me/two-factor/disable:
@@ -12952,6 +13426,82 @@ paths:
       summary: Terminate all other signed-in devices
       tags:
       - sessions
+  /api/sso/{id}/start:
+    get:
+      description: |-
+        Opened in a browser, not called by script. It first redirects to the server's own web address, then to
+        the provider. `to=web` signs the browser in; `to=app` with `challenge`, `state` and `port` (a number
+        from 1024 to 65535, or `android`) ends in the one-time code of app sign-in; `to=test` is the address
+        an admin's test returns. With a privacy notice, new accounts need `privacy_notice_version`.
+        Failures redirect to /login?sso_error=<key>.
+        **Access:** Public.
+      parameters:
+      - description: Provider ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: web, app or test
+        in: query
+        name: to
+        required: true
+        type: string
+      - description: App sign-in challenge
+        in: query
+        name: challenge
+        type: string
+      - description: App state
+        in: query
+        name: state
+        type: string
+      - description: Port, or android
+        in: query
+        name: port
+        type: string
+      - description: Accepted privacy notice
+        in: query
+        name: privacy_notice_version
+        type: string
+      - description: '1 when a signed-in person proves who they are: the provider
+          must have asked them in the last 5 minutes'
+        in: query
+        name: confirm
+        type: string
+      responses:
+        "302":
+          description: Found
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      summary: Sign in with a provider
+      tags:
+      - auth
+  /api/sso/done:
+    get:
+      description: |-
+        The one redirect address of every provider. Works once, in the browser that started.
+        **Access:** Public.
+      parameters:
+      - description: Authorization code
+        in: query
+        name: code
+        type: string
+      - description: State
+        in: query
+        name: state
+        required: true
+        type: string
+      responses:
+        "302":
+          description: Found
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      summary: Return from a sign-in provider
+      tags:
+      - auth
   /api/stickers/builtin/{pack}/{version}/{file}:
     get:
       description: |-

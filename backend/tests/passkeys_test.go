@@ -852,7 +852,9 @@ func TestProtection_EveryRouteIsGated(t *testing.T) {
 		"POST /api/me/two-factor/setup": true, "POST /api/me/two-factor/enable": true,
 		"POST /api/me/two-factor/disable": true, "POST /api/me/two-factor/recovery-codes": true,
 		"POST /api/me/passkeys/start": true, "POST /api/me/passkeys": true, "POST /api/me/passkeys/{id}/remove": true,
-		"POST /api/logout": true,
+		"POST /api/me/passkeys/confirm/start": true, "POST /api/me/passkeys/confirm": true,
+		"POST /api/me/sso/{id}/link": true,
+		"POST /api/logout":           true,
 	}
 	routes := append(registeredRoutes(t), "GET /api/admin/unknown-path")
 	// Signing out ends the session, so it goes last.

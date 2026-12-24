@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"cove/backend/internal/apistd"
+	"cove/backend/internal/logger"
 )
 
 // VersionResponse represents the standard server response for the version API. version and udp_port predate the
@@ -19,6 +20,8 @@ type VersionResponse struct {
 	Capabilities []string `json:"capabilities" example:"invite_messages,whisper,webrtc_sfu"`
 	// AppSignInURL is the page desktop and Android apps open in the browser to sign in; only with `passkeys`.
 	AppSignInURL string `json:"app_sign_in_url,omitempty" example:"https://chat.example.com/app-sign-in"`
+	// SignIn says how people can sign in. Missing (an older server) means password only.
+	SignIn SignInMethods `json:"sign_in"`
 	// MapsAttribution is the credit line clients draw on every map; present only while the `maps` capability is.
 	MapsAttribution string `json:"maps_attribution,omitempty" example:"© OpenStreetMap"`
 	// MapsAreaCache is true while the server warms its tile cache around shared places (`[maps] area_cache`); clients then
@@ -29,6 +32,37 @@ type VersionResponse struct {
 	MapsAreaMaxZoom  int `json:"maps_area_max_zoom,omitempty" example:"16"`
 	// MapsCacheDays is how long a tile stays valid, in days; clients refresh their own tile cache on the same schedule.
 	MapsCacheDays int `json:"maps_cache_days,omitempty" example:"7"`
+}
+
+// SignInMethods is what the sign-in screen offers besides passkeys.
+type SignInMethods struct {
+	// Password is false while password sign-in is off; the owner can still use one.
+	Password bool             `json:"password"`
+	SSO      []SSOButtonEntry `json:"sso"`
+}
+
+// SSOButtonEntry is one "Continue with <name>" button.
+type SSOButtonEntry struct {
+	ID   string `json:"id"`
+	Name string `json:"name" example:"Keycloak"`
+}
+
+func (h *Handler) signInMethods() SignInMethods {
+	out := SignInMethods{Password: true, SSO: []SSOButtonEntry{}}
+	list, err := h.enabledProviders()
+	var off bool
+	if err == nil {
+		off, err = h.passwordsOff()
+	}
+	if err != nil {
+		logger.Warnf("api: read the sign-in providers: %v", err)
+		return out
+	}
+	out.Password = !off
+	for _, p := range list {
+		out.SSO = append(out.SSO, SSOButtonEntry{ID: p.ID, Name: p.Name})
+	}
+	return out
 }
 
 // GetVersion godoc
@@ -50,6 +84,7 @@ func (h *Handler) GetVersion(w http.ResponseWriter, r *http.Request) {
 		APIVersion:       apistd.APIVersion,
 		MinClientVersion: h.MinClientVersion,
 		Capabilities:     h.capabilities(),
+		SignIn:           h.signInMethods(),
 	}
 	var info apistd.ServerInfo
 	h.FillMapsInfo(&info)

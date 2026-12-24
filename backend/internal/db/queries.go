@@ -704,6 +704,8 @@ func (d *DB) ResetKeepUser(u *models.User) error {
 	if err := d.SetUser(u); err != nil {
 		return err
 	}
+	// The providers go with everything else, so links to them would point nowhere.
+	sec.SSO = nil
 	if err := d.UpdateUserSecurity(u.ID, func(s *models.UserSecurity) error { *s = *sec; return nil }); err != nil {
 		return err
 	}

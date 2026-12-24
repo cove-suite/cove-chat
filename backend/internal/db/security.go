@@ -72,5 +72,18 @@ func (d *DB) UsersAskedToProtect() ([]string, error) {
 	return ids, err
 }
 
-// DeleteUserSecurity removes the record (an account being deleted).
-func (d *DB) DeleteUserSecurity(userID string) error { return d.delete(securityKey(userID)) }
+// DeleteUserSecurity removes the record and the account's provider links (an account being deleted).
+func (d *DB) DeleteUserSecurity(userID string) error {
+	return d.eng.Update(func(txn engine.Txn) error {
+		var sec models.UserSecurity
+		if _, err := txnGet(txn, securityKey(userID), &sec); err != nil {
+			return err
+		}
+		for _, l := range sec.SSO {
+			if err := txn.Delete([]byte(prefixSSOLink + l.Key)); err != nil {
+				return err
+			}
+		}
+		return txn.Delete([]byte(securityKey(userID)))
+	})
+}

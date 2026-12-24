@@ -80,6 +80,9 @@ func (s *Store) SetServerRole(userID, role string) error {
 	return s.db.SetUser(u)
 }
 
+// ErrOwnerNeedsPassword refuses to make an account without a password the owner: the owner can always use one.
+var ErrOwnerNeedsPassword = rule("the owner needs a password")
+
 // TransferOwnership moves the owner role from one account to another. The
 // previous owner becomes an admin so they keep access to the panel.
 func (s *Store) TransferOwnership(fromID, toID string) error {
@@ -97,6 +100,9 @@ func (s *Store) TransferOwnership(fromID, toID string) error {
 	}
 	if to.IsRemote() {
 		return rule("a user of another server cannot hold a server role")
+	}
+	if len(to.PwdHash) == 0 {
+		return ErrOwnerNeedsPassword
 	}
 	to.ServerRole = models.ServerRoleOwner
 	from.ServerRole = models.ServerRoleAdmin
@@ -379,6 +385,10 @@ func (s *Store) RecoverOwner(username string) error {
 	}
 	cur, _ := s.db.OwnerID()
 	if cur == u.ID {
+		return nil
+	}
+	if len(u.PwdHash) == 0 {
+		logger.Warnf("store: %q has no password, so it cannot be made the owner", username)
 		return nil
 	}
 	if prev, err := s.db.GetUser(cur); err == nil && cur != "" {

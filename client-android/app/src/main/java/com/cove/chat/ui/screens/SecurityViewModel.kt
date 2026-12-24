@@ -21,8 +21,13 @@ fun signInError(raw: String?): String = when (raw) {
     "security.errors.setup_expired" -> t("Setup took too long. Start again.")
     "security.errors.not_allowed" -> t("This account can't use two-step sign-in.")
     PROTECTION_REQUIRED -> t("Add a passkey or two-step sign-in first.")
-    else -> adminError(raw ?: "Something went wrong.")
+    "auth.errors.password_off" -> t("Password sign-in is turned off on this server.")
+    "auth.errors.sso_no_account" -> t("There is no account for you here yet. Ask your admin for one.")
+    else -> adminError(raw ?: "Something went wrong.").let { if (UNKNOWN_KEY.matches(it)) t("Something went wrong.") else it }
 }
+
+/** A sign-in key this app has no words for. */
+private val UNKNOWN_KEY = Regex("(auth|security|sso)\\.[a-z0-9_.]+(: .*)?")
 
 /** What the password dialog is for. */
 sealed interface SecurityAction {
@@ -40,6 +45,12 @@ class SecurityViewModel : ViewModel() {
     var action by mutableStateOf<SecurityAction?>(null)
         private set
     var password by mutableStateOf("")
+
+    /** What the server says about this account's password; null when it does not say. */
+    var hasPassword by mutableStateOf<Boolean?>(null)
+
+    /** The web client, set while the server has single sign-on: where people without a password go instead. */
+    var ssoWebsite by mutableStateOf<String?>(null)
     var secret by mutableStateOf<String?>(null)
         private set
     var uri by mutableStateOf("")

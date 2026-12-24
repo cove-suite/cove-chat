@@ -1,15 +1,20 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '@/i18n';
 
-const h = vi.hoisted(() => ({ login: vi.fn(), completeSecondStep: vi.fn(), completeSignIn: vi.fn(), capabilities: [] as string[], start: vi.fn(), finish: vi.fn(), get: vi.fn() }));
+const h = vi.hoisted(() => ({ login: vi.fn(), completeSecondStep: vi.fn(), completeSignIn: vi.fn(), capabilities: [] as string[], start: vi.fn(), finish: vi.fn(), get: vi.fn(), signIn: undefined as undefined | { password: boolean; sso: { id: string; name: string }[] }, goTo: vi.fn() }));
 vi.mock('@/domains/system/api/use-server-capabilities', () => ({
-	useServerCapabilities: () => ({ supports: (name: string) => h.capabilities.includes(name) }),
+	useServerCapabilities: () => ({ supports: (name: string) => h.capabilities.includes(name), signIn: h.signIn }),
 }));
 vi.mock('@/domains/sign-in/api/sign-in.api', () => ({ apiPasskeyStart: h.start, apiPasskeyFinish: h.finish, apiAppSignIn: vi.fn() }));
 vi.mock('@/domains/sign-in/utils/webauthn', () => ({ getPasskey: h.get, isPromptClosed: (e: { name?: string }) => e?.name === 'NotAllowedError' }));
+vi.mock('@/domains/auth/api/use-get-server-info', () => ({ useGetServerInfo: () => ({ data: undefined }) }));
+vi.mock('@/domains/sign-in/utils/sso', async (original) => ({
+	...(await original<typeof import('@/domains/sign-in/utils/sso')>()),
+	signInWithSso: h.goTo,
+}));
 vi.mock('@/store/store', () => ({
 	useAuthStore: (select: (s: unknown) => unknown) => select({ login: h.login, completeSecondStep: h.completeSecondStep, completeSignIn: h.completeSignIn }),
 }));
@@ -162,5 +167,69 @@ describe('LoginPage passkeys', () => {
 		await signIn();
 		expect(await screen.findByLabelText('6-digit code')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Use a passkey' })).toBeInTheDocument();
+	});
+});
+
+describe('LoginPage single sign-on', () => {
+	beforeAll(() => Promise.all([import('@/domains/sign-in/components/sso-login'), import('@/domains/sign-in/components/sso-error')]), 30_000);
+	beforeEach(() => {
+		h.capabilities = ['passkeys'];
+		h.signIn = { password: true, sso: [{ id: 'p1', name: 'Harbor School' }] };
+		vi.stubGlobal('PublicKeyCredential', class {});
+		h.goTo.mockReset().mockResolvedValue(undefined);
+	});
+	afterEach(() => {
+		h.capabilities = [];
+		h.signIn = undefined;
+		vi.unstubAllGlobals();
+	});
+
+	const Where = () => <output data-testid="where">{useLocation().search}</output>;
+	const open = (address = '/login') =>
+		render(
+			<MemoryRouter initialEntries={[address]}>
+				<LoginPage />
+				<Where />
+			</MemoryRouter>,
+		);
+
+	it('puts the provider first, then the passkey, then the way to the form', async () => {
+		open();
+		const provider = await screen.findByRole('button', { name: 'Continue with Harbor School' });
+		const passkey = await screen.findByRole('button', { name: 'Sign in with a passkey' });
+		const form = screen.getByRole('button', { name: 'Use a username and password' });
+		expect(provider.compareDocumentPosition(passkey)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(passkey.compareDocumentPosition(form)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(screen.queryByLabelText(/Username/)).not.toBeInTheDocument();
+		await act(async () => void fireEvent.click(provider));
+		expect(h.goTo).toHaveBeenCalledWith('p1', expect.any(String), undefined);
+		fireEvent.click(form);
+		expect(screen.getByLabelText(/Username/)).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /Register/i })).toBeInTheDocument();
+	});
+
+	it('with passwords off offers the form to the server owner only, without sign-up', async () => {
+		h.signIn = { password: false, sso: [{ id: 'p1', name: 'Harbor School' }] };
+		open();
+		fireEvent.click(await screen.findByRole('button', { name: 'Server owner' }));
+		expect(screen.getByLabelText(/Username/)).toBeInTheDocument();
+		expect(document.querySelector('a[href="/register"]')).toBeNull();
+	});
+
+	it('stays as before without providers', () => {
+		h.signIn = { password: true, sso: [] };
+		open();
+		expect(screen.getByLabelText(/Username/)).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: /Continue with/ })).not.toBeInTheDocument();
+	});
+
+	it.each([
+		['auth.errors.sso_no_account', "There's no account here for you yet. Ask an admin."],
+		['auth.errors.invalid_credentials', 'Single sign-on failed. Try again.'],
+		['<img src=x>', 'Single sign-on failed. Try again.'],
+	])('shows only a known message for %s and cleans the address', async (code, message) => {
+		open(`/login?sso_error=${encodeURIComponent(code)}`);
+		expect(await screen.findByText(message)).toBeInTheDocument();
+		expect(screen.getByTestId('where')).toHaveTextContent(/^$/);
 	});
 });

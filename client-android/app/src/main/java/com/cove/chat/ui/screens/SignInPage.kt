@@ -49,6 +49,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cove.chat.CoveApp
 import com.cove.chat.data.remote.PasskeyInfo
 import com.cove.chat.data.remote.SecurityInfo
+import com.cove.chat.data.remote.SsoProvider
+import com.cove.chat.data.remote.providerName
+import com.cove.chat.data.remote.webClientAddress
 import com.cove.chat.data.remote.canAppSignIn
 import com.cove.chat.data.remote.dueInstant
 import com.cove.chat.data.remote.webOrigin
@@ -86,6 +89,10 @@ internal fun openInBrowser(context: Context, url: String): Boolean = try {
     false
 }
 
+internal fun openWebsite(context: Context, url: String) {
+    if (!openInBrowser(context, url)) I18nToast.make(context, "No web browser found.", Toast.LENGTH_LONG).show()
+}
+
 /** A date of the server in the app language, "" when it cannot be read. */
 internal fun signInDate(iso: String?, zone: ZoneId = ZoneId.systemDefault()): String =
     dueInstant(iso)?.let {
@@ -108,7 +115,7 @@ private fun copySecret(context: Context, text: String) {
     I18nToast.make(context, "Copied", Toast.LENGTH_SHORT).show()
 }
 
-/** Settings > Sign-in: passkeys and two-step sign-in. */
+/** Settings > Sign-in: passkeys, two-step sign-in and single sign-on. */
 @Composable
 fun SignInPage() {
     val c = CoveTheme.extendedColors
@@ -121,6 +128,9 @@ fun SignInPage() {
     var failed by remember { mutableStateOf(false) }
     var website by remember { mutableStateOf<String?>(null) }
     var addPasskey by remember { mutableStateOf(false) }
+    var providers by remember { mutableStateOf<List<SsoProvider>>(emptyList()) }
+    var ssoSite by remember { mutableStateOf<String?>(null) }
+    var connect by remember { mutableStateOf(false) }
     var resumed by remember { mutableIntStateOf(0) }
     // Coming back from the browser shows a passkey added there.
     LifecycleResumeEffect(Unit) {
@@ -130,8 +140,11 @@ fun SignInPage() {
     LaunchedEffect(resumed, security.changed, passkeys) {
         app.apiClient.getVersion().onSuccess { v ->
             website = if (canAppSignIn(v.capabilities, v.appSignInUrl)) webOrigin(v.appSignInUrl) else null
+            providers = v.signIn?.sso.orEmpty()
+            ssoSite = webClientAddress(v.appSignInUrl, app.preferencesManager.serverUrl)
+            security.ssoWebsite = ssoSite.takeIf { providers.isNotEmpty() }
         }
-        app.apiClient.getSecurity().onSuccess { info = it; failed = false }.onFailure { failed = true }
+        app.apiClient.getSecurity().onSuccess { info = it; failed = false; security.hasPassword = it.hasPassword }.onFailure { failed = true }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -195,6 +208,26 @@ fun SignInPage() {
             }
             Text("Asks for a code from your authenticator app after your password.", color = c.textMuted, fontSize = CoveType.label.fontSize)
         }
+
+        if (providers.isNotEmpty() && ssoSite != null) {
+            SectionHeader("Single sign-on", loading = false)
+            Column(Modifier.fillMaxWidth().background(c.card, RoundedCornerShape(12.dp))) {
+                providers.forEach { provider ->
+                    CoveListRow(
+                        title = providerName(provider.name),
+                        leading = { Icon(CoveStyledIcons.Lock, null, tint = c.textMuted, modifier = Modifier.size(22.dp)) },
+                        contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md)
+                    )
+                }
+                CoveListRow(
+                    title = "Connect or disconnect",
+                    onClick = { connect = true },
+                    titleColor = MaterialTheme.colorScheme.primary,
+                    leading = { Icon(CoveStyledIcons.Globe, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp)) },
+                    contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md)
+                )
+            }
+        }
     }
 
     if (addPasskey) {
@@ -204,9 +237,21 @@ fun SignInPage() {
             confirmLabel = "Open browser",
             onConfirm = {
                 addPasskey = false
-                website?.let { if (!openInBrowser(context, it)) I18nToast.make(context, "No web browser found.", Toast.LENGTH_LONG).show() }
+                website?.let { openWebsite(context, it) }
             },
             onDismiss = { addPasskey = false }
+        )
+    }
+    if (connect) {
+        CoveConfirmDialog(
+            title = "Connect or disconnect",
+            message = "This is done on the server's website. Sign in there, then open Settings, Sign-in.",
+            confirmLabel = "Open browser",
+            onConfirm = {
+                connect = false
+                ssoSite?.let { openWebsite(context, it) }
+            },
+            onDismiss = { connect = false }
         )
     }
     SecurityDialogs(security)
@@ -220,6 +265,7 @@ fun SecurityDialogs(state: SecurityViewModel) {
     when {
         codes != null -> CodesDialog(codes, state::done)
         action != null && state.secret != null -> SetupDialog(state)
+        action != null && state.hasPassword == false -> NoPasswordDialog(state)
         action != null -> PasswordDialog(state, action)
     }
 }
@@ -232,10 +278,27 @@ private fun DialogBody(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+/** An account without a password is never asked for one: the change is made on the website. */
+@Composable
+private fun NoPasswordDialog(state: SecurityViewModel) {
+    val context = LocalContext.current
+    CoveConfirmDialog(
+        title = "No password on this account",
+        message = "Make this change on the server's website, in Settings, Sign-in.",
+        confirmLabel = "Open browser",
+        onConfirm = {
+            state.ssoWebsite?.let { openWebsite(context, it) }
+            state.close()
+        },
+        onDismiss = state::close
+    )
+}
+
 @Composable
 private fun PasswordDialog(state: SecurityViewModel, action: SecurityAction) {
     val c = CoveTheme.extendedColors
     val api = CoveApp.instance.apiClient
+    val context = LocalContext.current
     fun send() {
         state.viewModelScope.launch { state.submitPassword(api) }
     }
@@ -265,6 +328,12 @@ private fun PasswordDialog(state: SecurityViewModel, action: SecurityAction) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onGo = { send() })
             )
+            // The server did not say whether there is a password, and single sign-on accounts have none.
+            val website = state.ssoWebsite
+            if (website != null && state.hasPassword == null) {
+                Text("No password? Make this change on the server's website.", color = c.textMuted, fontSize = CoveType.label.fontSize)
+                CoveButton("Open browser", { openWebsite(context, website) }, variant = ButtonVariant.Outline, size = ButtonSize.Sm)
+            }
         }
     }
 }

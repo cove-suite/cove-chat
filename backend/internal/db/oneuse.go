@@ -28,6 +28,10 @@ type AppCode struct {
 	Challenge string    `json:"c"`
 	Password  []byte    `json:"m"`
 	Expires   time.Time `json:"x"`
+	// Provider is set when a sign-in provider vouched for the person.
+	Provider string `json:"p,omitempty"`
+	// Confirm is set when the person was asked to prove who they are, so the new session counts as confirmed.
+	Confirm bool `json:"k,omitempty"`
 }
 
 // ClaimOnce marks id as used and reports whether this caller was the first. Concurrent callers see exactly one true.
@@ -86,6 +90,20 @@ func (d *DB) SweepOneUse(now time.Time) error {
 	})
 	if err != nil {
 		return err
+	}
+	for _, prefix := range []string{prefixSSOTest, prefixConfirm} {
+		err = d.eng.Scan([]byte(prefix), engine.ScanOpts{}, func(k, v []byte) error {
+			var r struct {
+				Expires time.Time `json:"x"`
+			}
+			if json.Unmarshal(v, &r) == nil && r.Expires.Before(before) {
+				old = append(old, k)
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
 	}
 	for _, k := range old {
 		if err := d.eng.Delete(k); err != nil {

@@ -110,13 +110,14 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONLimit(w, r, &body, 1<<14, "apiErrors.invalid_json") {
 		return
 	}
-	if body.Password == "" {
-		writeError(w, http.StatusBadRequest, "apiErrors.password_required")
-		return
-	}
 	me, err := h.Store.GetUser(session.UserID)
 	if err != nil {
 		userNotFoundOr(w, "delete account "+session.UserID, err)
+		return
+	}
+	h.loadConfirmation(r, me)
+	if body.Password == "" && len(me.PwdHash) > 0 {
+		writeError(w, http.StatusBadRequest, "apiErrors.password_required")
 		return
 	}
 	// A wrong password is 403, not 401: 401 means "session invalid" and makes clients sign the user out.
@@ -246,9 +247,13 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "apiErrors.password_too_short")
 			return
 		}
-		// Verify old password
-		valid, err := crypto.VerifyPassword(body.OldPassword, u.PwdHash)
-		if err != nil || !valid {
+		if len(u.PwdHash) == 0 {
+			// Setting a first password: there is no old one to give.
+			if !h.confirmed(r, u) {
+				writeError(w, http.StatusForbidden, "security.errors.confirm_required")
+				return
+			}
+		} else if valid, err := crypto.VerifyPassword(body.OldPassword, u.PwdHash); err != nil || !valid {
 			writeError(w, http.StatusBadRequest, "apiErrors.current_password_invalid")
 			return
 		}

@@ -131,6 +131,15 @@ fun AccountSettings(onLogout: () -> Unit) {
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var photoMenu by remember { mutableStateOf<String?>(null) }
     var showDeleteAccount by remember { mutableStateOf(false) }
+    // Accounts made by single sign-on have no password; the website is where they make these changes.
+    var hasPassword by remember { mutableStateOf<Boolean?>(null) }
+    var ssoWebsite by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        api.getVersion().onSuccess { v ->
+            if (!v.signIn?.sso.isNullOrEmpty()) ssoWebsite = com.cove.chat.data.remote.webClientAddress(v.appSignInUrl, app.preferencesManager.serverUrl)
+            api.getSecurity().onSuccess { hasPassword = it.hasPassword }
+        }
+    }
 
     fun apply(u: AuthUser) {
         me = u
@@ -246,43 +255,56 @@ fun AccountSettings(onLogout: () -> Unit) {
         // The private phone and email for my own contact card; only on servers that know contact cards.
         if (app.serverFeatures.contacts.collectAsState().value) ContactDetailsSection()
 
-        Column {
-            GroupLabel("Change password")
-            FieldGroup {
-                GroupInputRow("Current password", oldPassword, { oldPassword = it }, placeholder = "Current password", password = true)
-                GroupDivider()
-                GroupInputRow("New password", newPassword, { newPassword = it }, placeholder = "Min 8 characters", password = true)
-                GroupDivider()
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
-                    CoveButton("Update password", size = ButtonSize.Sm, enabled = oldPassword.isNotBlank() && newPassword.length >= 8, onClick = {
-                        scope.launch {
-                            api.updateProfile(UpdateProfileRequest(password = newPassword, oldPassword = oldPassword)).fold(
-                                onSuccess = { oldPassword = ""; newPassword = ""; error = null; toast("Password updated") },
-                                onFailure = { error = it.message }
-                            )
-                        }
-                    })
+        if (hasPassword != false) {
+            Column {
+                GroupLabel("Change password")
+                FieldGroup {
+                    GroupInputRow("Current password", oldPassword, { oldPassword = it }, placeholder = "Current password", password = true)
+                    GroupDivider()
+                    GroupInputRow("New password", newPassword, { newPassword = it }, placeholder = "Min 8 characters", password = true)
+                    GroupDivider()
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+                        CoveButton("Update password", size = ButtonSize.Sm, enabled = oldPassword.isNotBlank() && newPassword.length >= 8, onClick = {
+                            scope.launch {
+                                api.updateProfile(UpdateProfileRequest(password = newPassword, oldPassword = oldPassword)).fold(
+                                    onSuccess = { oldPassword = ""; newPassword = ""; error = null; toast("Password updated") },
+                                    onFailure = { error = it.message }
+                                )
+                            }
+                        })
+                    }
                 }
             }
         }
-
-        FieldLabel("Delete account")
-        Text(
-            "Deleting your account is permanent and cannot be undone. All your data, including messages and contacts, will be anonymized or removed.",
-            color = c.textMuted, style = CoveType.label
-        )
-        CoveButton("Delete account", modifier = Modifier.fillMaxWidth(), size = ButtonSize.Lg, variant = ButtonVariant.Destructive, onClick = { showDeleteAccount = true })
-        if (showDeleteAccount) {
-            // The server re-checks the password, so a stolen session alone cannot erase the account. A wrong
-            // password (403) keeps the dialog open with the server's message.
-            StepUpDialog(
-                title = "Delete account",
-                description = "Are you absolutely sure you want to delete your account? This will permanently remove your profile, the channels you own, and all your messages. This cannot be undone.",
-                confirmLabel = "Delete account",
-                destructive = true,
-                onDismiss = { showDeleteAccount = false },
-                onSubmit = { password, _ -> api.deleteAccount(password).onSuccess { onLogout() } }
+        // Without a word from the server about the password, both ways are offered.
+        ssoWebsite?.takeIf { hasPassword != true }?.let { website ->
+            Text(
+                if (hasPassword == false) "Your account has no password. Set one or delete the account on the server's website, in Settings, Sign-in."
+                else "No password? Make this change on the server's website.",
+                color = c.textMuted, style = CoveType.label
             )
+            CoveButton("Open browser", variant = ButtonVariant.Outline, size = ButtonSize.Sm, onClick = { openWebsite(context, website) })
+        }
+
+        if (hasPassword != false) {
+            FieldLabel("Delete account")
+            Text(
+                "Deleting your account is permanent and cannot be undone. All your data, including messages and contacts, will be anonymized or removed.",
+                color = c.textMuted, style = CoveType.label
+            )
+            CoveButton("Delete account", modifier = Modifier.fillMaxWidth(), size = ButtonSize.Lg, variant = ButtonVariant.Destructive, onClick = { showDeleteAccount = true })
+            if (showDeleteAccount) {
+                // The server re-checks the password, so a stolen session alone cannot erase the account. A wrong
+                // password (403) keeps the dialog open with the server's message.
+                StepUpDialog(
+                    title = "Delete account",
+                    description = "Are you absolutely sure you want to delete your account? This will permanently remove your profile, the channels you own, and all your messages. This cannot be undone.",
+                    confirmLabel = "Delete account",
+                    destructive = true,
+                    onDismiss = { showDeleteAccount = false },
+                    onSubmit = { password, _ -> api.deleteAccount(password).onSuccess { onLogout() } }
+                )
+            }
         }
 
         Text(

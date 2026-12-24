@@ -19,6 +19,8 @@ const StateTTL = 5 * time.Minute
 const (
 	PurposeRegister = "register"
 	PurposeSignIn   = "signin"
+	// PurposeConfirm proves who a signed-in person is before a change.
+	PurposeConfirm = "confirm"
 )
 
 // ErrState is returned for a state that is damaged, forged, expired or made for something else.
@@ -50,7 +52,7 @@ func PasswordMark(pwdHash []byte) []byte {
 
 // SamePassword reports whether the password is still the one the state was made with.
 func (s State) SamePassword(pwdHash []byte) bool {
-	return len(pwdHash) > 0 && hmac.Equal(s.Password, PasswordMark(pwdHash))
+	return hmac.Equal(s.Password, PasswordMark(pwdHash))
 }
 
 // ID names the ceremony, so it can be marked as used.

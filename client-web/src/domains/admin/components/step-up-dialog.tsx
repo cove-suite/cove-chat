@@ -1,14 +1,20 @@
-import { useState } from 'react';
+import { Suspense, useContext, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Input, FormField } from '@cove-suite/ui';
 import { ModalShell } from '@/components/modal-shell';
+import { lazySignIn } from '@/domains/sign-in/lazy';
 import { adminErrorMessage } from '../utils/admin-errors';
+
+const ConfirmWithoutPassword = lazySignIn(() => import('@/domains/sign-in/components/confirm-without-password'));
+const MIN_PASSWORD_LENGTH = 8;
 
 export interface StepUpValues {
 	password: string;
 	passphrase: string;
 	file: File | null;
+	newPassword: string;
 }
 
 export interface StepUpDialogProps {
@@ -25,6 +31,8 @@ export interface StepUpDialogProps {
 	needsPassphrase?: boolean;
 	/** Asks for a backup file to upload (restore). */
 	needsFile?: boolean;
+	/** Asks for a password to set (accounts that have none yet). */
+	needsNewPassword?: boolean;
 	/** Runs the action; a thrown error is shown inside the dialog and keeps it open. */
 	onSubmit: (values: StepUpValues) => Promise<void>;
 }
@@ -44,6 +52,7 @@ export function StepUpDialog({
 	phrase,
 	needsPassphrase,
 	needsFile,
+	needsNewPassword,
 	onSubmit,
 }: StepUpDialogProps) {
 	const { t } = useTranslation();
@@ -53,9 +62,15 @@ export function StepUpDialog({
 	const [file, setFile] = useState<File | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState('');
+	const [newPassword, setNewPassword] = useState('');
+	// An account made by single sign-on confirms with a passkey or the provider instead.
+	const [passwordless, setPasswordless] = useState(false);
+	// Without a query client (isolated views) there is nothing to ask the server.
+	const canAsk = useContext(QueryClientContext) !== undefined;
 
 	const ready =
-		password.length > 0 &&
+		(passwordless || password.length > 0) &&
+		(!needsNewPassword || newPassword.length >= MIN_PASSWORD_LENGTH) &&
 		(!phrase || typed === phrase) &&
 		(!needsPassphrase || passphrase.length >= 12) &&
 		(!needsFile || file !== null);
@@ -65,6 +80,7 @@ export function StepUpDialog({
 		if (!next) {
 			setPassword('');
 			setPassphrase('');
+			setNewPassword('');
 			setTyped('');
 			setFile(null);
 			setError('');
@@ -76,7 +92,7 @@ export function StepUpDialog({
 		setBusy(true);
 		setError('');
 		try {
-			await onSubmit({ password, passphrase, file });
+			await onSubmit({ password: passwordless ? '' : password, passphrase, file, newPassword });
 			close(false);
 		} catch (err) {
 			setError(adminErrorMessage(t, err));
@@ -114,18 +130,32 @@ export function StepUpDialog({
 					if (ready && !busy) void submit();
 				}}
 			>
-				<FormField label={t('admin.step_up.password')} required>
-					{(control) => (
-						<Input
-							{...control}
-							type="password"
-							value={password}
-							onChange={(e) => setPassword(e.target.value)}
-							autoComplete="current-password"
-							autoFocus
-						/>
-					)}
-				</FormField>
+				{!passwordless && (
+					<FormField label={t('admin.step_up.password')} required>
+						{(control) => (
+							<Input
+								{...control}
+								type="password"
+								value={password}
+								onChange={(e) => setPassword(e.target.value)}
+								autoComplete="current-password"
+								autoFocus
+							/>
+						)}
+					</FormField>
+				)}
+				{open && canAsk && (
+					<Suspense fallback={null}>
+						<ConfirmWithoutPassword onPasswordless={setPasswordless} onConfirmed={() => ready && void submit()} />
+					</Suspense>
+				)}
+				{needsNewPassword && (
+					<FormField label={t('settings.new_password')} required>
+						{(control) => (
+							<Input {...control} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
+						)}
+					</FormField>
+				)}
 				{needsFile && (
 					<FormField label={t('admin.step_up.file')} required>
 						{(control) => (

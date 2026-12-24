@@ -23,8 +23,11 @@ export function parseAppSignIn(search: string): AppSignInRequest | null {
 	return port >= 1024 && port <= 65535 ? { challenge, state, to: port } : null;
 }
 
-/** The only two places a sign-in code is ever sent. */
+/**
+ * The only two places a sign-in code is ever sent. Any Android app can register for cove:// addresses; the intent form
+ * names ours, so no other app is offered the code.
+ */
 export function appSignInTarget(request: AppSignInRequest, code: string): string {
 	const query = new URLSearchParams({ code, state: request.state }).toString();
-	return request.to === 'android' ? `cove://sign-in?${query}` : `http://127.0.0.1:${request.to}/done?${query}`;
+	return request.to === 'android' ? `intent://sign-in?${query}#Intent;scheme=cove;package=com.cove.chat;end` : `http://127.0.0.1:${request.to}/done?${query}`;
 }

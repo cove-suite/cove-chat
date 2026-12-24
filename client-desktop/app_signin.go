@@ -30,6 +30,7 @@ var (
 	errSignInCancelled = errors.New("cancelled")
 	errSignInTimedOut  = errors.New("timed out")
 	errSignInAddress   = errors.New("the sign-in address must use https")
+	errSignInServer    = errors.New("the address is not on this server")
 )
 
 type appSignInState struct {
@@ -41,12 +42,17 @@ type appSignInState struct {
 }
 
 // AppSignIn opens signInURL in the person's browser and waits for it to come back. It returns the one-time "code"
-// and the "verifier" that goes with it. done is the line, in the app's language, shown in the browser afterwards.
+// and the "verifier" that goes with it. A single sign-on address (to=app) must be on the server in use and gets the
+// port as "port"; the passkey page gets it as "to". done is the line, in the app's language, shown in the browser afterwards.
 // Only one runs at a time: a new call ends the one before it.
 func (a *App) AppSignIn(signInURL, done string) (map[string]string, error) {
 	target, err := appSignInAddress(signInURL)
 	if err != nil {
 		return nil, err
+	}
+	sso := target.Query().Get("to") == "app"
+	if sso && !a.onServer(target) {
+		return nil, errSignInServer
 	}
 	verifier, state := randomToken(32), randomToken(16)
 
@@ -89,7 +95,11 @@ func (a *App) AppSignIn(signInURL, done string) (map[string]string, error) {
 	query := target.Query()
 	query.Set("challenge", base64.RawURLEncoding.EncodeToString(challenge[:]))
 	query.Set("state", state)
-	query.Set("to", strconv.Itoa(port))
+	portName := "to"
+	if sso {
+		portName = "port"
+	}
+	query.Set(portName, strconv.Itoa(port))
 	target.RawQuery = query.Encode()
 	a.openInBrowser(target.String())
 
@@ -120,6 +130,25 @@ func (a *App) openInBrowser(address string) {
 		return
 	}
 	wruntime.BrowserOpenURL(a.ctx, address)
+}
+
+// OpenServerPage opens a page of the server in use in the person's browser: linking, confirming or testing a
+// sign-in provider. Nothing else is opened.
+func (a *App) OpenServerPage(address string) error {
+	target, err := appSignInAddress(address)
+	if err != nil {
+		return err
+	}
+	if !a.onServer(target) {
+		return errSignInServer
+	}
+	a.openInBrowser(target.String())
+	return nil
+}
+
+func (a *App) onServer(target *url.URL) bool {
+	server, err := url.Parse(a.config.ServerURL)
+	return err == nil && server.Host != "" && strings.EqualFold(server.Scheme, target.Scheme) && strings.EqualFold(server.Host, target.Host)
 }
 
 // appSignInAddress accepts https, and http only for this computer. The address comes from the server.

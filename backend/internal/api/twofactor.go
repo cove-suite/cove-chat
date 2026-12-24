@@ -63,9 +63,16 @@ type SecurityResponse struct {
 	PasswordChangedAt *time.Time        `json:"password_changed_at,omitempty"`
 	Passkeys          []PasskeyResponse `json:"passkeys"`
 	Protection        ProtectionStatus  `json:"protection"`
+	// HasPassword is false for an account made by a sign-in provider that never set one.
+	HasPassword bool `json:"has_password"`
+	// Confirmed is true while this session can make changes without a password, for an account that has none.
+	Confirmed bool `json:"confirmed"`
+	// SSO is the enabled sign-in providers and any other one this account is connected to.
+	SSO []SSOAccountResponse `json:"sso"`
 }
 
-// PasswordConfirmRequest is the caller's own password.
+// PasswordConfirmRequest is the caller's own password. An account without one leaves it empty after a passkey
+// (/api/me/passkeys/confirm) or a provider sign-in of the last 5 minutes on this session.
 type PasswordConfirmRequest struct {
 	Password string `json:"password"`
 }
@@ -95,7 +102,7 @@ func (h *Handler) now() time.Time {
 
 // canUseTwoStep is true for a person's own account on this server.
 func canUseTwoStep(u *models.User) bool {
-	return !u.IsBot() && !u.IsSystem && !u.IsRemote() && u.Status != "deleted" && len(u.PwdHash) > 0
+	return !u.IsBot() && !u.IsSystem && !u.IsRemote() && u.Status != "deleted"
 }
 
 // secondStepNeeded runs after a right password. When the account needs a second step it answers with a challenge and
@@ -171,7 +178,7 @@ func (h *Handler) SecondStep(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, "second step: load user", err, "auth.errors.session_failed")
 		return
 	}
-	if !canUseTwoStep(u) || !challenge.SamePassword(u.PwdHash) {
+	if !canUseTwoStep(u) || len(u.PwdHash) == 0 || !challenge.SamePassword(u.PwdHash) {
 		expired()
 		return
 	}
@@ -192,6 +199,9 @@ func (h *Handler) SecondStep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.secondStep.reset(u.ID)
+	if h.refusedAsPasswordOff(w, u) {
+		return
+	}
 	if usedRecovery {
 		h.securityNotice(u.ID, noticeRecoveryUsed)
 	}
@@ -264,6 +274,7 @@ func (h *Handler) twoStepCaller(w http.ResponseWriter, r *http.Request) (*models
 		writeError(w, http.StatusForbidden, "security.errors.not_allowed")
 		return nil, false
 	}
+	h.loadConfirmation(r, u)
 	return u, true
 }
 
@@ -307,7 +318,15 @@ func (h *Handler) GetMySecurity(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, "get sign-in protection: rules", err, "security.errors.internal")
 		return
 	}
-	res := SecurityResponse{PasswordChangedAt: sec.PasswordChangedAt, Passkeys: passkeyList(sec), Protection: protection}
+	providers, err := h.ssoAccountList(sec)
+	if err != nil {
+		writeInternal(w, "get sign-in protection: providers", err, "security.errors.internal")
+		return
+	}
+	res := SecurityResponse{
+		PasswordChangedAt: sec.PasswordChangedAt, Passkeys: passkeyList(sec), Protection: protection,
+		HasPassword: len(u.PwdHash) > 0, SSO: providers, Confirmed: len(u.PwdHash) == 0 && h.confirmed(r, u),
+	}
 	if sec.TwoStep() {
 		res.TwoFactor = TwoFactorStatus{Enabled: true, EnabledAt: sec.EnabledAt, RecoveryLeft: len(sec.Recovery)}
 	}

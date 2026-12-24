@@ -9,6 +9,16 @@ export interface SecurityInfo {
 	/** Absent on servers without passkeys and sign-in rules. */
 	passkeys?: Passkey[];
 	protection?: { required: boolean; due_at?: string };
+	/** False for accounts made by single sign-on; absent on servers without it. */
+	has_password?: boolean;
+	/** This session proved who it is a few minutes ago (accounts without a password). */
+	confirmed?: boolean;
+	sso?: (SsoProvider & { connected: boolean })[];
+}
+
+export interface SsoProvider {
+	id: string;
+	name: string;
 }
 
 export interface Passkey {
@@ -60,3 +70,19 @@ export const apiAddPasskey = (state: string, credential: CredentialJSON, name: s
 
 export const apiRemovePasskey = (id: string, password: string) =>
 	request<void>(apiClient.post(`/api/me/passkeys/${encodeURIComponent(id)}/remove`, { password }));
+
+/** Without a password, `password` is empty and a passkey or a fresh single sign-on has confirmed it is them. */
+export const apiSsoLink = (id: string, password: string) =>
+	request<{ url: string }>(apiClient.post(`/api/me/sso/${encodeURIComponent(id)}/link`, { password }));
+
+export const apiSsoUnlink = (id: string, password: string) =>
+	request<void>(apiClient.post(`/api/me/sso/${encodeURIComponent(id)}/unlink`, { password }));
+
+export const apiConfirmStart = () =>
+	request<{ options: RequestOptionsJSON; state: string }>(apiClient.post('/api/me/passkeys/confirm/start', {}));
+
+export const apiConfirmFinish = (state: string, credential: CredentialJSON) =>
+	request<void>(apiClient.post('/api/me/passkeys/confirm', { state, credential }));
+
+/** Only for accounts that have none; no old password to send. */
+export const apiSetPassword = (password: string) => request<unknown>(apiClient.patch('/api/users/me', { password }));

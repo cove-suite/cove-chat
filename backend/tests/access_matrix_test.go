@@ -22,6 +22,9 @@ var publicRoutes = map[string]bool{
 	"POST /api/login/passkey/start":  true,
 	"POST /api/login/passkey/finish": true,
 	"POST /api/login/app":            true,
+	// Opened by a browser on the way to and from a sign-in provider; the sealed state and its cookie guard the return.
+	"GET /api/sso/{id}/start": true,
+	"GET /api/sso/done":       true,
 }
 
 var routePattern = regexp.MustCompile(`mux\.Handle\("([A-Z]+ )?(/[^"]*)"`)

@@ -99,6 +99,8 @@ type ConfigChanges struct {
 	SecurityPasskeys       *bool   `json:"security.passkeys,omitempty"`
 	SecurityRequire        *string `json:"security.require_protection,omitempty" enums:"nobody,team,everyone"`
 	SecurityProtectionDays *int    `json:"security.protection_days,omitempty" enums:"0,3,7,14,30"`
+	SecurityPasswordSignIn *bool   `json:"security.password_sign_in,omitempty"`
+	SecuritySSOPrivate     *bool   `json:"security.sso_allow_private,omitempty"`
 	RetentionMessagesDays  *int    `json:"retention.messages_days,omitempty"`
 
 	EmojiEnabledStyles    *[]string `json:"emoji.enabled_styles,omitempty" enums:"native,noto,twemoji,blobmoji,fluent,fxemoji"`
@@ -448,6 +450,31 @@ func (h *Handler) AdminUpdateConfig(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, UpdateConfigResponse{Applied: []string{}, RestartRequired: []string{}})
 		return
 	}
+	var passwordSwitch *bool
+	for _, c := range changes {
+		if on, ok := c.Value.(bool); ok && c.Setting.Key == "security.password_sign_in" {
+			passwordSwitch = &on
+		}
+	}
+	// The check and the record of it are one transaction, so the admin's last way in cannot go at the same moment.
+	saved := false
+	if passwordSwitch != nil && !*passwordSwitch {
+		switch err := h.Store.SwitchPasswordsOff(actor.ID, h.passwordOffCheck); {
+		case errors.Is(err, errOffNeedsProvider), errors.Is(err, errOffNeedsAdmin):
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		case err != nil:
+			writeInternal(w, "config: switch passwords off", err, "admin.errors.internal")
+			return
+		}
+		defer func() {
+			if !saved {
+				if err := h.Store.SwitchPasswordsOn(); err != nil {
+					logger.Warnf("admin: undo password switch: %v", err)
+				}
+			}
+		}()
+	}
 	if h.cluster != nil {
 		// A setting that needs a restart lives in each server's own file, which one server cannot change for all.
 		for _, c := range changes {
@@ -475,6 +502,12 @@ func (h *Handler) AdminUpdateConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	saved = true
+	if passwordSwitch != nil && *passwordSwitch {
+		if err := h.Store.SwitchPasswordsOn(); err != nil {
+			logger.Warnf("admin: record password switch: %v", err)
+		}
+	}
 	resp := UpdateConfigResponse{Applied: []string{}, RestartRequired: []string{}}
 	for _, c := range changes {
 		if c.Setting.RestartRequired {
@@ -507,6 +540,12 @@ func (h *Handler) applyLiveSettings() {
 	}
 	if capsChanged && h.Hub != nil {
 		h.Hub.BroadcastCapabilities()
+	}
+	wasOn, _ := h.Settings.SSO()
+	h.Settings.SetSSO(cfg.Security.PasswordSignIn, cfg.Security.SSOAllowPrivate)
+	if wasOn != cfg.Security.PasswordSignIn {
+		h.gateCache.drop("")
+		h.clearStaleAsked()
 	}
 	h.Settings.SetLimits(cfg.Server.MaxFileSizeMB, cfg.Server.MaxVideoSizeMB, cfg.Server.MaxVideoDurationSec)
 	h.Settings.SetCaptcha(cfg.Captcha.Enabled, cfg.Captcha.Difficulty)
@@ -948,7 +987,10 @@ func (h *Handler) AdminTransferOwner(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "admin.errors.transfer_to_self")
 		return
 	}
-	if err := h.Store.TransferOwnership(actor.ID, target.ID); err != nil {
+	if err := h.Store.TransferOwnership(actor.ID, target.ID); errors.Is(err, store.ErrOwnerNeedsPassword) {
+		writeError(w, http.StatusBadRequest, "admin.errors.owner_needs_password")
+		return
+	} else if err != nil {
 		writeError(w, http.StatusInternalServerError, "admin.errors.internal")
 		return
 	}

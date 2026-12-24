@@ -12,7 +12,9 @@ data class SecondStepRequest(val challenge: String, val code: String)
 data class SecurityInfo(
     @SerialName("two_factor") val twoFactor: TwoFactorInfo = TwoFactorInfo(),
     val passkeys: List<PasskeyInfo> = emptyList(),
-    val protection: Protection = Protection()
+    val protection: Protection = Protection(),
+    /** False for an account made by single sign-on; null when the server does not say. */
+    @SerialName("has_password") val hasPassword: Boolean? = null
 )
 
 @Serializable

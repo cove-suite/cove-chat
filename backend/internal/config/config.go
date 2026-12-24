@@ -239,8 +239,8 @@ type ServerConfig struct {
 	// BindHost is the interface the HTTP server listens on, as in "127.0.0.1". Empty (the default) listens on every
 	// interface, which Docker and real deployments need. A local dev server on Windows triggers the firewall prompt
 	// once per network for an all-interfaces bind, so dev setups set "127.0.0.1" (or COVE_BIND_HOST, which wins).
-	BindHost            string `toml:"bind_host"`
-	HTTPPort            int    `toml:"http_port"`
+	BindHost string `toml:"bind_host"`
+	HTTPPort int    `toml:"http_port"`
 	// UDPPort is the encrypted UDP media router port; it is used only when voice.mode = "raw_udp" (otherwise nothing
 	// listens on it). Old config files that still carry the key keep loading.
 	UDPPort             int    `toml:"udp_port"`
@@ -272,6 +272,11 @@ type SecurityConfig struct {
 	RequireProtection string `toml:"require_protection"`
 	// ProtectionDays is how long they have from the first time the server asks them.
 	ProtectionDays int `toml:"protection_days"`
+	// PasswordSignIn lets people other than the owner sign in with a password. Off only takes effect while a tested
+	// sign-in provider is switched on.
+	PasswordSignIn bool `toml:"password_sign_in"`
+	// SSOAllowPrivate lets a sign-in provider be inside the private network.
+	SSOAllowPrivate bool `toml:"sso_allow_private"`
 }
 
 // Who security.require_protection covers.
@@ -320,10 +325,10 @@ type StorageConfig struct {
 
 type S3Config struct {
 	// Enabled is the older way to switch to S3; storage.backend = "s3" is the same thing.
-	Enabled   bool   `toml:"enabled"`
-	Endpoint  string `toml:"endpoint"`
-	Region    string `toml:"region"`
-	Bucket    string `toml:"bucket"`
+	Enabled  bool   `toml:"enabled"`
+	Endpoint string `toml:"endpoint"`
+	Region   string `toml:"region"`
+	Bucket   string `toml:"bucket"`
 	// AccessKey and SecretKey may come from COVE_S3_ACCESS_KEY and COVE_S3_SECRET_KEY, which override the file.
 	AccessKey string `toml:"access_key"`
 	SecretKey string `toml:"secret_key"`
@@ -363,19 +368,19 @@ const configPath = "config.toml"
 // defaults returns the built-in configuration every file is decoded on top of.
 func defaults() *Config {
 	return &Config{
-		Captcha: CaptchaConfig{Difficulty: "medium"},
-		Gifs:    GifsConfig{Provider: "giphy", Rating: "pg-13"},
-		Cluster: ClusterConfig{Media: true},
-		Federation: DefaultFederation(),
-		Emoji:   EmojiConfig{EnabledStyles: append([]string(nil), EmojiStyleIDs...), DefaultStyle: DefaultEmojiStyle},
-		Bots:    DefaultBots(),
+		Captcha:     CaptchaConfig{Difficulty: "medium"},
+		Gifs:        GifsConfig{Provider: "giphy", Rating: "pg-13"},
+		Cluster:     ClusterConfig{Media: true},
+		Federation:  DefaultFederation(),
+		Emoji:       EmojiConfig{EnabledStyles: append([]string(nil), EmojiStyleIDs...), DefaultStyle: DefaultEmojiStyle},
+		Bots:        DefaultBots(),
 		Marketplace: DefaultMarketplace(),
-		Whisper: WhisperConfig{Enabled: true},
-		Maps:    DefaultMaps(),
-		Safety:  DefaultSafety(),
-		Packs:   PacksConfig{UserUploadsEnabled: true, MaxPacksPerUser: 10, MaxStickersPerPack: 60, MaxUserStorageMB: 20},
-		Sessions: SessionsConfig{LoginNotifications: true, GeoIP: GeoIPCountry},
-		Update:   UpdateConfig{ManifestURL: "https://covechat.dev/releases/manifest.json", GitHubFallback: true, NotifyAdmins: true},
+		Whisper:     WhisperConfig{Enabled: true},
+		Maps:        DefaultMaps(),
+		Safety:      DefaultSafety(),
+		Packs:       PacksConfig{UserUploadsEnabled: true, MaxPacksPerUser: 10, MaxStickersPerPack: 60, MaxUserStorageMB: 20},
+		Sessions:    SessionsConfig{LoginNotifications: true, GeoIP: GeoIPCountry},
+		Update:      UpdateConfig{ManifestURL: "https://covechat.dev/releases/manifest.json", GitHubFallback: true, NotifyAdmins: true},
 		Server: ServerConfig{
 			Domain:              "localhost",
 			HTTPPort:            4000,
@@ -389,11 +394,12 @@ func defaults() *Config {
 			TrustProxyHeaders:   false,
 		},
 		Security: SecurityConfig{
-			MasterPassword:   "",
+			MasterPassword:    "",
 			TokenExpireHours:  24,
 			Passkeys:          true,
 			RequireProtection: ProtectNobody,
 			ProtectionDays:    DefaultProtectionDays,
+			PasswordSignIn:    true,
 		},
 		Database: DatabaseConfig{
 			Driver:     DriverBadger,
