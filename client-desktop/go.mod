@@ -6,9 +6,9 @@ require (
 	fyne.io/systray v1.12.2
 	github.com/gen2brain/beeep v0.12.0
 	github.com/godbus/dbus/v5 v5.2.4
-	github.com/wailsapp/wails/v2 v2.17.1
-	github.com/zalando/go-keyring v0.2.8
-	golang.org/x/crypto v0.60.0
+	github.com/wailsapp/wails/v2 v2.17.4
+	github.com/zalando/go-keyring v0.2.9
+	golang.org/x/crypto v0.62.0
 	golang.org/x/sys v0.51.0
 )
 
@@ -48,8 +48,8 @@ require (
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasttemplate v1.2.2 // indirect
 	github.com/wailsapp/go-webview2 v1.0.22 // indirect
-	golang.org/x/net v0.63.0
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/net v0.65.0
+	golang.org/x/text v0.45.0 // indirect
 )
 
 replace cove/update => ../backend/pkg/update

@@ -17,7 +17,7 @@
   "dependencies": {
     "@bokuweb/zstd-wasm": "^0.0.28",
     "@cove-suite/icons": "0.9.0",
-    "@cove-suite/tokens": "0.1.0",
+    "@cove-suite/tokens": "0.2.1",
     "@cove-suite/ui": "0.1.8",
     "@emoji-mart/data": "^1.2.1",
     "@fontsource-variable/roboto": "^5.3.1",
