@@ -23,3 +23,9 @@ const TEXT_BODY_TYPES = new Set(['text', 'invite', 'sticker', 'bot', 'poll', 'lo
 export function hasTextBody(type: string): boolean {
 	return TEXT_BODY_TYPES.has(type);
 }
+
+/**
+ * Whether a message's body is decrypted as it is loaded: text bodies, and the description of a file (name, size,
+ * caption), so that the files of one message are laid out and named without waiting.
+ */
+export const needsBody = (type: string): boolean => type === 'file' || hasTextBody(type);

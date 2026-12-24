@@ -82,7 +82,9 @@ export function isPendingStillSending(
 // stuck "sending" bubble for one message and a duplicate for another once
 // its real echo arrived later and got added on top of the wrongly-kept
 // placeholder.
-export function resolveOldestPending(queryClient: QueryClient, channelId: string) {
+export function resolveOldestPending(queryClient: QueryClient, channelId: string, type: Message['type']) {
+	// Only text is shown before the server has it: the echo of a file or a due reminder answers no placeholder.
+	if (type !== 'text') return;
 	queryClient.setQueryData(messagesKey(channelId), (old: any) => {
 		if (!old || !old.pages) return old;
 

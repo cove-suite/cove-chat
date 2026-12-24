@@ -750,6 +750,6 @@ export async function apiListReports(scope: { channelId?: string }, status: Repo
 }
 
 /** Handles a report: dismiss, resolve, delete the message, or warn the person. */
-export async function apiCloseReport(id: string, action: ReportAction, note?: string) {
-	return request<ReportItem>(apiClient.post(`/api/reports/${id}/close`, { action, ...(note ? { note } : {}) }));
+export async function apiCloseReport(id: string, action: ReportAction, note?: string, group?: boolean) {
+	return request<ReportItem>(apiClient.post(`/api/reports/${id}/close`, { action, ...(note ? { note } : {}), ...(group ? { group } : {}) }));
 }

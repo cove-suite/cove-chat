@@ -20,7 +20,12 @@ export interface MarkdownTextProps {
 	cacheKey?: string;
 }
 
-type RenderProps = Pick<MarkdownTextProps, 'renderPlain' | 'renderMention'>;
+export type RenderProps = Pick<MarkdownTextProps, 'renderPlain' | 'renderMention'> & {
+	/** What the hidden parts of this text are uncovered together by. */
+	id: string;
+	/** Set inside covered text: wraps each piece that is not a plain word or a mention. */
+	atom?: (el: React.ReactElement) => React.ReactNode;
+};
 
 /** Formulas drawn so far in one render pass; past {@link MAX_FORMULAS_PER_MESSAGE} they stay as source. */
 interface FormulaBudget {
@@ -47,6 +52,7 @@ const MAX_FORMULAS_PER_MESSAGE = 50;
 
 // Code blocks and maths are drawn by a module that loads on first use, so plain chat text never pays for it.
 const loadRich = () => import('./rich-markdown');
+const SpoilerText = React.lazy(() => import('./spoiler-text'));
 const RichCode = React.lazy(() => loadRich().then((m) => ({ default: m.CodeBlock })));
 const RichMath = React.lazy(() => loadRich().then((m) => ({ default: m.MathView })));
 
@@ -69,25 +75,39 @@ const MathView: React.FC<{ src: string; display: boolean; enabled: boolean }> = 
 );
 
 function renderInline(nodes: InlineNode[], props: RenderProps, budget: FormulaBudget, keyPrefix = ''): React.ReactNode[] {
+	const atom = props.atom ?? ((el: React.ReactElement) => el);
 	return nodes.map((n, i) => {
 		const key = `${keyPrefix}${i}`;
 		switch (n.type) {
 			case 'text':
 				return props.renderPlain ? props.renderPlain(n.value, key) : <React.Fragment key={key}>{n.value}</React.Fragment>;
 			case 'code':
-				return (
+				return atom(
 					<code key={key} className={INLINE_CODE} dir="ltr">
 						{n.value}
-					</code>
+					</code>,
 				);
 			case 'math':
-				return <MathView key={key} src={n.value} display={n.display} enabled={budget.used++ < MAX_FORMULAS_PER_MESSAGE} />;
+				return atom(<MathView key={key} src={n.value} display={n.display} enabled={budget.used++ < MAX_FORMULAS_PER_MESSAGE} />);
 			case 'bold':
 				return <strong key={key} className="font-semibold">{renderInline(n.children, props, budget, `${key}.`)}</strong>;
 			case 'italic':
 				return <em key={key}>{renderInline(n.children, props, budget, `${key}.`)}</em>;
 			case 'strike':
 				return <del key={key}>{renderInline(n.children, props, budget, `${key}.`)}</del>;
+			case 'underline':
+				return <u key={key} className="underline-offset-2">{renderInline(n.children, props, budget, `${key}.`)}</u>;
+			case 'spoiler': {
+				const inner = (p: RenderProps) => renderInline(n.children, p, budget, `${key}.`);
+				// Hidden text inside hidden text is covered by the outer one.
+				return props.atom ? (
+					<React.Fragment key={key}>{inner(props)}</React.Fragment>
+				) : (
+					<React.Suspense key={key} fallback={null}>
+						<SpoilerText base={props} render={inner} />
+					</React.Suspense>
+				);
+			}
 			case 'link':
 				// noopener/noreferrer: the target page must not reach window.opener or learn which chat linked it.
 				return (
@@ -97,10 +117,10 @@ function renderInline(nodes: InlineNode[], props: RenderProps, budget: FormulaBu
 				);
 			case 'url':
 			case 'email':
-				return (
+				return atom(
 					<a key={key} href={n.href} target="_blank" rel="noopener noreferrer nofollow" dir="ltr" className="text-link hover:underline [overflow-wrap:anywhere] [unicode-bidi:isolate]">
 						{n.value}
-					</a>
+					</a>,
 				);
 			case 'mention':
 				return props.renderMention ? (
@@ -192,7 +212,7 @@ export const MarkdownText: React.FC<MarkdownTextProps> = React.memo(({ text, mod
 	// `contents` in chat so the text still flows inline with the "(edited)" mark; user-select is inherited either way.
 	return (
 		<div className={cn('select-text', mode === 'document' ? 'block' : 'contents', className)}>
-			{renderBlocks(blocks, mode, { renderPlain, renderMention }, { used: 0 })}
+			{renderBlocks(blocks, mode, { renderPlain, renderMention, id: cacheKey ?? text }, { used: 0 })}
 		</div>
 	);
 });

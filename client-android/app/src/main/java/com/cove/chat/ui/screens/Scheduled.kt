@@ -278,7 +278,7 @@ fun ScheduledMessagesSheet(channel: Channel, mentionMembers: List<MentionMember>
 /** The text of a pending item decrypted with the channel key; a placeholder when the key or the data does not fit. */
 private fun scheduledBody(channelId: String, item: ScheduledItem): String {
     val text = CryptoManager.decryptMessage(channelId, item.ciphertext, item.nonce)
-    return if (text == "[encrypted]" || text == "[decryption failed]") t("This message can't be shown.") else text
+    return if (text == "[encrypted]" || text == "[decryption failed]") t("This message can't be shown.") else com.cove.chat.ui.components.plainPreview(text)
 }
 
 /** Edits the text and/or the time of one pending message: only what changed is sent (a changed text is re-encrypted). */

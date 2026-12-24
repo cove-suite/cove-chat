@@ -38,6 +38,24 @@ On the first start after upgrading to the version that introduced moderators, ev
 - **Server update:** see when a new release is out and, as the owner, install it with one click, or upload a release file on a server without internet. Admins and moderators are also told when a release appears. See [Server updates](/docs/administration/updates/).
 - **Owner tools:** download an encrypted backup, reset data (keeps the owner account), delete the server, add or remove admins and moderators. Each asks for the owner's password again; reset and delete also require typing a confirmation.
 
+## Open room
+
+One call that everyone on this server can join. Under **Settings**, in the calls group, switch on **Open room** and choose **People in the room** (25 unless you change it). Switching it off ends the call. Moderators and above can right-click a person in the room and choose **Remove from the room**; the person cannot come back for 5 minutes. Someone with a higher role cannot be removed.
+
+## Plugins
+
+**Plugins** is one page for everything that extends the server: plugins, uploaded bots, marketplace bots and server sticker packs. A plugin is a single `.coveplugin` file that can bring a bot, themes, sticker packs and custom emoji.
+
+- **Add a plugin**: choose the file, check what it brings and asks for, then add it. A plugin with a bot that runs code asks for your password. Nothing is added if any part of it fails.
+- **Update**: choose the newer file with **Check for an update** in the plugin's menu. New permissions are shown before you accept them.
+- **Switch off or remove**: switching off keeps it for later. Removing takes out everything it added; stickers already sent stay in the chats.
+
+What a plugin added can only be changed through the plugin. Its themes appear in everyone's **Appearance** settings and are never switched on for them. Moderators see the list and can switch things off.
+
+## Email alerts
+
+Admins and the owner can let the server email people about messages they missed. It is off by default. Under **Settings** in the admin panel, fill in the mail server, send a test email, then switch on **Email alerts** and save. Saving works only after a test of the same settings, and both ask for your password. The mail password is stored encrypted and never shown again. A mail server in your own network also needs **Allow a mail server in your own network**, which only the owner can switch on.
+
 ## Recovering a lost owner login
 
 Set `admin.owner_username = "name"` in `config.toml` and restart. See [Backups and restore](../../self-hosting/backups-restore/).

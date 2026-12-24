@@ -1,3 +1,4 @@
+import { plainPreview } from '@/utils/plain-preview';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconCalendarClock, IconEdit, IconSend, IconTrash } from '@cove-suite/icons';
@@ -85,7 +86,7 @@ export function ScheduledList({ channelId, open, onOpenChange }: ScheduledListPr
 													: 'mt-1 line-clamp-4 whitespace-pre-wrap break-words text-sm text-foreground'
 											}
 										>
-											{text === null ? t('scheduled.undecryptable') : (text ?? '…')}
+											{text === null ? t('scheduled.undecryptable') : (text ? (text.includes('||') ? plainPreview(text) : text) : '…')}
 										</p>
 									</div>
 									<div className="flex shrink-0 items-center">

@@ -82,6 +82,9 @@ type ConfigChanges struct {
 	RateLimitAuthRPS       *int    `json:"rate_limit.auth_rps,omitempty"`
 	VoiceMode              *string `json:"voice.mode,omitempty" enums:"webrtc,raw_udp"`
 	VoiceMaxParticipants   *int    `json:"voice.max_participants_per_call,omitempty"`
+	VoiceServerRoom        *bool   `json:"voice.server_room,omitempty"`
+	VoiceServerRoomMax     *int    `json:"voice.server_room_max,omitempty"`
+	EmailAllowPrivate      *bool   `json:"email.allow_private,omitempty"`
 	VoicePublicIP          *string `json:"voice.public_ip,omitempty"`
 	VoiceEmbeddedTURN      *bool   `json:"voice.embedded_turn_enabled,omitempty"`
 	ServerDomain           *string `json:"server.domain,omitempty"`
@@ -426,7 +429,7 @@ func (h *Handler) AdminUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for _, c := range changes {
-		if (strings.HasPrefix(c.Setting.Key, "bots.") || strings.HasPrefix(c.Setting.Key, "security.")) && !models.IsServerAdmin(actor.ServerRole) {
+		if (strings.HasPrefix(c.Setting.Key, "bots.") || strings.HasPrefix(c.Setting.Key, "security.") || strings.HasPrefix(c.Setting.Key, "voice.server_room") || strings.HasPrefix(c.Setting.Key, "email.")) && !models.IsServerAdmin(actor.ServerRole) {
 			writeError(w, http.StatusForbidden, "admin.errors.admin_only_setting")
 			return
 		}
@@ -565,6 +568,8 @@ func (h *Handler) applyLiveSettings() {
 	if h.Settings.SetSafety(cfg.Safety) && h.Hub != nil {
 		h.Hub.BroadcastCapabilities()
 	}
+	h.applyServerRoom(cfg.Voice.ServerRoom, cfg.Voice.ServerRoomMax)
+	h.applyEmail(cfg.Email)
 	h.Settings.SetMarketplace(cfg.Marketplace)
 	h.Settings.SetRetentionDays(cfg.Retention.MessagesDays)
 	if h.Settings.SetWhisperEnabled(cfg.Whisper.Enabled) && h.Hub != nil {

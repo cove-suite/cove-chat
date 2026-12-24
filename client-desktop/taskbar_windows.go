@@ -53,26 +53,35 @@ func systemUsesLightTheme() bool {
 	return err == nil && v == 1
 }
 
+// Go only ever allows a limited number of callbacks, so the window search shares one.
+var (
+	findMu       sync.Mutex
+	foundWindow  windows.HWND
+	findCallback = sync.OnceValue(func() uintptr {
+		return syscall.NewCallback(func(hwnd windows.HWND, _ uintptr) uintptr {
+			var owner uint32
+			procGetWindowPID.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&owner)))
+			if owner != windows.GetCurrentProcessId() {
+				return 1
+			}
+			var class [64]uint16
+			n, _, _ := procGetClassNameW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&class[0])), uintptr(len(class)))
+			if windows.UTF16ToString(class[:n]) == wailsWindowClass {
+				foundWindow = hwnd
+				return 0 // stop enumerating
+			}
+			return 1
+		})
+	})
+)
+
 // findAppWindow returns this process's Wails window, or 0 when it does not exist yet.
 func findAppWindow() windows.HWND {
-	pid := windows.GetCurrentProcessId()
-	var found windows.HWND
-	cb := syscall.NewCallback(func(hwnd windows.HWND, _ uintptr) uintptr {
-		var owner uint32
-		procGetWindowPID.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&owner)))
-		if owner != pid {
-			return 1
-		}
-		var class [64]uint16
-		n, _, _ := procGetClassNameW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&class[0])), uintptr(len(class)))
-		if windows.UTF16ToString(class[:n]) == wailsWindowClass {
-			found = hwnd
-			return 0 // stop enumerating
-		}
-		return 1
-	})
-	procEnumWindows.Call(cb, 0)
-	return found
+	findMu.Lock()
+	defer findMu.Unlock()
+	foundWindow = 0
+	procEnumWindows.Call(findCallback(), 0)
+	return foundWindow
 }
 
 // iconFile writes the embedded .ico to the app's data folder (once) and returns its path. LoadImage can pick the
@@ -131,7 +140,7 @@ func iconHandles(light bool) (small, big uintptr, ok bool) {
 
 // applyThemeIcon sets the window (taskbar, Alt+Tab, title) and tray icons to the tone for the current theme.
 // It reports false when the window does not exist yet, so the caller retries.
-func applyThemeIcon(light bool) bool {
+func (a *App) applyThemeIcon(light bool) bool {
 	hwnd := findAppWindow()
 	if hwnd == 0 {
 		return false
@@ -142,7 +151,7 @@ func applyThemeIcon(light bool) bool {
 	}
 	procSendMessageW.Call(uintptr(hwnd), wmSetIcon, iconSmall, small)
 	procSendMessageW.Call(uintptr(hwnd), wmSetIcon, iconBig, big)
-	tray.SetIcon(iconForTheme(light))
+	a.unread.current(func(s unreadState) { tray.SetIcon(windowsTrayIcon(light, s)) })
 	return true
 }
 
@@ -154,7 +163,7 @@ func (a *App) startTaskbarTheme() {
 		for {
 			light := systemUsesLightTheme()
 			if !have || light != applied {
-				if applyThemeIcon(light) {
+				if a.applyThemeIcon(light) {
 					applied, have = light, true
 				}
 			}
@@ -166,3 +175,6 @@ func (a *App) startTaskbarTheme() {
 		}
 	}()
 }
+
+// refreshUnread puts the taskbar overlay back once the window has its button again.
+func (a *App) refreshUnread() { refreshTaskbarOverlay() }

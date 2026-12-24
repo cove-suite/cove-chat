@@ -75,7 +75,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /** What the server refused in a settings request: the setting and why (`details` of `marketplace_config_invalid`). */
-private fun ApiException.configProblem(): Pair<String, String>? {
+internal fun ApiException.configProblem(): Pair<String, String>? {
     val info = details ?: return null
     val key = (info["key"] as? JsonPrimitive)?.contentOrNull ?: return null
     val reason = (info["reason"] as? JsonPrimitive)?.contentOrNull ?: return null
@@ -407,17 +407,30 @@ private fun MarketDetail(
 }
 
 @Composable
-private fun MarketFieldEditor(
+internal fun MarketFieldEditor(
     f: MarketField,
     tr: MarketTranslation?,
     value: String,
     channels: List<Channel>,
     enabled: Boolean,
     error: String?,
+    /** A value the server keeps sealed: typed like a password; [hasValue] says one is saved already. */
+    secret: Boolean = false,
+    hasValue: Boolean = false,
     onChange: (String) -> Unit
 ) {
     val label = MarketplaceLogic.fieldLabel(f, tr)
     val hint = MarketplaceLogic.fieldHelp(f, tr).ifEmpty { null }
+    if (secret) {
+        FormField(label, required = f.required, hint = hint, error = error) {
+            CoveTextField(
+                value, onChange, enabled = enabled, password = true, isError = error != null,
+                placeholder = if (hasValue) adm("admin.bot_packages.secret_kept") else "",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+            )
+        }
+        return
+    }
     when (f.type) {
         "bool" -> CoveSwitchRow(label, value == "true", caption = hint, enabled = enabled) { onChange(it.toString()) }
         "select" -> FormField(label, required = f.required, hint = hint, error = error) {

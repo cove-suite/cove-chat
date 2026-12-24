@@ -286,6 +286,7 @@ export const useAuthStore = create<AuthSlice>()(
 				disconnectWS();
 				useChannelStore.getState().resetChannels();
 				useWhisperStore.getState().resetWhisper();
+				await wipeLocalData();
 				set({ user: null, relationships: [], incomingRequests: [] });
 			},
 		};

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { APIError, apiListPins, apiSetPin } from '@/api/client';
 import { decryptMessage } from '@/ws';
-import { hasTextBody } from '@/domains/messages/utils/message-types';
+import { needsBody } from '@/domains/messages/utils/message-types';
 import type { Channel } from '@/types/api';
 import { canPinIn, pinErrorKey, pinsAvailable, type DecryptedPin } from '../utils/pins';
 
@@ -17,7 +17,7 @@ export async function fetchPins(channelId: string): Promise<DecryptedPin[]> {
 	return Promise.all(
 		pins.map(async (p) => ({
 			...p,
-			message: { ...p.message, text: hasTextBody(p.message.type) ? await decryptMessage(p.message) : undefined },
+			message: { ...p.message, text: needsBody(p.message.type) ? await decryptMessage(p.message) : undefined },
 		})),
 	);
 }

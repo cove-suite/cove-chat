@@ -1,0 +1,8 @@
+{
+  "name": "Hello",
+  "license": "CC0-1.0",
+  "items": [
+    { "file": "sun.png", "emoji": "\u2600\ufe0f" },
+    { "file": "moon.png", "emoji": "\ud83c\udf19" }
+  ]
+}

@@ -25,6 +25,9 @@ var publicRoutes = map[string]bool{
 	// Opened by a browser on the way to and from a sign-in provider; the sealed state and its cookie guard the return.
 	"GET /api/sso/{id}/start": true,
 	"GET /api/sso/done":       true,
+	// The stop link of an alert email: the signed token is the proof, and only POST changes anything.
+	"GET /api/email/stop":  true,
+	"POST /api/email/stop": true,
 }
 
 var routePattern = regexp.MustCompile(`mux\.Handle\("([A-Z]+ )?(/[^"]*)"`)

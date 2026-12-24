@@ -48,7 +48,6 @@ import (
 	_ "cove/backend/docs" // Swagger generated docs — run 'swag init' to regenerate
 
 	"cove/backend/internal/api"
-	"cove/backend/internal/apistd"
 	"cove/backend/internal/auth"
 	"cove/backend/internal/backends"
 	"cove/backend/internal/botrt"
@@ -323,6 +322,9 @@ func main() {
 			PasskeysDisabled:       !cfg.Security.Passkeys,
 			PasswordSignInDisabled: !cfg.Security.PasswordSignIn,
 			SSOAllowPrivate:        cfg.Security.SSOAllowPrivate,
+			Email:                  cfg.Email,
+			ServerRoom:             cfg.Voice.ServerRoom,
+			ServerRoomMax:          cfg.Voice.ServerRoomMax,
 			RequireProtection:      cfg.Security.RequireProtection,
 			ProtectionDays:         cfg.Security.ProtectionDays,
 			Maps:                   cfg.Maps,
@@ -363,27 +365,7 @@ func main() {
 	hub.SetMinClientVersion(cfg.Server.MinClientVersion)
 	hub.SetWhisperEnabled(apiHandler.Settings.WhisperEnabled)
 	hub.SetExtraInfo(apiHandler.FillMapsInfo)
-	hub.SetExtraCapabilities(func() []string {
-		var caps []string
-		if apiHandler.PasskeysAvailable() {
-			caps = append(caps, apistd.CapPasskeys)
-		}
-		if apiHandler.Settings.Maps().Enabled {
-			caps = append(caps, apistd.CapMaps)
-		}
-		if apiHandler.Settings.Safety().SOSEnabled {
-			caps = append(caps, apistd.CapSOS)
-		}
-		cfg := apiHandler.Settings.Bots()
-		if !cfg.Enabled || !cfg.Uploads.Enabled {
-			return caps
-		}
-		caps = append(caps, apistd.CapBotUploads)
-		if cfg.Uploads.CodeEnabled {
-			caps = append(caps, apistd.CapBotCode)
-		}
-		return caps
-	})
+	hub.SetExtraCapabilities(apiHandler.OptionalCapabilities)
 
 	// Push notifications (off by default): content-free wake-ups for devices of members who are offline.
 	if cfg.Push.Enabled {
@@ -518,12 +500,16 @@ func main() {
 	hub.SetVoiceMode(cfg.Voice.Mode)
 	// A node of a cluster with cluster.media = false hosts no calls; it relays signalling to the nodes that do.
 	hostMedia := node == nil || cfg.Cluster.Media
+	// Who may join a call: the members of a chat on this server, and for the open room every person of it.
+	callMembers := calls.ServerRoomMembership{
+		Members: noCallsAcrossServers{Store: dataStore, fed: fed}, Accounts: dataStore, Settings: apiHandler.Settings.ServerRoom,
+	}
 	var mediaRouter *mediarouter.Router
 	var udpConn *net.UDPConn
 	if hostMedia {
 		mediaRouter, udpConn, err = mediarouter.Start(cfg.Voice.Mode, cfg.Server.UDPPort,
 			mediarouter.Config{BindAddr: cfg.Server.BindHost, MaxParticipantsPerCall: cfg.Voice.MaxParticipantsPerCall},
-			noCallsAcrossServers{Store: dataStore, fed: fed}, hub)
+			callMembers, hub)
 		if err != nil {
 			logger.Warnf("UDP media router failed to start: %v", err)
 		}
@@ -563,7 +549,7 @@ func main() {
 			TURNSharedSecret:       cfg.Voice.TURNSharedSecret,
 			// A loopback bind_host (local dev) keeps ICE and the embedded TURN server off the LAN interfaces too.
 			LoopbackOnly: isLoopbackHost(cfg.Server.BindHost),
-		}, noCallsAcrossServers{Store: dataStore, fed: fed}, hub)
+		}, callMembers, hub)
 		if err != nil {
 			logger.Warnf("WebRTC calling failed to start, disabling group calls: %v", err)
 		} else {
@@ -589,6 +575,9 @@ func main() {
 		})
 		logger.Infof("cluster: node %q joined", node.NodeID())
 	}
+
+	// After the cluster join, so only one server cleans up plugin changes a crash left half done.
+	apiHandler.RecoverPlugins()
 
 	// Swagger UI — available at /api/docs/ only in dev mode
 	if cfg.Server.Dev {
@@ -658,6 +647,8 @@ func main() {
 		run(func() { botRuntime.Run(ctx) })
 		// Tell the owner and admins (once per version) when a new release is out.
 		run(func() { apiHandler.RunUpdateNotifier(ctx, 2*time.Minute, 12*time.Hour) })
+		// Email people who are away about their unread messages.
+		run(func() { apiHandler.RunEmailAlerts(ctx, time.Minute) })
 		wg.Wait()
 	}
 	jobsCtx, stopJobs := context.WithCancel(context.Background())
@@ -713,6 +704,7 @@ func main() {
 	// 1. Stop the background jobs, then give up the calls other nodes may host
 	stopJobs()
 	<-jobsDone
+	apiHandler.WaitMail() // code emails still going out
 	if member != nil {
 		member.Close()
 	}

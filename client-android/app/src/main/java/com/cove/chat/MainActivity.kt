@@ -44,7 +44,9 @@ class MainActivity : ComponentActivity() {
         // Before the intent: after the process was killed, the sign-in link needs the saved verifier and state.
         AppSignIn.restore(savedInstanceState?.getStringArrayList(KEY_APP_SIGN_IN))
         if (!CoveApp.instance.preferencesManager.authToken.isNullOrBlank() && !ProtectionState.signedIn) ProtectionState.start()
-        handleOpenIntent(intent)
+        // A share is taken once: not again when the activity is rebuilt or reopened from the recent apps.
+        if (!com.cove.chat.share.ShareInbox.isShare(intent) ||
+            savedInstanceState == null && intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleOpenIntent(intent)
 
         com.cove.chat.ui.components.ChatBackgroundSettings.id = CoveApp.instance.preferencesManager.chatBackground
         com.cove.chat.ui.components.MessageLayoutSettings.bubbles = CoveApp.instance.preferencesManager.messageLayout == "bubbles"
@@ -129,6 +131,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleOpenIntent(intent: android.content.Intent?) {
+        if (com.cove.chat.share.ShareInbox.isShare(intent)) {
+            if (!CoveApp.instance.preferencesManager.authToken.isNullOrBlank()) com.cove.chat.share.ShareInbox.receive(intent!!, packageName)
+            return
+        }
         if (intent?.action == android.content.Intent.ACTION_VIEW && intent.data?.scheme == "cove") {
             AppSignIn.receive(intent.dataString, !CoveApp.instance.preferencesManager.authToken.isNullOrBlank())
             return

@@ -1,5 +1,11 @@
 package com.cove.chat.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import com.cove.chat.ui.components.enterFrom
+import com.cove.chat.ui.components.rememberBump
+import com.cove.chat.ui.components.slidingMarker
+import com.cove.chat.ui.theme.Motion
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -139,7 +145,7 @@ fun rememberFolderUi(): FolderUi {
 fun FolderSnackbar(ui: FolderUi, modifier: Modifier = Modifier) {
     val c = CoveTheme.extendedColors
     SnackbarHost(ui.snackbar, modifier) {
-        Snackbar(it, containerColor = c.card, contentColor = c.textPrimary, actionColor = MaterialTheme.colorScheme.primary)
+        Snackbar(it, Modifier.enterFrom(active = true, dy = 24.dp, from = 0.97f, ms = Motion.SLOW), containerColor = c.card, contentColor = c.textPrimary, actionColor = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -173,7 +179,8 @@ private fun Tab(
     count: Int = 0
 ) {
     val c = CoveTheme.extendedColors
-    val color = if (selected) c.textPrimary else c.textMuted
+    val color by animateColorAsState(if (selected) c.textPrimary else c.textMuted, tween(Motion.FAST), label = "tabColor")
+    val bump = rememberBump(badge)
     Column(
         Modifier.width(IntrinsicSize.Max).combinedClickable(role = Role.Tab, onClick = onClick, onLongClick = onLongClick)
     ) {
@@ -184,10 +191,11 @@ private fun Tab(
             )
             if (badge > 0) {
                 Spacer(Modifier.width(6.dp))
-                CoveBadge(badge)
+                CoveBadge(badge, bump)
             }
         }
-        Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent))
+        // Room for the row's sliding marker.
+        Spacer(Modifier.height(2.dp))
     }
 }
 
@@ -214,7 +222,10 @@ fun FolderTabs(
         keys.associateWith { FolderLogic.badge(FolderLogic.tabChats(channels, it, folders), now) }
     }
     var menuFor by remember { mutableStateOf<String?>(null) }
-    LazyRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs), state = state) {
+    LazyRow(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.xs).slidingMarker(state, keys.indexOf(selected), MaterialTheme.colorScheme.primary),
+        state = state
+    ) {
         items(listOf(FolderLogic.ALL to "All", FolderLogic.DIRECT to "Direct", FolderLogic.GROUPS to "Groups"), key = { it.first }) { (key, label) ->
             Tab(label, true, selected == key, badges[key] ?: 0, { onSelect(key) })
         }
@@ -245,11 +256,14 @@ fun FolderTabs(
 
 @Composable
 fun UnreadFilterRow(unreadOnly: Boolean, unread: Int, onChange: (Boolean) -> Unit) {
-    Row(
+    val state = rememberLazyListState()
+    LazyRow(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.xs).padding(bottom = Spacing.xs)
+            .slidingMarker(state, if (unreadOnly) 1 else 0, MaterialTheme.colorScheme.primary),
+        state = state
     ) {
-        Tab("All", true, !unreadOnly, 0, { onChange(false) })
-        Tab("Unread", true, unreadOnly, 0, { onChange(true) }, count = unread)
+        item { Tab("All", true, !unreadOnly, 0, { onChange(false) }) }
+        item { Tab("Unread", true, unreadOnly, 0, { onChange(true) }, count = unread) }
     }
 }
 

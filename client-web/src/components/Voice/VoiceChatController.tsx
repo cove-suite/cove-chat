@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { useVoiceStore } from '@/store/voiceStore';
 import { useAuthStore, useChannelStore } from '@/store/store';
 import { VoiceChatPanel } from './VoiceChatPanel';
+import { Room, ROOM_ID } from '@/domains/voice/room/lazy';
 
 /**
  * Controller component that mounts the active call panel and keeps
@@ -32,6 +33,15 @@ export const VoiceChatController: React.FC = () => {
 	const setActiveChannel = useChannelStore((state) => state.setActiveChannel);
 	const currentlyOpenChannel = useChannelStore((state) => state.activeChannel);
 	const isViewingCallChannel = currentlyOpenChannel?.id === activeChannelId;
+
+	// The open room is not in the channel list; its panel knows its own names.
+	if (isActive && activeChannelId === ROOM_ID) {
+		return (
+			<Suspense fallback={null}>
+				<Room part="panel" members={displayParticipants} />
+			</Suspense>
+		);
+	}
 
 	if (!isActive || !activeChannel) return null;
 

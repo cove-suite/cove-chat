@@ -6,6 +6,7 @@ import { SwitchRow } from '@/components/setting-row';
 import { DesktopSection } from '@/domains/desktop/components/desktop-section';
 import { useAppStore } from '@/store/store';
 import { usePushToggle } from '@/domains/push/hooks/use-push-toggle';
+import { EmailAlertsSection } from '@/domains/email/components/email-alerts-section';
 import { requestNotificationPermission } from '@/utils/notifications';
 import { isWails } from '@/utils/wails';
 import { CustomNotificationsAvailable, GetCustomNotifications, SetCustomNotifications } from '@/wailsjs/go/main/App';
@@ -57,7 +58,7 @@ export const NotificationsTab = () => {
 	};
 
 	return (
-		<div className="mx-auto w-full max-w-[500px] animate-in fade-in slide-in-from-right-4 rtl:slide-in-from-left-4 duration-300">
+		<div className="mx-auto w-full max-w-[500px]">
 			<h2 className="text-2xl font-semibold tracking-tight text-foreground mb-5">{t('settings.notifications')}</h2>
 			<div className="space-y-6">
 				<div className="divide-y divide-border/60 overflow-hidden rounded-xl bg-card px-4">
@@ -97,6 +98,7 @@ export const NotificationsTab = () => {
 						onCheckedChange={setNotifyEveryoneInMuted}
 					/>
 				</div>
+				<EmailAlertsSection />
 			</div>
 			<DesktopSection />
 		</div>

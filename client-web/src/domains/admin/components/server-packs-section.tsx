@@ -9,6 +9,7 @@ import { Button, Input, Switch } from '@cove-suite/ui';
 import { StickerImage } from '@/domains/stickers/components/sticker-image';
 import type { Pack } from '@/domains/stickers/types/stickers.types';
 import { packErrorMessage } from '@/domains/stickers/utils/pack-errors';
+import { toastPluginOwned } from '@/domains/plugins/owned';
 import { useAdminCreatePack, useAdminDeletePack, useAdminPacks, useAdminUpdatePack } from '../api/use-admin-packs';
 import { splitAdminPacks, swapPackOrder } from '../utils/admin-packs';
 import { AdminPackItems } from './admin-pack-items';
@@ -30,7 +31,7 @@ export function ServerPacksSection() {
 
 	if (isLoading) return <IconLoader className="animate-spin text-muted-foreground" />;
 	const { managed } = splitAdminPacks(data?.items ?? []);
-	const fail = (err: unknown) => toast.error(packErrorMessage(err, t));
+	const fail = (err: unknown) => toastPluginOwned(err) || toast.error(packErrorMessage(err, t));
 
 	const move = async (index: number, dir: -1 | 1) => {
 		try {

@@ -89,13 +89,16 @@ class LiveLocationService : Service() {
     private fun buildNotification(): Notification {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, t("Live location"), NotificationManager.IMPORTANCE_LOW))
+            // The old channels had a badge, which cannot be changed, so these have new ids.
+            nm.deleteNotificationChannel("live_location")
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, t("Live location"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         if (SosManager.isActive) {
             // While an SOS is on, this is the SOS notification: it says so and ends it with "I'm safe".
             if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL_SOS) == null) {
-                nm.createNotificationChannel(NotificationChannel(CHANNEL_SOS, t("SOS active"), NotificationManager.IMPORTANCE_LOW))
+                nm.deleteNotificationChannel("sos_active")
+                nm.createNotificationChannel(NotificationChannel(CHANNEL_SOS, t("SOS active"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
             }
             val safe = PendingIntent.getService(
                 this, 2, Intent(this, LiveLocationService::class.java).setAction(ACTION_SAFE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -132,10 +135,10 @@ class LiveLocationService : Service() {
 
     companion object {
         private const val NOTIFICATION_ID = 1003
-        private const val CHANNEL = "live_location"
+        private const val CHANNEL = "live_location_v2"
         private const val ACTION_STOP = "com.cove.chat.location.STOP"
         private const val ACTION_SAFE = "com.cove.chat.location.SAFE"
-        private const val CHANNEL_SOS = "sos_active"
+        private const val CHANNEL_SOS = "sos_active_v2"
 
         fun start(context: Context) {
             runCatching { ContextCompat.startForegroundService(context, Intent(context, LiveLocationService::class.java)) }

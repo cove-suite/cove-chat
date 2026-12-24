@@ -91,6 +91,14 @@ describe('WebRTCManager', () => {
 		expect(useVoiceStore.getState().isDeafened).toBe(false);
 	});
 
+	it('leaves when the server takes it out of the call', async () => {
+		await manager.join('server-room');
+		wsHandlers.call_ended({ channel_id: 'other', reason: 'removed' });
+		expect(useVoiceStore.getState().activeChannelId).toBe('server-room');
+		wsHandlers.call_ended({ channel_id: 'server-room', reason: 'removed' });
+		await vi.waitFor(() => expect(useVoiceStore.getState().activeChannelId).toBeNull());
+	});
+
 	it('resets store and sends call_leave on leave()', async () => {
 		await manager.join('channel-abc');
 		await manager.leave();

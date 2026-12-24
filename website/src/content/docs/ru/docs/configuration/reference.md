@@ -253,6 +253,18 @@ host[:port] или URL; пусто означает AWS
 
 Максимальное число участников одного звонка (ограничение ресурсов; проверяется при подключении).
 
+### `voice.server_room`
+
+По умолчанию: `false`
+
+Включает открытую комнату: один звонок, к которому любой человек на этом сервере может присоединиться в любое время. Ничего не звонит. Администраторы могут менять это во время работы сервера.
+
+### `voice.server_room_max`
+
+По умолчанию: `25`
+
+Сколько человек помещается в открытой комнате, от 2 до 100.
+
 ### `voice.webrtc_port_min`
 
 По умолчанию: `50000`
@@ -658,3 +670,46 @@ true позволяет вебхукам обращаться к частным 
 По умолчанию: `25` (закомментировано в примере; необязательно)
 
 запросов в секунду на токен бота
+
+## `[email]`
+
+Email alerts about unread messages for people who are away (docs/email.md). Off by default. Set it up in
+Server admin, which keeps the mail password sealed in the database and sends a test first.
+
+### `email.enabled`
+
+Default: `false`
+
+### `email.host`
+
+Default: `""`
+
+### `email.port`
+
+Default: `587`
+
+### `email.security`
+
+Default: `"starttls"`
+
+    "starttls", "tls", or "none" for a mail server on this machine only.
+
+### `email.username`
+
+Default: `""`
+
+### `email.from`
+
+Default: `""`
+
+### `email.server_url`
+
+Default: `""`
+
+The address people open Cove at; the emails link to it.
+
+### `email.allow_private`
+
+Default: `false`
+
+true lets the mail server be in your own network or on this machine.

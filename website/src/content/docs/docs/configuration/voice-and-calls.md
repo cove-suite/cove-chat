@@ -39,6 +39,10 @@ Calls run on the encrypted UDP media router (audio, video and screen share, AES-
 
 Only native clients can speak it. The Windows desktop app can place and join these calls (audio, camera and screen share; it needs the webview's WebCodecs support, which is still being tested on real hardware). The Android app can too (audio, camera and screen share; tested on an emulator against a test client, not yet on real phones). The web client disables its call buttons because a browser cannot do raw UDP. The older unencrypted, audio-only UDP format has been removed.
 
+## The open room
+
+Set `voice.server_room = true` to give everyone on the server one call they can join at any time, without being invited. It holds `voice.server_room_max` people (default 25). Nothing rings, and moderators can remove someone, who then cannot come back for 5 minutes. Admins can switch it on and off in Server admin.
+
 ## Troubleshooting
 
 - **Everyone connects but there is no audio.** The media ports are blocked or `voice.public_ip` is wrong.

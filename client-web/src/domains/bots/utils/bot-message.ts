@@ -1,4 +1,4 @@
-import { stripMarkdown } from '@/lib/markdown';
+import { plainPreview } from '@/utils/plain-preview';
 import type { BotButton, BotButtonStyle, BotMessageBody } from '../types/bots.types';
 
 /** What a request button may ask for; a button with an unknown request (from a newer server) is dropped. */
@@ -63,5 +63,5 @@ export function parseBotMessage(text: string | undefined): BotMessageBody | null
 export function botMessagePreview(text: string | undefined): string {
 	const body = parseBotMessage(text);
 	if (!body) return '';
-	return body.format === 'plain' ? body.text : stripMarkdown(body.text);
+	return body.format === 'plain' ? body.text : plainPreview(body.text);
 }

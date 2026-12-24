@@ -703,6 +703,11 @@ export class WebRTCManager {
 					this.leave();
 				}
 			}),
+
+			// The server took this client out (removed from the chat or the open room, or the room was switched off).
+			onWS('call_ended', (rawPayload: unknown) => {
+				if ((rawPayload as CallErrorPayload).channel_id === this.channelId) void this.leave();
+			}),
 		);
 	}
 

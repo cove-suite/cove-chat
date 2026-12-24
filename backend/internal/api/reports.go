@@ -106,6 +106,8 @@ type CreateReportResponse struct {
 type ReportActionRequest struct {
 	Action string `json:"action"`
 	Note   string `json:"note,omitempty"`
+	// Group, with delete_message, also removes the files sent together with the reported message.
+	Group bool `json:"group,omitempty"`
 }
 
 // Actions of a report.
@@ -488,7 +490,7 @@ func reportWarning(rep *models.Report, note string) string {
 //	@Summary     Handle a report
 //	@Description Closes an open report. `action` is `dismiss` (nothing to do), `resolve` (handled elsewhere, for example by
 //	@Description removing the member through `DELETE /api/channels/{id}/members/{uid}`), `delete_message` (removes the reported
-//	@Description message for everyone, message reports only) or `warn` (the Cove account sends the reported person a warning
+//	@Description message for everyone, message reports only; with `group: true` also the files sent together with it) or `warn` (the Cove account sends the reported person a warning
 //	@Description with `note` added; not for bots, system or other servers' users). The report records who closed it and when, the
 //	@Description text the reporter attached is deleted, and the action is written to the audit log. A report that someone already
 //	@Description closed answers 409 `report_closed`; one the caller cannot see, 404.
@@ -550,7 +552,7 @@ func (h *Handler) CloseReport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		action = "message_deleted"
-		h.moderatorDeleteMessage(rep, session.UserID)
+		h.moderatorDeleteMessage(rep, session.UserID, req.Group)
 	case reportActWarn:
 		target, terr := h.Store.GetUser(rep.TargetUserID)
 		if terr != nil || target.IsBot() || target.IsSystem || target.IsRemote() {
@@ -588,22 +590,35 @@ func (h *Handler) CloseReport(w http.ResponseWriter, r *http.Request) {
 }
 
 // moderatorDeleteMessage removes a reported message the way its author deleting it would: the record goes, the
-// channel's members are told and a shared channel's other server is queued. A message that is already gone is fine.
-func (h *Handler) moderatorDeleteMessage(rep *models.Report, actorID string) {
+// channel's members are told and a shared channel's other server is queued. With group, the rest of the message's
+// group goes the same way. A message that is already gone is fine.
+func (h *Handler) moderatorDeleteMessage(rep *models.Report, actorID string, group bool) {
 	msg, err := h.Store.GetMessage(rep.ChannelID, rep.MessageID)
 	if err != nil || msg.ChannelID != rep.ChannelID {
 		return
 	}
-	if err := h.Store.DeleteMessage(rep.ChannelID, rep.MessageID); err != nil {
+	targets := []*models.Message{msg}
+	if group && msg.GroupID != "" {
+		if parts, err := h.Store.GroupMessages(rep.ChannelID, msg.GroupID); err == nil {
+			targets = parts
+		}
+	}
+	for _, m := range targets {
+		h.moderatorDelete(m, actorID)
+	}
+}
+
+func (h *Handler) moderatorDelete(msg *models.Message, actorID string) {
+	if err := h.Store.DeleteMessage(msg.ChannelID, msg.ID); err != nil {
 		return
 	}
 	if h.Hub != nil {
-		h.Hub.PublishChannelEvent(rep.ChannelID, "message_delete", map[string]string{"channel_id": rep.ChannelID, "message_id": rep.MessageID})
+		h.Hub.PublishChannelEvent(msg.ChannelID, "message_delete", map[string]string{"channel_id": msg.ChannelID, "message_id": msg.ID})
 	}
-	if ch, err := h.Store.GetChannel(rep.ChannelID); err == nil && ch.IsFederated() && h.Federation != nil {
+	if ch, err := h.Store.GetChannel(msg.ChannelID); err == nil && ch.IsFederated() && h.Federation != nil {
 		h.Federation.Queue(store.FedMessageDelete, ch, msg)
 	}
 	if h.Bots != nil {
-		h.Bots.EmitMessageDelete(rep.ChannelID, rep.MessageID, actorID)
+		h.Bots.EmitMessageDelete(msg.ChannelID, msg.ID, actorID)
 	}
 }

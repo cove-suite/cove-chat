@@ -233,6 +233,10 @@ func (s *Store) DeleteUser(userID string) error {
 		return fmt.Errorf("store: DeleteUser(%s): failed to remove chat folders: %w", userID, err)
 	}
 
+	if err := errors.Join(s.db.DeleteUserGroups(userID), s.db.DeleteServerRoomBan(userID)); err != nil {
+		logger.Warnf("store: DeleteUser(%s): failed to remove group and open room records: %v", userID, err)
+	}
+
 	// 1d. Their private contact details (phone and email)
 	if err := s.DeleteContactDetails(userID); err != nil {
 		logger.Warnf("store: DeleteUser(%s): failed to remove contact details: %v", userID, err)
@@ -249,6 +253,10 @@ func (s *Store) DeleteUser(userID string) error {
 	// 1f. Their two-step sign-in
 	if err := s.db.DeleteUserSecurity(userID); err != nil {
 		return fmt.Errorf("store: DeleteUser(%s): failed to remove sign-in protection: %w", userID, err)
+	}
+
+	if err := s.db.DeleteEmailRecord(userID); err != nil {
+		return fmt.Errorf("store: DeleteUser(%s): failed to remove the email address: %w", userID, err)
 	}
 
 	// 2. Clear presence
@@ -737,6 +745,49 @@ func (s *Store) SaveMessage(msg *models.Message) error {
 	s.messagesSaved.Add(1)
 	s.unarchiveOnMessage(msg)
 	return nil
+}
+
+// SaveGroupMessage is SaveMessage for one part of a group. When ch and uc are given, slow mode applies to the part
+// that begins the group: wait then says how long the member still has to wait, and nothing is stored. A part the
+// group does not accept is db.ErrGroupOwner, ErrGroupPosition or ErrGroupClosed.
+func (s *Store) SaveGroupMessage(ch *models.Channel, uc *models.UserChannel, msg *models.Message) (wait time.Duration, err error) {
+	var slow time.Duration
+	if ch != nil && !SlowModeExempt(uc) {
+		slow = time.Duration(ch.SlowModeSeconds) * time.Second
+	}
+	if wait, err = s.db.SetGroupMessage(msg, slow); err != nil || wait > 0 {
+		return wait, err
+	}
+	s.messagesSaved.Add(1)
+	s.unarchiveOnMessage(msg)
+	return 0, nil
+}
+
+// GroupMessages returns the parts of a group that still exist, the anchor first.
+func (s *Store) GroupMessages(channelID, groupID string) ([]*models.Message, error) {
+	return s.db.GroupMessages(channelID, groupID)
+}
+
+// ClaimGroupNotice reports whether a push for msg is the member's first for its group since they last read the chat.
+func (s *Store) ClaimGroupNotice(userID string, msg *models.Message) bool {
+	uc, err := s.db.GetUserChannel(userID, msg.ChannelID)
+	if err != nil {
+		return false
+	}
+	first, err := s.db.ClaimGroupNotice(msg.ChannelID, msg.GroupID, db.GroupNoticePush, userID, msg.SentAt, uc.LastReadAt)
+	if err != nil {
+		logger.Warnf("store: group notice in %s: %v", msg.ChannelID, err)
+		return true // better told twice than not at all
+	}
+	return first
+}
+
+// SweepGroups drops what is left of groups after nothing can be added to them.
+func (s *Store) SweepGroups(now time.Time) error { return s.db.SweepGroups(now) }
+
+// ListMessagePage is ListMessages for a page of history, which never cuts a group (see db.ListMessagePage).
+func (s *Store) ListMessagePage(channelID, before string, limit int) ([]*models.Message, string, bool, error) {
+	return s.db.ListMessagePage(channelID, before, limit)
 }
 
 // MessagesSaved returns how many messages SaveMessage has stored since the process started.

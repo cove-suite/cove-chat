@@ -57,7 +57,11 @@ export function useSendText(channelId: string) {
 			}
 
 			const channel = useChannelStore.getState().channels.find((c) => c.id === channelId);
-			wsSendMessage(channelId, text, 'text', 'none', replyToId, channel ? mentionMetaFor(channel, userId, text) : undefined, preview);
+			void wsSendMessage(channelId, text, 'text', 'none', replyToId, channel ? mentionMetaFor(channel, userId, text) : undefined, preview)
+				.catch(() => false)
+				.then((ok) => {
+					if (!ok) markPendingFailed(queryClient, channelId, localId);
+				});
 
 			setTimeout(() => {
 				if (isPendingStillSending(queryClient, channelId, localId)) {

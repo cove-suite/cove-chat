@@ -82,7 +82,7 @@ export const AccountTab = () => {
 	const pickAvatar = () => setPickerOpen(true);
 
 	return (
-		<div className="mx-auto w-full max-w-[580px] space-y-6 pb-8 animate-in fade-in slide-in-from-right-4 rtl:slide-in-from-left-4 duration-300">
+		<div className="mx-auto w-full max-w-[580px] space-y-6 pb-8">
 			<h2 className="text-2xl font-semibold tracking-tight text-foreground">{t('settings.my_account')}</h2>
 
 			{/* Profile header: banner, avatar with the name beside it, extra photos. No card. */}

@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button, EmptyState } from '@cove-suite/ui';
 import { useChatSearchDates } from '@/hooks/useChatSearchDates';
 import { snippetAround } from '@/lib/search-snippet';
+import { plainPreview } from '@/utils/plain-preview';
 import type { IndexedMessage } from '@/lib/history-index';
 import { cn } from '@/lib/utils';
 import type { Channel } from '@/types/api';
@@ -53,7 +54,7 @@ export function ChatSearchPanel({ channel, results, query, active, scanning, com
 					<ul className="flex flex-col gap-0.5 p-2">
 						{results.slice(0, limit).map((m) => {
 							const name = names[m.sender_id] || m.sender_id;
-							const text = m.text.trim();
+							const text = plainPreview(m.text);
 							const snippet = text ? snippetAround(text, query) : null;
 							return (
 								<li key={m.id}>

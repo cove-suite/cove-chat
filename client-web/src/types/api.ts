@@ -158,6 +158,10 @@ export interface Message {
 	sos_state?: SosState;
 	/** Set by the server on a `contact` message whose card is the sender's own account; trust only this flag. */
 	self?: boolean;
+	/** Files sent together (capability `message_groups`): each is a message of its own. */
+	group_id?: string;
+	group_pos?: number;
+	group_size?: number;
 }
 
 export interface PollSettings {

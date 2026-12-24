@@ -24,6 +24,13 @@ class PushWakeTest {
         assertFalse(parse("""{"type":"message","channel_id":"abc","unread":1,"urgent":false}""")!!.urgent)
     }
 
+    @Test fun aReadWakeUpOnlyNamesTheChat() {
+        val w = parse("""{"type":"read","channel_id":"abc"}""")!!
+        assertTrue(w.read)
+        assertEquals("abc", w.channelId)
+        assertFalse(parse("""{"type":"message","channel_id":"abc"}""")!!.read)
+    }
+
     @Test fun messageIdIsOptional() {
         val w = parse("""{"type":"message","channel_id":"abc","unread":1}""")!!
         assertNull(w.messageId)

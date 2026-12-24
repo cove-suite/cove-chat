@@ -154,6 +154,31 @@ func (d *DB) setReadTime(userID, channelID string, t time.Time, receipt bool) (c
 	return changed, err
 }
 
+// messageSeekKey is where a scan for the messages of a channel newer than after can start.
+func messageSeekKey(prefix string, after time.Time) []byte {
+	// Optimize: Create a KSUID with the last read timestamp to seek directly
+	// to unread messages. Since KSUIDs are K-Sortable, this will skip most
+	// read messages.
+	//
+	// KSUIDs only carry SECOND-granularity timestamps; ordering among
+	// KSUIDs from the same second is decided by their random payload. Using
+	// NewRandomWithTime here (a random payload) meant the seek key could
+	// sort *after* a real unread message minted in the same wall-clock
+	// second as LastReadAt, silently skipping it and undercounting. Seeking
+	// from one second earlier with the all-zero (minimum) payload guarantees
+	// the seek key sorts at or before every KSUID from LastReadAt's second,
+	// so no same-second message can be skipped; the SentAt.After() filter
+	// below still excludes anything actually already read.
+	if after.IsZero() {
+		return nil
+	}
+	k, err := ksuid.FromParts(after.Add(-time.Second), make([]byte, 16))
+	if err != nil {
+		return nil
+	}
+	return []byte(prefix + k.String())
+}
+
 // CountUnreadMessages counts how many messages in a channel are strictly newer than the user's LastReadAt.
 func (d *DB) CountUnreadMessages(userID, channelID string) (int, error) {
 	var uc models.UserChannel
@@ -168,28 +193,10 @@ func (d *DB) CountUnreadMessages(userID, channelID string) (int, error) {
 func (d *DB) CountUnreadSince(userID, channelID string, lastReadAt time.Time) (int, error) {
 	uc := models.UserChannel{LastReadAt: lastReadAt}
 	count := 0
+	groups := map[string]bool{} // a group is one unread message, however many of its parts are unread
 	prefix := fmt.Sprintf("%s%s:", prefixMessage, channelID)
 
-	// Optimize: Create a KSUID with the last read timestamp to seek directly
-	// to unread messages. Since KSUIDs are K-Sortable, this will skip most
-	// read messages.
-	//
-	// KSUIDs only carry SECOND-granularity timestamps; ordering among
-	// KSUIDs from the same second is decided by their random payload. Using
-	// NewRandomWithTime here (a random payload) meant the seek key could
-	// sort *after* a real unread message minted in the same wall-clock
-	// second as LastReadAt, silently skipping it and undercounting. Seeking
-	// from one second earlier with the all-zero (minimum) payload guarantees
-	// the seek key sorts at or before every KSUID from LastReadAt's second,
-	// so no same-second message can be skipped; the SentAt.After() filter
-	// below still excludes anything actually already read.
-	var from []byte
-	if !uc.LastReadAt.IsZero() {
-		k, err := ksuid.FromParts(uc.LastReadAt.Add(-time.Second), make([]byte, 16))
-		if err == nil {
-			from = []byte(fmt.Sprintf("%s%s:%s", prefixMessage, channelID, k.String()))
-		}
-	}
+	from := messageSeekKey(prefix, uc.LastReadAt)
 
 	err := d.eng.Scan([]byte(prefix), engine.ScanOpts{From: from}, func(_, val []byte) error {
 		var m models.Message
@@ -199,7 +206,10 @@ func (d *DB) CountUnreadSince(userID, channelID string, lastReadAt time.Time) (i
 		if m.SenderID == userID && m.Type != models.MessageTypeReminder {
 			return nil
 		}
-		if m.SentAt.After(uc.LastReadAt) {
+		if m.SentAt.After(uc.LastReadAt) && !groups[m.GroupID] {
+			if m.GroupID != "" {
+				groups[m.GroupID] = true
+			}
 			count++
 		}
 		return nil
@@ -284,6 +294,9 @@ func (d *DB) GetMessage(channelID string, messageID string) (*models.Message, er
 // Its reactions go with it, in the same transaction.
 func (d *DB) DeleteMessage(channelID string, messageID string) error {
 	return d.eng.Update(func(txn engine.Txn) error {
+		if err := forgetGroupTxn(txn, channelID, messageID, time.Now()); err != nil {
+			return err
+		}
 		if err := txn.Delete([]byte(messageKey(channelID, messageID))); err != nil {
 			return err
 		}
@@ -323,6 +336,11 @@ func (d *DB) DeleteChannelMessages(channelID string) error {
 		}
 	}
 	keys = append(keys, []byte(pinKey(channelID))) // the chat's pins go with its messages
+	groupKeys, err := d.channelGroupKeys(channelID)
+	if err != nil {
+		return err
+	}
+	keys = append(keys, groupKeys...)
 	for len(keys) > 0 {
 		batch := keys[:min(len(keys), deleteBatch)]
 		keys = keys[len(batch):]

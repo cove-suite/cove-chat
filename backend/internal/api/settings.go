@@ -38,6 +38,11 @@ type SettingsInit struct {
 	// PasswordSignInDisabled and SSOAllowPrivate are the live single sign-on settings.
 	PasswordSignInDisabled bool
 	SSOAllowPrivate        bool
+	// ServerRoom and ServerRoomMax are the live open room settings; a zero size means the config default.
+	ServerRoom    bool
+	ServerRoomMax int
+	// Email is the live mail server of the email alerts.
+	Email config.EmailConfig
 	// WhisperDisabled switches Whisper off (the zero value keeps it on, so older callers are unaffected).
 	WhisperDisabled bool
 }
@@ -104,6 +109,50 @@ func (s *Settings) SetSSO(passwordSignIn, allowPrivate bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.init.PasswordSignInDisabled, s.init.SSOAllowPrivate = !passwordSignIn, allowPrivate
+}
+
+// ServerRoom returns whether the open room is on and how many people fit in it.
+func (s *Settings) ServerRoom() (on bool, limit int) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	limit = s.init.ServerRoomMax
+	if limit == 0 {
+		limit = config.DefaultServerRoomMax
+	}
+	return s.init.ServerRoom, limit
+}
+
+// SetServerRoom replaces the open room settings and reports whether it was switched on or off.
+func (s *Settings) SetServerRoom(on bool, limit int) (toggled bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	toggled = s.init.ServerRoom != on
+	s.init.ServerRoom, s.init.ServerRoomMax = on, limit
+	return toggled
+}
+
+// Email returns the live mail server settings.
+func (s *Settings) Email() config.EmailConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.init.Email
+}
+
+// SetEmail replaces the mail server settings and reports whether email alerts were switched on or off.
+func (s *Settings) SetEmail(e config.EmailConfig) (toggled bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	toggled = s.init.Email.Enabled != e.Enabled
+	s.init.Email = e
+	return toggled
+}
+
+// email is the mail server configuration the handlers use; a Handler built without live settings has it off.
+func (h *Handler) email() config.EmailConfig {
+	if h.Settings == nil {
+		return config.EmailConfig{}
+	}
+	return h.Settings.Email()
 }
 
 // Maps returns the live maps proxy configuration.

@@ -5,6 +5,7 @@ import com.cove.chat.crypto.CryptoManager
 import com.cove.chat.data.SavedMessages
 import com.cove.chat.data.model.Message
 import com.cove.chat.data.model.fileMeta
+import com.cove.chat.data.model.groupKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -19,7 +20,7 @@ import kotlinx.coroutines.withContext
  * With an [attribution] line (Saved Messages) a text goes out as one message "attribution, newline, text"; every other
  * type is preceded by a plain text message holding just the line.
  */
-suspend fun forwardMessage(m: Message, targetChannelId: String, attribution: String? = null): Boolean = withContext(Dispatchers.IO) {
+suspend fun forwardMessage(m: Message, targetChannelId: String, attribution: String? = null, group: com.cove.chat.data.model.GroupFields? = null): Boolean = withContext(Dispatchers.IO) {
     runCatching {
         val ws = CoveApp.instance.webSocketManager
         val plan = attribution?.let {
@@ -41,7 +42,8 @@ suspend fun forwardMessage(m: Message, targetChannelId: String, attribution: Str
                 else {
                     sendPrepared(
                         targetChannelId, bytes, meta.mime, meta.name, m.type,
-                        asDocument = meta.asDocument == true, durationSec = meta.duration, preview = decryptPreview(m.channelId, meta)
+                        asDocument = meta.asDocument == true, durationSec = meta.duration, preview = decryptPreview(m.channelId, meta),
+                        width = meta.width, height = meta.height, caption = meta.caption, group = group
                     )
                     true
                 }
@@ -49,6 +51,23 @@ suspend fun forwardMessage(m: Message, targetChannelId: String, attribution: Str
             else -> false
         }
     }.getOrDefault(false)
+}
+
+/**
+ * Forwards [messages] one by one in order; files that were one message arrive as one (under a new group), when the
+ * server keeps groups. With [attribution] the line goes before the first of them only.
+ */
+suspend fun forwardAll(messages: List<Message>, targetChannelId: String, attribution: ((Message) -> String)? = null): Boolean {
+    val groups = com.cove.chat.data.model.regroup(messages)
+    val keep = CoveApp.instance.serverFeatures.messageGroups.value
+    var headed: String? = null
+    return messages.indices.all { i ->
+        val m = messages[i]
+        val key = m.groupKey
+        val line = if (attribution != null && (key == null || key != headed)) attribution(m) else null
+        headed = key
+        forwardMessage(m, targetChannelId, line, groups[i].takeIf { keep })
+    }
 }
 
 /** Waits (up to [timeoutMs]) for the server to deliver [channelId]'s key, which follows a freshly created chat. */

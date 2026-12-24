@@ -5,6 +5,7 @@ import { useAuthStore, useChannelStore } from '@/store/store';
 import type { Channel } from '@/types/api';
 import { logger } from '@/utils/logger';
 import { canSaveMessage, saveMessageToSaved } from '../utils/save-message';
+import { albums } from '@/domains/albums/lazy';
 import type { CopyableMessage } from '../utils/forward-copy';
 
 /**
@@ -12,7 +13,7 @@ import type { CopyableMessage } from '../utils/forward-copy';
  * header and reports the result with a toast.
  *
  * @param source - The chat the message is in.
- * @returns `canSave(message)` for hiding the action, and `save(message)`.
+ * @returns `canSave(message)` for hiding the action, and `save(message, parts)`; `parts` are all the files of a message sent with several.
  */
 export function useSaveMessage(source: Channel) {
 	const { t } = useTranslation();
@@ -21,10 +22,14 @@ export function useSaveMessage(source: Channel) {
 	const canSave = useCallback((message: CopyableMessage) => canSaveMessage(message, source), [source]);
 
 	const save = useCallback(
-		async (message: CopyableMessage) => {
+		async (message: CopyableMessage, parts?: CopyableMessage[]) => {
 			try {
 				const saved = await useChannelStore.getState().ensureSavedChannel();
-				await saveMessageToSaved({ message, source, saved, currentUserId: userId, label: t('savedMessages.savedFrom') });
+				const all = parts ?? [message];
+				const groupOf = albums()?.regroup(all);
+				for (const [i, part] of all.entries()) {
+					await saveMessageToSaved({ message: part, source, saved, currentUserId: userId, label: t('savedMessages.savedFrom'), group: groupOf?.(part), header: i === 0 });
+				}
 				toast.success(t('savedMessages.saved'));
 			} catch (err) {
 				logger.error('Saving message failed', { error: String(err) });

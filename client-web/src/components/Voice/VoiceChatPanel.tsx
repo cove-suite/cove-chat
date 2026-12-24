@@ -12,7 +12,7 @@ import { chunkRows, fitGrid, pickTileRatio } from './call-layout';
 
 interface VoiceChatPanelProps {
 	/** The channel the call belongs to. */
-	channel: Channel;
+	channel: Channel & { tileMenu?: (userId: string) => React.ReactNode };
 	/** User IDs currently in the call, including the current user. */
 	members: string[];
 	/** Takes the user back to the call's own chat, where the full call stage lives. */

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,13 +73,27 @@ private enum class ListTab {
     }
 }
 
+/**
+ * "4 photos, caption" when the last message is part of a group this device has seen (in memory, or in the chat's saved
+ * page); null otherwise.
+ */
+private fun groupBodyFor(channelId: String, nonce: String): String? {
+    val memory = com.cove.chat.data.model.GroupMemory
+    val parts = memory.partsByNonce(channelId, nonce) ?: run {
+        val saved = com.cove.chat.data.local.ClientCache.readMessages(channelId).orEmpty()
+        val last = saved.firstOrNull { it.nonce == nonce } ?: return null
+        com.cove.chat.data.model.partsOf(saved, last).onEach(memory::note)
+    }
+    return if (parts.firstOrNull()?.groupId.isNullOrEmpty()) null else com.cove.chat.data.model.groupPreviewText(parts)
+}
+
 /** Last-message preview text, decrypted client-side (same wording rules as the web sidebar). */
 internal fun previewFor(ch: Channel, me: String?): String {
     val cipher = ch.lastMessageCiphertext ?: return ""
     val nonce = ch.lastMessageNonce ?: return ""
     val type = ch.lastMessageType ?: "text"
     if (type == "reminder") return com.cove.chat.ui.components.t("Reminder")
-    val body = when (type) { "text" -> CryptoManager.decryptMessage(ch.id, cipher, nonce); "bot" -> com.cove.chat.bots.BotLogic.preview(CryptoManager.decryptMessage(ch.id, cipher, nonce)).ifBlank { "Sent a bot message" }; "invite" -> "Sent an invitation"; "file" -> com.cove.chat.data.model.filePreviewText(runCatching { com.cove.chat.data.model.parseFileMeta(CryptoManager.decryptMessage(ch.id, cipher, nonce)) }.getOrNull()); "voice" -> "Sent a voice message"; "video" -> "Sent a video message"; "sticker" -> "Sent a sticker"; "poll" -> com.cove.chat.polls.PollLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce)); "contact" -> com.cove.chat.ui.components.t(com.cove.chat.contacts.ContactLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce))); "sos" -> com.cove.chat.ui.components.t(com.cove.chat.sos.SosLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce))); "location" -> com.cove.chat.ui.components.t(com.cove.chat.location.LocationLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce))); else -> "Sent a $type" }
+    val body = (if (type == "file") groupBodyFor(ch.id, nonce) else null) ?: when (type) { "text" -> com.cove.chat.ui.components.plainPreview(CryptoManager.decryptMessage(ch.id, cipher, nonce)); "bot" -> com.cove.chat.bots.BotLogic.preview(CryptoManager.decryptMessage(ch.id, cipher, nonce)).ifBlank { "Sent a bot message" }; "invite" -> "Sent an invitation"; "file" -> com.cove.chat.data.model.filePreviewText(runCatching { com.cove.chat.data.model.parseFileMeta(CryptoManager.decryptMessage(ch.id, cipher, nonce)) }.getOrNull()); "voice" -> "Sent a voice message"; "video" -> "Sent a video message"; "sticker" -> "Sent a sticker"; "poll" -> com.cove.chat.polls.PollLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce)); "contact" -> com.cove.chat.ui.components.t(com.cove.chat.contacts.ContactLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce))); "sos" -> com.cove.chat.ui.components.t(com.cove.chat.sos.SosLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce))); "location" -> com.cove.chat.ui.components.t(com.cove.chat.location.LocationLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce))); else -> "Sent a $type" }
     val sender = ch.lastMessageSenderId
     val prefix = when {
         sender == null -> ""
@@ -97,7 +112,8 @@ internal fun previewFor(ch: Channel, me: String?): String {
 @Composable
 fun ChannelListScreen(
     onChannelSelected: (channelId: String, channelName: String) -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onJoinOpenRoom: () -> Unit = {}
 ) {
     val app = CoveApp.instance
     val api = app.apiClient
@@ -177,6 +193,12 @@ fun ChannelListScreen(
     }
     // Prefs changed here or on another device (also a server-side un-archive after a new message).
     LaunchedEffect(Unit) { ws.channelPrefsFlow.collect { ctl.apply(it) } }
+    LaunchedEffect(Unit) {
+        ws.ownReadFlow.collect { r ->
+            channels = channels.map { if (it.id == r.channelId) it.copy(unreadCount = r.unreadCount, unreadMentions = r.unreadMentions) else it }
+            com.cove.chat.data.local.ClientCache.writeChannels(channels)
+        }
+    }
 
     /** Gets or creates your Saved Messages chat, makes sure the list has it (no duplicate when the WS event follows) and opens it. */
     fun openSavedMessages() {
@@ -294,6 +316,8 @@ fun ChannelListScreen(
 
         if (foldersOn) UnreadFilterRow(unreadOnly, FolderLogic.unreadTotal(tabChats)) { unreadOnly = it }
 
+        if (!showArchived) OpenRoomEntry(onJoinOpenRoom)
+
         // List
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         Box(
@@ -322,8 +346,25 @@ fun ChannelListScreen(
                 // The very first load, with no saved list to draw yet.
                 if (!loaded) com.cove.chat.ui.components.ConnectingPlaceholder(Modifier.align(Alignment.Center))
                 // Each tab keeps its own scroll position.
+                val tabEnter = com.cove.chat.ui.components.rememberTabEnter(
+                    FolderLogic.tabKeys(folders).indexOf(shownTab) * 2 + (if (filtering) 1 else 0), rtl
+                )
                 listStates.SaveableStateProvider("$shownTab/$filtering") {
-                    LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState()) {
+                    val rows = rememberLazyListState()
+                    val order = visible.map { it.id }
+                    val previous = remember { arrayOf(order) }
+                    val handled = remember { arrayOf(order) }
+                    val reducedMotion = com.cove.chat.ui.theme.rememberReducedMotion()
+                    // Worked out as the new order composes, so the rows already have their spec when they are placed.
+                    val justMoved = remember(order) {
+                        com.cove.chat.ui.components.MotionRules.movedRow(previous[0], order).also { previous[0] = order }
+                    }
+                    androidx.compose.runtime.SideEffect {
+                        // At the top, stay at the top: the list would otherwise follow the row that used to be first.
+                        if (justMoved != null && handled[0] != order && rows.firstVisibleItemIndex == 0 && rows.firstVisibleItemScrollOffset == 0) rows.requestScrollToItem(0)
+                        handled[0] = order
+                    }
+                    LazyColumn(Modifier.fillMaxSize().then(tabEnter), state = rows) {
                         if (archivedShown > 0) {
                             item(key = "archived-row") {
                                 ArchivedRow(archivedCount, ChatListLogic.archivedUnread(channels, now)) { showArchived = true }
@@ -334,7 +375,17 @@ fun ChannelListScreen(
                             val chatPreview = remember(ch, keyVersion, deletedCards) { previewFor(ch, me) }
                             val someoneTyping = TypingLogic.active(typingState, ch.id, typingNow).any { it != me }
                             val preview = if (someoneTyping) "typing…" else chatPreview
-                            ChatListItem(ch, me, preview, now, pinnedIds, ctl, ::openChat, typing = someoneTyping)
+                            ChatListItem(
+                                ch, me, preview, now, pinnedIds, ctl, ::openChat, typing = someoneTyping,
+                                modifier = Modifier
+                                    .animateItem(
+                                        fadeInSpec = null,
+                                        placementSpec = if (justMoved != null) com.cove.chat.ui.theme.Motion.move(reducedMotion, com.cove.chat.ui.theme.Motion.REORDER) else null,
+                                        fadeOutSpec = null
+                                    )
+                                    // The row that moves passes over the others, not through them.
+                                    .then(if (ch.id == justMoved) Modifier.zIndex(1f).background(c.card) else Modifier)
+                            )
                         }
                     }
                 }

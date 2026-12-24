@@ -69,7 +69,7 @@ object ClientCache {
 
     fun writeMessages(channelId: String, newestFirst: List<Message>) {
         val f = messageFile(channelId) ?: return
-        val page = newestFirst.take(MESSAGES_PER_CHAT)
+        val page = com.cove.chat.data.model.pageKeepingGroups(newestFirst, MESSAGES_PER_CHAT)
         scope.launch { runCatching { f.writeText(json.encodeToString(ListSerializer(Message.serializer()), page)) } }
     }
 

@@ -44,6 +44,8 @@ export interface AppSlice {
 	isLeftSidebarOpen: boolean;
 	isRightSidebarOpen: boolean;
 	sidebarTab: SidebarTab;
+	/** The open room is shown in the place of a chat (set by domains/voice/room). */
+	roomOpen?: boolean;
 
 	// Notification Settings
 	enableDesktopNotifications: boolean;

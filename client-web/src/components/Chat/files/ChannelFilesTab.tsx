@@ -1,3 +1,4 @@
+import { plainPreview } from '@/utils/plain-preview';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -235,7 +236,7 @@ export function ChannelFilesTab({
 										{' · '}
 										<bdi>{dateFmt.format(new Date(i.entry.message_sent_at))}</bdi>
 									</span>
-									{i.caption && <span className="block truncate text-xs text-muted-foreground">{i.caption}</span>}
+									{i.caption && <span className="block truncate text-xs text-muted-foreground">{plainPreview(i.caption)}</span>}
 								</span>
 							</button>
 						);

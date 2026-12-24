@@ -70,8 +70,8 @@ func isEmojiBase(r rune) bool {
 
 // CustomEmojiExists reports whether a custom emoji with this shortcode exists on this server.
 func (s *Store) CustomEmojiExists(name string) bool {
-	_, err := s.GetCustomEmojiByName(name)
-	return err == nil
+	it, err := s.GetCustomEmojiByName(name)
+	return err == nil && !it.Hidden
 }
 
 // CustomReactionName returns the shortcode of a `:name:` reaction key.

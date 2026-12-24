@@ -129,6 +129,11 @@ mode = "webrtc"
 # Maximum participants in a single call (resource cap; enforced at join).
 max_participants_per_call = 10
 
+# The open room: one call that every person of this server may join at any time. Nothing rings. Admins can change
+# both in Server admin while the server runs.
+server_room = false
+server_room_max = 25
+
 # WebRTC media (ICE/DTLS/SRTP) ephemeral UDP port range. Firewall this
 # range on the host; each active track negotiation uses one port.
 webrtc_port_min = 50000
@@ -418,3 +423,18 @@ mode = "open"
 # url = "https://covechat.dev/marketplace/v1/catalog.json"
 # require_signature = false     # true refuses a catalog that has no valid catalog.json.sig next to it
 # public_key = ""               # ed25519 public key (base64) the signature is checked against; see scripts/sign-marketplace.mjs
+
+# Email alerts about unread messages for people who are away (docs/email.md). Off by default. Set it up in
+# Server admin, which keeps the mail password sealed in the database and sends a test first.
+[email]
+enabled = false
+host = ""
+port = 587
+# "starttls", "tls", or "none" for a mail server on this machine only.
+security = "starttls"
+username = ""
+from = ""
+# The address people open Cove at; the emails link to it.
+server_url = ""
+# true lets the mail server be in your own network or on this machine.
+allow_private = false

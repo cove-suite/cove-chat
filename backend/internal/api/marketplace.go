@@ -198,7 +198,9 @@ func (h *Handler) serverVersion() string {
 
 // compatible reports whether this server may install the entry. A development server (server.dev) accepts everything,
 // since a build from source carries no release version.
-func (h *Handler) compatible(e marketplace.Entry) bool { return h.IsDev || e.Compatible(h.serverVersion()) }
+func (h *Handler) compatible(e marketplace.Entry) bool {
+	return h.IsDev || e.Compatible(h.serverVersion())
+}
 
 // installedList returns every marketplace install with its bot, skipping records whose bot is gone.
 func (h *Handler) installedList() ([]*models.MarketplaceInstall, error) {
@@ -375,7 +377,7 @@ func loadDef(in *models.MarketplaceInstall) (*marketplace.Definition, error) {
 
 // createMarketplaceBot creates the bot account. It returns the username to create the bot with. A suggested name that is taken gets _2, _3, ... appended;
 // a name the admin typed is used as it is.
-func (h *Handler) createMarketplaceBot(actor *models.User, e marketplace.Entry, username string) (*models.User, *models.Bot, error) {
+func (h *Handler) createMarketplaceBot(actor *models.User, e marketplace.Entry, username string, id ...string) (*models.User, *models.Bot, error) {
 	explicit := username != ""
 	if !explicit {
 		username = e.Username
@@ -385,7 +387,14 @@ func (h *Handler) createMarketplaceBot(actor *models.User, e marketplace.Entry, 
 		if n > 1 {
 			name = username + "_" + strconv.Itoa(n)
 		}
-		u, b, _, err := h.Store.CreateBot(actor.ID, name, e.Short, actor.Domain, 0)
+		var u *models.User
+		var b *models.Bot
+		var err error
+		if len(id) > 0 && id[0] != "" {
+			u, b, _, err = h.Store.CreateBotWithID(id[0], actor.ID, name, e.Short, actor.Domain)
+		} else {
+			u, b, _, err = h.Store.CreateBot(actor.ID, name, e.Short, actor.Domain, 0)
+		}
 		if errors.Is(err, store.ErrUsernameTaken) && !explicit && n < 20 {
 			continue
 		}

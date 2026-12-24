@@ -50,6 +50,12 @@ export const FormattingTab: React.FC = () => {
 					<SyntaxRow name={t('chat.format_help.row_italic')} syntax="*italic*">
 						<MarkdownText text={`*${t('chat.format_help.italic')}*`} />
 					</SyntaxRow>
+					<SyntaxRow name={t('chat.format_help.row_underline')} syntax="++underline++">
+						<MarkdownText text={`++${t('chat.format_help.underline')}++`} />
+					</SyntaxRow>
+					<SyntaxRow name={t('chat.format_help.row_hidden')} syntax="||hidden||">
+						<MarkdownText text={`||${t('chat.format_help.hidden')}||`} />
+					</SyntaxRow>
 					<SyntaxRow name={t('chat.format_help.row_strike')} syntax="~~done~~">
 						<MarkdownText text={`~~${t('chat.format_help.done')}~~`} />
 					</SyntaxRow>

@@ -19,6 +19,7 @@ import { resolveTheme, supportsBothModes } from '../utils/resolve-theme';
 import { definitionFor } from '../utils/theme-settings';
 import type { ThemeIssue } from '../utils/tokens';
 import { ThemeCard } from './theme-card';
+import { ServerThemes } from '@/domains/plugins/components/server-themes';
 import { ThemeEditor, type ThemeEditorSource } from './theme-editor';
 
 /** What the last import attempt left on screen. */
@@ -183,6 +184,8 @@ export function ThemesSection() {
 					</div>
 				)}
 			</div>
+
+			<ServerThemes mode={mode} selectedId={themeId} onSelect={selectTheme} />
 
 			<div className="space-y-3">
 				<div className="flex flex-wrap gap-2">

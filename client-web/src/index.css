@@ -95,6 +95,10 @@
 .dark,
 .whisper-mode,
 .light .whisper-mode {
+  /* The squares that tell bots, themes and stickers apart; the icon on them is white in both themes. */
+  --tile-bot: #2b8c6b;
+  --tile-theme: #8e5bb5;
+  --tile-stickers: #b3701c;
   --code-bg: #0a1017;
   --code-keyword: #c9a3f2;
   --code-string: #9fd3a6;

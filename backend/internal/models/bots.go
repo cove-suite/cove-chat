@@ -61,6 +61,8 @@ type Bot struct {
 	// to the owner once when generated.
 	WebhookSecret string    `json:"webhook_secret,omitempty"`
 	CreatedAt     time.Time `json:"created_at"`
+	// PluginID names the plugin that brought the bot.
+	PluginID string `json:"plugin_id,omitempty"`
 }
 
 // BotInstall records that a bot is installed in a group channel with a set of scopes: bi:{channel}:{bot}.

@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 
 	"cove/backend/internal/apistd"
@@ -32,6 +33,9 @@ const msgCursorKind = "msg"
 //	@Description A `location` message that is shared live carries `live_state`: `{lat, lng, acc, updated_at, until, ended}`, the last
 //	@Description position the sender reported. `ended` is true once the sender stopped sharing or `until` passed. Positions arrive
 //	@Description as `location_live` events (docs/api-standard.md).
+//	@Description Files sent together carry `group_id`, `group_pos` and `group_size`. A page never cuts a group: it is made longer
+//	@Description than `limit` by the missing parts. Parts that lie apart from the rest of their group (others wrote in between,
+//	@Description or one was retried) can come back on two pages, so merge pages by `id`.
 //	@Description **Access:** Channel Member.
 //	@Tags        messages
 //	@Produce     json
@@ -59,15 +63,10 @@ func (h *Handler) ListMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// One extra row tells us whether an older page exists without a second query.
-	msgs, err := h.Store.ListMessages(ch.ID, before, limit+1)
+	msgs, oldest, hasMore, err := h.Store.ListMessagePage(ch.ID, before, limit)
 	if err != nil {
 		writeInternal(w, "list messages of channel "+ch.ID, err, "apiErrors.messages_load_failed")
 		return
-	}
-	hasMore := len(msgs) > limit
-	if hasMore {
-		msgs = msgs[:limit]
 	}
 	if msgs == nil {
 		msgs = []*models.Message{}
@@ -78,7 +77,8 @@ func (h *Handler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	if session != nil {
 		if uc, err := h.Store.GetUserChannel(session.UserID, ch.ID); err == nil {
 			visible := visibleHistory(uc, msgs)
-			if len(visible) < len(msgs) {
+			// Only what the page walked past counts: a part of a group kept from further back does not end the history.
+			if !uc.ClearedAt.IsZero() && slices.ContainsFunc(msgs, func(m *models.Message) bool { return m.ID >= oldest && !m.SentAt.After(uc.ClearedAt) }) {
 				hasMore = false
 			}
 			msgs = visible
@@ -88,7 +88,7 @@ func (h *Handler) ListMessages(w http.ResponseWriter, r *http.Request) {
 
 	next := ""
 	if hasMore && len(msgs) > 0 {
-		next = apistd.EncodeCursor(msgCursorKind, msgs[len(msgs)-1].ID)
+		next = apistd.EncodeCursor(msgCursorKind, oldest)
 	}
 	writeJSON(w, http.StatusOK, MessagePageResponse{Items: msgs, NextCursor: next})
 }

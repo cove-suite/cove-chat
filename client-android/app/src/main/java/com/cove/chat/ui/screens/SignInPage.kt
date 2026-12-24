@@ -392,7 +392,7 @@ private fun SetupDialog(state: SecurityViewModel) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                CoveButton("Copy", { copySecret(context, secret) }, variant = ButtonVariant.Outline, size = ButtonSize.Sm)
+                com.cove.chat.ui.components.CoveCopyButton({ copySecret(context, secret) }, variant = ButtonVariant.Outline)
             }
             CoveButton(
                 "Open authenticator app",
@@ -427,7 +427,7 @@ private fun CodesDialog(codes: List<String>, onDone: () -> Unit) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                CoveButton("Copy", { copySecret(context, text) }, variant = ButtonVariant.Outline, size = ButtonSize.Sm)
+                com.cove.chat.ui.components.CoveCopyButton({ copySecret(context, text) }, variant = ButtonVariant.Outline)
                 CoveButton(
                     "Share",
                     {

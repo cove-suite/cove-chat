@@ -11,6 +11,7 @@ import { firstEmoji } from '@/domains/emoji/utils/emoji-text';
 import { useUploadSticker } from '../hooks/use-packs';
 import type { PackQuota } from '../types/stickers.types';
 import { packErrorMessage } from '../utils/pack-errors';
+import { toastPluginOwned } from '@/domains/plugins/owned';
 import { renderStickerWebp } from '../utils/sticker-image';
 import { checkStickerFile, isAnimatedImage, STICKER_MIME_TYPES, type StickerFileProblem } from '../utils/sticker-upload';
 
@@ -93,7 +94,7 @@ export function AddStickerFlow({ packId, stickersInPack, quota, uploader }: AddS
 			await upload.mutateAsync({ packId, file: staged.blob, emoji: firstEmoji(emoji) || undefined, fileName: staged.name });
 			setStaged(null);
 		} catch (err) {
-			toast.error(packErrorMessage(err, t));
+			if (!toastPluginOwned(err)) toast.error(packErrorMessage(err, t));
 		}
 	};
 

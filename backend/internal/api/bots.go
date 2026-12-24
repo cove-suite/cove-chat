@@ -384,6 +384,9 @@ func (h *Handler) UpdateBot(w http.ResponseWriter, r *http.Request) {
 		}
 		b.WebhookSecret, newSecret = s, s
 	}
+	if body.Disabled != nil && ownedByPlugin(w, b.PluginID) {
+		return
+	}
 	wasDisabled := b.Disabled
 	if body.Disabled != nil {
 		b.Disabled = *body.Disabled
@@ -432,6 +435,9 @@ func (h *Handler) UpdateBot(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) DeleteBot(w http.ResponseWriter, r *http.Request) {
 	caller, b, _ := h.loadManagedBot(w, r)
 	if b == nil {
+		return
+	}
+	if ownedByPlugin(w, b.PluginID) {
 		return
 	}
 	// A bot's sub-bots go with it.

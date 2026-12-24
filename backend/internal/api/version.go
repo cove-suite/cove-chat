@@ -115,6 +115,13 @@ func (h *Handler) capabilities() []string {
 	if !h.whisperEnabled() {
 		caps = apistd.WithoutCapability(caps, apistd.CapWhisper)
 	}
+	return append(caps, h.OptionalCapabilities()...)
+}
+
+// OptionalCapabilities lists the features that depend on this server's settings. /api/version and the WebSocket hello
+// both use it: a client replaces the first list with the second, so a feature missing from one would disappear.
+func (h *Handler) OptionalCapabilities() []string {
+	var caps []string
 	if h.maps().Enabled {
 		caps = append(caps, apistd.CapMaps)
 	}
@@ -127,11 +134,17 @@ func (h *Handler) capabilities() []string {
 	if h.PasskeysAvailable() {
 		caps = append(caps, apistd.CapPasskeys)
 	}
+	if h.EmailAlertsAvailable() {
+		caps = append(caps, apistd.CapEmailAlerts)
+	}
+	if h.ServerRoomAvailable() {
+		caps = append(caps, apistd.CapServerRoom)
+	}
 	if cfg := h.botSettings(); cfg.Enabled && cfg.Uploads.Enabled {
 		caps = append(caps, apistd.CapBotUploads)
 		if cfg.Uploads.CodeEnabled {
 			caps = append(caps, apistd.CapBotCode)
 		}
 	}
-	return caps
+	return append(caps, apistd.CapPlugins)
 }

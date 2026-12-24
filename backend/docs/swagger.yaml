@@ -92,6 +92,14 @@ definitions:
         type: string
       edited_at:
         type: string
+      group_id:
+        description: 'GroupID, GroupPos and GroupSize are set on files sent together:
+          each is a message of its own.'
+        type: string
+      group_pos:
+        type: integer
+      group_size:
+        type: integer
       id:
         type: string
       location:
@@ -404,6 +412,15 @@ definitions:
         type: string
       edited_at:
         type: string
+      group_id:
+        description: |-
+          GroupID, GroupPos and GroupSize are set together on a file message sent with others (groups.go). GroupPos is a
+          pointer so that position 0 is written.
+        type: string
+      group_pos:
+        type: integer
+      group_size:
+        type: integer
       id:
         type: string
       live_state:
@@ -482,7 +499,6 @@ definitions:
     type: object
   cove_backend_internal_models.MessageType:
     enum:
-    - bot
     - text
     - file
     - voice
@@ -494,9 +510,9 @@ definitions:
     - contact
     - sos
     - reminder
+    - bot
     type: string
     x-enum-varnames:
-    - MessageTypeBot
     - MessageTypeText
     - MessageTypeFile
     - MessageTypeVoice
@@ -508,6 +524,7 @@ definitions:
     - MessageTypeContact
     - MessageTypeSOS
     - MessageTypeReminder
+    - MessageTypeBot
   cove_backend_internal_models.PollSettings:
     properties:
       anonymous:
@@ -1130,6 +1147,10 @@ definitions:
         type: string
       permissions:
         $ref: '#/definitions/cove_backend_internal_models.BotPermissions'
+      plugin_id:
+        description: PluginID is set for a bot that a plugin brought; switch it off,
+          update and remove it with the plugin.
+        type: string
       settings:
         items:
           $ref: '#/definitions/internal_api.BotPackageSetting'
@@ -1741,6 +1762,8 @@ definitions:
         type: string
       captcha.enabled:
         type: boolean
+      email.allow_private:
+        type: boolean
       emoji.default_style:
         enum:
         - native
@@ -1889,6 +1912,10 @@ definitions:
         type: string
       voice.public_ip:
         type: string
+      voice.server_room:
+        type: boolean
+      voice.server_room_max:
+        type: integer
       whisper.enabled:
         type: boolean
     type: object
@@ -2133,6 +2160,108 @@ definitions:
       reply_to_id:
         type: string
       updated_at:
+        type: string
+    type: object
+  internal_api.EmailConfirmRequest:
+    properties:
+      code:
+        type: string
+    type: object
+  internal_api.EmailPrefsRequest:
+    properties:
+      enabled:
+        type: boolean
+      language:
+        type: string
+      only_direct:
+        type: boolean
+      wait_minutes:
+        type: integer
+    type: object
+  internal_api.EmailResponse:
+    properties:
+      address:
+        type: string
+      confirmed:
+        type: boolean
+      enabled:
+        type: boolean
+      only_direct:
+        type: boolean
+      problem:
+        description: Problem is "refused" after the mail server refused the address.
+        type: string
+      wait_minutes:
+        type: integer
+    type: object
+  internal_api.EmailServerRequest:
+    properties:
+      enabled:
+        type: boolean
+      from:
+        type: string
+      host:
+        type: string
+      password:
+        description: Password is your own.
+        type: string
+      port:
+        type: integer
+      security:
+        type: string
+      server_url:
+        type: string
+      smtp_password:
+        type: string
+      to:
+        description: To is where the test mail goes (test only).
+        type: string
+      username:
+        type: string
+    type: object
+  internal_api.EmailServerResponse:
+    properties:
+      enabled:
+        type: boolean
+      from:
+        example: Cove <cove@example.com>
+        type: string
+      has_password:
+        type: boolean
+      host:
+        type: string
+      port:
+        example: 587
+        type: integer
+      security:
+        enum:
+        - starttls
+        - tls
+        - none
+        type: string
+      server_url:
+        example: https://chat.example.com
+        type: string
+      tested_at:
+        description: TestedAt is when a test mail went out with exactly these settings;
+          absent when none did.
+        type: string
+      username:
+        type: string
+    type: object
+  internal_api.EmailSetRequest:
+    properties:
+      address:
+        type: string
+      language:
+        description: Language of the mails; left out, the Accept-Language header counts.
+        type: string
+      password:
+        type: string
+    type: object
+  internal_api.EmailTestResponse:
+    properties:
+      sent_at:
         type: string
     type: object
   internal_api.EmojiStyleResponse:
@@ -2918,6 +3047,10 @@ definitions:
         type: string
       owner_name:
         type: string
+      plugin_id:
+        description: PluginID is set for a pack a plugin added; only the plugin changes
+          it.
+        type: string
       scope:
         enum:
         - builtin
@@ -3025,6 +3158,207 @@ definitions:
         type: string
       pinned_by:
         type: string
+    type: object
+  internal_api.PluginBotView:
+    properties:
+      avatar_url:
+        type: string
+      commands:
+        items:
+          $ref: '#/definitions/internal_api.BotPackageCommand'
+        type: array
+      has_code:
+        type: boolean
+      id:
+        type: string
+      kind:
+        type: string
+      limits:
+        $ref: '#/definitions/cove_backend_internal_models.BotLimits'
+      name:
+        type: string
+      username:
+        type: string
+      version:
+        type: string
+    type: object
+  internal_api.PluginConflict:
+    properties:
+      kind:
+        enum:
+        - plugin
+        - theme
+        - emoji
+        - bot
+        type: string
+      name:
+        type: string
+    type: object
+  internal_api.PluginContents:
+    properties:
+      bot:
+        $ref: '#/definitions/internal_api.PluginBotView'
+      emoji:
+        items:
+          type: string
+        type: array
+      stickers:
+        items:
+          $ref: '#/definitions/internal_api.PluginPackView'
+        type: array
+      themes:
+        items:
+          $ref: '#/definitions/internal_api.PluginThemeView'
+        type: array
+    type: object
+  internal_api.PluginExisting:
+    properties:
+      is_update:
+        type: boolean
+      new_settings:
+        items:
+          type: string
+        type: array
+      permission_diff:
+        $ref: '#/definitions/cove_backend_internal_botpkg.Diff'
+      same_version:
+        type: boolean
+      version:
+        type: string
+    type: object
+  internal_api.PluginInspectResponse:
+    properties:
+      author:
+        type: string
+      blocked:
+        description: 'Blocked says why it cannot be installed now: uploads_disabled,
+          code_disabled, limit_reached.'
+        type: string
+      conflicts:
+        items:
+          $ref: '#/definitions/internal_api.PluginConflict'
+        type: array
+      contents:
+        $ref: '#/definitions/internal_api.PluginContents'
+      description:
+        type: string
+      existing:
+        $ref: '#/definitions/internal_api.PluginExisting'
+      homepage:
+        type: string
+      id:
+        type: string
+      license:
+        type: string
+      min_server_version:
+        type: string
+      name:
+        type: string
+      needs_password:
+        type: boolean
+      permissions:
+        $ref: '#/definitions/cove_backend_internal_models.BotPermissions'
+      settings:
+        items:
+          $ref: '#/definitions/internal_api.BotPackageSetting'
+        type: array
+      sha256:
+        type: string
+      signature_present:
+        type: boolean
+      signed:
+        type: boolean
+      verified:
+        type: boolean
+      version:
+        type: string
+    type: object
+  internal_api.PluginListItem:
+    properties:
+      author:
+        type: string
+      enabled:
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      needs_password:
+        description: NeedsPassword says switching it on asks for the password (a plugin
+          with code).
+        type: boolean
+      parts:
+        $ref: '#/definitions/internal_api.PluginParts'
+      signed:
+        type: boolean
+      source:
+        enum:
+        - plugin
+        - package
+        - marketplace
+        - manual
+        type: string
+      update_available:
+        type: boolean
+      verified:
+        type: boolean
+      version:
+        type: string
+    type: object
+  internal_api.PluginListResponse:
+    properties:
+      can_install:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/internal_api.PluginListItem'
+        type: array
+    type: object
+  internal_api.PluginPackView:
+    properties:
+      attribution:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      items:
+        type: integer
+      license:
+        type: string
+      name:
+        type: string
+    type: object
+  internal_api.PluginParts:
+    properties:
+      bot:
+        type: boolean
+      emoji:
+        type: integer
+      stickers:
+        type: integer
+      themes:
+        type: integer
+    type: object
+  internal_api.PluginPatchRequest:
+    properties:
+      enabled:
+        type: boolean
+      password:
+        type: string
+    type: object
+  internal_api.PluginThemeView:
+    properties:
+      author:
+        type: string
+      base:
+        type: string
+      id:
+        type: string
+      name:
+        additionalProperties:
+          type: string
+        type: object
     type: object
   internal_api.PresenceResponse:
     properties:
@@ -3252,6 +3586,10 @@ definitions:
     properties:
       action:
         type: string
+      group:
+        description: Group, with delete_message, also removes the files sent together
+          with the reported message.
+        type: boolean
       note:
         type: string
     type: object
@@ -3762,6 +4100,39 @@ definitions:
           sticker packs off.
         example: true
         type: boolean
+    type: object
+  internal_api.ServerRoomRemoveRequest:
+    properties:
+      user_id:
+        type: string
+    type: object
+  internal_api.ServerTheme:
+    properties:
+      author:
+        type: string
+      base:
+        type: string
+      id:
+        type: string
+      name:
+        additionalProperties:
+          type: string
+        type: object
+      plugin_id:
+        type: string
+      plugin_name:
+        type: string
+      sha256:
+        type: string
+      size:
+        type: integer
+    type: object
+  internal_api.ServerThemeList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/internal_api.ServerTheme'
+        type: array
     type: object
   internal_api.SessionResponse:
     properties:
@@ -5120,6 +5491,104 @@ paths:
       summary: Delete the server
       tags:
       - admin
+  /api/admin/email:
+    get:
+      description: '**Access:** Server Admin or Owner.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.EmailServerResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get the mail server settings
+      tags:
+      - admin
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Switching email on needs a successful test of exactly the saved settings first.
+        **Access:** Server Admin or Owner, with their password.
+      parameters:
+      - description: Settings
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.EmailServerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.EmailServerResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Save the mail server settings
+      tags:
+      - admin
+  /api/admin/email/test:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Sends to `to` with the settings of the request, saved or not.
+        **Access:** Server Admin or Owner, with their password.
+      parameters:
+      - description: Settings and `to`
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.EmailServerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.EmailTestResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Send a test email
+      tags:
+      - admin
   /api/admin/emoji:
     post:
       consumes:
@@ -6156,6 +6625,167 @@ paths:
       summary: Reorder the stickers of any pack
       tags:
       - admin
+  /api/admin/plugins:
+    get:
+      description: |-
+        Plugins, uploaded bots, marketplace bots and server sticker packs made by admins, on one list.
+        **Access:** Server Moderator.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.PluginListResponse'
+      security:
+      - BearerAuth: []
+      summary: Everything installed on the server
+      tags:
+      - plugins
+    post:
+      consumes:
+      - multipart/form-data
+      description: |-
+        Multipart `file` and `approval` (JSON: sha256, permissions, settings, password, channels, username,
+        listed). Everything or nothing.
+        **Access:** Server Admin (a plugin with code also needs the password).
+      parameters:
+      - description: The .coveplugin file
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: Approval JSON
+        in: formData
+        name: approval
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.PluginListItem'
+      security:
+      - BearerAuth: []
+      summary: Install a plugin
+      tags:
+      - plugins
+  /api/admin/plugins/{id}:
+    delete:
+      description: |-
+        Removes everything it added. Stickers already sent stay viewable.
+        **Access:** Server Admin.
+      parameters:
+      - description: Plugin ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.StatusResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove a plugin
+      tags:
+      - plugins
+    patch:
+      consumes:
+      - application/json
+      description: '**Access:** Server Moderator to switch off; Server Admin to switch
+        on (with the password for code).'
+      parameters:
+      - description: Plugin ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Switch
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PluginPatchRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.PluginListItem'
+      security:
+      - BearerAuth: []
+      summary: Switch a plugin on or off
+      tags:
+      - plugins
+  /api/admin/plugins/{id}/update:
+    post:
+      consumes:
+      - multipart/form-data
+      description: |-
+        As install, for a newer version of the same plugin. New permissions must be accepted. Bot data and
+        sticker ids stay.
+        **Access:** Server Admin (a plugin with code also needs the password).
+      parameters:
+      - description: Plugin ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The .coveplugin file
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: Approval JSON
+        in: formData
+        name: approval
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.PluginListItem'
+      security:
+      - BearerAuth: []
+      summary: Update a plugin to a newer version
+      tags:
+      - plugins
+  /api/admin/plugins/inspect:
+    post:
+      consumes:
+      - multipart/form-data
+      description: |-
+        Multipart `file`. Checks everything and says what it brings, what it asks for and which names are
+        taken. Nothing is stored.
+        **Access:** Server Admin.
+      parameters:
+      - description: The .coveplugin file
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.PluginInspectResponse'
+      security:
+      - BearerAuth: []
+      summary: Check a .coveplugin file
+      tags:
+      - plugins
   /api/admin/reports:
     get:
       description: |-
@@ -7436,7 +8066,8 @@ paths:
     get:
       description: |-
         Paged (`{items, next_cursor}`), newest first, with plaintext. Only for bots that were granted
-        `messages.read`.
+        `messages.read`. Files sent together carry `group_id`, `group_pos` and `group_size`; a page is made longer
+        than `limit` rather than cut a group, so merge pages by `id`.
         **Access:** Bot with the `messages.read` scope in the channel.
       parameters:
       - description: Channel ID
@@ -9223,6 +9854,9 @@ paths:
         A `location` message that is shared live carries `live_state`: `{lat, lng, acc, updated_at, until, ended}`, the last
         position the sender reported. `ended` is true once the sender stopped sharing or `until` passed. Positions arrive
         as `location_live` events (docs/api-standard.md).
+        Files sent together carry `group_id`, `group_pos` and `group_size`. A page never cuts a group: it is made longer
+        than `limit` by the missing parts. Parts that lie apart from the rest of their group (others wrote in between,
+        or one was retried) can come back on two pages, so merge pages by `id`.
         **Access:** Channel Member.
       parameters:
       - description: Channel ID
@@ -9721,6 +10355,47 @@ paths:
       summary: Reorder your pinned chats
       tags:
       - channels
+  /api/email/stop:
+    get:
+      description: |-
+        Shows one button and changes nothing, so mail scanners that open links do no harm.
+        **Access:** Public, with the signed token of the email.
+      parameters:
+      - description: Signed token
+        in: query
+        name: t
+        required: true
+        type: string
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+      summary: The page of an email's stop link
+      tags:
+      - email
+    post:
+      description: |-
+        The button of the stop page, and RFC 8058 one-click unsubscribe.
+        **Access:** Public, with the signed token of the email.
+      parameters:
+      - description: Signed token
+        in: query
+        name: t
+        required: true
+        type: string
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+      summary: Stop the email alerts from a stop link
+      tags:
+      - email
   /api/emoji/animated:
     get:
       description: |-
@@ -10992,6 +11667,136 @@ paths:
       summary: List the caller's drafts
       tags:
       - messages
+  /api/me/email:
+    delete:
+      description: '**Access:** Authenticated.'
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Remove your email address
+      tags:
+      - email
+    get:
+      description: '**Access:** Authenticated.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.EmailResponse'
+      security:
+      - BearerAuth: []
+      summary: Get your email alerts
+      tags:
+      - email
+    patch:
+      consumes:
+      - application/json
+      description: '**Access:** Authenticated.'
+      parameters:
+      - description: Choices
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.EmailPrefsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.EmailResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Change your email alert choices
+      tags:
+      - email
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Stores the address unconfirmed and sends a 6-digit code to it.
+        **Access:** Authenticated, with your password or a fresh confirmation.
+      parameters:
+      - description: Address
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.EmailSetRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/internal_api.EmailResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Add or replace your email address
+      tags:
+      - email
+  /api/me/email/confirm:
+    post:
+      consumes:
+      - application/json
+      description: '**Access:** Authenticated. A code takes five tries and works for
+        ten minutes.'
+      parameters:
+      - description: Code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.EmailConfirmRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.EmailResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Confirm your email address
+      tags:
+      - email
   /api/me/folders:
     get:
       description: |-
@@ -12822,7 +13627,7 @@ paths:
       description: |-
         Closes an open report. `action` is `dismiss` (nothing to do), `resolve` (handled elsewhere, for example by
         removing the member through `DELETE /api/channels/{id}/members/{uid}`), `delete_message` (removes the reported
-        message for everyone, message reports only) or `warn` (the Cove account sends the reported person a warning
+        message for everyone, message reports only; with `group: true` also the files sent together with it) or `warn` (the Cove account sends the reported person a warning
         with `note` added; not for bots, system or other servers' users). The report records who closed it and when, the
         text the reporter attached is deleted, and the action is written to the audit log. A report that someone already
         closed answers 409 `report_closed`; one the caller cannot see, 404.
@@ -13813,6 +14618,51 @@ paths:
       summary: Download a built-in sticker
       tags:
       - packs
+  /api/themes:
+    get:
+      description: |-
+        Themes that plugins added. None is applied by itself.
+        **Access:** Authenticated.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.ServerThemeList'
+      security:
+      - BearerAuth: []
+      summary: Themes of this server
+      tags:
+      - themes
+  /api/themes/{id}/{sha256}:
+    get:
+      description: |-
+        The .covetheme file. The client checks it like any theme file.
+        **Access:** Authenticated.
+      parameters:
+      - description: Theme ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Digest of the file
+        in: path
+        name: sha256
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      security:
+      - BearerAuth: []
+      summary: Download a server theme
+      tags:
+      - themes
   /api/users:
     get:
       description: |-
@@ -14199,6 +15049,38 @@ paths:
       summary: Get the current server build version
       tags:
       - system
+  /api/voice/server-room/remove:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Takes the person out of the open room's call and keeps them out for 5 minutes. Never someone of a higher server role.
+        **Access:** Moderator, Admin or Owner.
+      parameters:
+      - description: Who
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.ServerRoomRemoveRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove someone from the open room
+      tags:
+      - voice
   /healthz:
     get:
       responses:

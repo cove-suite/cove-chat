@@ -1,0 +1,36 @@
+{
+	"room": {
+		"title": "Open room",
+		"nobody": "Nobody is here",
+		"join": "Join",
+		"people_one": "{{count}} person",
+		"people_other": "{{count}} people",
+		"removed": "You were removed from the room. You can come back in a few minutes.",
+		"off": "The open room was switched off.",
+		"full": "The room is full. Try again later.",
+		"cannot_join": "You can't join the room right now.",
+		"remove": "Remove from the room",
+		"remove_title": "Remove {{name}} from the room?",
+		"remove_hint": "They can't come back for 5 minutes.",
+		"back": "Back"
+	},
+	"voice": {
+		"errors": {
+			"higher_role": "You can't remove someone with a higher role.",
+			"server_room_off": "The open room is switched off.",
+			"user_not_found": "That person was not found."
+		}
+	},
+	"admin": {
+		"config": {
+			"keys": {
+				"voice": {
+					"server_room": "Open room",
+					"server_room_max": "People in the room"
+				}
+			},
+			"hint_voice_server_room": "One call that everyone on this server can join",
+			"hint_voice_server_room_max": "The most at the same time"
+		}
+	}
+}

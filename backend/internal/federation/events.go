@@ -26,8 +26,12 @@ type wireMessage struct {
 	Nonce       []byte             `json:"nonce,omitempty"`
 	Compression string             `json:"compression,omitempty"`
 	ReplyToID   string             `json:"reply_to_id,omitempty"`
-	SentAt      time.Time          `json:"sent_at,omitzero"`
-	EditedAt    *time.Time         `json:"edited_at,omitempty"`
+	// The group of files sent together. A server that does not know these fields ignores them.
+	GroupID   string     `json:"group_id,omitempty"`
+	GroupPos  *int       `json:"group_pos,omitempty"`
+	GroupSize int        `json:"group_size,omitempty"`
+	SentAt    time.Time  `json:"sent_at,omitzero"`
+	EditedAt  *time.Time `json:"edited_at,omitempty"`
 }
 
 // wireFile describes the file a message carries and where to fetch it.

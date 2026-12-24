@@ -1,3 +1,4 @@
+import { plainPreview } from '@/utils/plain-preview';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -91,7 +92,7 @@ function ScheduleForm({ onOpenChange, text, editableText = false, initialAt, mod
 						dir="auto"
 						className="line-clamp-3 whitespace-pre-wrap break-words rounded-md border border-border bg-secondary px-3 py-2 text-sm text-foreground"
 					>
-						{text}
+						{text.includes('||') ? plainPreview(text) : text}
 					</p>
 				)}
 

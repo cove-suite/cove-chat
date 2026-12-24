@@ -39,6 +39,10 @@ Aramalar, şifreli UDP medya yönlendiricisi üzerinde çalışır (ses, video v
 
 Bunu yalnızca yerel istemciler konuşabilir. Windows masaüstü uygulaması bu aramaları yapabilir ve katılabilir (ses, kamera ve ekran paylaşımı; webview'in WebCodecs desteğini gerektirir, gerçek donanım üzerinde hâlâ test ediliyor). Android uygulaması da yapabilir (ses, kamera ve ekran paylaşımı; bir öykünücüde test istemcisine karşı test edildi, henüz gerçek telefonlarda değil). Web istemcisi arama düğmelerini devre dışı bırakır, çünkü bir tarayıcı ham UDP yapamaz. Daha eski, şifrelenmemiş, yalnızca sesli UDP biçimi kaldırılmıştır.
 
+## Açık oda
+
+`voice.server_room = true` ayarıyla sunucudaki herkes, davet edilmeden istediği zaman katılabileceği tek bir aramaya sahip olur. Oda `voice.server_room_max` kişi alır (varsayılan 25). Hiçbir şey çalmaz; moderatörler birini çıkarabilir ve o kişi 5 dakika geri dönemez. Yöneticiler odayı sunucu yönetiminden açıp kapatabilir.
+
 ## Sorun giderme
 
 - **Herkes bağlanıyor ama ses yok.** Medya bağlantı noktaları engelli ya da `voice.public_ip` yanlış.

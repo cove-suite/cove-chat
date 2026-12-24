@@ -13,6 +13,7 @@ import { getChannelDisplayName } from '@/store/store';
 import { isDirectMessage, isSavedChannel } from '@/utils/channel';
 import { encryptAndUploadFile } from '@/domains/files/utils/upload-encrypted-file';
 import { copyMessageToChannels } from '@/domains/messages/utils/forward-copy';
+import { albums } from '@/domains/albums/lazy';
 import { foldForSearch } from '@/utils/search';
 import { NoMatchArt } from '@/components/doodles';
 
@@ -54,7 +55,8 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({ messages = [], outgo
 	};
 
 	/** Re-sends one message to every picked chat (files and voice notes are re-encrypted for each). */
-	const forwardOne = (message: Message & { text?: string }) => copyMessageToChannels(message, selectedIds);
+	const forwardOne = (message: Message & { text?: string }, group?: (targetId: string) => { group_id: string; group_pos: number; group_size: number }) =>
+		copyMessageToChannels(message, selectedIds, group ? { group } : undefined);
 
 	/** Sends a plain file (a theme export, say) as an ordinary file message, encrypted per chat like any upload. */
 	const sendOutgoingFile = async (file: File) => {
@@ -62,7 +64,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({ messages = [], outgo
 			const targetKey = getChannelKey(targetId);
 			if (!targetKey) throw new Error(`No key for channel ${targetId}`);
 			const uploaded = await encryptAndUploadFile({ file, channelKey: targetKey, channelId: targetId, asDocument: true });
-			await wsSendMessage(targetId, uploaded.metadata(), 'file', 'zstd');
+			if (!(await wsSendMessage(targetId, uploaded.metadata(), 'file', 'zstd'))) throw new Error('not sent');
 		}
 	};
 
@@ -72,7 +74,9 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({ messages = [], outgo
 		try {
 			if (outgoingFile) await sendOutgoingFile(outgoingFile);
 			// In reading order, so the copies arrive in the order they were written.
-			for (const message of messages) await forwardOne(message);
+			// Files that are one message stay one.
+			const groupOf = albums()?.regroup(messages);
+			for (const message of messages) await forwardOne(message, groupOf?.(message));
 			if (outgoingFile) toast.success(t('themes.editor.shared', { count: selectedIds.length }));
 			onClose();
 		} catch (err) {

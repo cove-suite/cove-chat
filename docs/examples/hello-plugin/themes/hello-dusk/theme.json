@@ -1,0 +1,31 @@
+{
+  "format": "cove-theme",
+  "version": 1,
+  "id": "hello-dusk",
+  "name": {
+    "en": "Hello dusk"
+  },
+  "author": "Cove",
+  "base": "dark",
+  "tokens": {
+    "background": "230 25% 10%",
+    "popover": "230 25% 10%",
+    "card": "230 22% 15%",
+    "secondary": "230 22% 15%",
+    "muted": "230 22% 15%",
+    "accent": "230 20% 22%",
+    "foreground": "40 30% 94%",
+    "card-foreground": "40 30% 94%",
+    "popover-foreground": "40 30% 94%",
+    "secondary-foreground": "40 30% 94%",
+    "accent-foreground": "40 30% 94%",
+    "muted-foreground": "230 12% 70%",
+    "primary": "24 70% 66%",
+    "primary-foreground": "230 30% 8%",
+    "destructive": "355 83% 68%",
+    "destructive-foreground": "230 30% 8%",
+    "border": "230 18% 24%",
+    "input": "230 18% 24%",
+    "ring": "24 70% 66%"
+  }
+}

@@ -12,7 +12,8 @@ interface ImageEditorProps {
 	onOpenChange: (open: boolean) => void;
 	file: File | null;
 	onSave: (blob: Blob, mime: string) => void;
-	aspectRatio?: number;
+	/** Null: any shape, and nothing is cropped unless a box is drawn. */
+	aspectRatio?: number | null;
 	circularCrop?: boolean;
 	maxSizeMB?: number;
 }
@@ -87,7 +88,7 @@ export const ImageEditor: React.FC<ImageEditorProps> = ({
 
 	function onImageLoad(e: React.SyntheticEvent<HTMLImageElement>) {
 		const { width, height } = e.currentTarget;
-		setCrop(centerAspectCrop(width, height, aspectRatio));
+		if (aspectRatio) setCrop(centerAspectCrop(width, height, aspectRatio));
 	}
 
 	const handleRotate = () => {
@@ -206,7 +207,7 @@ export const ImageEditor: React.FC<ImageEditorProps> = ({
 								crop={crop}
 								onChange={(_, percentCrop) => setCrop(percentCrop)}
 								onComplete={(c) => setCompletedCrop(c)}
-								aspect={aspectRatio}
+								aspect={aspectRatio ?? undefined}
 								circularCrop={circularCrop}
 								className="max-h-[300px]"
 							>

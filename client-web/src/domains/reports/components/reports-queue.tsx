@@ -10,6 +10,7 @@ import { formatMediumDateTime } from '@/lib/calendar';
 import { cn } from '@/lib/utils';
 import { useChannelStore } from '@/store/store';
 import { toast } from 'sonner';
+import { useServerCapabilities } from '@/domains/system/api/use-server-capabilities';
 import { useCloseReport, useReportQueue } from '../hooks/use-reports';
 import { useReportJump } from '../store/report-jump.store';
 import { actionLabelKey, availableActions, type ReportItem, type ReportStatusFilter } from '../utils/reports';
@@ -33,6 +34,7 @@ export function ReportsQueue({ channelId, onJumped }: ReportsQueueProps) {
 	const [status, setStatus] = useState<ReportStatusFilter>('open');
 	const queue = useReportQueue(channelId, status);
 	const close = useCloseReport();
+	const { supports } = useServerCapabilities();
 	const channels = useChannelStore((s) => s.channels);
 	const [pending, setPending] = useState<Pending>(null);
 	const [warnNote, setWarnNote] = useState('');
@@ -71,7 +73,8 @@ export function ReportsQueue({ channelId, onJumped }: ReportsQueueProps) {
 			}
 			close.mutate({ id: p.report.id, action: 'resolve' });
 		} else if (p.kind === 'delete') {
-			close.mutate({ id: p.report.id, action: 'delete_message' });
+			// A reported file that was sent with others goes with them: they are one message.
+			close.mutate({ id: p.report.id, action: 'delete_message', group: supports('message_groups') });
 		} else {
 			close.mutate({ id: p.report.id, action: 'warn', note: warnNote.trim() || undefined });
 		}

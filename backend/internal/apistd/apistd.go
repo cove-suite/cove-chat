@@ -162,6 +162,8 @@ const (
 	// CapBotCode is added when packages with code are allowed too (bots.uploads.code_enabled; owner only).
 	CapBotUploads = "bot_uploads"
 	CapBotCode    = "bot_code"
+	// CapPlugins means the server takes .coveplugin files and serves their themes (/api/admin/plugins, /api/themes).
+	CapPlugins = "plugins"
 	// CapTwoFactor means accounts can turn on two-step sign-in (/api/me/two-factor/*, /api/login/second-step).
 	CapTwoFactor = "two_factor"
 	// CapPasskeys means people can sign in with passkeys (/api/login/passkey/*, /api/me/passkeys). Absent while the
@@ -172,6 +174,13 @@ const (
 	// CapReminders means message reminders (/api/me/reminders, the `reminder` message type) and reading one message
 	// (GET /api/channels/{id}/messages/{mid}) are supported.
 	CapReminders = "reminders"
+	// CapMessageGroups means file messages may carry group_id, group_pos and group_size, so several files show as one
+	// message. Without it clients send them separately.
+	CapMessageGroups = "message_groups"
+	// CapServerRoom means the open room is on and this server can hold calls (call id `server-room`).
+	CapServerRoom = "server_room"
+	// CapEmailAlerts means people can add an email address for alerts about unread messages (/api/me/email).
+	CapEmailAlerts = "email_alerts"
 )
 
 // CodeForStatus maps an HTTP status to the generic error code used when a handler did not pick a specific one.
@@ -207,7 +216,7 @@ func CodeForStatus(status int) string {
 // Capabilities lists what this server supports. webrtc reports whether the in-process SFU is running; otherwise
 // calls fall back to the audio-only UDP router.
 func Capabilities(webrtc bool) []string {
-	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts, CapTwoFactor, CapChatFolders, CapReminders}
+	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts, CapTwoFactor, CapChatFolders, CapReminders, CapMessageGroups}
 	if webrtc {
 		caps = append(caps, CapWebRTCSFU)
 	} else {

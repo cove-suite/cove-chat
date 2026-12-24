@@ -30,7 +30,7 @@ function SecretRow({ label, value }: SecretRowProps) {
 					{value}
 				</code>
 				<Button type="button" size="sm" variant="secondary" className="shrink-0 gap-1" onClick={copy}>
-					{copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+					{copied ? <IconCheck size={14} className="animate-in fade-in zoom-in-50" /> : <IconCopy size={14} />}
 					{copied ? t('bots.secret.copied') : t('bots.secret.copy')}
 				</Button>
 			</div>

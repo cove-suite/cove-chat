@@ -63,7 +63,7 @@ export default function SignInTab() {
 	};
 
 	return (
-		<div className="mx-auto w-full max-w-[580px] space-y-6 pb-8 animate-in fade-in slide-in-from-right-4 rtl:slide-in-from-left-4 duration-300">
+		<div className="mx-auto w-full max-w-[580px] space-y-6 pb-8">
 			<h2 className="text-2xl font-semibold tracking-tight text-foreground">{t('signin.title')}</h2>
 
 			{!data ? (

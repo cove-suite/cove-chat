@@ -12,7 +12,7 @@ import { matchAutoLinkAt } from '@/utils/linkify';
 export type InlineNode =
 	| { type: 'text'; value: string }
 	| { type: 'code'; value: string }
-	| { type: 'bold' | 'italic' | 'strike'; children: InlineNode[] }
+	| { type: 'bold' | 'italic' | 'strike' | 'underline' | 'spoiler'; children: InlineNode[] }
 	| { type: 'link'; href: string; children: InlineNode[] }
 	| { type: 'url' | 'email'; value: string; href: string }
 	| { type: 'mention'; value: string }
@@ -37,6 +37,7 @@ export type BlockNode =
 export type MarkdownMode = 'chat' | 'document';
 
 const MAX_DEPTH = 4;
+const MARKS = '*_~+|';
 
 /**
  * Returns the URL when it is safe to open (http, https or mailto), otherwise `null`.
@@ -98,14 +99,18 @@ function parseLinkTarget(s: string, open: number): { url: string; end: number } 
 /** Index of the closing [delim] for an emphasis opened at [from] (content starts at `from`), or -1. */
 function findClosing(s: string, from: number, delim: string): number {
 	const intraword = delim[0] === '_';
+	// Underline and hidden text stay on one line and never close in the middle of a word.
+	const strict = delim === '++' || delim === '||';
 	for (let i = from; i < s.length; i++) {
 		const c = s[i];
+		if (strict && c === '\n') break;
 		if (c === '\\') {
 			i++;
 			continue;
 		}
 		if (c === '`') {
 			const end = s.indexOf('`', i + 1);
+			if (strict && s.slice(i, end + 1).includes('\n')) break;
 			if (end !== -1) i = end;
 			continue;
 		}
@@ -115,7 +120,7 @@ function findClosing(s: string, from: number, delim: string): number {
 		if (delim.length === 1 && (s[i + 1] === delim || s[i - 1] === delim)) continue;
 		// In a run like `***` the closer is the last two characters, so the inner single marker can close first.
 		if (delim.length === 2 && s[i + 2] === delim[0]) continue;
-		if (intraword && isWord(s[i + delim.length])) continue;
+		if ((intraword || strict) && isWord(s[i + delim.length])) continue;
 		return i;
 	}
 	return -1;
@@ -213,7 +218,7 @@ export function parseInline(s: string, inLink = false, depth = 0): InlineNode[] 
 			continue;
 		}
 
-		if (!inLink && !isWord(s[i - 1]) && c !== '_' && c !== '*' && c !== '~' && c !== '[' && c !== '!') {
+		if (!inLink && !isWord(s[i - 1]) && !(c === '+' && s[i + 1] === '+') && c !== '_' && c !== '*' && c !== '~' && c !== '[' && c !== '!') {
 			const hit = matchAutoLinkAt(s, i);
 			if (hit) {
 				flush();
@@ -259,12 +264,13 @@ export function parseInline(s: string, inLink = false, depth = 0): InlineNode[] 
 			}
 		}
 
-		if ((c === '*' || c === '_' || c === '~') && depth < MAX_DEPTH) {
+		if (MARKS.includes(c) && depth < MAX_DEPTH) {
 			const double = s[i + 1] === c;
 			const delim = double ? c + c : c;
-			const kind = c === '~' ? (double ? 'strike' : null) : double ? 'bold' : 'italic';
+			const pair = c === '+' ? 'underline' : c === '|' ? 'spoiler' : c === '~' ? 'strike' : null;
+			const kind = pair ? (double ? pair : null) : double ? 'bold' : 'italic';
 			const after = s[i + delim.length];
-			const opens = kind && !isSpace(after) && after !== c && !(c === '_' && isWord(s[i - 1]));
+			const opens = kind && !isSpace(after) && after !== c && !((c === '_' || c === '+' || c === '|') && isWord(s[i - 1]));
 			if (opens) {
 				const close = findClosing(s, i + delim.length, delim);
 				if (close !== -1) {
@@ -475,37 +481,46 @@ function parseList(lines: string[], start: number, mode: MarkdownMode, depth: nu
 	return [{ type: 'list', ordered, start: startNum, items }, i];
 }
 
-/** Plain-text rendering of inline nodes (markers removed), used for one-line previews. */
-function inlineToPlain(nodes: InlineNode[]): string {
+/**
+ * Plain-text rendering of inline nodes (markers removed). Hidden text becomes `hidden`; with `links` the addresses and
+ * code marks stay, so what is left can be searched for links.
+ */
+function inlineToPlain(nodes: InlineNode[], hidden: string, links: boolean): string {
 	return nodes
 		.map((n) => {
 			switch (n.type) {
-				case 'text':
 				case 'code':
+					return links ? `\`${n.value}\`` : n.value;
+				case 'text':
 				case 'url':
 				case 'email':
 				case 'mention':
 				case 'math':
 					return n.value;
+				case 'spoiler':
+					return hidden;
+				case 'link':
+					return inlineToPlain(n.children, hidden, links) + (links ? ` ${n.href} ` : '');
 				default:
-					return inlineToPlain(n.children);
+					return inlineToPlain(n.children, hidden, links);
 			}
 		})
 		.join('');
 }
 
-function blockToPlain(b: BlockNode): string {
+function blockToPlain(b: BlockNode, hidden: string, links: boolean): string {
+	const inner = (c: BlockNode) => blockToPlain(c, hidden, links);
 	switch (b.type) {
 		case 'text':
 		case 'heading':
-			return inlineToPlain(b.children);
+			return inlineToPlain(b.children, hidden, links);
 		case 'code':
 		case 'math':
 			return b.value;
 		case 'quote':
-			return b.children.map(blockToPlain).join(' ');
+			return b.children.map(inner).join(' ');
 		case 'list':
-			return b.items.map((it) => it.map(blockToPlain).join(' ')).join(' ');
+			return b.items.map((it) => it.map(inner).join(' ')).join(' ');
 		default:
 			return '';
 	}
@@ -515,8 +530,15 @@ function blockToPlain(b: BlockNode): string {
  * Strips Markdown markers for single-line previews (reply bars, notifications) so `**hi**` shows as `hi`.
  *
  * @param source - Raw message text.
+ * @param hidden - What stands in for hidden text; previews pass the words "Hidden text" through `plainPreview`.
+ * @param links - Keep link addresses (used to find the links that may be shown).
  * @returns The visible text with whitespace collapsed.
  */
-export function stripMarkdown(source: string): string {
-	return parseMarkdown(source, 'chat').map(blockToPlain).join(' ').replace(/\s+/g, ' ').trim();
+export function stripMarkdown(source: string, hidden = '', links = false): string {
+	return parseMarkdown(source, 'chat').map((b) => blockToPlain(b, hidden, links)).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** The source with hidden text taken out, for looking up links and invites. Text without hidden parts is returned as is. */
+export function visibleSource(source: string): string {
+	return source.includes('||') ? stripMarkdown(source, '', true) : source;
 }

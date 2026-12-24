@@ -88,7 +88,7 @@ export const CodeBlock: React.FC<{ value: string; lang?: string }> = ({ value, l
 
 	React.useEffect(() => {
 		if (!copied) return;
-		const id = setTimeout(() => setCopied(false), 1400);
+		const id = setTimeout(() => setCopied(false), 1500);
 		return () => clearTimeout(id);
 	}, [copied]);
 
@@ -107,7 +107,7 @@ export const CodeBlock: React.FC<{ value: string; lang?: string }> = ({ value, l
 					title={t('chat.copy_code')}
 					className="flex size-6 cursor-pointer items-center justify-center rounded hover:bg-accent hover:text-foreground"
 				>
-					{copied ? <IconCheck size={14} className="text-success" /> : <IconCopy size={14} />}
+					{copied ? <IconCheck size={14} className="text-success animate-in fade-in zoom-in-50 duration-200" /> : <IconCopy size={14} />}
 					<span className="sr-only">{copied ? t('chat.copied') : t('chat.copy_code')}</span>
 				</button>
 			</div>

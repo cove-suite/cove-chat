@@ -526,7 +526,8 @@ func (h *Handler) DeleteBotMessage(w http.ResponseWriter, r *http.Request) {
 //
 //	@Summary     Channel history for a bot
 //	@Description Paged (`{items, next_cursor}`), newest first, with plaintext. Only for bots that were granted
-//	@Description `messages.read`.
+//	@Description `messages.read`. Files sent together carry `group_id`, `group_pos` and `group_size`; a page is made longer
+//	@Description than `limit` rather than cut a group, so merge pages by `id`.
 //	@Description **Access:** Bot with the `messages.read` scope in the channel.
 //	@Tags        bot-api
 //	@Produce     json
@@ -554,14 +555,10 @@ func (h *Handler) ListBotMessages(w http.ResponseWriter, r *http.Request) {
 		writeBadCursor(w, err)
 		return
 	}
-	msgs, err := h.Store.ListMessages(ch.ID, before, limit+1)
+	msgs, oldest, hasMore, err := h.Store.ListMessagePage(ch.ID, before, limit)
 	if err != nil {
 		writeInternal(w, "list messages of "+ch.ID, err, "apiErrors.messages_load_failed")
 		return
-	}
-	hasMore := len(msgs) > limit
-	if hasMore {
-		msgs = msgs[:limit]
 	}
 	out := BotMessagePageResponse{Items: make([]bots.MessageDTO, 0, len(msgs))}
 	for _, m := range msgs {
@@ -571,7 +568,7 @@ func (h *Handler) ListBotMessages(w http.ResponseWriter, r *http.Request) {
 		out.Items = append(out.Items, bots.BuildMessageDTO(h.Store, h.KEK, m, u))
 	}
 	if hasMore && len(msgs) > 0 {
-		out.NextCursor = apistd.EncodeCursor(msgCursorKind, msgs[len(msgs)-1].ID)
+		out.NextCursor = apistd.EncodeCursor(msgCursorKind, oldest)
 	}
 	writeJSON(w, http.StatusOK, out)
 }

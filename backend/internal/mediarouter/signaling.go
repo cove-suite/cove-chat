@@ -146,7 +146,23 @@ func (s *session) info() ParticipantInfo {
 	return ParticipantInfo{UserID: s.userID, Username: s.username, MediaID: s.mediaID, TrackStates: t}
 }
 
+// waitForJoins lets a join under way finish, so what follows sees it.
+func (r *Router) waitForJoins() {
+	r.joinMu.Lock()
+	defer r.joinMu.Unlock()
+}
+
 func (r *Router) handleJoin(userID, username string, p JoinPayload) {
+	// Held from the membership check until the session is in, so a removal cannot slip in between.
+	r.joinMu.Lock()
+	joining := true
+	joined := func() {
+		if joining {
+			joining = false
+			r.joinMu.Unlock()
+		}
+	}
+	defer joined()
 	// A kicked, banned or departed member keeps a junction record, so existence alone is not membership.
 	if !r.isActiveMember(userID, p.ChannelID) {
 		r.sendError(userID, p.ChannelID, "not a member of this channel")
@@ -164,6 +180,7 @@ func (r *Router) handleJoin(userID, username string, p JoinPayload) {
 		r.endSession(old, "")
 	}
 
+	limit := r.roomLimit(p.ChannelID)
 	r.mu.Lock()
 	select {
 	case <-r.stop:
@@ -173,7 +190,7 @@ func (r *Router) handleJoin(userID, username string, p JoinPayload) {
 	default:
 	}
 	rm := r.rooms[p.ChannelID]
-	if (rm != nil && len(rm.members) >= r.cfg.MaxParticipantsPerCall) || len(r.byUser) >= r.cfg.MaxSessions {
+	if (rm != nil && len(rm.members) >= limit) || len(r.byUser) >= r.cfg.MaxSessions {
 		r.mu.Unlock()
 		r.sendError(userID, p.ChannelID, "call is full")
 		return
@@ -210,6 +227,7 @@ func (r *Router) handleJoin(userID, username string, p JoinPayload) {
 	others := rm.otherUserIDs(userID)
 	self := s.info()
 	r.mu.Unlock()
+	joined()
 
 	r.send(userID, MsgJoined, JoinedPayload{ChannelID: p.ChannelID, SelfID: userID, Media: resp, Participants: existing})
 	for _, o := range others {
@@ -295,6 +313,7 @@ func (r *Router) RemoveUser(userID string) {
 // EvictMember ends the user's session if it is in channelID. The hub calls it when a member is kicked or leaves, so
 // they lose media immediately instead of at the next membership sweep.
 func (r *Router) EvictMember(channelID, userID string) {
+	r.waitForJoins()
 	r.mu.RLock()
 	s := r.byUser[userID]
 	r.mu.RUnlock()
@@ -305,6 +324,22 @@ func (r *Router) EvictMember(channelID, userID string) {
 
 // RemoveUserFromChannel satisfies ws.RTCSignalHandler: the hub calls it when a member leaves or is kicked.
 func (r *Router) RemoveUserFromChannel(userID, channelID string) { r.EvictMember(channelID, userID) }
+
+// EndChannel ends every session in channelID, a join under way included, and tells their owners why.
+func (r *Router) EndChannel(channelID, reason string) {
+	r.waitForJoins()
+	var in []*session
+	r.mu.RLock()
+	if rm := r.rooms[channelID]; rm != nil {
+		for _, s := range rm.members {
+			in = append(in, s)
+		}
+	}
+	r.mu.RUnlock()
+	for _, s := range in {
+		r.endSession(s, reason)
+	}
+}
 
 // ActiveRooms maps channel id to the user ids in its call.
 func (r *Router) ActiveRooms() map[string][]string {

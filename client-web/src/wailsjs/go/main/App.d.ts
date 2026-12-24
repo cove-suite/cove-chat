@@ -83,6 +83,8 @@ export function SetPasscode(arg1:string,arg2:string):Promise<void>;
 
 export function SetTrayLabels(arg1:string,arg2:string,arg3:string,arg4:string):Promise<void>;
 
+export function SetUnread(arg1:number,arg2:boolean,arg3:string):Promise<void>;
+
 export function SetUpdateSettings(arg1:boolean,arg2:boolean,arg3:boolean,arg4:string):Promise<void>;
 
 export function ShowDesktopNotification(arg1:popup.Request):Promise<void>;

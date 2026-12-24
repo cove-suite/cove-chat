@@ -71,6 +71,7 @@ type Dispatcher struct {
 
 	mu    sync.Mutex
 	coal  map[string]*coalesceState
+	woken map[string]bool // chats with a wake-up the user has not read since; see read.go
 	stop  chan struct{}
 	once  sync.Once
 	inflight atomic.Int64 // queued and in-flight jobs
@@ -221,6 +222,11 @@ func (d *Dispatcher) planMessage(msg *models.Message) {
 		if serr != nil || len(subs) == 0 {
 			continue
 		}
+		// A group is one push. It is claimed for someone online too: the socket has told them.
+		if gc, ok := d.o.Storage.(groupClaimer); ok && msg.GroupID != "" &&
+			(len(d.eligible(m.UserID, msg)) == 0 || !gc.ClaimGroupNotice(m.UserID, msg)) {
+			continue
+		}
 		if d.o.Online(m.UserID) {
 			continue
 		}
@@ -230,6 +236,11 @@ func (d *Dispatcher) planMessage(msg *models.Message) {
 		}
 		d.offer(m.UserID, msg)
 	}
+}
+
+// groupClaimer is implemented by the store. Storage implementations without it (tests) push every part.
+type groupClaimer interface {
+	ClaimGroupNotice(userID string, msg *models.Message) bool
 }
 
 // emergencyChecker is implemented by the store: whether contact accepted being owner's emergency contact. Storage
@@ -366,6 +377,7 @@ func (d *Dispatcher) windowClosed(key string) {
 }
 
 func (d *Dispatcher) enqueue(targets []*models.PushSubscription, msg *models.Message, unread int) {
+	d.noteWoken(targets[0].UserID, msg.ChannelID)
 	payload := encodePayload(Payload{Type: PayloadTypeMessage, ChannelID: msg.ChannelID, MessageID: msg.ID, Unread: unread})
 	for _, s := range targets {
 		d.queueSend(sendJob{sub: s, payload: payload})

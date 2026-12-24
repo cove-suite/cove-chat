@@ -4,7 +4,8 @@ import { decryptMessage } from '@/ws';
 import { db, type CachedMessage } from '@/lib/db';
 import { MAX_PAGE_LIMIT, pageItems } from '@/lib/paging';
 import { nextMessageCursor, rememberMessageCursor } from '@/domains/messages/utils/message-cursors';
-import { hasTextBody } from '@/domains/messages/utils/message-types';
+import { loadForList } from '@/domains/albums/lazy';
+import { needsBody } from '@/domains/messages/utils/message-types';
 
 const PAGINATION_LIMIT = MAX_PAGE_LIMIT;
 
@@ -15,7 +16,7 @@ export async function fetchMessagePage(channelId: string, pageParam?: string) {
 	const decrypted: CachedMessage[] = await Promise.all(
 		msgs.map(async (m) => ({
 			...m,
-			text: hasTextBody(m.type) ? await decryptMessage(m) : undefined,
+			text: needsBody(m.type) ? await decryptMessage(m) : undefined,
 		})),
 	);
 	
@@ -27,6 +28,7 @@ export async function fetchMessagePage(channelId: string, pageParam?: string) {
 	// The cursor is opaque and cannot live in the plain-array page the WebSocket handlers edit in place, so it
 	// is remembered against this page's oldest message (see message-cursors.ts).
 	rememberMessageCursor(channelId, decrypted, page.next_cursor);
+	await loadForList(decrypted);
 	return decrypted; // backend returns newest-first
 }
 

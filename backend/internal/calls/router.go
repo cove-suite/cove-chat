@@ -25,6 +25,7 @@ type Engine interface {
 	HandleSignal(userID, username, msgType string, payload json.RawMessage) error
 	RemoveUser(userID string)
 	RemoveUserFromChannel(userID, channelID string)
+	EndChannel(channelID, reason string)
 	ActiveRooms() map[string][]string
 }
 
@@ -44,6 +45,7 @@ const (
 	opSignal       = "signal"        // a user's signalling message for the owning node
 	opRemoveUser   = "remove_user"   // end the user's call, wherever it is
 	opRemoveMember = "remove_member" // end the user's call if it is in the channel
+	opEndChannel   = "end_channel"   // end the channel's call for everyone; Type is the reason
 
 	// maxHops stops a join from travelling between nodes that disagree about who owns a channel.
 	maxHops = 2
@@ -282,6 +284,15 @@ func (r *Router) RemoveUserFromChannel(userID, channelID string) {
 	r.publish(message{Op: opRemoveMember, User: userID, Channel: channelID})
 }
 
+// EndChannel ends the channel's call for everyone, on whichever node hosts it.
+func (r *Router) EndChannel(channelID, reason string) {
+	if r.local != nil {
+		r.local.EndChannel(channelID, reason)
+		r.sync(channelID)
+	}
+	r.publish(message{Op: opEndChannel, Channel: channelID, Type: reason})
+}
+
 // ActiveRooms returns the calls of all nodes. During a Redis outage only this node's.
 func (r *Router) ActiveRooms() map[string][]string {
 	rooms := map[string][]string{}
@@ -357,6 +368,9 @@ func (r *Router) work() {
 				r.syncAll()
 			case opRemoveMember:
 				r.local.RemoveUserFromChannel(m.User, m.Channel)
+				r.sync(m.Channel)
+			case opEndChannel:
+				r.local.EndChannel(m.Channel, m.Type)
 				r.sync(m.Channel)
 			}
 		}

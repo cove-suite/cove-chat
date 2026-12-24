@@ -224,7 +224,7 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({
 		if (inviteLink) {
 			navigator.clipboard.writeText(currentInviteUrl(inviteLink));
 			setCopied(true);
-			setTimeout(() => setCopied(false), 2000);
+			setTimeout(() => setCopied(false), 1500);
 		}
 	};
 
@@ -559,7 +559,7 @@ export const GroupSettingsModal: React.FC<GroupSettingsModalProps> = ({
 										className="h-9 shrink-0 gap-1.5 text-xs"
 										onClick={copyLink}
 									>
-										{copied ? <IconCheck size={14} className="text-success" /> : <IconCopy size={14} />}
+										{copied ? <IconCheck size={14} className="text-success animate-in fade-in zoom-in-50 duration-200" /> : <IconCopy size={14} />}
 										{t('channel.info.copy_invite')}
 									</Button>
 									<Button

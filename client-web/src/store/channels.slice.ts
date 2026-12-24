@@ -37,6 +37,7 @@ function hydrateLastMessagePreviews(list: Channel[]) {
 			ch.last_message_ciphertext,
 			ch.last_message_nonce || '',
 			currentUserId,
+			ch.last_message_id,
 		)
 			.then((preview) => useChannelStore.getState().setLastMessagePreview(ch.id, preview))
 			.catch(() => {});

@@ -6,6 +6,12 @@ package com.cove.chat.ui.components
  */
 
 internal val RichFormatFa: Map<String, String> = mapOf(
+    "Underline" to "زیرخط",
+    "Hidden text" to "متن پنهان",
+    "under" to "زیرخط‌دار",
+    "secret" to "راز",
+    "Link address" to "نشانی پیوند",
+    "Add link" to "افزودن پیوند",
     "Formatting" to "قالب‌بندی",
     "Style" to "سبک",
     "You type" to "می‌نویسید",
@@ -32,6 +38,12 @@ internal val RichFormatFa: Map<String, String> = mapOf(
 )
 
 internal val RichFormatAr: Map<String, String> = mapOf(
+    "Underline" to "تسطير",
+    "Hidden text" to "نص مخفي",
+    "under" to "مسطر",
+    "secret" to "سر",
+    "Link address" to "عنوان الرابط",
+    "Add link" to "إضافة الرابط",
     "Formatting" to "التنسيق",
     "Style" to "النمط",
     "You type" to "ما تكتبه",
@@ -58,6 +70,12 @@ internal val RichFormatAr: Map<String, String> = mapOf(
 )
 
 internal val RichFormatRu: Map<String, String> = mapOf(
+    "Underline" to "Подчёркнутый",
+    "Hidden text" to "Скрытый текст",
+    "under" to "подчёркнутый",
+    "secret" to "секрет",
+    "Link address" to "Адрес ссылки",
+    "Add link" to "Добавить ссылку",
     "Formatting" to "Форматирование",
     "Style" to "Стиль",
     "You type" to "Вы пишете",
@@ -84,6 +102,12 @@ internal val RichFormatRu: Map<String, String> = mapOf(
 )
 
 internal val RichFormatTr: Map<String, String> = mapOf(
+    "Underline" to "Altı çizili",
+    "Hidden text" to "Gizli metin",
+    "under" to "altı çizili",
+    "secret" to "sır",
+    "Link address" to "Bağlantı adresi",
+    "Add link" to "Bağlantı ekle",
     "Formatting" to "Biçimlendirme",
     "Style" to "Stil",
     "You type" to "Yazdığınız",

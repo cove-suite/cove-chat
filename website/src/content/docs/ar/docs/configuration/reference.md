@@ -253,6 +253,18 @@ host[:port]، أو عنوان URL؛ والفارغ يعني AWS
 
 أقصى عدد من المشاركين في مكالمة واحدة (حد للموارد؛ يُفرض عند الانضمام).
 
+### `voice.server_room`
+
+الافتراضي: `false`
+
+يفعّل الغرفة المفتوحة: مكالمة واحدة يمكن لكل شخص على هذا الخادم الانضمام إليها في أي وقت. لا يرن شيء. يمكن للمشرفين تغييره أثناء عمل الخادم.
+
+### `voice.server_room_max`
+
+الافتراضي: `25`
+
+عدد الأشخاص الذين تتسع لهم الغرفة المفتوحة، من 2 إلى 100.
+
 ### `voice.webrtc_port_min`
 
 الافتراضي: `50000`
@@ -659,3 +671,46 @@ true يسمح لـ webhooks بالوصول إلى الشبكات الخاصة (�
 الافتراضي: `25` (معلَّق في المثال؛ اختياري)
 
 الطلبات في الثانية لكل رمز بوت
+
+## `[email]`
+
+Email alerts about unread messages for people who are away (docs/email.md). Off by default. Set it up in
+Server admin, which keeps the mail password sealed in the database and sends a test first.
+
+### `email.enabled`
+
+Default: `false`
+
+### `email.host`
+
+Default: `""`
+
+### `email.port`
+
+Default: `587`
+
+### `email.security`
+
+Default: `"starttls"`
+
+    "starttls", "tls", or "none" for a mail server on this machine only.
+
+### `email.username`
+
+Default: `""`
+
+### `email.from`
+
+Default: `""`
+
+### `email.server_url`
+
+Default: `""`
+
+The address people open Cove at; the emails link to it.
+
+### `email.allow_private`
+
+Default: `false`
+
+true lets the mail server be in your own network or on this machine.

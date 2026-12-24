@@ -72,7 +72,7 @@ import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-private const val MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+internal const val MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 private val metaJson = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
 /** Decoded-image cache keyed by file id so scrolling doesn't re-download and re-decrypt. */
@@ -80,7 +80,7 @@ internal val imageCache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
     override fun sizeOf(key: String, value: Bitmap) = value.byteCount
 }
 
-private fun displayName(context: Context, uri: Uri): String =
+internal fun displayName(context: Context, uri: Uri): String =
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
         if (it.moveToFirst()) it.getString(0) else null
     } ?: "file"
@@ -130,7 +130,20 @@ fun decryptPreview(channelId: String, meta: FileMeta): ByteArray? {
  */
 suspend fun sendAttachment(context: Context, uri: Uri, channelId: String, asPhoto: Boolean, replyToId: String? = null, onProgress: ((Long, Long) -> Unit)? = null): Result<Unit> = withContext(Dispatchers.IO) {
     runCatching {
-        val app = CoveApp.instance
+        val p = prepareAttachment(context, uri, asPhoto)
+        sendPrepared(channelId, p.bytes, p.mime, p.name, "file", asDocument = p.asDocument, preview = p.preview, replyToId = replyToId, gif = p.gif, onProgress = onProgress,
+            width = p.width, height = p.height, durationSec = p.durationSec)
+    }
+}
+
+/** A picked file as it will be uploaded. */
+class Prepared(
+    val bytes: ByteArray, val mime: String, val name: String, val asDocument: Boolean, val preview: ByteArray?, val gif: Boolean,
+    val width: Int? = null, val height: Int? = null, val durationSec: Int? = null
+)
+
+/** Reads, checks and (for a photo) re-encodes the file at [uri]. Blocking: call off the main thread. */
+fun prepareAttachment(context: Context, uri: Uri, asPhoto: Boolean): Prepared {
         val resolver = context.contentResolver
         var bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Couldn't read the selected file.")
         if (bytes.size > MAX_ATTACHMENT_BYTES) error("File is too large for mobile (max 25 MB).")
@@ -146,10 +159,45 @@ suspend fun sendAttachment(context: Context, uri: Uri, channelId: String, asPhot
                 name = name.substringBeforeLast('.') + ".webp"
             }
         }
-        val preview = if (mime.startsWith("image/") && (animated || mime != "image/gif")) thumbnailWebp(bytes) else null
-        sendPrepared(channelId, bytes, mime, name, "file", asDocument = !asPhoto && !isInlineAudio(mime), preview = preview, replyToId = replyToId, gif = animated, onProgress = onProgress)
-    }
+        var preview = if (mime.startsWith("image/") && (animated || mime != "image/gif")) thumbnailWebp(bytes) else null
+        var width: Int? = null
+        var height: Int? = null
+        var seconds: Int? = null
+        if (mime.startsWith("image/")) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            // A camera picture sent untouched may be stored turned on its side.
+            val turned = runCatching { android.media.ExifInterface(java.io.ByteArrayInputStream(bytes)).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) >= 5 }.getOrDefault(false)
+            width = (if (turned) bounds.outHeight else bounds.outWidth).takeIf { it > 0 }
+            height = (if (turned) bounds.outWidth else bounds.outHeight).takeIf { it > 0 }
+        } else if (mime.startsWith("video/")) {
+            videoFacts(context, uri)?.let { v ->
+                width = v.width; height = v.height; seconds = v.seconds
+                preview = v.frame?.let(::thumbnailWebp)
+            }
+        }
+        return Prepared(bytes, mime, name, !asPhoto && !isInlineAudio(mime), preview, animated, width, height, seconds)
 }
+
+class VideoFacts(val width: Int?, val height: Int?, val seconds: Int?, val frame: Bitmap?)
+
+/** Size (as shown), length and first frame of the video at [uri]; null when it cannot be read. */
+fun videoFacts(context: Context, uri: Uri): VideoFacts? = runCatching {
+    val r = android.media.MediaMetadataRetriever()
+    try {
+        r.setDataSource(context, uri)
+        fun num(key: Int) = r.extractMetadata(key)?.toIntOrNull()
+        val turned = (num(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) ?: 0) % 180 != 0
+        val w = num(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+        val h = num(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+        VideoFacts(
+            if (turned) h else w, if (turned) w else h,
+            num(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.let { (it + 500) / 1000 }, r.frameAtTime
+        )
+    } finally {
+        r.release()
+    }
+}.getOrNull()
 
 /**
  * Shared tail of every outgoing media message: zstd-compress (except audio, like the web client),
@@ -166,8 +214,43 @@ suspend fun sendPrepared(
     preview: ByteArray? = null,
     replyToId: String? = null,
     gif: Boolean = false,
-    onProgress: ((Long, Long) -> Unit)? = null
+    onProgress: ((Long, Long) -> Unit)? = null,
+    width: Int? = null,
+    height: Int? = null,
+    caption: String? = null,
+    group: com.cove.chat.data.model.GroupFields? = null
 ) {
+    val meta = uploadPrepared(channelId, bytes, mime, name, type, asDocument, durationSec, preview, gif, onProgress, width, height)
+    if (!sendFileMeta(channelId, meta.copy(caption = caption), type, replyToId, group = group)) error("Not connected. Try again.")
+}
+
+/** Sends the message that describes an uploaded file. */
+suspend fun sendFileMeta(
+    channelId: String,
+    meta: FileMeta,
+    type: String = "file",
+    replyToId: String? = null,
+    mentions: MentionExtractor.Result = MentionExtractor.Result.NONE,
+    group: com.cove.chat.data.model.GroupFields? = null
+): Boolean = CoveApp.instance.webSocketManager.sendChatMessage(
+    channelId, metaJson.encodeToString(meta), type = type, compression = "zstd", replyToId = replyToId, mentions = mentions, group = group
+)
+
+/** Compresses, encrypts and uploads [bytes]; the answer is the message description, not yet sent. */
+suspend fun uploadPrepared(
+    channelId: String,
+    bytes: ByteArray,
+    mime: String,
+    name: String,
+    type: String,
+    asDocument: Boolean = false,
+    durationSec: Int? = null,
+    preview: ByteArray? = null,
+    gif: Boolean = false,
+    onProgress: ((Long, Long) -> Unit)? = null,
+    width: Int? = null,
+    height: Int? = null
+): FileMeta {
     val app = CoveApp.instance
     val originalSize = bytes.size.toLong()
     val compressed = if (mime.startsWith("audio/")) bytes else Zstd.compress(bytes, 10)
@@ -185,10 +268,11 @@ suspend fun sendPrepared(
         thumbCiphertext = thumbCipher,
         thumbNonce = thumbNonce,
         processingStatus = if (type == "video") "processing" else null,
-        gif = if (gif) true else null
+        gif = if (gif) true else null,
+        width = width,
+        height = height
     )
-    val ok = app.webSocketManager.sendChatMessage(channelId, metaJson.encodeToString(meta), type = type, compression = "zstd", replyToId = replyToId)
-    if (!ok) error("Not connected. Try again.")
+    return meta
 }
 
 /** Downloads and decrypts (then inflates) an attachment; null on any failure (wrong key, missing file...). */

@@ -427,6 +427,7 @@ fun NotificationSettings() {
         } else {
             Text("Wake-ups never contain message text, names or chat titles; your phone fetches and decrypts the message itself.", color = c.textMuted, fontSize = CoveType.caption.fontSize)
         }
+        if (CoveApp.instance.serverFeatures.emailAlerts.collectAsState().value) EmailAlertsSection()
     }
 }
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -13,6 +14,7 @@ import (
 
 	"cove/backend/internal/apistd"
 	"cove/backend/internal/auth"
+	"cove/backend/internal/calls"
 	"cove/backend/internal/cluster"
 	"cove/backend/internal/desktop"
 	"cove/backend/internal/logger"
@@ -46,6 +48,7 @@ type RTCSignalHandler interface {
 	HandleSignal(userID, username, msgType string, payload json.RawMessage) error
 	RemoveUser(userID string)
 	RemoveUserFromChannel(userID, channelID string)
+	EndChannel(channelID, reason string)
 	ActiveRooms() map[string][]string
 }
 
@@ -126,9 +129,9 @@ type Hub struct {
 	typingMu   sync.Mutex
 	typingLast map[typingKey]time.Time
 
-	// readSlots coalesces `read_update` events per (user, channel); see readupdate.go.
+	// readSlots coalesces `read_update` and `read_state` events per (user, channel); see readupdate.go.
 	readMu     sync.Mutex
-	readSlots  map[typingKey]*readSlot
+	readSlots  map[readKey]*readSlot
 	readClosed bool
 
 	// cluster is nil on a single server; see cluster.go.
@@ -228,7 +231,11 @@ func (h *Hub) capabilities() []string {
 		caps = append(caps, apistd.CapFederation)
 	}
 	if h.extraCapabilities != nil {
-		caps = append(caps, h.extraCapabilities()...)
+		for _, c := range h.extraCapabilities() {
+			if !slices.Contains(caps, c) {
+				caps = append(caps, c)
+			}
+		}
 	}
 	return caps
 }
@@ -465,6 +472,10 @@ func (h *Hub) dispatch(e *envelope) {
 		// Announced from the dispatcher goroutine, so other nodes see a channel's events in the same order.
 		h.publish(hubOp{Op: opChannel, Channel: e.channelID, Sender: e.senderID, Msg: e.msg})
 	}
+	if e.channelID == calls.ServerRoomID {
+		h.deliverEveryone(e)
+		return
+	}
 	members, err := h.store.GetChannelMembers(e.channelID)
 	if err != nil {
 		logger.Warnf("ws: dropping envelope for channel %s: failed to load members: %v", e.channelID, err)
@@ -585,6 +596,10 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			rooms := h.rtc.ActiveRooms()
 			for chID, participants := range rooms {
 				if len(participants) == 0 {
+					continue
+				}
+				if chID == calls.ServerRoomID {
+					h.replayServerRoom(targetUserID, participants)
 					continue
 				}
 				if _, err := h.store.GetUserChannel(targetUserID, chID); err == nil {
@@ -1004,6 +1019,10 @@ func (h *Hub) BroadcastVideoReady(fileID string, channelID string) {
 
 // BroadcastVoiceState notifies channel members of who is currently in the voice session.
 func (h *Hub) BroadcastVoiceState(channelID string, activeUsers []string) {
+	if channelID == calls.ServerRoomID {
+		h.enqueue(&envelope{channelID: channelID, msg: h.serverRoomMessage(activeUsers)})
+		return
+	}
 	if activeUsers == nil {
 		activeUsers = []string{}
 	}

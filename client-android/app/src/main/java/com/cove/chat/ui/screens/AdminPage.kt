@@ -26,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -100,6 +101,7 @@ private enum class AdminTab(val labelKey: String) {
     Registration("admin.tabs.registration"),
     Config("admin.tabs.config"),
     Marketplace("admin.tabs.marketplace"),
+    Plugins("admin.tabs.plugins"),
     Federation("admin.tabs.federation"),
     Reports("admin.tabs.reports"),
     Team("admin.tabs.admins"),
@@ -118,16 +120,18 @@ fun AdminPage(onLogout: () -> Unit) {
     var tab by remember { mutableStateOf(AdminTab.Overview) }
     val isOwner = role == ServerRoles.OWNER
     val canInstallBots = ServerRoles.canInstallBots(role)
+    val hasPlugins by app.serverFeatures.plugins.collectAsState()
 
     LaunchedEffect(Unit) { app.apiClient.getMe().onSuccess { role = app.preferencesManager.serverRole } }
     // A role change made by someone else arrives as an event: follow it at once instead of after reopening the panel.
     LaunchedEffect(Unit) { app.webSocketManager.serverRoleFlow.collect { role = it } }
     // Losing the owner role (ownership transfer) removes the Data tab, so never stay on it.
     if ((tab == AdminTab.Data || tab == AdminTab.Notices) && !isOwner) tab = AdminTab.Overview
+    if (tab == AdminTab.Plugins && !hasPlugins) tab = AdminTab.Overview
     if (!ServerRoles.isStaff(role)) return
 
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        AdminTab.entries.filter { (it != AdminTab.Data && it != AdminTab.Notices) || isOwner }.forEach {
+        AdminTab.entries.filter { ((it != AdminTab.Data && it != AdminTab.Notices) || isOwner) && (it != AdminTab.Plugins || hasPlugins) }.forEach {
             CoveChip(adm(it.labelKey), selected = tab == it, onClick = { tab = it })
         }
     }
@@ -139,6 +143,7 @@ fun AdminPage(onLogout: () -> Unit) {
         AdminTab.Registration -> RegistrationPanel()
         AdminTab.Config -> ConfigPanel(isOwner, canInstallBots)
         AdminTab.Marketplace -> MarketplacePanel(canInstallBots)
+        AdminTab.Plugins -> PluginsPanel(onOpenMarketplace = { tab = AdminTab.Marketplace })
         AdminTab.Federation -> FederationPanel(isOwner)
         AdminTab.Reports -> ReportsQueue()
         AdminTab.Team -> TeamPanel(role.orEmpty(), onRoleChanged = { role = app.preferencesManager.serverRole })
@@ -429,7 +434,7 @@ private fun RegistrationPanel() {
                             adm(if (shown[inv.code] == true) "admin.invites.hide" else "admin.invites.show"),
                             { shown[inv.code] = shown[inv.code] != true }
                         )
-                        CoveIconButton(CoveStyledIcons.Copy, adm("admin.invites.copy"), {
+                        com.cove.chat.ui.components.CoveCopyIconButton(adm("admin.invites.copy"), {
                             clipboard.setText(AnnotatedString(inv.code))
                             toast(context, adm("admin.invites.copied"))
                         })
@@ -560,7 +565,7 @@ private fun ConfigPanel(isOwner: Boolean, canInstallBots: Boolean) {
 
     config.Await { all ->
         // Registration lives in its own tab.
-        val settings = all.filter { it.key != "registration.mode" }
+        val settings = all.filter { it.key != "registration.mode" && !EmailLogic.ownCard(it.key) }
         val dirty = settings.filter { s -> draft[s.key]?.let { it != s.value.text() } == true }
         val needsOwner = dirty.any { it.ownerOnly }
         val invalid = dirty.any { draft[it.key].isNullOrBlank() && it.type != "string" }
@@ -600,6 +605,12 @@ private fun ConfigPanel(isOwner: Boolean, canInstallBots: Boolean) {
                 }
             )
             CoveButton(adm("admin.config.discard"), onClick = { draft.clear() }, variant = ButtonVariant.Ghost, enabled = dirty.isNotEmpty())
+        }
+
+        // The mail server has its own card: it is tested before it can be switched on.
+        if (canInstallBots && all.any { it.key == "email.allow_private" }) {
+            Spacer(Modifier.height(Spacing.xl))
+            EmailServerCard()
         }
 
         if (askPassword) {

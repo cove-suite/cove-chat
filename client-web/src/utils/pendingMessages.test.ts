@@ -23,6 +23,13 @@ function pendingMsg(id: string) {
 }
 
 describe('resolveOldestPending', () => {
+	it('leaves a text on its way alone when a file comes back', () => {
+		const client = new QueryClient();
+		addPendingMessage(client, CHANNEL_ID, pendingMsg('A'));
+		resolveOldestPending(client, CHANNEL_ID, 'file');
+		expect(JSON.stringify(client.getQueryData(messagesKey(CHANNEL_ID)))).toContain('"A"');
+	});
+
 	let queryClient: QueryClient;
 
 	beforeEach(() => {
@@ -42,7 +49,7 @@ describe('resolveOldestPending', () => {
 		// The server echoes messages back in the order they were actually
 		// sent (A first), so the resolver must remove A's placeholder, not
 		// the most-recently-added one (C).
-		resolveOldestPending(queryClient, CHANNEL_ID);
+		resolveOldestPending(queryClient, CHANNEL_ID, 'text');
 
 		const after: any = queryClient.getQueryData(messagesKey(CHANNEL_ID));
 		expect(after.pages[0].map((m: any) => m.id)).toEqual(['C', 'B']);
@@ -53,8 +60,8 @@ describe('resolveOldestPending', () => {
 		addPendingMessage(queryClient, CHANNEL_ID, pendingMsg('B'));
 		addPendingMessage(queryClient, CHANNEL_ID, pendingMsg('C'));
 
-		resolveOldestPending(queryClient, CHANNEL_ID); // should drop A
-		resolveOldestPending(queryClient, CHANNEL_ID); // should drop B
+		resolveOldestPending(queryClient, CHANNEL_ID, 'text'); // should drop A
+		resolveOldestPending(queryClient, CHANNEL_ID, 'text'); // should drop B
 
 		const after: any = queryClient.getQueryData(messagesKey(CHANNEL_ID));
 		expect(after.pages[0].map((m: any) => m.id)).toEqual(['C']);

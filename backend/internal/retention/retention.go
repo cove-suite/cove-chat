@@ -102,6 +102,9 @@ func (p *Purger) RunOnce(ctx context.Context) (Result, error) {
 	if p.ServerDays != nil {
 		server = p.ServerDays()
 	}
+	if err := p.Store.SweepGroups(p.now()); err != nil {
+		logger.Warnf("retention: groups: %v", err)
+	}
 	chans, err := p.Store.ListAllChannels()
 	if err != nil {
 		return res, fmt.Errorf("retention: list channels: %w", err)

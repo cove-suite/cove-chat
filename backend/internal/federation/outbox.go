@@ -522,6 +522,7 @@ func (s *Service) buildEvent(a *active, p *store.FederationPeer, it *store.Feder
 	ev.Message = wireMessage{
 		ID: msg.ID, Type: msg.Type, Ciphertext: msg.Ciphertext, Nonce: msg.Nonce, Compression: msg.Compression,
 		ReplyToID: msg.ReplyToID, SentAt: msg.SentAt, EditedAt: msg.EditedAt,
+		GroupID: msg.GroupID, GroupPos: msg.GroupPos, GroupSize: msg.GroupSize,
 	}
 	key, err := s.deps.Store.DecryptChannelKey(ch, s.deps.KEK)
 	if err != nil {

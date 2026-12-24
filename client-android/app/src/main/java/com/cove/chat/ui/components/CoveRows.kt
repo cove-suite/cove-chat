@@ -206,8 +206,17 @@ fun CoveSwitchRow(
             Text(title, color = c.textPrimary, style = CoveType.body, fontWeight = FontWeight.Medium)
             if (caption != null) Text(caption, color = c.textMuted, style = CoveType.label, fontWeight = FontWeight.Normal)
         }
+        CoveSwitch(checked, onChange, enabled = enabled)
+    }
+}
+
+/** The one switch, for rows that lay out their own text. */
+@Composable
+fun CoveSwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val c = CoveTheme.extendedColors
+    androidx.compose.material3.MaterialTheme(motionScheme = com.cove.chat.ui.theme.CoveSwitchMotionScheme) {
         Switch(
-            checked = checked, onCheckedChange = onChange, enabled = enabled,
+            checked = checked, onCheckedChange = onChange, modifier = modifier, enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedTrackColor = MaterialTheme.colorScheme.primary, checkedThumbColor = Color.White,
                 uncheckedTrackColor = c.accent, uncheckedThumbColor = Color.White,

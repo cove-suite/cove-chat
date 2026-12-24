@@ -190,7 +190,7 @@ export const FileDropPill = ({ phase, fileName = '', iconName, kind, progress = 
 						className={cn('flex items-center justify-center rounded-s-full text-foreground transition-colors duration-200', uploading ? 'rounded-e-none' : 'rounded-e-[14px]', over && 'text-primary', segment)}
 						style={{ width: compact ? 44 : 72 }}
 					>
-						<IconCloudUpload key={uploading ? 'up' : 'rest'} size={compact ? 17 : 22} strokeWidth={1.8} className={cn(uploading && 'animate-in fade-in fill-mode-backwards delay-[900ms] duration-300 motion-reduce:animate-none')} />
+						<IconCloudUpload key={uploading ? 'up' : 'rest'} size={compact ? 17 : 22} strokeWidth={1.8} className={cn(uploading && 'animate-in fade-in fill-mode-backwards [animation-delay:900ms] duration-300 motion-reduce:animate-none')} />
 					</div>
 					<div className={cn('relative flex min-w-0 flex-1 items-center rounded-e-full px-5 font-medium text-foreground transition-colors duration-200', uploading ? 'rounded-s-none' : 'rounded-s-[14px]', segment, pill.text)}>
 						{phase === 'idle' && <span className="truncate">{t('uploads.drop_file')}</span>}

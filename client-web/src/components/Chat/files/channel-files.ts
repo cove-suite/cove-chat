@@ -1,3 +1,4 @@
+import { plainPreview } from '@/utils/plain-preview';
 import { decryptMessage, getChannelKey, base64ToBytes } from '@/ws';
 import { isAnimatedMime } from '@/domains/gifs/utils/animated';
 import { foldForSearch } from '@/utils/search';
@@ -164,7 +165,7 @@ export function monthLabel(date: Date, locale?: string): string {
 export function linkTitle(row: Pick<LinkRow, 'url' | 'domain' | 'message'>): string {
 	const line = row.message.text
 		.split('\n')
-		.map((l) => l.replace(row.url, '').replace(/\s+/g, ' ').trim())
+		.map((l) => (l.includes('||') ? plainPreview(l) : l).replace(row.url, '').replace(/\s+/g, ' ').trim())
 		.find((l) => l.length > 0);
 	if (!line) return row.domain;
 	return line.length > 90 ? `${line.slice(0, 90)}…` : line;

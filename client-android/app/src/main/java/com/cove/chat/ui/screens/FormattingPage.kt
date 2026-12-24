@@ -54,7 +54,9 @@ fun FormattingPage() {
         }
         SyntaxRow("Bold", "**bold**") { Example("**${t("bold")}**") }
         SyntaxRow("Italic", "*italic*") { Example("*${t("italic")}*") }
+        SyntaxRow("Underline", "++under++") { Example("++${t("under")}++") }
         SyntaxRow("Strikethrough", "~~done~~") { Example("~~${t("done")}~~") }
+        SyntaxRow("Hidden text", "||secret||") { Example("||${t("secret")}||") }
         SyntaxRow("Code", "`code`") { Example("`${t("code")}`") }
         SyntaxRow("Link", "[Cove](https://covechat.dev)") { Example("[Cove](https://covechat.dev)") }
         SyntaxRow("Quote", "> quote") { Example("> ${t("quote")}") }

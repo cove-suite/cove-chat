@@ -112,6 +112,7 @@ class RussianTranslationsTest {
             "Share your location with Weatherbot?", "Weatherbot gets the position you send. It is posted in this chat, so you can always see what you shared.", "📍 Location: Cafe",
             "bob · you choose what it shows", "Share your contact with Parcelbot?", "Parcelbot gets your username and what you tick. The card is posted in this chat so you can always see what you shared.", "Contact: deniz",
             "Reading messages: 12", "Saving attachments: 3 (1.5 MB)", "Messages: 5, attachments: 2", "Attachments left out (size limit or failed download): 2",
+            "3 people",
         )
         val used = mutableSetOf<Pattern>()
         for (sample in samples) {

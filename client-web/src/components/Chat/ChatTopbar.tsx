@@ -128,7 +128,7 @@ export const ChatTopbar: React.FC<ChatTopbarProps> = ({
 
 	return (
 		<Profiler id="ChatTopbar" onRender={logProfiler}>
-			<div className={cn('desktop-drag flex items-center justify-between gap-1 h-12 border-b border-border shrink-0 relative z-10 bg-background', searchOpen ? 'ps-4 pe-2' : 'px-2 sm:px-4')}>
+			<div data-chat-header className={cn('desktop-drag flex items-center justify-between gap-1 h-12 border-b border-border shrink-0 relative z-10 bg-background', searchOpen ? 'ps-4 pe-2' : 'px-2 sm:px-4')}>
 				{searchOpen && searchBar}
 				{/* Hidden rather than unmounted while searching, so the header menus keep their state. */}
 				<div className={searchOpen ? 'hidden' : 'contents'}>
@@ -393,7 +393,7 @@ export const ChatTopbar: React.FC<ChatTopbarProps> = ({
 								type="button"
 								onClick={() => startVoice(liveChannel.id)}
 								aria-disabled={callsBlocked}
-								className={cn(TOPBAR_BUTTON, 'relative text-success hover:bg-hover animate-in fade-in', callsBlocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer')}
+								className={cn(TOPBAR_BUTTON, 'relative text-success hover:bg-hover', callsBlocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer')}
 								title={callsBlocked ? t('calls.nativeRequiredTitle') : t('topbar.voice_join', { count: participantCount })}
 								aria-label={callsBlocked ? t('calls.nativeRequiredTitle') : t('topbar.voice_join', { count: participantCount })}
 							>

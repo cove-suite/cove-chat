@@ -56,6 +56,10 @@ var schema = []Setting{
 		get: func(c *Config) any { return c.Voice.Mode }},
 	{Key: "voice.max_participants_per_call", Group: "calls", Type: "int", Min: 2, Max: 200, OwnerOnly: true, RestartRequired: true,
 		get: func(c *Config) any { return c.Voice.MaxParticipantsPerCall }},
+	{Key: "voice.server_room", Group: "calls", Type: "bool",
+		get: func(c *Config) any { return c.Voice.ServerRoom }},
+	{Key: "voice.server_room_max", Group: "calls", Type: "int", Min: MinServerRoomMax, Max: MaxServerRoomMax,
+		get: func(c *Config) any { return c.Voice.ServerRoomMax }},
 	{Key: "voice.public_ip", Group: "calls", Type: "string", OwnerOnly: true, RestartRequired: true,
 		get: func(c *Config) any { return c.Voice.PublicIP }},
 	{Key: "voice.embedded_turn_enabled", Group: "calls", Type: "bool", OwnerOnly: true, RestartRequired: true,
@@ -129,6 +133,8 @@ var schema = []Setting{
 		get: func(c *Config) any { return c.Maps.AreaRadiusKM }},
 	{Key: "maps.area_max_zoom", Group: "maps", Type: "int", Min: MapsAreaMinZoom, Max: MapsAreaMaxZoom,
 		get: func(c *Config) any { return c.Maps.AreaMaxZoom }},
+	{Key: "email.allow_private", Group: "email", Type: "bool", OwnerOnly: true,
+		get: func(c *Config) any { return c.Email.AllowPrivate }},
 	{Key: "safety.sos_enabled", Group: "safety", Type: "bool",
 		get: func(c *Config) any { return c.Safety.SOSEnabled }},
 	{Key: "safety.help_channel_id", Group: "safety", Type: "string",
@@ -220,9 +226,26 @@ var schema = []Setting{
 		get: func(c *Config) any { return c.Security.TokenExpireHours }},
 }
 
+// managed are settings with an admin endpoint of their own: the config panel neither lists nor patches them.
+var managed = []Setting{
+	{Key: "email.enabled", Group: "email", Type: "bool", get: func(c *Config) any { return c.Email.Enabled }},
+	{Key: "email.host", Group: "email", Type: "string", get: func(c *Config) any { return c.Email.Host }},
+	{Key: "email.port", Group: "email", Type: "int", Min: 1, Max: 65535, get: func(c *Config) any { return c.Email.Port }},
+	{Key: "email.security", Group: "email", Type: "enum", Options: []string{EmailStartTLS, EmailTLS, EmailPlain},
+		get: func(c *Config) any { return c.Email.Security }},
+	{Key: "email.username", Group: "email", Type: "string", get: func(c *Config) any { return c.Email.Username }},
+	{Key: "email.from", Group: "email", Type: "string", get: func(c *Config) any { return c.Email.From }},
+	{Key: "email.server_url", Group: "email", Type: "string", get: func(c *Config) any { return c.Email.ServerURL }},
+}
+
 func init() {
-	for i := range schema {
-		s := &schema[i]
+	splitKeys(schema)
+	splitKeys(managed)
+}
+
+func splitKeys(list []Setting) {
+	for i := range list {
+		s := &list[i]
 		// The table is everything before the last dot ("bots.uploads" for bots.uploads.enabled).
 		for j := len(s.Key) - 1; j >= 0; j-- {
 			if s.Key[j] == '.' {
@@ -238,9 +261,11 @@ func Schema() []Setting { return append([]Setting(nil), schema...) }
 
 // LookupSetting finds an editable setting by its "section.key".
 func LookupSetting(key string) (Setting, bool) {
-	for _, s := range schema {
-		if s.Key == key {
-			return s, true
+	for _, list := range [][]Setting{schema, managed} {
+		for _, s := range list {
+			if s.Key == key {
+				return s, true
+			}
 		}
 	}
 	return Setting{}, false

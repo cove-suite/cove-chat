@@ -20,6 +20,8 @@ interface UploadOptions {
 	onStage?: (stage: 'encrypting' | 'uploading') => void;
 	/** Upload progress, 0-100. */
 	onProgress?: (percent: number) => void;
+	/** Asked once the upload has ended: false means the plaintext must not be kept on this device. */
+	keep?: () => boolean;
 }
 
 /** Result of {@link encryptAndUploadFile}. */
@@ -45,6 +47,7 @@ export async function encryptAndUploadFile({
 	isVideoMessage,
 	onStage,
 	onProgress,
+	keep = () => true,
 }: UploadOptions): Promise<UploadedEncryptedFile> {
 	onStage?.('encrypting');
 	const processed = await encryptAndCompressFile(file, channelKey, asDocument ? { asDocument } : undefined);
@@ -63,7 +66,8 @@ export async function encryptAndUploadFile({
 	);
 
 	try {
-		await db.cacheFile(res.id, processed.rawBytes, processed.mimeType, processed.originalSize);
+		if (keep()) await db.cacheFile(res.id, processed.rawBytes, processed.mimeType, processed.originalSize);
+		if (!keep()) await db.files.delete(res.id);
 	} catch (cacheErr) {
 		logger.warn('Failed to pre-cache uploaded file', { error: String(cacheErr) });
 	}

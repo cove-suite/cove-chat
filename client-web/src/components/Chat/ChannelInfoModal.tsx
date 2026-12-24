@@ -98,7 +98,7 @@ export const ChannelInfoModal: React.FC<ChannelInfoModalProps> = ({
 		if (!liveChannel.invite_link) return;
 		navigator.clipboard.writeText(currentInviteUrl(liveChannel.invite_link));
 		setCopied(true);
-		setTimeout(() => setCopied(false), 2000);
+		setTimeout(() => setCopied(false), 1500);
 	};
 
 	const formattedDate = liveChannel.created_at
@@ -279,7 +279,7 @@ export const ChannelInfoModal: React.FC<ChannelInfoModalProps> = ({
 										>
 											{copied ? (
 												<>
-													<IconCheck size={13} />
+													<IconCheck size={13} className="animate-in fade-in zoom-in-50" />
 													<span>{t('channel.info.copied')}</span>
 												</>
 											) : (

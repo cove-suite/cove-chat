@@ -33,8 +33,9 @@ import { ConfirmModal } from '../ConfirmModal';
 import { useSelectionStore } from '@/domains/messages/store/selection.store';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { MarkdownText } from '@/components/markdown-text';
+import { FormatBar } from '@/components/format-toolbar-lazy';
 import { FetchedLinkPreviewCard, LinkPreviewCard } from '@/domains/messages/components/link-preview-card';
-import { stripMarkdown } from '@/lib/markdown';
+import { plainPreview } from '@/utils/plain-preview';
 import { UserProfileModal } from '../UserProfileModal';
 import { ReportDialog } from '@/domains/reports/components/report-dialog';
 import { canReportMessage } from '@/domains/reports/utils/reports';
@@ -62,6 +63,8 @@ import { lazyLocation } from '@/domains/location/lazy';
 import { lazySos } from '@/domains/sos/lazy';
 import { lazyContacts } from '@/domains/contacts/lazy';
 import { Reminders } from '@/domains/reminders/lazy';
+import { Albums } from '@/domains/albums/lazy';
+import { captionOf } from '@/domains/albums/caption';
 import { BotMessage } from '@/domains/bots/components/bot-message';
 import { parsePackShare } from '@/domains/stickers/utils/pack-share';
 import { useEmojiMessageClass } from '@/domains/emoji/hooks/use-emoji-message-class';
@@ -95,6 +98,10 @@ interface MessageItemProps {
 layout?: MessageLayout;
 /** The newest message of its sender block: it gets the avatar and the bubble tail. */
 last?: boolean;
+	/** Files sent as one message, when more than one is here; `msg` is the first of them. */
+	parts?: (Message & { text?: string })[];
+	/** The files of this message that are still on their way. */
+	batchId?: string;
 }
 
 export const MessageItem = memo(
@@ -110,7 +117,13 @@ export const MessageItem = memo(
 		getReportContext,
 		layout = 'rows',
 		last = true,
+		parts,
+		batchId,
 	}: MessageItemProps) => {
+		// A row made of files that have not reached the server yet: there is nothing to act on.
+		const outgoing = msg.id.startsWith('out-');
+		const caption = msg.type === 'file' ? captionOf(parts?.find((p) => captionOf(p.text))?.text ?? msg.text) : undefined;
+		const album = msg.type === 'file' && !!(parts || batchId || caption);
 		const user = useAuthStore((state) => state.user);
 		const seenName = useCallback((id: string) => channel.member_names?.[id] ?? id, [channel.member_names]);
 		const { canSave, save } = useSaveMessage(channel);
@@ -146,7 +159,7 @@ export const MessageItem = memo(
 		const { handlers: swipeHandlers } = useSwipeGesture({
 				bodyRef: swipeBodyRef,
 				stripRef: swipeStripRef,
-			enabled: !selecting && !isEditing && !msg.pending && !isReminder,
+			enabled: !selecting && !isEditing && !msg.pending && !isReminder && !outgoing,
 			onCommit: (action) => (action === 'reply' ? onReply?.(msg) : onForward?.(msg)),
 		});
 		// What the menu was opened on: a link under the pointer, or text the user had selected in this message.
@@ -220,7 +233,7 @@ export const MessageItem = memo(
 		};
 
 		const handleDelete = async () => {
-			wsDeleteMessage(channel.id, msg.id);
+			wsDeleteMessage(channel.id, msg.id, !!msg.group_id);
 		};
 
 		const { t } = useTranslation();
@@ -245,7 +258,7 @@ export const MessageItem = memo(
 		const closeQuickBarFor = useQuickBarStore((s) => s.close);
 		const closeQuickBar = useCallback(() => closeQuickBarFor(msg.id), [closeQuickBarFor, msg.id]);
 		const press = useRef<Press | null>(null);
-		const quickBarAllowed = canReact && !isMobile && !isEditing && !msg.pending && !selecting;
+		const quickBarAllowed = canReact && !isMobile && !isEditing && !msg.pending && !selecting && !outgoing;
 		useEffect(() => {
 			if (!quickBarAllowed) closeQuickBar();
 		}, [quickBarAllowed, closeQuickBar]);
@@ -345,12 +358,15 @@ export const MessageItem = memo(
 			);
 		};
 
-		const canAct = !isEditing && !msg.pending && !selecting;
+		const canAct = !isEditing && !msg.pending && !selecting && !outgoing;
 		const actions: MessageMenuAction[] = [];
 		if (onReply && !isReminder) actions.push({ id: 'reply', label: t('chat.action_reply'), icon: <IconReply size={16} className="rtl:-scale-x-100" />, onSelect: () => onReply(msg) });
 		if (onForward && !isReminder) actions.push({ id: 'forward', label: t('chat.menu.forward'), icon: <IconForward size={16} className="rtl:-scale-x-100" />, onSelect: () => onForward(msg) });
 		if (msg.type === 'text' && msg.text) {
 			actions.push({ id: 'copy', label: t('chat.menu.copy'), icon: <IconCopy size={16} />, onSelect: () => void copy(menuTarget.selection ?? msg.text) });
+		}
+		if (caption) {
+			actions.push({ id: 'copy', label: t('chat.menu.copy'), icon: <IconCopy size={16} />, onSelect: () => void copy(menuTarget.selection ?? caption) });
 		}
 		if (menuTarget.link) {
 			const link = menuTarget.link;
@@ -367,7 +383,7 @@ export const MessageItem = memo(
 				onSelect: () => void setPin(msg.id, !isPinned),
 			});
 		}
-		if (canSave(msg)) actions.push({ id: 'save', label: t('savedMessages.save'), icon: <IconBookmark size={16} />, onSelect: () => void save(msg) });
+		if (canSave(msg)) actions.push({ id: 'save', label: t('savedMessages.save'), icon: <IconBookmark size={16} />, onSelect: () => void save(msg, parts) });
 		if (isOwn && msg.type === 'text') {
 			actions.push({
 				id: 'edit',
@@ -414,18 +430,26 @@ export const MessageItem = memo(
 				{isOwn && fedStatus && !msg.pending && (
 					<DeliveryStatus msg={msg} domain={otherServers(channel).join(', ')} inline={false} tone={tone} />
 				)}
-				{isOwn && !(fedStatus && !msg.pending) && <OwnStatus pending={msg.pending} seen={seen} nameOf={seenName} inline={false} tone={tone} />}
+				{isOwn && !(fedStatus && !msg.pending) && <OwnStatus pending={outgoing ? 'sending' : msg.pending} seen={seen} nameOf={seenName} inline={false} tone={tone} />}
 			</>
 		);
 		const senderName = channel.member_names?.[msg.sender_id] || msg.sender_id;
 		const showName = bubble && !isOwn && !grouped && !isDM && !isReminder;
 		const hasHeader = showName || !!msg.reply_to_id;
-		const bubbleCtx = { time: <span className="flex items-center gap-1">{renderMeta('overlay')}</span>, claim: setClaim, hasHeader, own: isOwn };
+		const bubbleCtx = {
+			time: <span className="flex items-center gap-1">{renderMeta('overlay')}</span>,
+			inlineTime: <span className={`flex items-center gap-1 ${metaTone}`}>{renderMeta('bubble')}</span>,
+			claim: setClaim,
+			hasHeader,
+			own: isOwn,
+		};
 		const replyName = replyTarget ? channel.member_names?.[replyTarget.sender_id] || replyTarget.sender_id : t('chat.unknown_user');
 		const replySnippet = replyTarget
 			? replyTarget.type === 'text'
-				? <EmojiText text={stripMarkdown(replyTarget.text ?? '')} em={1.25} />
-				: `[${replyTarget.type}]`
+				? <EmojiText text={plainPreview(replyTarget.text ?? '')} em={1.25} />
+				: replyTarget.type === 'file'
+					? <Albums part="label" parts={[replyTarget]} />
+					: `[${replyTarget.type}]`
 			: t('chat.reply_missing');
 		/** The invite card's action row reaches the bubble's edge; give the space back when something follows it. */
 		const cardFollowed = bubble && (hasReactions || (msg.type === 'text' && (msg.pending === 'failed' || (showFooter && !metaInReactions))));
@@ -461,6 +485,7 @@ export const MessageItem = memo(
 										className="w-full bg-transparent border-none outline-none text-[15px] resize-none overflow-hidden"
 										rows={1}
 									/>
+									<FormatBar inputRef={textareaRef} value={editValue} onChange={setEditValue} />
 								</div>
 								<div className="flex gap-2 mt-1.5 text-[11px]">
 									<span className="text-muted-foreground">
@@ -576,9 +601,12 @@ export const MessageItem = memo(
 				)}
 				{isReminder && <Reminders part="card" msg={msg} channel={channel} />}
 				{!isKnownMessageType(msg.type) && <UnknownMessage />}
-				{(msg.type === 'file' || msg.type === 'voice') && (
-					<FileBubble msg={msg} />
-				)}
+				{(msg.type === 'file' || msg.type === 'voice') &&
+					(album ? (
+						<Albums part="body" msg={msg} parts={parts} batchId={batchId} channel={channel} renderCaption={renderText} onForward={onForward} canDelete={mine} />
+					) : (
+						<FileBubble msg={msg} />
+					))}
 				{msg.type === 'video' && (
 					<VideoMessageBubble msg={msg} />
 				)}
@@ -622,7 +650,7 @@ export const MessageItem = memo(
 				}}
 				onClick={(e) => {
 					if (selecting) {
-						toggleSelect(channel.id, msg.id);
+						if (!outgoing) toggleSelect(channel.id, msg.id);
 						return;
 					}
 					// The second click of a double click is selecting a word: the bar the first one opened goes away.
@@ -695,7 +723,7 @@ export const MessageItem = memo(
 					onClose={() => setShowDeleteConfirm(false)}
 					onConfirm={handleDelete}
 					title={t('chat.action_delete')}
-					message={t('chat.delete_confirm')}
+					message={parts ? t('albums.delete_all') : t('chat.delete_confirm')}
 					confirmText={t('chat.selection.delete')}
 					variant="danger"
 				/>
@@ -722,7 +750,7 @@ export const MessageItem = memo(
 		bareBubble
 			? 'overflow-visible'
 			: `overflow-hidden shadow-bubble ${bubbleCorners(isOwn, grouped && claim !== 'bleed', last && claim !== 'bleed')} ${claim === 'bleed' ? '' : `px-[var(--bubble-px)] py-[var(--bubble-py)] ${claim === 'inline' ? BUBBLE_PAD.card : BUBBLE_PAD.text}`} ${isOwn ? 'bg-message-own text-message-own-foreground' : 'bg-message-incoming text-message-incoming-foreground'}`
-	} ${claim === 'bleed' ? 'w-[360px]' : ''} ${isMentioned && !isOwn ? 'ring-1 ring-mention-border' : ''}`}
+	} ${claim === 'bleed' ? (album ? 'w-[340px]' : 'w-[360px]') : ''} ${isMentioned && !isOwn ? 'ring-1 ring-mention-border' : ''}`}
 >
 											{showName && (
 												<div className={`mb-0.5 flex flex-nowrap items-center gap-1.5 ${claim === 'bleed' ? 'px-3.5 pt-2.5' : ''}`}>
@@ -819,8 +847,10 @@ export const MessageItem = memo(
 								<span dir={textDirection(replyTarget?.type === 'text' ? replyTarget.text : undefined)} className="text-[13px] truncate text-muted-foreground/80 hover:text-foreground cursor-pointer italic max-w-[60%]">
 									{replyTarget
 										? replyTarget.type === 'text'
-											? <EmojiText text={stripMarkdown(replyTarget.text ?? '')} em={1.25} />
-											: `[${replyTarget.type}]`
+											? <EmojiText text={plainPreview(replyTarget.text ?? '')} em={1.25} />
+											: replyTarget.type === 'file'
+												? <Albums part="label" parts={[replyTarget]} />
+												: `[${replyTarget.type}]`
 										: t('chat.reply_missing')}
 								</span>
 							</div>

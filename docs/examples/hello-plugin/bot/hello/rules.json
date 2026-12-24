@@ -1,0 +1,4 @@
+{
+  "kind": "commands",
+  "definition": { "commands": [{ "name": "hello", "description": "Say hello", "reply": "Hello!" }] }
+}

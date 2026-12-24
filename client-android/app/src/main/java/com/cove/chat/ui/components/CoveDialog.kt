@@ -1,5 +1,9 @@
 package com.cove.chat.ui.components
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import com.cove.chat.R
 import androidx.compose.foundation.background
 import dev.cove.kit.icons.CoveStyledIcons
 import androidx.compose.foundation.border
@@ -68,6 +72,7 @@ fun CoveDialog(
     )
     if (size == DialogSize.Media) {
         Dialog(onDismissRequest = onDismiss, properties = props) {
+            DialogMotion()
             Box(modifier.fillMaxSize().background(c.mediaBackground)) {
                 Column(Modifier.fillMaxSize(), content = content)
                 if (showClose) {
@@ -120,6 +125,7 @@ fun CoveDialog(
         }
     }
     Dialog(onDismissRequest = onDismiss, properties = props) {
+        DialogMotion()
         if (alignTop) {
             Box(
                 Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
@@ -129,6 +135,13 @@ fun CoveDialog(
             }
         } else panel()
     }
+}
+
+/** The dialog window's own way in and out, so it also plays when the caller drops the dialog at once. */
+@Composable
+private fun DialogMotion() {
+    val view = LocalView.current
+    SideEffect { (view.parent as? DialogWindowProvider)?.window?.setWindowAnimations(R.style.CoveDialogMotion) }
 }
 
 /** Yes / no prompt; [destructive] paints the confirm button red (web `ConfirmModal`). */

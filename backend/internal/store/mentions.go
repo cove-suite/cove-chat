@@ -171,7 +171,7 @@ func (s *Store) recordMentionsNow(msg *models.Message, online func(userID string
 		logger.Warnf("store: mentions in %s: list members: %v", msg.ChannelID, err)
 		return
 	}
-	rows, err := s.db.AddUnreadMentions(msg.ChannelID, MentionRecipients(members, msg, online), msg.SentAt)
+	rows, err := s.db.AddGroupMentions(msg.ChannelID, msg.GroupID, MentionRecipients(members, msg, online), msg.SentAt)
 	if err != nil {
 		logger.Warnf("store: mentions in %s: count: %v", msg.ChannelID, err)
 	}

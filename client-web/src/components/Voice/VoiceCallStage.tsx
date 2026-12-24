@@ -12,7 +12,9 @@ import { CallControls } from './call-controls';
 import { chunkRows, fitGrid, pickTileRatio } from './call-layout';
 
 interface VoiceCallStageProps {
-	channel: Channel;
+	channel: Channel & { tileMenu?: (userId: string) => React.ReactNode };
+	/** Takes all the height that is left (a call without a chat under it). */
+	fill?: boolean;
 }
 
 const GAP = 12;
@@ -25,7 +27,7 @@ const STAGE_HEIGHT_KEY = 'cove_call_stage_height';
  * when someone shares a screen it takes the main stage and everyone else moves to a filmstrip, Meet / Discord style.
  * Controls live in a single dock under the tiles.
  */
-export const VoiceCallStage: React.FC<VoiceCallStageProps> = ({ channel }) => {
+export const VoiceCallStage: React.FC<VoiceCallStageProps> = ({ channel, fill }) => {
 	const { t } = useTranslation();
 	const [isFullscreen, setIsFullscreen] = useState(false);
 	const [isCollapsed, setIsCollapsed] = useState(false);
@@ -180,11 +182,11 @@ export const VoiceCallStage: React.FC<VoiceCallStageProps> = ({ channel }) => {
 	return (
 		<div
 			ref={stageContainerRef}
-			style={!isFullscreen ? { height: `${stageHeight}px` } : undefined}
+			style={!isFullscreen && !fill ? { height: `${stageHeight}px` } : undefined}
 			className={
 				isFullscreen
 					? 'fixed inset-x-0 bottom-0 top-[var(--titlebar-h,0px)] z-50 flex flex-col overflow-hidden bg-popover'
-					: 'relative flex w-full shrink-0 select-none flex-col overflow-hidden border-b border-border bg-popover'
+					: `relative flex w-full select-none flex-col overflow-hidden border-b border-border bg-popover ${fill ? 'min-h-0 flex-1' : 'shrink-0'}`
 			}
 		>
 			<div ref={areaRef} className="relative min-h-0 flex-1 overflow-hidden px-4 pt-4 pb-2">
@@ -272,11 +274,11 @@ export const VoiceCallStage: React.FC<VoiceCallStageProps> = ({ channel }) => {
 				<CallControls
 					isFullscreen={isFullscreen}
 					onToggleFullscreen={toggleFullscreen}
-					onMinimize={() => setIsCollapsed(true)}
+					onMinimize={fill ? undefined : () => setIsCollapsed(true)}
 				/>
 			</div>
 
-			{!isFullscreen && (
+			{!isFullscreen && !fill && (
 				<div
 					onPointerDown={handleResizeStart}
 					className="group flex h-2 w-full shrink-0 cursor-row-resize items-center justify-center transition-colors hover:bg-primary/20"

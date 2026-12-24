@@ -3,7 +3,6 @@
 import type { Message, MessageType, PollSettings } from '@/types/api';
 import type { MentionMeta } from '@/domains/messages/utils/mention-meta';
 import { isWails } from '@/utils/wails';
-import { logger } from '@/utils/logger';
 import { getDesktopToken } from './lib/desktop-session';
 import { createSocketManager, isProtectionClose } from '@/ws/socketManager';
 import { createSharedWorker, takeEarlyConnection } from '@/ws/early';
@@ -71,6 +70,7 @@ export type WSEventType =
 	| 'typing'
 	| 'typing_stop'
 	| 'read_update'
+	| 'read_state'
 	| 'channel_key'
 	| 'channel_update'
 	| 'keyboard_update'
@@ -80,6 +80,7 @@ export type WSEventType =
 	| 'channel_delete'
 	| 'channel_prefs'
 	| 'voice_update'
+	| 'voice_state'
 	| 'relationship_update'
 	| 'video_ready'
 	| 'whisper_init'
@@ -411,111 +412,9 @@ function handleInbound(msg: { type: string; payload: unknown }) {
 			emit('channel_key', { channel_id });
 			break;
 		}
-		case 'message':
-			emit('message', msg.payload as Message);
-			break;
-		case 'message_update':
-			emit('message_update', msg.payload as Message);
-			break;
-		case 'message_delete':
-			emit(
-				'message_delete',
-				msg.payload as { channel_id: string; message_id: string },
-			);
-			break;
-		case 'message_delivery':
-		case 'message_error':
-		case 'reaction_update':
-		case 'reaction_error':
-		case 'poll_update':
-		case 'location_live':
-		case 'sos_update':
-		case 'safety_contact':
-		case 'poll_me':
-		case 'poll_error':
-		case 'pins_update':
-		case 'scheduled_update':
-		case 'report_update':
-		case 'draft_update':
-		case 'folders_update':
-		case 'reminder_update':
-			emit(msg.type as WSEventType, msg.payload);
-			break;
-		case 'presence':
-			emit('presence', msg.payload);
-			break;
-		case 'typing':
-		case 'typing_stop':
-		case 'read_update':
-			emit(msg.type as WSEventType, msg.payload);
-			break;
-		case 'channel_update':
-			emit('channel_update', msg.payload);
-			break;
-		case 'keyboard_update':
-			emit('keyboard_update', msg.payload);
-			break;
-		case 'bot_verified':
-			emit('bot_verified', msg.payload);
-			break;
-		case 'bot_listed':
-			emit('bot_listed', msg.payload);
-			break;
-		case 'server_role_changed':
-			emit('server_role_changed', msg.payload);
-			break;
-		case 'channel_delete':
-			emit('channel_delete', msg.payload);
-			break;
-		case 'channel_prefs':
-			emit('channel_prefs', msg.payload);
-			break;
-		case 'voice_update':
-			emit('voice_update', msg.payload);
-			break;
-		case 'relationship_update':
-			emit('relationship_update', msg.payload);
-			break;
-		case 'video_ready':
-			emit('video_ready', msg.payload);
-			break;
-		case 'whisper_init':
-			emit('whisper_init', msg.payload);
-			break;
-		case 'whisper_accept':
-			emit('whisper_accept', msg.payload);
-			break;
-		case 'whisper_reject':
-			emit('whisper_reject', msg.payload);
-			break;
-		case 'whisper_msg':
-			emit('whisper_msg', msg.payload);
-			break;
-		case 'whisper_close':
-			emit('whisper_close', msg.payload);
-			break;
-		case 'whisper_error':
-			emit('whisper_error', msg.payload);
-			break;
-		case 'call_joined':
-		case 'call_publish_answer':
-		case 'call_subscribe_offer':
-		case 'call_ice_candidate':
-		case 'call_participant_joined':
-		case 'call_participant_left':
-		case 'call_track_state':
-		case 'call_error':
-		case 'call_ended':
-			emit(msg.type as WSEventType, msg.payload);
-			break;
-		case 'hello':
-			// Version/capability handshake, sent on connect and again when an admin switches a feature (Whisper) on
-			// or off. The listener in ws.manager refreshes the capability cache that GET /api/version fills.
-			emit('hello', msg.payload);
-			break;
 		default:
-			// Forward compatibility (docs/api-standard.md section 5): events from a newer server are ignored.
-			logger.debug('[ws-worker] ignoring unknown event type', { type: msg.type });
+			// Passed on as it is; an event nothing listens to (a newer server's, docs/api-standard.md section 5) goes nowhere.
+			emit(msg.type as WSEventType, msg.payload);
 	}
 }
 
@@ -625,16 +524,31 @@ export function wsSendReadReceipt(channelId: string): boolean {
  * the plain text.
  */
 export async function encryptBody(channelId: string, text: string): Promise<{ ciphertext: Uint8Array; nonce: Uint8Array }> {
-	const key = useCryptoStore.getState().channelKeys.get(channelId);
-	if (key) {
-		const iv = crypto.getRandomValues(new Uint8Array(12));
-		const cryptoKey = await getChannelCryptoKey(key);
-		const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, new TextEncoder().encode(text));
-		return { ciphertext: new Uint8Array(encrypted), nonce: iv };
-	}
-	// No key yet: encode as plaintext bytes (development fallback)
-	console.warn('[ws] no channel key for', channelId, '- sending unencrypted');
-	return { ciphertext: new TextEncoder().encode(text), nonce: new Uint8Array(12) };
+	const key = getChannelKey(channelId);
+	if (!key) throw new Error(`No key for channel ${channelId}`);
+	const iv = crypto.getRandomValues(new Uint8Array(12));
+	const cryptoKey = await getChannelCryptoKey(key);
+	const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, new TextEncoder().encode(text));
+	return { ciphertext: new Uint8Array(encrypted), nonce: iv };
+}
+
+/** How long a message waits for the key of its chat, which arrives over the socket right after a chat is created. */
+const KEY_WAIT_MS = 5_000;
+
+/** Resolves true once the chat's key is known, false when it does not arrive in time. */
+function channelKeyReady(channelId: string): Promise<boolean> {
+	if (getChannelKey(channelId)) return Promise.resolve(true);
+	return new Promise((resolve) => {
+		const done = (ready: boolean) => {
+			clearTimeout(timer);
+			stop();
+			resolve(ready);
+		};
+		const timer = setTimeout(() => done(false), KEY_WAIT_MS);
+		const stop = useCryptoStore.subscribe((s) => {
+			if (s.channelKeys.has(channelId)) done(true);
+		});
+	});
 }
 
 /** The plaintext mention metadata of a message (sent next to the ciphertext); nothing when it mentions nobody. */
@@ -644,9 +558,10 @@ export function mentionFields(m?: MentionMeta) {
 }
 
 /**
- * Sends an encrypted message payload. The client-side encryption is done here.
- * Currently ships the plaintext as a stub — full AES-256-GCM integration
- * to be wired in Phase 4 with the Web Crypto API.
+ * Encrypts a message with the chat's key and sends it. Nothing ever leaves unencrypted: without a key the message
+ * is refused.
+ *
+ * @returns false when the message was not sent.
  */
 export async function wsSendMessage(
 	channelId: string,
@@ -659,7 +574,10 @@ export async function wsSendMessage(
 	preview?: string,
 	/** Settings of a `poll` message (plaintext; the question and options are in the encrypted body). */
 	poll?: PollSettings,
+	/** A `file` message sent with others. */
+	group?: { group_id: string; group_pos: number; group_size: number },
 ): Promise<boolean> {
+	if (!(await channelKeyReady(channelId))) return false;
 	const { ciphertext, nonce } = await encryptBody(channelId, text);
 
 	return wsSend({
@@ -674,6 +592,7 @@ export async function wsSendMessage(
 			...mentionFields(mentions),
 			...(preview && type === 'text' ? { preview } : {}),
 			...(poll && type === 'poll' ? { poll } : {}),
+			...group,
 		},
 	});
 }
@@ -708,12 +627,14 @@ export async function wsEditMessage(
 	});
 }
 
-export function wsDeleteMessage(channelId: string, messageId: string): boolean {
+/** `group` removes every file sent with this one that the user may delete. */
+export function wsDeleteMessage(channelId: string, messageId: string, group?: boolean): boolean {
 	return wsSend({
 		type: 'message_delete',
 		payload: {
 			channel_id: channelId,
 			message_id: messageId,
+			...(group ? { group: true } : {}),
 		},
 	});
 }

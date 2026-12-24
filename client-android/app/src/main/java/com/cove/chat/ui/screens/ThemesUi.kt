@@ -146,7 +146,7 @@ fun ThemeSwatch(def: ThemeDefinition, mode: ThemeMode, modifier: Modifier = Modi
 }
 
 @Composable
-private fun ThemeTile(def: ThemeDefinition, selected: Boolean, mode: ThemeMode, onClick: () -> Unit) {
+internal fun ThemeTile(def: ThemeDefinition, selected: Boolean, mode: ThemeMode, onClick: () -> Unit) {
     val c = CoveTheme.extendedColors
     val primary = MaterialTheme.colorScheme.primary
     Column(
@@ -210,6 +210,8 @@ fun ThemesSection() {
             ThemeTile(t.definition, ThemeState.active.id == t.definition.id, mode) { ThemeState.select(t.definition, t.assets) }
         }
     }
+
+    ServerThemesSection(mode)
 
     Spacer(Modifier.height(Spacing.xl))
     Text("INSTALLED ON THIS DEVICE", color = c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold)

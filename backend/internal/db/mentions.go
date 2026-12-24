@@ -27,6 +27,11 @@ const mentionChunk = 100
 // inside the same transaction that reads LastReadAt, so a late count never resurrects the badge. A zero sentAt
 // counts unconditionally.
 func (d *DB) AddUnreadMentions(channelID string, userIDs []string, sentAt time.Time) ([]*models.UserChannel, error) {
+	return d.AddGroupMentions(channelID, "", userIDs, sentAt)
+}
+
+// AddGroupMentions is AddUnreadMentions for a part of a group: the group counts once for each member.
+func (d *DB) AddGroupMentions(channelID, groupID string, userIDs []string, sentAt time.Time) ([]*models.UserChannel, error) {
 	out := make([]*models.UserChannel, 0, len(userIDs))
 	for from := 0; from < len(userIDs); from += mentionChunk {
 		chunk := userIDs[from:min(from+mentionChunk, len(userIDs))]
@@ -51,6 +56,15 @@ func (d *DB) AddUnreadMentions(channelID string, userIDs []string, sentAt time.T
 				}
 				if !sentAt.IsZero() && !sentAt.After(uc.LastReadAt) {
 					continue // read already
+				}
+				if groupID != "" {
+					first, err := claimGroupNotice(txn, channelID, groupID, groupNoticeMention, uid, sentAt, uc.LastReadAt)
+					if err != nil {
+						return err
+					}
+					if !first {
+						continue
+					}
 				}
 				uc.UnreadMentions++
 				data, err := json.Marshal(&uc)
@@ -85,6 +99,7 @@ func (d *DB) ListMentions(channelID, userID string, limit int) ([]string, error)
 	}
 	scanned := 0
 	before := ""
+	groups := map[string]bool{} // one id per group: its anchor
 	for scanned < MentionScanLimit {
 		page, err := d.ListMessages(channelID, before, 200)
 		if err != nil {
@@ -95,7 +110,21 @@ func (d *DB) ListMentions(channelID, userID string, limit int) ([]string, error)
 		}
 		for _, m := range page {
 			if m.SenderID != userID && m.MentionsUser(userID) {
-				ids = append(ids, m.ID)
+				id := m.ID
+				if m.GroupID != "" {
+					if groups[m.GroupID] {
+						continue
+					}
+					groups[m.GroupID] = true
+					parts, err := d.GroupMessages(channelID, m.GroupID)
+					if err != nil {
+						return ids, err
+					}
+					if len(parts) > 0 {
+						id = parts[0].ID
+					}
+				}
+				ids = append(ids, id)
 				if len(ids) >= limit {
 					return ids, nil
 				}

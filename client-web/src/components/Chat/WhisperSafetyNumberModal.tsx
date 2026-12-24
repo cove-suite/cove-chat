@@ -26,7 +26,7 @@ export const WhisperSafetyNumberModal: React.FC = () => {
 	const handleCopy = () => {
 		navigator.clipboard.writeText(activeSession.safetyNumber);
 		setCopied(true);
-		setTimeout(() => setCopied(false), 2000);
+		setTimeout(() => setCopied(false), 1500);
 	};
 
 	return (
@@ -63,7 +63,7 @@ export const WhisperSafetyNumberModal: React.FC = () => {
 							onClick={handleCopy}
 							className="h-6 gap-1 px-2 text-[11px] text-link"
 						>
-							{copied ? <IconCheck className="h-3 w-3" /> : <IconCopy className="h-3 w-3" />}
+							{copied ? <IconCheck className="h-3 w-3 animate-in fade-in zoom-in-50" /> : <IconCopy className="h-3 w-3" />}
 							<span>{copied ? t('whisper.safety.copied') : t('whisper.safety.copy')}</span>
 						</Button>
 					</div>

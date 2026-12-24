@@ -85,6 +85,25 @@ describe('ChatMessageFeed reading place', () => {
 		expect(feedAt(0, [2, 1], [3, 2, 1])).toBe(0);
 	});
 
+	it('shows what the user has just written, also from further up', () => {
+		const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+		const wrote = (sender: string) => {
+			const { container, rerender, unmount } = render(<ChatMessageFeed messages={[at(1)] as never} channel={group} historyLoaded />);
+			const feed = container.querySelector('#messages-feed') as HTMLElement;
+			feed.scrollTop = -1000;
+			rerender(<ChatMessageFeed messages={[{ ...at(2), sender_id: sender }, at(1)] as never} channel={group} historyLoaded />);
+			const top = feed.scrollTop;
+			unmount();
+			return top;
+		};
+		expect(wrote('me')).toBe(0);
+		expect(wrote('a')).toBe(-1080);
+		// Written on another device.
+		focus.mockReturnValue(false);
+		expect(wrote('me')).toBe(-1080);
+		focus.mockRestore();
+	});
+
 	it('goes to the newest message when one arrives during the jump to latest, unless the user scrolls', () => {
 		Element.prototype.scrollTo = vi.fn() as never;
 		const jump = (wheel: boolean) => {

@@ -1,0 +1,36 @@
+{
+	"room": {
+		"title": "Açık oda",
+		"nobody": "Kimse yok",
+		"join": "Katıl",
+		"people_one": "{{count}} kişi",
+		"people_other": "{{count}} kişi",
+		"removed": "Odadan çıkarıldınız. Birkaç dakika sonra geri dönebilirsiniz.",
+		"off": "Açık oda kapatıldı.",
+		"full": "Oda dolu. Daha sonra tekrar deneyin.",
+		"cannot_join": "Şu anda odaya katılamazsınız.",
+		"remove": "Odadan çıkar",
+		"remove_title": "{{name}} odadan çıkarılsın mı?",
+		"remove_hint": "5 dakika boyunca geri dönemez.",
+		"back": "Geri"
+	},
+	"voice": {
+		"errors": {
+			"higher_role": "Daha yüksek role sahip birini çıkaramazsınız.",
+			"server_room_off": "Açık oda kapalı.",
+			"user_not_found": "Bu kişi bulunamadı."
+		}
+	},
+	"admin": {
+		"config": {
+			"keys": {
+				"voice": {
+					"server_room": "Açık oda",
+					"server_room_max": "Odadaki kişi sayısı"
+				}
+			},
+			"hint_voice_server_room": "Bu sunucudaki herkesin katılabileceği tek bir arama",
+			"hint_voice_server_room_max": "Aynı anda en fazla"
+		}
+	}
+}

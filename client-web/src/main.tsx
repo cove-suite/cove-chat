@@ -29,6 +29,8 @@ import { catchInstallPrompt } from './domains/pwa/lib/install-prompt';
 
 installPageActivity();
 catchInstallPrompt();
+// Motion for what changes on screen; nothing on the first paint needs it.
+void import('./lib/motion/watch').then((m) => m.startMotion()).catch(() => {});
 // Once the page is quiet: the copy that opens without a connection.
 window.addEventListener('load', () => setTimeout(() => void import('./domains/pwa/lib/pwa').then((m) => m.keepOfflineCopy()).catch(() => {}), 4000), { once: true });
 

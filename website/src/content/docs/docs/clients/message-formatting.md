@@ -14,11 +14,37 @@ Open **Settings**, then **Formatting**, to see the most common examples. It show
 | `**bold**` | **bold** |
 | `*italic*` | *italic* |
 | `~~strikethrough~~` | ~~strikethrough~~ |
+| `++underline++` | <u>underline</u> |
+| `\|\|hidden\|\|` | hidden text |
 | `` `code` `` | `code` |
 | `> quote` | a quote, with a bar on the side |
 | `[label](https://example.com)` | a link |
 
 Plain web addresses become links by themselves. Raw HTML is never shown as HTML.
+
+The marks can be placed inside each other. Underline and hidden text stay on one line, and their marks sit at the edge of a word, so `C++` or `x || y` stay as you typed them.
+
+## Hidden text
+
+Hidden text is covered until someone taps it, or selects it with the keyboard and presses Enter or Space. One tap uncovers every hidden part of that message, only for the person who tapped, until they leave the chat. While it is covered it cannot be copied, its links do not open and get no preview, and screen readers only say "Hidden text". The chat list, notifications, replies, pinned messages, search results and reminders never show it. **Copy text** on a message copies it as it was written.
+
+## The formatting bar
+
+Select some text in the message box and a bar appears with bold, italic, underline, strikethrough, hidden, code, link and quote. On the web and desktop it floats above the selection; on Android it is a row above the message box. A pressed button is on; press it again to remove that style. It also works while you edit a message and in Whisper chats.
+
+On a keyboard you can use these shortcuts (Cmd instead of Ctrl on a Mac):
+
+| Shortcut | Style |
+| --- | --- |
+| Ctrl+B | bold |
+| Ctrl+I | italic |
+| Ctrl+U | underline |
+| Ctrl+Shift+X | strikethrough |
+| Ctrl+Shift+P | hidden |
+| Ctrl+E | code |
+| Ctrl+K | link |
+
+A link can point to a web address (http or https) or an email address (mailto).
 
 ## Code blocks
 

@@ -6,6 +6,8 @@
  * which take it unless the user is typing there.
  */
 
+import { plainPreview } from '@/utils/plain-preview';
+
 /** How long typing must pause before the draft is sent to the server. */
 export const DRAFT_SYNC_DELAY_MS = 1500;
 
@@ -38,7 +40,8 @@ export function shouldDropForRemoteDelete(ctx: Pick<RemoteDraftContext, 'focused
 
 /** The text of a draft as a one-line preview: line breaks and runs of spaces collapse, long text is cut with an ellipsis. */
 export function draftPreview(text: string | undefined, max = DRAFT_PREVIEW_MAX): string {
-	const flat = (text ?? '').replace(/\s+/g, ' ').trim();
+	const shown = text?.includes('||') ? plainPreview(text) : (text ?? '');
+	const flat = shown.replace(/\s+/g, ' ').trim();
 	if (!flat) return '';
 	const chars = [...flat];
 	return chars.length > max ? `${chars.slice(0, max).join('').trimEnd()}…` : flat;

@@ -2,9 +2,7 @@ package com.cove.chat.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import dev.cove.kit.icons.CoveStyledIcons
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -40,8 +38,8 @@ internal fun SwipeIndicator(drag: Float, trigger: Float, sign: Float, modifier: 
     val reply = SwipeLogic.isReplySide(drag, sign)
     val replyColor = MaterialTheme.colorScheme.primary
     val forwardColor = Color(0xFF2F7F8F)
-    val fill by animateColorAsState(if (reply) replyColor else forwardColor, tween(120), label = "swipeFill")
-    val bump by animateFloatAsState(if (past) 1.25f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "swipeBump")
+    val fill by animateColorAsState(if (reply) replyColor else forwardColor, tween(com.cove.chat.ui.theme.Motion.QUICK), label = "swipeFill")
+    val bump by animateFloatAsState(if (past) 1.25f else 1f, tween(com.cove.chat.ui.theme.Motion.FAST, easing = com.cove.chat.ui.theme.Motion.Pop), label = "swipeBump")
     val alpha = SwipeLogic.alpha(drag, trigger)
     val widthDp = with(LocalDensity.current) { kotlin.math.abs(drag).toDp() }
     // The content slides right (drag > 0): the strip is revealed on the left. Reply is at the start edge by sign.

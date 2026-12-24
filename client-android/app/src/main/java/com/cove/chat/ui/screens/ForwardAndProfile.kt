@@ -41,7 +41,7 @@ import com.cove.chat.ui.theme.Spacing
 
 /** Picks the conversation a message is forwarded to; [onPick] gets the target channel id. */
 @Composable
-fun ForwardDialog(currentChannelId: String, onDismiss: () -> Unit, onPick: (channelId: String) -> Unit) {
+fun ForwardDialog(currentChannelId: String, onDismiss: () -> Unit, onPick: (channelId: String) -> Unit, title: String = "Forward to…") {
     val app = CoveApp.instance
     val me = app.preferencesManager.userId
     var channels by remember { mutableStateOf<List<Channel>>(emptyList()) }
@@ -53,7 +53,7 @@ fun ForwardDialog(currentChannelId: String, onDismiss: () -> Unit, onPick: (chan
     // Every element lines up 24dp from the dialog edge (title, search field, row content); the row's pressed wash starts
     // 12dp in, so the avatars and names sit 12dp inside it. Rows are 56dp (40dp avatar, 12dp gap), 4dp apart, and the list
     // keeps 4dp above the first and below the last row, the same as the gap between rows.
-    CoveDialog(onDismiss, title = "Forward to…", titleStart = Spacing.xl) {
+    CoveDialog(onDismiss, title = title, titleStart = Spacing.xl) {
         Column {
             Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Spacing.md)) {
                 CoveTextField(query, { query = it }, placeholder = "Search...", height = 40.dp)

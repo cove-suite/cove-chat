@@ -227,7 +227,7 @@ private fun SecretBlock(label: String, value: String, context: Context) {
             modifier = Modifier.fillMaxWidth().clip(CoveShapes.md).background(c.popover).padding(Spacing.md)
         )
     }
-    CoveButton("Copy", variant = ButtonVariant.Secondary, size = ButtonSize.Sm, onClick = { copyToClipboard(context, label, value) })
+    com.cove.chat.ui.components.CoveCopyButton({ copyToClipboard(context, label, value) }, variant = ButtonVariant.Secondary)
 }
 
 @Composable

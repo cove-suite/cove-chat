@@ -340,6 +340,9 @@ func (h *Handler) ListCustomEmoji(w http.ResponseWriter, r *http.Request) {
 	}
 	out := CustomEmojiListResponse{Version: version, Items: []CustomEmojiResponse{}}
 	for _, it := range items {
+		if it.Hidden { // its plugin is switched off
+			continue
+		}
 		out.Items = append(out.Items, CustomEmojiResponse{
 			Name: it.Name, URL: itemFileURL(models.CustomEmojiPackID, it.ID), FileID: it.FileID,
 			Animated: it.Animated, Width: it.Width, Height: it.Height,
@@ -396,7 +399,7 @@ func (h *Handler) storedPackResponse(p *models.Pack, items []*models.PackItem, i
 	out := PackResponse{
 		ID: p.ID, Kind: string(p.Kind), Scope: string(p.Scope), OwnerID: p.OwnerID, Name: p.Name, Description: p.Description,
 		Version: fmt.Sprintf("v%d", p.Version), License: p.License, Attribution: p.Attribution, Enabled: p.Enabled,
-		Default: p.Default, Order: p.Order, Animated: animated, Installed: installed,
+		Default: p.Default, Order: p.Order, Animated: animated, Installed: installed, PluginID: p.PluginID,
 		Editable:  a != nil && (a.Admin || (p.Scope == models.PackScopeUser && p.OwnerID == a.ID)),
 		ItemCount: len(items), CreatedAt: &created,
 	}

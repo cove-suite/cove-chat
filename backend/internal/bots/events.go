@@ -55,8 +55,12 @@ type MessageDTO struct {
 	Content   string            `json:"content"`
 	Buttons   [][]models.Button `json:"buttons,omitempty"`
 	ReplyToID string            `json:"reply_to_id,omitempty"`
-	SentAt    time.Time         `json:"sent_at"`
-	EditedAt  *time.Time        `json:"edited_at,omitempty"`
+	// GroupID, GroupPos and GroupSize are set on files sent together: each is a message of its own.
+	GroupID   string     `json:"group_id,omitempty"`
+	GroupPos  *int       `json:"group_pos,omitempty"`
+	GroupSize int        `json:"group_size,omitempty"`
+	SentAt    time.Time  `json:"sent_at"`
+	EditedAt  *time.Time `json:"edited_at,omitempty"`
 	// Location is the place of a `location` message (never a live share's moving position).
 	Location *LocationDTO `json:"location,omitempty"`
 	// Contact is the card of a `contact` message.
@@ -167,6 +171,7 @@ func BuildMessageDTO(s *store.Store, kek []byte, msg *models.Message, mentionBot
 	dto := MessageDTO{
 		ID: msg.ID, ChannelID: msg.ChannelID, Type: string(msg.Type), ReplyToID: msg.ReplyToID,
 		SentAt: msg.SentAt, EditedAt: msg.EditedAt,
+		GroupID: msg.GroupID, GroupPos: msg.GroupPos, GroupSize: msg.GroupSize,
 	}
 	if u, err := s.GetUser(msg.SenderID); err == nil {
 		dto.Author = Author{ID: u.ID, Username: u.Username, IsBot: u.IsBot()}

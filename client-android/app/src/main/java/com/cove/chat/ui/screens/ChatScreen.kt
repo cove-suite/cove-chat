@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import com.cove.chat.ui.components.enterFrom
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import com.cove.chat.ui.components.bubbleSurface
@@ -100,6 +101,10 @@ import com.cove.chat.data.model.VideoLimits
 import com.cove.chat.data.model.fileMeta
 import com.cove.chat.data.model.parseInviteCode
 import com.cove.chat.data.model.previewText
+import com.cove.chat.data.model.isGrouped
+import com.cove.chat.data.model.groupKey
+import com.cove.chat.ui.components.BubbleTimeOverlay
+import com.cove.chat.data.model.sourceText
 import com.cove.chat.data.model.withPrefs
 import com.cove.chat.notify.ActiveChat
 import com.cove.chat.ui.components.InitialsAvatar
@@ -172,8 +177,20 @@ private fun bodyOf(m: Message): String =
     when (m.type) {
         "voice", "video" -> "Sent a ${m.type} message (play it on the web or desktop client)"
         "reminder" -> com.cove.chat.ui.components.t(m.previewText())
+        "text" -> m.sourceText()
+        "bot" -> com.cove.chat.bots.BotLogic.preview(m.sourceText(), keepHidden = true).ifBlank { "Sent a bot message" }
         else -> m.previewText()
     }
+
+/** What a reply quote shows of [m]: never its hidden text. */
+private fun quoteOf(m: Message): String = if (m.type == "text" || m.type == "bot") m.previewText() else bodyOf(m)
+
+/**
+ * The key of the list's top item (the start of the chat). It differs while the chat is empty: a list keeps its first
+ * visible item in place by key, so a chat opened with nothing stored would otherwise stay at the start block, now the
+ * oldest end, when its messages arrive. With the empty one gone the list is at the newest message.
+ */
+internal fun welcomeKey(empty: Boolean): String = if (empty) "welcome-empty" else "welcome"
 
 /**
  * Chat view. Layout follows design-reference/09-chat-messages.png: 48dp top bar, welcome header,
@@ -204,22 +221,31 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val listState = rememberLazyListState()
+    val rootView = androidx.compose.ui.platform.LocalView.current
     val keyVersion by CryptoManager.keyVersion.collectAsState()
 
-    var channel by remember { mutableStateOf<Channel?>(null) }
+    val channelState = remember { mutableStateOf<Channel?>(null) }
+    var channel by channelState
     // Newest-first, exactly the order the API returns.
     // Last page from the previous visit first, so the chat is readable before the network answers.
-    var messages by remember(channelId) { mutableStateOf<List<Message>>(com.cove.chat.data.local.ClientCache.readMessages(channelId) ?: emptyList()) }
-    var hasMore by remember { mutableStateOf(true) }
+    val messagesState = remember(channelId) { mutableStateOf<List<Message>>(com.cove.chat.data.local.ClientCache.readMessages(channelId) ?: emptyList()) }
+    var messages by messagesState
+    val hasMoreState = remember { mutableStateOf(true) }
+    var hasMore by hasMoreState
     // Opaque cursor to the next older page, from the previous answer.
-    var olderCursor by remember { mutableStateOf<String?>(null) }
+    val olderCursorState = remember { mutableStateOf<String?>(null) }
+    var olderCursor by olderCursorState
     var loadingMore by remember { mutableStateOf(false) }
     // The unsent text comes back when the chat is reopened, and follows the user across their devices (see DraftSync).
     val drafts = app.draftSync
-    var input by remember(channelId) { mutableStateOf(drafts.text(channelId)) }
-    var replyTo by remember { mutableStateOf<Message?>(null) }
-    var editing by remember { mutableStateOf<Message?>(null) }
-    var composerFocused by remember { mutableStateOf(false) }
+    val inputState = remember(channelId) { mutableStateOf(drafts.text(channelId)) }
+    var input by inputState
+    val replyToState = remember { mutableStateOf<Message?>(null) }
+    var replyTo by replyToState
+    val editingState = remember { mutableStateOf<Message?>(null) }
+    var editing by editingState
+    val composerFocusedState = remember { mutableStateOf(false) }
+    var composerFocused by composerFocusedState
     // The text is kept locally at once and sent to the server a moment after typing stops. An edit of a sent message
     // is not a draft.
     LaunchedEffect(input, editing) { if (editing == null) drafts.typed(channelId, input, replyTo?.id) }
@@ -238,75 +264,119 @@ fun ChatScreen(
     // Link preview of the first link in the input (built on this device, sent encrypted); off for edits and when the setting is off.
     val composerPreview = rememberComposerPreview(input, active = app.preferencesManager.generateLinkPreviews && editing == null && channel?.isSystemChat != true)
     // Messages ticked in selection mode (long-press one to start); the top bar then offers the bulk actions.
-    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val selectedIdsState = remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedIds by selectedIdsState
     // Reactions: the message whose React sheet is open, and the chip whose reactors are listed.
-    var reactTarget by remember { mutableStateOf<Message?>(null) }
-    var whoTarget by remember { mutableStateOf<Pair<String, com.cove.chat.data.model.Reaction>?>(null) }
+    val reactTargetState = remember { mutableStateOf<Message?>(null) }
+    var reactTarget by reactTargetState
+    val whoTargetState = remember { mutableStateOf<Pair<String, com.cove.chat.data.model.Reaction>?>(null) }
+    var whoTarget by whoTargetState
     // Pinned messages (newest pinned first), the pin the bar shows, and whether the full list is open.
-    var pins by remember(channelId) { mutableStateOf<List<com.cove.chat.data.model.PinnedMessage>>(emptyList()) }
-    var pinIndex by remember(channelId) { mutableStateOf(0) }
-    var pinsListOpen by remember { mutableStateOf(false) }
+    val pinsState = remember(channelId) { mutableStateOf<List<com.cove.chat.data.model.PinnedMessage>>(emptyList()) }
+    var pins by pinsState
+    val pinIndexState = remember(channelId) { mutableStateOf(0) }
+    var pinIndex by pinIndexState
+    val pinsListOpenState = remember { mutableStateOf(false) }
+    var pinsListOpen by pinsListOpenState
     // Report dialogs: the message being reported (long-press menu), and the chat's slow-mode deadline (elapsedRealtime, 0 = none).
-    var reportTarget by remember { mutableStateOf<Message?>(null) }
-    var slowDeadline by remember(channelId) { mutableStateOf(0L) }
+    val reportTargetState = remember { mutableStateOf<Message?>(null) }
+    var reportTarget by reportTargetState
+    val slowDeadlineState = remember(channelId) { mutableStateOf(0L) }
+    var slowDeadline by slowDeadlineState
     val selecting = selectedIds.isNotEmpty()
-    var confirmDelete by remember { mutableStateOf(false) }
+    val confirmDeleteState = remember { mutableStateOf(false) }
+    var confirmDelete by confirmDeleteState
     // Delete started from the long-press sheet selects just that message for the confirm; cancelling drops it again.
-    var deleteFromSheet by remember { mutableStateOf(false) }
+    val deleteFromSheetState = remember { mutableStateOf(false) }
+    var deleteFromSheet by deleteFromSheetState
     // Message briefly highlighted after a jump from a quote or the reply strip.
-    var highlightId by remember { mutableStateOf<String?>(null) }
+    val highlightIdState = remember { mutableStateOf<String?>(null) }
+    var highlightId by highlightIdState
     // Invite code whose join card is open as a dialog (tapped from a link in a message).
-    var inviteDialog by remember { mutableStateOf<String?>(null) }
+    val inviteDialogState = remember { mutableStateOf<String?>(null) }
+    var inviteDialog by inviteDialogState
     // Messages that arrived while the list was scrolled away from the bottom; shown on the jump-to-latest button.
-    var newCount by remember { mutableStateOf(0) }
+    val newCountState = remember { mutableStateOf(0) }
+    var newCount by newCountState
+    // The message that just arrived at the bottom; only while it is set does the list move its rows.
+    val arrivalState = remember(channelId) { mutableStateOf<String?>(null) }
+    var arrival by arrivalState
+    LaunchedEffect(arrival) { if (arrival != null) { delay(com.cove.chat.ui.theme.Motion.FLY + 60L); arrival = null } }
+    // Files sent together: those still on their way, the send window, the group viewer and the pictures in motion.
+    val outboxAll by app.outbox.batches.collectAsState()
+    val batches = remember(outboxAll, channelId) { outboxAll.filter { it.channelId == channelId } }
+    val messageGroups by app.serverFeatures.messageGroups.collectAsState()
+    val albums = remember(channelId) { AlbumState() }
+    val reducedMotion = com.cove.chat.ui.theme.rememberReducedMotion()
     // "New messages" divider: the read marker the chat had when it was opened (frozen while it stays open), whether
     // that has been looked up yet, whether the newest page came from the server (not only the on-device cache), and
     // whether the list has been placed on the divider.
-    var unreadAnchor by remember(channelId) { mutableStateOf<SeenLogic.Anchor?>(null) }
-    var anchorResolved by remember(channelId) { mutableStateOf(false) }
-    var historyFresh by remember(channelId) { mutableStateOf(false) }
-    var placed by remember(channelId) { mutableStateOf(false) }
+    val unreadAnchorState = remember(channelId) { mutableStateOf<SeenLogic.Anchor?>(null) }
+    var unreadAnchor by unreadAnchorState
+    val anchorResolvedState = remember(channelId) { mutableStateOf(false) }
+    var anchorResolved by anchorResolvedState
+    val historyFreshState = remember(channelId) { mutableStateOf(false) }
+    var historyFresh by historyFreshState
+    val placedState = remember(channelId) { mutableStateOf(false) }
+    var placed by placedState
     // The message whose "seen by" list is open.
-    var seenOpenId by remember(channelId) { mutableStateOf<String?>(null) }
-    var searching by remember(channelId) { mutableStateOf(false) }
+    val seenOpenIdState = remember(channelId) { mutableStateOf<String?>(null) }
+    var seenOpenId by seenOpenIdState
+    val searchingState = remember(channelId) { mutableStateOf(false) }
+    var searching by searchingState
     // In-chat search: the text, the filters (sender, dates, has link/file/media/voice) and whether their fields are shown.
-    var filters by remember(channelId) { mutableStateOf(com.cove.chat.data.model.SearchFilters()) }
-    var filtersOpen by remember(channelId) { mutableStateOf(false) }
+    val filtersState = remember(channelId) { mutableStateOf(com.cove.chat.data.model.SearchFilters()) }
+    var filters by filtersState
+    val filtersOpenState = remember(channelId) { mutableStateOf(false) }
+    var filtersOpen by filtersOpenState
     // Which hit is current (0 = the newest), whether it was stepped to or picked, and whether the list covers the chat.
     var resultPos by remember(channelId) { mutableStateOf(0) }
     var searchVisited by remember(channelId) { mutableStateOf(false) }
     var showSearchList by remember(channelId) { mutableStateOf(true) }
-    var searchRun by remember(channelId) { mutableStateOf(0) }
+    val searchRunState = remember(channelId) { mutableStateOf(0) }
+    var searchRun by searchRunState
     // A message to scroll to once the search results (or settings dialog) it was picked from are gone.
-    var pendingJump by remember(channelId) { mutableStateOf<String?>(null) }
+    val pendingJumpState = remember(channelId) { mutableStateOf<String?>(null) }
+    var pendingJump by pendingJumpState
     // Only the latest jump may scroll the list; leaving the chat ends the one that is running.
     val jumps = remember { com.cove.chat.data.model.LatestRequest() }
-    var showMembers by remember { mutableStateOf(false) }
-    var showProfile by remember { mutableStateOf(false) }
-    var showExport by remember { mutableStateOf(false) }
-    var showFilesDlg by remember { mutableStateOf(false) }
-    var exportMenuOpen by remember { mutableStateOf(false) }
-    var forwardMsgs by remember { mutableStateOf<List<Message>>(emptyList()) }
-    var showSettings by remember { mutableStateOf(false) }
-    var profileMention by remember { mutableStateOf<MentionMember?>(null) }
+    val showMembersState = remember { mutableStateOf(false) }
+    var showMembers by showMembersState
+    val showProfileState = remember { mutableStateOf(false) }
+    var showProfile by showProfileState
+    val showExportState = remember { mutableStateOf(false) }
+    var showExport by showExportState
+    val showFilesDlgState = remember { mutableStateOf(false) }
+    var showFilesDlg by showFilesDlgState
+    val forwardMsgsState = remember { mutableStateOf<List<Message>>(emptyList()) }
+    var forwardMsgs by forwardMsgsState
+    val showSettingsState = remember { mutableStateOf(false) }
+    var showSettings by showSettingsState
+    val profileMentionState = remember { mutableStateOf<MentionMember?>(null) }
+    var profileMention by profileMentionState
     // A tapped name that is not (only) a member of this chat: looked up on the server, or a bot's own profile.
-    var profileLookup by remember { mutableStateOf<com.cove.chat.bots.ProfileRef?>(null) }
-    var botProfileId by remember { mutableStateOf<String?>(null) }
+    val profileLookupState = remember { mutableStateOf<com.cove.chat.bots.ProfileRef?>(null) }
+    var profileLookup by profileLookupState
+    val botProfileIdState = remember { mutableStateOf<String?>(null) }
+    var botProfileId by botProfileIdState
     val mentionMembers = remember(channel) {
         channel?.let { ch -> ch.memberNames.map { (id, name) -> MentionMember(id, name, ch.memberAvatars[id], ch.memberBots[id] == true, ch.memberBotParents[id], ch.memberVerified[id] == true) } }.orEmpty()
     }
     // Unread mentions of me, for the "next mention" button. Seeded when the chat opens (before the read receipt clears
     // the server counter), extended by live mentions; [mentionsSeeded] holds the receipt back until that is done.
     val mentionCycler = remember(channelId) { MentionCycler() }
-    var mentionCount by remember(channelId) { mutableStateOf(0) }
-    var mentionsSeeded by remember(channelId) { mutableStateOf(false) }
+    val mentionCountState = remember(channelId) { mutableStateOf(0) }
+    var mentionCount by mentionCountState
+    val mentionsSeededState = remember(channelId) { mutableStateOf(false) }
+    var mentionsSeeded by mentionsSeededState
     val strongMentionNames = remember(channel) { MentionLogic.strongNames(channel?.memberNames?.get(me)) }
     val pageSize = 50
 
     fun toast(msg: String) = I18nToast.make(context, msg, Toast.LENGTH_SHORT).show()
 
     // Mute from the chat menu and the DM profile: the lengths come from the shared MuteSheet.
-    var muteSheet by remember { mutableStateOf(false) }
+    val muteSheetState = remember { mutableStateOf(false) }
+    var muteSheet by muteSheetState
     val chatMuted = channel?.let { ChatListLogic.isMuted(it, System.currentTimeMillis()) } == true
     /** Mutes for [durationMillis] (null = always), or lifts the mute when [unmute]. */
     fun saveMute(durationMillis: Long?, unmute: Boolean = false) {
@@ -340,8 +410,10 @@ fun ChatScreen(
     }
 
     // Locations: the picker, and the bot (by name) whose button asked for my position.
-    var locationPickerOpen by remember { mutableStateOf(false) }
-    var botLocationRequest by remember { mutableStateOf<String?>(null) }
+    val locationPickerOpenState = remember { mutableStateOf(false) }
+    var locationPickerOpen by locationPickerOpenState
+    val botLocationRequestState = remember { mutableStateOf<String?>(null) }
+    var botLocationRequest by botLocationRequestState
     val locationOn by app.serverFeatures.location.collectAsState()
     val mapsOn by app.serverFeatures.maps.collectAsState()
     val mapsAttribution by app.serverFeatures.mapsAttribution.collectAsState()
@@ -364,8 +436,10 @@ fun ChatScreen(
     }
 
     // Contact cards: the picker, and the bot (by name) whose button asked for my contact.
-    var contactPickerOpen by remember { mutableStateOf(false) }
-    var botContactRequest by remember { mutableStateOf<String?>(null) }
+    val contactPickerOpenState = remember { mutableStateOf(false) }
+    var contactPickerOpen by contactPickerOpenState
+    val botContactRequestState = remember { mutableStateOf<String?>(null) }
+    var botContactRequest by botContactRequestState
     val contactsOn by app.serverFeatures.contacts.collectAsState()
 
     /** Sends the cards as `contact` messages, one each; the sheet closes once they are on their way. */
@@ -393,20 +467,28 @@ fun ChatScreen(
     }
 
     // Polls: the Create poll form, the message whose votes are listed, and the one awaiting "Close poll?".
-    var pollCreateOpen by remember { mutableStateOf(false) }
+    val pollCreateOpenState = remember { mutableStateOf(false) }
+    var pollCreateOpen by pollCreateOpenState
     // Scheduled messages: my pending ones in this chat (the socket keeps the list in step), the Schedule dialog and the list sheet.
     val allScheduled by ws.scheduled.collectAsState()
     val scheduledHere = remember(allScheduled, channelId) { com.cove.chat.data.model.ScheduledLogic.forChannel(allScheduled, channelId) }
-    var scheduleOpen by remember { mutableStateOf(false) }
-    var scheduleBusy by remember { mutableStateOf(false) }
-    var scheduledListOpen by remember { mutableStateOf(false) }
-    var pollVotesFor by remember { mutableStateOf<String?>(null) }
+    val scheduleOpenState = remember { mutableStateOf(false) }
+    var scheduleOpen by scheduleOpenState
+    val scheduleBusyState = remember { mutableStateOf(false) }
+    var scheduleBusy by scheduleBusyState
+    val scheduledListOpenState = remember { mutableStateOf(false) }
+    var scheduledListOpen by scheduledListOpenState
+    val pollVotesForState = remember { mutableStateOf<String?>(null) }
+    var pollVotesFor by pollVotesForState
     // Reminders: the message "Remind me" or Snooze is choosing a time for, and the list in Saved Messages.
     val remindersOn by app.serverFeatures.reminders.collectAsState()
     val reminders by com.cove.chat.data.ReminderStore.items.collectAsState()
-    var remindFor by remember { mutableStateOf<Pair<com.cove.chat.data.model.ReminderTarget, String>?>(null) }
-    var remindersOpen by remember { mutableStateOf(false) }
-    var pollCloseFor by remember { mutableStateOf<String?>(null) }
+    val remindForState = remember { mutableStateOf<Pair<com.cove.chat.data.model.ReminderTarget, String>?>(null) }
+    var remindFor by remindForState
+    val remindersOpenState = remember { mutableStateOf(false) }
+    var remindersOpen by remindersOpenState
+    val pollCloseForState = remember { mutableStateOf<String?>(null) }
+    var pollCloseFor by pollCloseForState
 
     /** Sets my whole selection in a poll: shown at once, then confirmed by the server's `poll_me`. */
     fun setPollVotes(m: Message, selection: List<Int>) {
@@ -443,15 +525,21 @@ fun ChatScreen(
 
     // ── Bots (docs/bots-api.md): slash commands, the action menu and button presses ──
     // Menu of a DM with a bot (clear history / remove conversation / block) and the action awaiting confirmation.
-    var botMenuOpen by remember { mutableStateOf(false) }
-    var botConfirm by remember { mutableStateOf<String?>(null) }
-    var botsSupported by remember { mutableStateOf(false) }
-    var commands by remember(channelId) { mutableStateOf<List<com.cove.chat.bots.ChannelCommand>>(emptyList()) }
-    var keyboards by remember(channelId) { mutableStateOf<List<com.cove.chat.bots.BotKeyboard>>(emptyList()) }
+    val botConfirmState = remember { mutableStateOf<String?>(null) }
+    var botConfirm by botConfirmState
+    val botsSupportedState = remember { mutableStateOf(false) }
+    var botsSupported by botsSupportedState
+    val commandsState = remember(channelId) { mutableStateOf<List<com.cove.chat.bots.ChannelCommand>>(emptyList()) }
+    var commands by commandsState
+    val keyboardsState = remember(channelId) { mutableStateOf<List<com.cove.chat.bots.BotKeyboard>>(emptyList()) }
+    var keyboards by keyboardsState
     // The user's choice (menu or typing) for the keyboard with this signature, per channel.
-    var keyboardChoice by remember(channelId) { mutableStateOf<Pair<String, com.cove.chat.bots.BotLogic.KeyboardMode>?>(null) }
-    var botPending by remember(channelId) { mutableStateOf<String?>(null) }
-    var botDone by remember(channelId) { mutableStateOf<String?>(null) }
+    val keyboardChoiceState = remember(channelId) { mutableStateOf<Pair<String, com.cove.chat.bots.BotLogic.KeyboardMode>?>(null) }
+    var keyboardChoice by keyboardChoiceState
+    val botPendingState = remember(channelId) { mutableStateOf<String?>(null) }
+    var botPending by botPendingState
+    val botDoneState = remember(channelId) { mutableStateOf<String?>(null) }
+    var botDone by botDoneState
     val activeKeyboard = com.cove.chat.bots.BotLogic.pickActiveKeyboard(keyboards)
     val keyboardSig = activeKeyboard?.let { com.cove.chat.bots.BotLogic.keyboardSignature(it) }
     val keyboardMode = keyboardChoice?.takeIf { it.first == keyboardSig }?.second
@@ -475,216 +563,36 @@ fun ChatScreen(
         return ok
     }
 
-    // Opening a chat marks it read and silences its notification; the chat counts as "active" while shown.
-    DisposableEffect(channelId) {
-        ActiveChat.channelId = channelId
-        app.notificationHelper.clear(channelId)
-        onDispose {
-            jumps.begin()
-            if (ActiveChat.channelId == channelId) ActiveChat.channelId = null
-            if (PendingMessageJump.target.value?.channelId == channelId) PendingMessageJump.target.value = null
-        }
-    }
-    LaunchedEffect(channelId) {
-        ws.connectionState.collect {
-            if (it) {
-                androidx.compose.runtime.snapshotFlow { mentionsSeeded }.first { seeded -> seeded }
-                ws.sendReadReceipt(channelId)
-            }
-        }
-    }
-
-    LaunchedEffect(channelId) {
-        api.getChannels().onSuccess { list -> channel = list.firstOrNull { it.id == channelId } }
-        // Before the read receipt below moves the marker: the divider is placed from how things stood on opening.
-        unreadAnchor = SeenLogic.anchor(channel)
-        anchorResolved = true
-        val unreadMentions = channel?.unreadMentions ?: 0
-        if (unreadMentions > 0) {
-            api.getMentionIds(channelId, unreadMentions).onSuccess { mentionCycler.seed(it); mentionCount = mentionCycler.count }
-        }
-        mentionsSeeded = true
-        api.getMessages(channelId, pageSize).onSuccess {
-            messages = it.items
-            com.cove.chat.data.local.ClientCache.writeMessages(channelId, it.items)
-            olderCursor = it.nextCursor
-            hasMore = it.hasMore
-            historyFresh = true
-        }
-    }
-    // What was sent, edited or deleted while the socket was down is not sent again (the server also disconnects a
-    // client that falls too far behind): reload the newest page after reconnecting.
-    LaunchedEffect(channelId) {
-        var dropped = false
-        ws.connectionState.collect { up ->
-            if (!up) {
-                dropped = true
-            } else if (dropped) {
-                dropped = false
-                api.getMessages(channelId, pageSize).onSuccess { page ->
-                    val merged = com.cove.chat.data.mergeLatestPage(messages, page.items)
-                    if (merged == null) {
-                        olderCursor = page.nextCursor
-                        hasMore = page.hasMore
-                    }
-                    messages = merged ?: page.items
-                    historyFresh = true
-                    com.cove.chat.data.local.ClientCache.writeMessages(channelId, page.items)
-                }
-            }
-        }
-    }
-    LaunchedEffect(channelId) { ws.channelsChangedFlow.collect { api.getChannels().onSuccess { l -> channel = l.firstOrNull { it.id == channelId } }; loadBots() } }
-    LaunchedEffect(channelId) { loadBots() }
-    // Pinned messages: loaded once the chat is known (a chat shared with another server has none), again after the
-    // socket came back, and kept current by `pins_update` (a new pin is fetched, an unpin is dropped).
-    val pinsAvailable = channel?.let { com.cove.chat.data.model.PinLogic.available(it) } == true
-    suspend fun loadPins() {
-        if (pinsAvailable) api.getPins(channelId).onSuccess { pins = it }
-    }
-    LaunchedEffect(channelId, pinsAvailable) { loadPins() }
-    // My pending scheduled messages of this chat (a refresh of what the app loaded at start).
-    LaunchedEffect(channelId) {
-        api.getChannelScheduled(channelId).onSuccess { mine ->
-            ws.setScheduled(ws.scheduled.value.filterNot { it.channelId == channelId } + mine)
-        }
-    }
-    LaunchedEffect(channelId, pinsAvailable) {
-        var dropped = false
-        ws.connectionState.collect { up -> if (!up) dropped = true else if (dropped) { dropped = false; loadPins() } }
-    }
-    LaunchedEffect(channelId, pinsAvailable) {
-        ws.pinsFlow.collect { u ->
-            if (u.channelId != channelId) return@collect
-            if (u.pinned) loadPins() else pins = com.cove.chat.data.model.PinLogic.without(pins, u.messageId)
-        }
-    }
-    LaunchedEffect(channelId) {
-        ws.keyboardFlow.collect { u -> if (u.channelId == channelId) keyboards = com.cove.chat.bots.BotLogic.applyKeyboardUpdate(keyboards, u) }
-    }
-    // Delivery states of your own messages in a federated DM (`message_delivery`). One can arrive right after its
-    // message was sent but before the message event itself is collected, so the newest states are kept briefly and
-    // also applied when that message shows up.
-    val notedDeliveries = remember { java.util.concurrent.ConcurrentHashMap<String, Pair<String, String?>>() }
-    LaunchedEffect(channelId) {
-        ws.deliveryFlow.collect { u ->
-            if (u.channelId != channelId) return@collect
-            if (notedDeliveries.size > 200) notedDeliveries.clear()
-            val error = u.error?.takeIf { it.isNotBlank() }
-            notedDeliveries[u.messageId] = u.delivery to error
-            messages = messages.map { if (it.id == u.messageId) it.copy(delivery = u.delivery, deliveryError = error) else it }
-        }
-    }
-    LaunchedEffect(channelId) {
-        ws.messageFlow.collect { incoming ->
-            if (incoming.channelId == channelId && messages.none { it.id == incoming.id }) {
-                val m = notedDeliveries.remove(incoming.id)?.let { (d, e) -> incoming.copy(delivery = d, deliveryError = e) } ?: incoming
-                messages = listOf(m) + messages
-                if (MentionLogic.mentionsMe(m, me)) { mentionCycler.add(m.id); mentionCount = mentionCycler.count }
-                ws.sendReadReceipt(channelId)
-                if (listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0) else if (m.senderId != me) newCount++
-            }
-        }
-    }
-    // Slow mode: my own message (from any of my devices) starts the wait; a (re)loaded channel brings the server's value.
-    LaunchedEffect(channelId) {
-        ws.messageFlow.collect { incoming ->
-            if (incoming.channelId == channelId && incoming.senderId == me) {
-                val role = channel?.let { it.memberRoles[me] ?: it.userRole } ?: 0
-                val next = com.cove.chat.data.model.SlowModeLogic.deadlineAfterOwnMessage(android.os.SystemClock.elapsedRealtime(), channel?.slowModeSeconds ?: 0, role)
-                if (next > 0L) slowDeadline = next
-            }
-        }
-    }
-    LaunchedEffect(channel) {
-        channel?.let {
-            slowDeadline = com.cove.chat.data.model.SlowModeLogic.deadlineAfterLoad(slowDeadline, android.os.SystemClock.elapsedRealtime(), it.slowModeRetryMs, it.slowModeSeconds)
-        }
-    }
-    LaunchedEffect(channelId) {
-        ws.messageUpdateFlow.collect { u ->
-            if (u.channelId == channelId) {
-                messages = messages.map { if (it.id == u.id) com.cove.chat.data.model.ReactionLogic.keepReactions(it, u) else it }
-                if (u.type == "text") com.cove.chat.data.model.indexMessage(u.id, u.senderId, u.sentAt, u.type, u.previewText())?.let { com.cove.chat.data.local.ClientCache.updateIndexedMessage(channelId, it) }
-            }
-        }
-    }
-    // Emoji reactions: each `reaction_update` changes one chip; a refusal (limits...) is told to the user.
-    LaunchedEffect(channelId) {
-        ws.reactionFlow.collect { u ->
-            if (u.channelId == channelId) {
-                messages = messages.map { if (it.id == u.messageId) it.copy(reactions = com.cove.chat.data.model.ReactionLogic.apply(it.reactions, u, me)) else it }
-            }
-        }
-    }
-    LaunchedEffect(channelId) {
-        ws.reactionErrorFlow.collect { e ->
-            if (e.channelId == channelId) toast(when (e.code) {
-                "reaction_limit" -> "This message already has the most different reactions."
-                else -> "Couldn't add that reaction."
-            })
-        }
-    }
-    // Polls: `poll_update` carries the tally for everyone, `poll_me` my own selection (only my connections get it).
-    LaunchedEffect(channelId) {
-        ws.pollUpdateFlow.collect { u -> if (u.channelId == channelId) messages = com.cove.chat.polls.PollLogic.applyUpdate(messages, u) }
-    }
-    LaunchedEffect(channelId) {
-        ws.pollMeFlow.collect { e -> if (e.channelId == channelId) messages = com.cove.chat.polls.PollLogic.applyMe(messages, e) }
-    }
-    LaunchedEffect(channelId) {
-        ws.pollErrorFlow.collect { e ->
-            if (e.channelId != channelId) return@collect
-            messages = com.cove.chat.polls.PollLogic.applyError(messages, e)
-            toast(when (e.code) {
-                "poll_closed" -> "This poll is closed."
-                "not_found" -> "That poll no longer exists."
-                "forbidden" -> "You can't do that on this poll."
-                "poll_unsupported" -> "Polls aren't available in shared chats."
-                else -> "That poll isn't valid."
-            })
-            // A refused vote may leave my shown selection wrong: take the tallies from the server again.
-            if (e.messageId.isNotEmpty()) api.getMessages(channelId, pageSize).onSuccess { page ->
-                messages = com.cove.chat.polls.PollLogic.mergeHistory(messages, page.items)
-            }
-        }
-    }
-    // A live location moved or ended: the bubble reads it from the message's liveState.
-    LaunchedEffect(channelId) {
-        ws.locationLiveFlow.collect { e ->
-            if (e.channelId == channelId) messages = messages.map { m -> if (m.id == e.messageId) m.copy(liveState = com.cove.chat.location.LocationLogic.applyEvent(m.liveState, e)) else m }
-        }
-    }
-    // An SOS or an emergency-contact request line changed (safe, cancelled, someone on their way, a new position).
-    LaunchedEffect(channelId) {
-        ws.sosUpdateFlow.collect { e -> if (e.channelId == channelId) messages = com.cove.chat.sos.SosLogic.applyUpdate(messages, e) }
-    }
-    // A poll refused when it was sent (a chat shared with another server, or bad settings).
-    LaunchedEffect(channelId) {
-        ws.messageErrorFlow.collect { e ->
-            if (e.channelId != channelId) return@collect
-            when (e.code) {
-                "location_invalid" -> { com.cove.chat.location.LiveShareManager.cancelExpected(channelId); toast("That location could not be sent.") }
-                "federation_unsupported_type" -> { com.cove.chat.location.LiveShareManager.cancelExpected(channelId); toast("Locations cannot be sent to chats shared with another server.") }
-                "poll_unsupported" -> toast("Polls aren't available in shared chats.")
-                "poll_invalid" -> toast("That poll isn't valid.")
-                "slow_mode" -> {
-                    slowDeadline = com.cove.chat.data.model.SlowModeLogic.deadlineAfterRefusal(android.os.SystemClock.elapsedRealtime(), e.retryAfterMs)
-                    toast(com.cove.chat.data.model.SlowModeLogic.refusalText(e.retryAfterMs))
-                }
-            }
-        }
-    }
-    LaunchedEffect(channelId) {
-        ws.messageDeleteFlow.collect { d ->
-            if (d.channelId == channelId) {
-                messages = messages.filterNot { it.id == d.messageId }
-                // The server dropped the pin together with the message.
-                pins = com.cove.chat.data.model.PinLogic.without(pins, d.messageId)
-                com.cove.chat.data.local.ClientCache.forgetIndexedMessage(channelId, d.messageId)
-            }
-        }
-    }
+    ChatSync(
+        channelState = channelState,
+        messagesState = messagesState,
+        hasMoreState = hasMoreState,
+        olderCursorState = olderCursorState,
+        pinsState = pinsState,
+        slowDeadlineState = slowDeadlineState,
+        highlightIdState = highlightIdState,
+        newCountState = newCountState,
+        arrivalState = arrivalState,
+        unreadAnchorState = unreadAnchorState,
+        anchorResolvedState = anchorResolvedState,
+        historyFreshState = historyFreshState,
+        placedState = placedState,
+        searchingState = searchingState,
+        mentionCountState = mentionCountState,
+        mentionsSeededState = mentionsSeededState,
+        keyboardsState = keyboardsState,
+        channelId = channelId,
+        app = app,
+        api = api,
+        ws = ws,
+        me = me,
+        listState = listState,
+        jumps = jumps,
+        mentionCycler = mentionCycler,
+        pageSize = pageSize,
+        toast = ::toast,
+        loadBots = { loadBots() }
+    )
 
     // Older page when the user scrolls to the top (end of a reversed list).
     val nearTop by remember {
@@ -718,7 +626,6 @@ fun ChatScreen(
     }
     // Your private Saved Messages chat: no members, invite, rename, call or delete; only Clear history.
     val isSaved = channel?.isSaved == true
-    var savedMenuOpen by remember { mutableStateOf(false) }
 
     // "X is typing": others' state comes from the socket, ours is sent from the composer text (throttled, privacy-aware).
     val typingState by ws.typingState.collectAsState()
@@ -756,8 +663,11 @@ fun ChatScreen(
     }
     LaunchedEffect(playlist) { VoicePlayerController.setQueue(channelId, playlist) }
 
-    // The ticked messages in reading order; ids of messages that have since been deleted drop out.
-    val selectedMessages = remember(selectedIds, messages) { messages.filter { it.id in selectedIds }.sortedBy { it.sentAt } }
+    val shown = remember(messages, batches, keyVersion) { chatFeed(messages, batches, me) }
+    LaunchedEffect(messages) { messages.forEach(com.cove.chat.data.model.GroupMemory::note) }
+    // The ticked rows in reading order (a group is ticked as one, by its anchor); ids since deleted drop out.
+    val selectedRows = remember(selectedIds, shown) { shown.filter { it.message.id in selectedIds }.asReversed() }
+    val selectedMessages = remember(selectedRows) { selectedRows.flatMap { it.parts } }
     androidx.activity.compose.BackHandler(enabled = selecting) { selectedIds = emptySet() }
 
     val myRole = channel?.memberRoles?.get(me) ?: channel?.userRole ?: 0
@@ -768,11 +678,12 @@ fun ChatScreen(
     // allows it); nobody in a chat shared with another server.
     val canPinHere = channel?.let { com.cove.chat.data.model.PinLogic.canPin(it, myRole) } == true
     val pinText: (com.cove.chat.data.model.PinnedMessage) -> String = { p ->
-        if (p.message.type == "text") com.cove.chat.data.model.PinLogic.snippet(p.message.previewText()) else p.message.previewText()
+        if (p.message.type == "text") com.cove.chat.data.model.PinLogic.snippet(p.message.previewText())
+        else if (p.message.isGrouped) com.cove.chat.data.model.groupPreviewText(com.cove.chat.data.model.partsOf(messages, p.message))
+        else p.message.previewText()
     }
     val pinEvents = remember(messages, pins) { com.cove.chat.data.model.PinLogic.eventsByMessage(messages, pins) }
 
-    val shown = messages
     val searchPanelOpen = searching && showSearchList
     // The on-device history index feeds the hits (cached entries at once, the scan fills in older ones).
     val searchIndex = rememberHistoryIndex(channelId, searchRun, enabled = searching)
@@ -799,6 +710,7 @@ fun ChatScreen(
 
     /** Scrolls to a message and flashes it, loading older pages first when it is further back than what is shown. */
     fun jumpTo(id: String, onResult: ((found: Boolean) -> Unit)? = null) {
+        arrival = null
         val jump = jumps.begin()
         scope.launch {
             var attempts = 0
@@ -824,7 +736,7 @@ fun ChatScreen(
                 }
             }
             if (!jumps.isLatest(jump)) return@launch
-            val index = messages.indexOfFirst { it.id == id }
+            val index = chatFeed(messages, app.outbox.batches.value.filter { it.channelId == channelId }, me).indexOfFirst { id in it }
             if (index < 0) { onResult?.invoke(false); toast("Original message isn't loaded."); return@launch }
             if (index > 40) listState.scrollToItem(index) else listState.animateScrollToItem(index)
             onResult?.invoke(true)
@@ -870,7 +782,7 @@ fun ChatScreen(
             if (savedChannel == null || !awaitChannelKey(savedChannel.id)) { toast("Couldn't save the message."); return@launch }
             val source = SavedMessages.sourceLabel(channel?.name.orEmpty().ifBlank { title }, isDm, title)
             val label = com.cove.chat.ui.components.t("Saved from")
-            val ok = batch.all { forwardMessage(it, savedChannel.id, SavedMessages.header(label, source, it.sentAt)) }
+            val ok = forwardAll(batch, savedChannel.id) { SavedMessages.header(label, source, it.sentAt) }
             toast(if (ok) "Saved to Saved Messages" else "Couldn't save the message.")
         }
     }
@@ -879,7 +791,7 @@ fun ChatScreen(
     val firstUnread = remember(messages, unreadAnchor, hasMore) {
         unreadAnchor?.let { SeenLogic.findFirstUnread(messages, it.lastReadAt, me, hasMore) }
     }
-    val dividerIndex = remember(messages, firstUnread) { SeenLogic.dividerIndex(messages, firstUnread?.id) }
+    val dividerIndex = remember(shown, firstUnread) { shown.indexOfFirst { firstUnread?.id in it } }
 
     /** Scrolls so the divider row sits at the top edge of the list, the unread messages following below it. */
     suspend fun scrollToDivider(animated: Boolean) {
@@ -952,9 +864,11 @@ fun ChatScreen(
     val showJump by remember { derivedStateOf { listState.firstVisibleItemIndex > 2 } }
     LaunchedEffect(showJump) { if (!showJump) newCount = 0 }
 
-    var uploading by remember { mutableStateOf(false) }
+    val uploadingState = remember { mutableStateOf(false) }
+    var uploading by uploadingState
     // The picked file's progress card above the composer: shown while it uploads and for a moment once it is done.
-    var pendingUpload by remember { mutableStateOf<UploadUi?>(null) }
+    val pendingUploadState = remember { mutableStateOf<UploadUi?>(null) }
+    var pendingUpload by pendingUploadState
     fun upload(uri: android.net.Uri?, asPhoto: Boolean) {
         if (uri == null) return
         uploading = true
@@ -974,25 +888,33 @@ fun ChatScreen(
             uploading = false
         }
     }
-    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { upload(it, true) }
-    // OpenDocument takes several MIME filters, so Ogg audio reported as application/ogg shows up too.
-    val pickAudio = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { upload(it, false) }
-    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { upload(it, false) }
+    // One file is sent at once, as before; several open the send window.
+    val pickers = rememberFilePickers { uris, asPhoto ->
+        if (uris.size == 1) upload(uris.first(), asPhoto) else if (uris.isNotEmpty()) albums.sendRequest = SendRequest(uris, asDocument = !asPhoto)
+    }
+    ShareIntake(
+        channelId, ready = channel != null, restricted = { restriction != null }, onFiles = { albums.sendRequest = it },
+        onText = { input = if (input.isBlank()) it else input + "\n" + it }, onRefused = { toast("You can't send files in this chat.") }
+    )
 
     val recorder = remember { VoiceRecorder(context) }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) toast("Allow microphone access in Settings to record voice messages.")
     }
-    var recording by remember { mutableStateOf(false) }
-    var elapsed by remember { mutableStateOf(0) }
+    val recordingState = remember { mutableStateOf(false) }
+    var recording by recordingState
+    val elapsedState = remember { mutableStateOf(0) }
+    var elapsed by elapsedState
     // A stopped recording waiting in the composer for review (play, trim) before it is sent.
-    var pendingVoice by remember { mutableStateOf<VoiceRecorder.Result?>(null) }
+    val pendingVoiceState = remember { mutableStateOf<VoiceRecorder.Result?>(null) }
+    var pendingVoice by pendingVoiceState
     LaunchedEffect(recording) {
         elapsed = 0
         while (recording) { delay(1000); elapsed++ }
     }
     DisposableEffect(Unit) { onDispose { recorder.cancel(); pendingVoice?.file?.delete() } }
-    var showVideoRecorder by remember { mutableStateOf(false) }
+    val showVideoRecorderState = remember { mutableStateOf(false) }
+    var showVideoRecorder by showVideoRecorderState
     // The admin sets the video length and size; asked once per chat, 60 s / 50 MB until the server answers or when it is an older one.
     var videoLimits by remember { mutableStateOf(VideoLimits()) }
     LaunchedEffect(Unit) { CoveApp.instance.apiClient.getServerInfo().onSuccess { videoLimits = it.videoLimits() } }
@@ -1139,6 +1061,7 @@ fun ChatScreen(
             } else toast("Couldn't send. Check your connection and try again.")
         }
     }
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
             .fillMaxSize()
@@ -1146,474 +1069,1522 @@ fun ChatScreen(
             .navigationBarsPadding()
             .imePadding()
     ) {
-        // Top bar: the card colour also fills the status-bar inset so it blends into the system bar.
-        Column(Modifier.fillMaxWidth().background(c.chatCanvas).statusBarsPadding()) {
-            if (selecting) SelectionBar(
-                count = selectedIds.size, actions = selectionActions(selectedMessages.map { SelectedMessage(it.senderId, it.type) }, isAdmin = myRole >= 10), me = me,
-                onClose = { selectedIds = emptySet() },
-                onReply = { replyTo = selectedMessages.first(); editing = null; selectedIds = emptySet() },
-                onCopy = {
-                    (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                        .setPrimaryClip(android.content.ClipData.newPlainText("message", selectedMessages.joinToString("\n") { bodyOf(it) }))
-                    selectedIds = emptySet()
-                    toast("Copied")
-                },
-                onForward = { forwardMsgs = selectedMessages; selectedIds = emptySet() },
-                onSave = if (isSaved) null else ({ val batch = selectedMessages; selectedIds = emptySet(); saveToSaved(batch) }),
-                onEdit = { val target = selectedMessages.first(); editing = target; replyTo = null; input = bodyOf(target); selectedIds = emptySet() },
-                onDelete = { confirmDelete = true }
-            ) else if (searching) ChatSearchTopBar(
-                filters = filters, total = searchResults.size, position = searchPos, scanning = searchIndex.scanning,
-                onQuery = { filters = filters.copy(query = it) }, onStep = ::stepSearch, onClose = ::closeSearch
-            ) else Row(
-                Modifier.fillMaxWidth().height(56.dp).padding(end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                    Icon(CoveStyledIcons.ChevronLeft, "Back", tint = c.textPrimary, modifier = Modifier.size(26.dp))
-                }
-                // Avatar + title open the profile (person for a DM, group profile otherwise), like the web header.
-                Row(Modifier.weight(1f).fillMaxHeight().clickable(enabled = !isSaved) { showProfile = true }, verticalAlignment = Alignment.CenterVertically) {
-                if (isDm) {
-                    UserAvatar(channel?.members?.firstOrNull { it != me } ?: channelId, size = 38.dp, avatarId = channel?.memberAvatars?.get(channel?.members?.firstOrNull { it != me }))
-                } else {
-                    com.cove.chat.ui.components.ChannelAvatar(channelId, title, channel?.avatarId, size = 38.dp, saved = isSaved)
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, color = c.textPrimary, fontSize = CoveType.body.fontSize, lineHeight = 1.2.em, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (isDm && channel?.members?.firstOrNull { it != me }?.let { channel?.memberVerified?.get(it) } == true) {
-                            Spacer(Modifier.width(5.dp))
-                            com.cove.chat.ui.components.VerifiedBadgeIcon()
-                        }
-                        if (remoteDomain != null) {
-                            Spacer(Modifier.width(6.dp))
-                            com.cove.chat.ui.components.RemoteBadge(remoteDomain)
-                        } else if (sharedWith.isNotEmpty()) {
-                            Spacer(Modifier.width(6.dp))
-                            com.cove.chat.ui.components.SharedBadge(sharedWith)
-                        }
-                    }
-                    if (!isDm && !isSaved) Text(com.cove.chat.ui.components.countOf(channel?.members?.size ?: 0, "member"), color = c.textMuted, fontSize = CoveType.caption.fontSize, lineHeight = 1.2.em, maxLines = 1)
-                }
-                }
-                CoveIconButton(CoveStyledIcons.Search, "Search", { searching = true }, size = 48.dp, iconSize = 22.dp)
-                val botPeer = channel?.takeIf { it.isDirectMessage }?.members?.firstOrNull { it != me }?.takeIf { channel?.memberBots?.get(it) == true }
-                if (botPeer != null) Box {
-                    CoveIconButton(CoveStyledIcons.MoreVertical, "Bot chat options", { botMenuOpen = true }, size = 48.dp, iconSize = 21.dp)
-                    DropdownMenu(expanded = botMenuOpen, onDismissRequest = { botMenuOpen = false }) {
-                        DropdownMenuItem(text = { Text(if (chatMuted) "Unmute" else "Mute…") }, onClick = { botMenuOpen = false; if (chatMuted) saveMute(null, unmute = true) else muteSheet = true })
-                        DropdownMenuItem(text = { Text("Files") }, onClick = { botMenuOpen = false; showFilesDlg = true })
-                        DropdownMenuItem(text = { Text("Export chat") }, onClick = { botMenuOpen = false; showExport = true })
-                        DropdownMenuItem(text = { Text("Clear history") }, onClick = { botMenuOpen = false; botConfirm = "clear" })
-                        DropdownMenuItem(text = { Text("Remove conversation") }, onClick = { botMenuOpen = false; botConfirm = "remove" })
-                        DropdownMenuItem(text = { Text("Block bot", color = MaterialTheme.colorScheme.error) }, onClick = { botMenuOpen = false; botConfirm = "block" })
-                    }
-                }
-                // Every other chat (channel or direct message) has one overflow item: Export chat.
-                if (botPeer == null && !isSaved && channel != null) Box {
-                    CoveIconButton(CoveStyledIcons.MoreVertical, "Chat options", { exportMenuOpen = true }, size = 48.dp, iconSize = 21.dp)
-                    DropdownMenu(expanded = exportMenuOpen, onDismissRequest = { exportMenuOpen = false }) {
-                        DropdownMenuItem(text = { Text(if (chatMuted) "Unmute" else "Mute…") }, onClick = { exportMenuOpen = false; if (chatMuted) saveMute(null, unmute = true) else muteSheet = true })
-                        DropdownMenuItem(text = { Text("Files") }, onClick = { exportMenuOpen = false; showFilesDlg = true })
-                        DropdownMenuItem(text = { Text("Export chat") }, onClick = { exportMenuOpen = false; showExport = true })
-                    }
-                }
-                // Saved Messages offers nothing but Clear history (no members, invite, rename, calls or delete).
-                if (isSaved) Box {
-                    CoveIconButton(CoveStyledIcons.MoreVertical, "Saved Messages options", { savedMenuOpen = true }, size = 48.dp, iconSize = 21.dp)
-                    DropdownMenu(expanded = savedMenuOpen, onDismissRequest = { savedMenuOpen = false }) {
-                        DropdownMenuItem(text = { Text("Files") }, onClick = { savedMenuOpen = false; showFilesDlg = true })
-                        DropdownMenuItem(text = { Text("Clear history") }, onClick = { savedMenuOpen = false; botConfirm = "clear" })
-                    }
-                }
-                // Members, settings and calling live in the profile (tap the header), so the bar is just search and a
-                // stray tap cannot start a call.
-            }
-            SectionDivider()
-        }
-
-        if (searching) {
-            ChatSearchFilterRow(filters, onChange = { filters = it }, onOpenFilters = { filtersOpen = true })
-            if (filtersOpen) ChatSearchFilterSheet(
-                channel, ::nameOf, { channel?.memberAvatars?.get(it) }, filters, onChange = { filters = it }, onDismiss = { filtersOpen = false }
-            )
-        }
-
-        // Persistent voice-note player (shown while a voice note is loaded), like the web top player bar
-        VoicePlayerBar()
-
-        // While one of my live locations in this chat is being sent: how long is left, and Stop.
-        LiveShareBar(channelId)
-
-        if (isSaved && remindersOn && reminders.isNotEmpty()) RemindersBar(reminders.size) { remindersOpen = true }
-
-        // Pinned bar: the current pin and "Pinned 2/5"; a tap jumps to it and moves on to the next older pin.
-        PinnedBar(
-            pins = pins, index = pinIndex, textOf = pinText, canUnpin = canPinHere,
-            onTap = {
-                val current = com.cove.chat.data.model.PinLogic.clamp(pinIndex, pins.size)
-                pins.getOrNull(current)?.let { jumpTo(it.messageId) }
-                pinIndex = com.cove.chat.data.model.PinLogic.nextIndex(current, pins.size)
-            },
-            onList = { pinsListOpen = true },
-            onUnpin = { p -> setPinned(p.message, false) }
-        )
-        if (pinsListOpen) PinnedListSheet(
-            pins = pins, textOf = pinText, senderOf = { nameOf(it.message.senderId) }, canUnpin = canPinHere,
-            avatarOf = { channel?.memberAvatars?.get(it.message.senderId) },
-            timeOf = { p -> p.message.localDate().let { if (it == null || it == LocalDate.now()) p.message.timeLabel() else com.cove.chat.ui.components.t(dayLabel(it)) } },
-            onJump = { p -> pinsListOpen = false; jumpTo(p.messageId) },
-            onUnpin = { p -> setPinned(p.message, false) },
-            onDismiss = { pinsListOpen = false }
+        ChatHeader(
+            channelState = channelState,
+            inputState = inputState,
+            replyToState = replyToState,
+            editingState = editingState,
+            selectedIdsState = selectedIdsState,
+            pinsState = pinsState,
+            pinIndexState = pinIndexState,
+            pinsListOpenState = pinsListOpenState,
+            confirmDeleteState = confirmDeleteState,
+            searchingState = searchingState,
+            filtersState = filtersState,
+            filtersOpenState = filtersOpenState,
+            showProfileState = showProfileState,
+            showExportState = showExportState,
+            showFilesDlgState = showFilesDlgState,
+            forwardMsgsState = forwardMsgsState,
+            muteSheetState = muteSheetState,
+            remindersOpenState = remindersOpenState,
+            botConfirmState = botConfirmState,
+            channelId = channelId,
+            onBack = onBack,
+            me = me,
+            c = c,
+            context = context,
+            selecting = selecting,
+            chatMuted = chatMuted,
+            remindersOn = remindersOn,
+            reminders = reminders,
+            isDm = isDm,
+            isSaved = isSaved,
+            remoteDomain = remoteDomain,
+            sharedWith = sharedWith,
+            title = title,
+            selectedRows = selectedRows,
+            selectedMessages = selectedMessages,
+            myRole = myRole,
+            canPinHere = canPinHere,
+            pinText = pinText,
+            searchIndex = searchIndex,
+            searchResults = searchResults,
+            searchPos = searchPos,
+            toast = ::toast,
+            saveMute = { d, u -> saveMute(d, u) },
+            setPinned = ::setPinned,
+            nameOf = ::nameOf,
+            closeSearch = ::closeSearch,
+            stepSearch = ::stepSearch,
+            jumpTo = { jumpTo(it) },
+            saveToSaved = ::saveToSaved
         )
 
         // Messages (reversed: index 0 is the newest, drawn at the bottom)
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // The wallpaper is its own layer behind the list, baked once; it does not scroll or recompose with the messages.
         com.cove.chat.ui.components.ChatWallpaperLayer(Modifier.fillMaxSize())
-        LazyColumn(
-            state = listState,
-            reverseLayout = true,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(shown.size, key = { shown[it].id }) { i ->
-                val m = shown[i]
-                val older = shown.getOrNull(i + 1)
-                val newDay = older == null || older.localDate() != m.localDate()
-                val bubblesOn = com.cove.chat.ui.components.MessageLayoutSettings.bubbles
-                val sameBlock = older != null && !newDay && older.senderId == m.senderId &&
-                    ((parseInstant(m.sentAt)?.epochSecond ?: 0) - (parseInstant(older.sentAt)?.epochSecond ?: 0)) < 300 &&
-                    // In bubbles a reply starts a new block, like the web feed.
-                    !(bubblesOn && m.replyToId != null)
-                val newer = shown.getOrNull(i - 1)
-                val isLastOfBlock = newer == null || !(
-                    newer.senderId == m.senderId && newer.localDate() == m.localDate() && newer.replyToId == null && firstUnread?.id != newer.id &&
-                        ((parseInstant(newer.sentAt)?.epochSecond ?: 0) - (parseInstant(m.sentAt)?.epochSecond ?: 0)) < 300
-                    )
-                Column(Modifier.fillMaxWidth()) {
-                    if (newDay) m.localDate()?.let { DaySeparator(dayLabel(it).let { s -> if (s == "Today" || s == "Yesterday") s else com.cove.chat.ui.components.ltr(s) }) }
-                    val startsUnread = firstUnread?.id == m.id
-                    if (startsUnread) unreadAnchor?.let { UnreadDivider(it.count) }
-                    MessageRow(
-                        m = m,
-                        author = nameOf(m.senderId),
-                        isBot = channel?.memberBots?.get(m.senderId) == true,
-                        botParent = channel?.memberBotParents?.get(m.senderId),
-                        botVerified = channel?.memberVerified?.get(m.senderId) == true,
-                        remoteDomain = if (m.senderId != me) channel?.remoteDomainOf(m.senderId) else null,
-                        deliveryDomain = if (m.senderId == me) sharedWith.takeIf { it.isNotEmpty() }?.joinToString(", ") else null,
-                        botPendingId = botPending,
-                        botDoneId = botDone,
-                        onBotPress = { customId ->
-                            scope.launch {
-                                interact(
-                                    com.cove.chat.bots.InteractionRequest(type = "button", botId = m.senderId, messageId = m.id, customId = customId),
-                                    nameOf(m.senderId), customId
-                                )
-                            }
-                        },
-                        avatarId = channel?.memberAvatars?.get(m.senderId),
-                        showHeader = !sameBlock || startsUnread,
-                        bubbles = bubblesOn, isDm = isDm || isSaved, last = isLastOfBlock,
-                        seen = seenInfo[m.id],
-                        onOpenSeen = { seenOpenId = m.id },
-                        selected = m.id in selectedIds,
-                        selecting = selecting,
-                        highlighted = highlightId == m.id || searchHitId == m.id,
-                        quoted = m.replyToId?.let { rid -> messages.firstOrNull { it.id == rid } },
-                        quotedAuthor = m.replyToId?.let { rid -> messages.firstOrNull { it.id == rid }?.let { nameOf(it.senderId) } },
-                        keyVersion = keyVersion,
-                        onQuoteClick = { m.replyToId?.let { jumpTo(it) } },
-                        document = channel?.isSystemChat == true,
-                        mentionsMe = MentionLogic.mentionsMe(m, me),
-                        strongMentions = strongMentionNames,
-                        highlightTerm = if (searchHitId == m.id) filters.query.trim() else "",
-                        onOpenChat = onOpenChat,
-                        onInvite = { inviteDialog = it },
-                        onMention = { u ->
-                            val member = mentionMembers.firstOrNull { it.username.equals(u, ignoreCase = true) }
-                            if (member != null && !member.isBot) profileMention = member
-                            else com.cove.chat.bots.BotDiscoveryLogic.refOf(u)?.let { profileLookup = it }
-                        },
-                        onOpenSender = {
-                            if (channel?.memberBots?.get(m.senderId) == true) botProfileId = m.senderId
-                            else profileMention = MentionMember(m.senderId, nameOf(m.senderId), channel?.memberAvatars?.get(m.senderId))
-                        },
-                        // A tap only matters once selecting; starting a selection is a long press, like Telegram.
-                        onTap = { if (selecting) selectedIds = toggleSelected(selectedIds, m.id) },
-                        onLongPress = { if (selecting) selectedIds = toggleSelected(selectedIds, m.id) else reactTarget = m },
-                        onToggleReaction = { emoji -> reactTo(m, emoji) },
-                        onShowWho = { r -> whoTarget = m.id to r },
-                        me = me,
-                        myRole = myRole,
-                        onPollVote = { index -> if (selecting) selectedIds = toggleSelected(selectedIds, m.id) else votePoll(m, index) },
-                        onPollRetract = { setPollVotes(m, emptyList()) },
-                        onPollClose = { pollCloseFor = m.id },
-                        onPollVotes = { pollVotesFor = m.id },
-                        onBotRequest = { kind, bot -> if (kind == "contact") botContactRequest = bot else botLocationRequest = bot },
-                        onContactMessage = { id, name -> messageCardPerson(id, name) },
-                        sosNames = channel?.memberNames.orEmpty(),
-                        sosPartner = channel?.members?.firstOrNull { it != me }?.let { channel?.memberNames?.get(it) }.orEmpty(),
-                        onContactProfile = { id, name, avatar -> profileMention = MentionMember(id, name, avatar) },
-                        onReply = { replyTo = m; editing = null; selectedIds = emptySet() },
-                        onReminderGoTo = ::goToReminded,
-                        onReminderSnooze = { remindFor = it to "Snooze" },
-                        onForward = { if (isForwardable(m.type)) forwardMsgs = listOf(m) else toast("This message cannot be forwarded.") }
-                    )
-                    // "X pinned a message" lines come from the pin list, drawn under the message they follow.
-                    pinEvents[m.id]?.forEach { p -> PinEventLine(nameOf(p.pinnedBy)) { jumpTo(p.messageId) } }
+        ChatFeed(
+            channelState = channelState,
+            messagesState = messagesState,
+            replyToState = replyToState,
+            editingState = editingState,
+            selectedIdsState = selectedIdsState,
+            reactTargetState = reactTargetState,
+            whoTargetState = whoTargetState,
+            highlightIdState = highlightIdState,
+            inviteDialogState = inviteDialogState,
+            arrivalState = arrivalState,
+            unreadAnchorState = unreadAnchorState,
+            historyFreshState = historyFreshState,
+            seenOpenIdState = seenOpenIdState,
+            filtersState = filtersState,
+            forwardMsgsState = forwardMsgsState,
+            profileMentionState = profileMentionState,
+            profileLookupState = profileLookupState,
+            botProfileIdState = botProfileIdState,
+            botLocationRequestState = botLocationRequestState,
+            botContactRequestState = botContactRequestState,
+            pollVotesForState = pollVotesForState,
+            remindForState = remindForState,
+            pollCloseForState = pollCloseForState,
+            botPendingState = botPendingState,
+            botDoneState = botDoneState,
+            channelId = channelId,
+            onOpenChat = onOpenChat,
+            me = me,
+            scope = scope,
+            context = context,
+            listState = listState,
+            rootView = rootView,
+            keyVersion = keyVersion,
+            selecting = selecting,
+            albums = albums,
+            reducedMotion = reducedMotion,
+            mentionMembers = mentionMembers,
+            strongMentionNames = strongMentionNames,
+            isDm = isDm,
+            isSaved = isSaved,
+            remoteDomain = remoteDomain,
+            sharedWith = sharedWith,
+            title = title,
+            shown = shown,
+            myRole = myRole,
+            pinEvents = pinEvents,
+            searchHitId = searchHitId,
+            firstUnread = firstUnread,
+            seenInfo = seenInfo,
+            toast = ::toast,
+            reactTo = ::reactTo,
+            messageCardPerson = ::messageCardPerson,
+            setPollVotes = ::setPollVotes,
+            votePoll = ::votePoll,
+            interact = { r, n, k -> interact(r, n, k) },
+            nameOf = ::nameOf,
+            jumpTo = { jumpTo(it) },
+            goToReminded = ::goToReminded
+        )
+
+        ChatJumpButtons(
+            newCountState = newCountState,
+            unreadAnchorState = unreadAnchorState,
+            mentionCountState = mentionCountState,
+            c = c,
+            scope = scope,
+            listState = listState,
+            reducedMotion = reducedMotion,
+            mentionCycler = mentionCycler,
+            unreadPill = unreadPill,
+            showJump = showJump,
+            jumpThen = { id, then -> jumpTo(id, then) },
+            scrollToDivider = { scrollToDivider(it) }
+        )
+        ChatListOverlays(
+            channelState = channelState,
+            messagesState = messagesState,
+            inputState = inputState,
+            replyToState = replyToState,
+            editingState = editingState,
+            selectedIdsState = selectedIdsState,
+            reactTargetState = reactTargetState,
+            whoTargetState = whoTargetState,
+            pinsState = pinsState,
+            reportTargetState = reportTargetState,
+            confirmDeleteState = confirmDeleteState,
+            deleteFromSheetState = deleteFromSheetState,
+            seenOpenIdState = seenOpenIdState,
+            filtersState = filtersState,
+            searchRunState = searchRunState,
+            forwardMsgsState = forwardMsgsState,
+            remindForState = remindForState,
+            channelId = channelId,
+            me = me,
+            context = context,
+            remindersOn = remindersOn,
+            isSaved = isSaved,
+            myRole = myRole,
+            canPinHere = canPinHere,
+            searchPanelOpen = searchPanelOpen,
+            searchIndex = searchIndex,
+            searchResults = searchResults,
+            searchHitId = searchHitId,
+            seenInfo = seenInfo,
+            toast = ::toast,
+            reactTo = ::reactTo,
+            setPinned = ::setPinned,
+            nameOf = ::nameOf,
+            showHit = ::showHit,
+            saveToSaved = ::saveToSaved
+        )
+        }
+
+        ChatComposer(
+            channelState = channelState,
+            inputState = inputState,
+            replyToState = replyToState,
+            editingState = editingState,
+            composerFocusedState = composerFocusedState,
+            locationPickerOpenState = locationPickerOpenState,
+            botLocationRequestState = botLocationRequestState,
+            contactPickerOpenState = contactPickerOpenState,
+            botContactRequestState = botContactRequestState,
+            pollCreateOpenState = pollCreateOpenState,
+            scheduleOpenState = scheduleOpenState,
+            scheduledListOpenState = scheduledListOpenState,
+            botsSupportedState = botsSupportedState,
+            commandsState = commandsState,
+            keyboardChoiceState = keyboardChoiceState,
+            botPendingState = botPendingState,
+            uploadingState = uploadingState,
+            pendingUploadState = pendingUploadState,
+            recordingState = recordingState,
+            elapsedState = elapsedState,
+            pendingVoiceState = pendingVoiceState,
+            showVideoRecorderState = showVideoRecorderState,
+            me = me,
+            scope = scope,
+            context = context,
+            composerPreview = composerPreview,
+            mentionMembers = mentionMembers,
+            locationOn = locationOn,
+            contactsOn = contactsOn,
+            scheduledHere = scheduledHere,
+            activeKeyboard = activeKeyboard,
+            keyboardSig = keyboardSig,
+            keyboardMode = keyboardMode,
+            keyboardView = keyboardView,
+            isDm = isDm,
+            isSaved = isSaved,
+            typingText = typingText,
+            restriction = restriction,
+            sharedWith = sharedWith,
+            title = title,
+            myRole = myRole,
+            slowRemaining = slowRemaining,
+            pickers = pickers,
+            recorder = recorder,
+            micPermission = micPermission,
+            toast = ::toast,
+            interact = { r, n, k -> interact(r, n, k) },
+            nameOf = ::nameOf,
+            jumpTo = { jumpTo(it) },
+            finishRecording = ::finishRecording,
+            stopForPreview = ::stopForPreview,
+            sendPending = ::sendPending,
+            sendSticker = ::sendSticker,
+            sendGifMessage = ::sendGifMessage,
+            send = ::send
+        )
+    }
+    AlbumFlights(albums)
+    }
+
+    ChatDialogs(
+        channelState = channelState,
+        messagesState = messagesState,
+        hasMoreState = hasMoreState,
+        olderCursorState = olderCursorState,
+        replyToState = replyToState,
+        selectedIdsState = selectedIdsState,
+        reportTargetState = reportTargetState,
+        confirmDeleteState = confirmDeleteState,
+        deleteFromSheetState = deleteFromSheetState,
+        inviteDialogState = inviteDialogState,
+        arrivalState = arrivalState,
+        searchingState = searchingState,
+        pendingJumpState = pendingJumpState,
+        showMembersState = showMembersState,
+        showProfileState = showProfileState,
+        showExportState = showExportState,
+        showFilesDlgState = showFilesDlgState,
+        forwardMsgsState = forwardMsgsState,
+        showSettingsState = showSettingsState,
+        profileMentionState = profileMentionState,
+        profileLookupState = profileLookupState,
+        botProfileIdState = botProfileIdState,
+        muteSheetState = muteSheetState,
+        locationPickerOpenState = locationPickerOpenState,
+        botLocationRequestState = botLocationRequestState,
+        contactPickerOpenState = contactPickerOpenState,
+        botContactRequestState = botContactRequestState,
+        pollCreateOpenState = pollCreateOpenState,
+        scheduleOpenState = scheduleOpenState,
+        scheduleBusyState = scheduleBusyState,
+        scheduledListOpenState = scheduledListOpenState,
+        pollVotesForState = pollVotesForState,
+        remindForState = remindForState,
+        remindersOpenState = remindersOpenState,
+        pollCloseForState = pollCloseForState,
+        botConfirmState = botConfirmState,
+        channelId = channelId,
+        onBack = onBack,
+        onStartCall = onStartCall,
+        onStartWhisper = onStartWhisper,
+        onOpenChat = onOpenChat,
+        onCallIn = onCallIn,
+        onOpenSettings = onOpenSettings,
+        app = app,
+        api = api,
+        ws = ws,
+        me = me,
+        scope = scope,
+        listState = listState,
+        keyVersion = keyVersion,
+        messageGroups = messageGroups,
+        albums = albums,
+        mentionMembers = mentionMembers,
+        mapsOn = mapsOn,
+        mapsAttribution = mapsAttribution,
+        isDm = isDm,
+        isSaved = isSaved,
+        remoteDomain = remoteDomain,
+        title = title,
+        shown = shown,
+        selectedRows = selectedRows,
+        myRole = myRole,
+        toast = ::toast,
+        saveMute = { d, u -> saveMute(d, u) },
+        sendLocation = ::sendLocation,
+        sendContacts = ::sendContacts,
+        createPoll = ::createPoll,
+        nameOf = ::nameOf,
+        goToReminded = ::goToReminded,
+        scheduleSend = ::scheduleSend
+    )
+
+}
+
+/** The bar above a chat: back, who it is (tap for the profile), search and the chat's menu. */
+@Composable
+private fun ChatTitleBar(
+    channelId: String,
+    channel: Channel?,
+    title: String,
+    me: String,
+    isDm: Boolean,
+    isSaved: Boolean,
+    remoteDomain: String?,
+    sharedWith: List<String>,
+    chatMuted: Boolean,
+    onBack: () -> Unit,
+    onProfile: () -> Unit,
+    onSearch: () -> Unit,
+    onMute: () -> Unit,
+    onFiles: () -> Unit,
+    onExport: () -> Unit,
+    onBotAction: (String) -> Unit
+) {
+    val c = CoveTheme.extendedColors
+    var botMenuOpen by remember { mutableStateOf(false) }
+    var exportMenuOpen by remember { mutableStateOf(false) }
+    var savedMenuOpen by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).padding(end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+            Icon(CoveStyledIcons.ChevronLeft, "Back", tint = c.textPrimary, modifier = Modifier.size(26.dp))
+        }
+        // Avatar + title open the profile (person for a DM, group profile otherwise), like the web header.
+        Row(Modifier.weight(1f).fillMaxHeight().clickable(enabled = !isSaved) { onProfile() }, verticalAlignment = Alignment.CenterVertically) {
+        if (isDm) {
+            UserAvatar(channel?.members?.firstOrNull { it != me } ?: channelId, size = 38.dp, avatarId = channel?.memberAvatars?.get(channel?.members?.firstOrNull { it != me }))
+        } else {
+            com.cove.chat.ui.components.ChannelAvatar(channelId, title, channel?.avatarId, size = 38.dp, saved = isSaved)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = c.textPrimary, fontSize = CoveType.body.fontSize, lineHeight = 1.2.em, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (isDm && channel?.members?.firstOrNull { it != me }?.let { channel?.memberVerified?.get(it) } == true) {
+                    Spacer(Modifier.width(5.dp))
+                    com.cove.chat.ui.components.VerifiedBadgeIcon()
+                }
+                if (remoteDomain != null) {
+                    Spacer(Modifier.width(6.dp))
+                    com.cove.chat.ui.components.RemoteBadge(remoteDomain)
+                } else if (sharedWith.isNotEmpty()) {
+                    Spacer(Modifier.width(6.dp))
+                    com.cove.chat.ui.components.SharedBadge(sharedWith)
                 }
             }
-            item(key = "welcome") {
-                // An empty chat shows the start block once its first page has loaded, centred in the feed like the web.
-                if (shown.isEmpty()) {
-                    if (historyFresh) Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                        if (isSaved) SavedEmptyState() else WelcomeHeader(title, isDm)
+            if (!isDm && !isSaved) Text(com.cove.chat.ui.components.countOf(channel?.members?.size ?: 0, "member"), color = c.textMuted, fontSize = CoveType.caption.fontSize, lineHeight = 1.2.em, maxLines = 1)
+        }
+        }
+        CoveIconButton(CoveStyledIcons.Search, "Search", onSearch, size = 48.dp, iconSize = 22.dp)
+        val botPeer = channel?.takeIf { it.isDirectMessage }?.members?.firstOrNull { it != me }?.takeIf { channel?.memberBots?.get(it) == true }
+        if (botPeer != null) Box {
+            CoveIconButton(CoveStyledIcons.MoreVertical, "Bot chat options", { botMenuOpen = true }, size = 48.dp, iconSize = 21.dp)
+            DropdownMenu(expanded = botMenuOpen, onDismissRequest = { botMenuOpen = false }) {
+                DropdownMenuItem(text = { Text(if (chatMuted) "Unmute" else "Mute…") }, onClick = { botMenuOpen = false; onMute() })
+                DropdownMenuItem(text = { Text("Files") }, onClick = { botMenuOpen = false; onFiles() })
+                DropdownMenuItem(text = { Text("Export chat") }, onClick = { botMenuOpen = false; onExport() })
+                DropdownMenuItem(text = { Text("Clear history") }, onClick = { botMenuOpen = false; onBotAction("clear") })
+                DropdownMenuItem(text = { Text("Remove conversation") }, onClick = { botMenuOpen = false; onBotAction("remove") })
+                DropdownMenuItem(text = { Text("Block bot", color = MaterialTheme.colorScheme.error) }, onClick = { botMenuOpen = false; onBotAction("block") })
+            }
+        }
+        // Every other chat (channel or direct message) has one overflow item: Export chat.
+        if (botPeer == null && !isSaved && channel != null) Box {
+            CoveIconButton(CoveStyledIcons.MoreVertical, "Chat options", { exportMenuOpen = true }, size = 48.dp, iconSize = 21.dp)
+            DropdownMenu(expanded = exportMenuOpen, onDismissRequest = { exportMenuOpen = false }) {
+                DropdownMenuItem(text = { Text(if (chatMuted) "Unmute" else "Mute…") }, onClick = { exportMenuOpen = false; onMute() })
+                DropdownMenuItem(text = { Text("Files") }, onClick = { exportMenuOpen = false; onFiles() })
+                DropdownMenuItem(text = { Text("Export chat") }, onClick = { exportMenuOpen = false; onExport() })
+            }
+        }
+        // Saved Messages offers nothing but Clear history (no members, invite, rename, calls or delete).
+        if (isSaved) Box {
+            CoveIconButton(CoveStyledIcons.MoreVertical, "Saved Messages options", { savedMenuOpen = true }, size = 48.dp, iconSize = 21.dp)
+            DropdownMenu(expanded = savedMenuOpen, onDismissRequest = { savedMenuOpen = false }) {
+                DropdownMenuItem(text = { Text("Files") }, onClick = { savedMenuOpen = false; onFiles() })
+                DropdownMenuItem(text = { Text("Clear history") }, onClick = { savedMenuOpen = false; onBotAction("clear") })
+            }
+        }
+        // Members, settings and calling live in the profile (tap the header), so the bar is just search and a
+        // stray tap cannot start a call.
+    }
+}
+
+/** Keeps the open chat in step: history, the socket's events, pins and the chat's own state. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ChatSync(
+    channelState: androidx.compose.runtime.MutableState<Channel?>,
+    messagesState: androidx.compose.runtime.MutableState<List<Message>>,
+    hasMoreState: androidx.compose.runtime.MutableState<Boolean>,
+    olderCursorState: androidx.compose.runtime.MutableState<String?>,
+    pinsState: androidx.compose.runtime.MutableState<List<com.cove.chat.data.model.PinnedMessage>>,
+    slowDeadlineState: androidx.compose.runtime.MutableState<Long>,
+    highlightIdState: androidx.compose.runtime.MutableState<String?>,
+    newCountState: androidx.compose.runtime.MutableState<Int>,
+    arrivalState: androidx.compose.runtime.MutableState<String?>,
+    unreadAnchorState: androidx.compose.runtime.MutableState<SeenLogic.Anchor?>,
+    anchorResolvedState: androidx.compose.runtime.MutableState<Boolean>,
+    historyFreshState: androidx.compose.runtime.MutableState<Boolean>,
+    placedState: androidx.compose.runtime.MutableState<Boolean>,
+    searchingState: androidx.compose.runtime.MutableState<Boolean>,
+    mentionCountState: androidx.compose.runtime.MutableState<Int>,
+    mentionsSeededState: androidx.compose.runtime.MutableState<Boolean>,
+    keyboardsState: androidx.compose.runtime.MutableState<List<com.cove.chat.bots.BotKeyboard>>,
+    channelId: String,
+    app: CoveApp,
+    api: com.cove.chat.data.remote.ApiClient,
+    ws: com.cove.chat.data.remote.WebSocketManager,
+    me: String,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    jumps: com.cove.chat.data.model.LatestRequest,
+    mentionCycler: MentionCycler,
+    pageSize: Int,
+    toast: (String) -> Unit,
+    loadBots: suspend () -> Unit
+) {
+    var channel by channelState
+    var messages by messagesState
+    var hasMore by hasMoreState
+    var olderCursor by olderCursorState
+    var pins by pinsState
+    var slowDeadline by slowDeadlineState
+    var highlightId by highlightIdState
+    var newCount by newCountState
+    var arrival by arrivalState
+    var unreadAnchor by unreadAnchorState
+    var anchorResolved by anchorResolvedState
+    var historyFresh by historyFreshState
+    var placed by placedState
+    var searching by searchingState
+    var mentionCount by mentionCountState
+    var mentionsSeeded by mentionsSeededState
+    var keyboards by keyboardsState
+    // Opening a chat marks it read and silences its notification; the chat counts as "active" while shown.
+    DisposableEffect(channelId) {
+        ActiveChat.channelId = channelId
+        app.notificationHelper.clear(channelId)
+        onDispose {
+            jumps.begin()
+            if (ActiveChat.channelId == channelId) ActiveChat.channelId = null
+            if (PendingMessageJump.target.value?.channelId == channelId) PendingMessageJump.target.value = null
+        }
+    }
+    LaunchedEffect(channelId) {
+        ws.connectionState.collect {
+            if (it) {
+                androidx.compose.runtime.snapshotFlow { mentionsSeeded }.first { seeded -> seeded }
+                ws.sendReadReceipt(channelId)
+            }
+        }
+    }
+
+    LaunchedEffect(channelId) {
+        api.getChannels().onSuccess { list -> channel = list.firstOrNull { it.id == channelId } }
+        // Before the read receipt below moves the marker: the divider is placed from how things stood on opening.
+        unreadAnchor = SeenLogic.anchor(channel)
+        anchorResolved = true
+        val unreadMentions = channel?.unreadMentions ?: 0
+        if (unreadMentions > 0) {
+            api.getMentionIds(channelId, unreadMentions).onSuccess { mentionCycler.seed(it); mentionCount = mentionCycler.count }
+        }
+        mentionsSeeded = true
+        api.getMessages(channelId, pageSize).onSuccess {
+            messages = it.items
+            com.cove.chat.data.local.ClientCache.writeMessages(channelId, it.items)
+            olderCursor = it.nextCursor
+            hasMore = it.hasMore
+            historyFresh = true
+        }
+    }
+    // What was sent, edited or deleted while the socket was down is not sent again (the server also disconnects a
+    // client that falls too far behind): reload the newest page after reconnecting.
+    LaunchedEffect(channelId) {
+        var dropped = false
+        ws.connectionState.collect { up ->
+            if (!up) {
+                dropped = true
+            } else if (dropped) {
+                dropped = false
+                api.getMessages(channelId, pageSize).onSuccess { page ->
+                    val merged = com.cove.chat.data.mergeLatestPage(messages, page.items)
+                    if (merged == null) {
+                        olderCursor = page.nextCursor
+                        hasMore = page.hasMore
                     }
-                } else if (isSaved) SavedEmptyState() else WelcomeHeader(title, isDm)
-            }
-        }
-
-        // Jump to the first unread message while its divider is outside the view.
-        androidx.compose.animation.AnimatedVisibility(
-            visible = unreadPill != 0,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
-            enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut()
-        ) {
-            UnreadPill(unreadAnchor?.count ?: 0, above = unreadPill == 1, onClick = { scope.launch { scrollToDivider(animated = true) } })
-        }
-
-        androidx.compose.animation.AnimatedVisibility(
-            visible = showJump,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-            enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut()
-        ) {
-            Box(contentAlignment = Alignment.TopEnd) {
-                Box(
-                    Modifier.padding(top = 6.dp).size(44.dp).clip(CircleShape).background(c.card).border(1.dp, c.border, CircleShape)
-                        .clickable { scope.launch { listState.animateScrollToItem(0); newCount = 0 } },
-                    contentAlignment = Alignment.Center
-                ) { Icon(CoveStyledIcons.ChevronDown, "Scroll to latest", tint = c.textPrimary, modifier = Modifier.size(26.dp)) }
-                if (newCount > 0) com.cove.chat.ui.components.CoveBadge(newCount)
-            }
-        }
-        // Jump to the next unread mention (oldest first); the button shows how many are left and goes away at 0.
-        androidx.compose.animation.AnimatedVisibility(
-            visible = mentionCount > 0,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (showJump) 72.dp else 12.dp),
-            enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut()
-        ) {
-            val next = com.cove.chat.ui.components.t("Next mention")
-            Box(contentAlignment = Alignment.TopEnd) {
-                Box(
-                    Modifier.padding(top = 6.dp).size(44.dp).clip(CircleShape).background(c.card).border(1.5.dp, MENTION_ROW_COLOR, CircleShape)
-                        .semantics { contentDescription = next; role = androidx.compose.ui.semantics.Role.Button }
-                        .clickable {
-                            mentionCycler.next()?.let { id ->
-                                jumpTo(id) { _ -> mentionCycler.reached(id); mentionCount = mentionCycler.count }
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) { Icon(CoveStyledIcons.AtSign, null, tint = MENTION_ROW_COLOR, modifier = Modifier.size(24.dp)) }
-                if (mentionCount > 0) com.cove.chat.ui.components.CoveBadge(mentionCount)
-            }
-        }
-        reactTarget?.let { t ->
-            // Long-press sheet: quick reactions on top, then every action that fits this one message.
-            val live = messages.firstOrNull { it.id == t.id } ?: t
-            val acts = selectionActions(listOf(SelectedMessage(t.senderId, t.type)), isAdmin = myRole >= 10)
-            val icons = CoveStyledIcons
-            val sheetActions = buildList {
-                add(MessageSheetAction(CoveStyledIcons.Reply, "Reply") { replyTo = t; editing = null; selectedIds = emptySet() })
-                if (acts.canForward) add(MessageSheetAction(CoveStyledIcons.Forward, "Forward") { forwardMsgs = listOf(t) })
-                if (acts.canCopy) add(MessageSheetAction(icons.Copy, "Copy") {
-                    (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                        .setPrimaryClip(android.content.ClipData.newPlainText("message", bodyOf(t)))
-                    toast("Copied")
-                })
-                if (remindersOn && t.type != "reminder") add(MessageSheetAction(icons.Clock, "Remind me") {
-                    remindFor = com.cove.chat.data.model.ReminderTarget(channelId, t.id) to "Remind me"
-                })
-                if (canPinHere) {
-                    val pinned = pins.any { it.messageId == t.id }
-                    add(MessageSheetAction(if (pinned) PinIcons.Off else PinIcons.Pin, if (pinned) "Unpin" else "Pin") { setPinned(t, !pinned) })
+                    messages = merged ?: page.items
+                    historyFresh = true
+                    com.cove.chat.data.local.ClientCache.writeMessages(channelId, page.items)
                 }
-                if (!isSaved && acts.canSave) add(MessageSheetAction(icons.Bookmark, "Save") { saveToSaved(listOf(t)) })
-                if (acts.canEdit(me)) add(MessageSheetAction(icons.Edit, "Edit") { editing = t; replyTo = null; input = bodyOf(t); selectedIds = emptySet() })
-                add(MessageSheetAction(icons.CheckCircle, "Select") { selectedIds = toggleSelected(selectedIds, t.id) })
-                if (acts.canDelete(me)) add(MessageSheetAction(icons.Trash, "Delete", destructive = true) { deleteFromSheet = true; selectedIds = setOf(t.id); confirmDelete = true })
-                if (com.cove.chat.data.model.ReportLogic.canReportMessage(t, me, channel)) add(MessageSheetAction(icons.Flag, "Report", destructive = true) { reportTarget = t })
-            }
-            MessageActionSheet(
-                current = live.reactions,
-                actions = sheetActions,
-                seenRow = seenSheetRow(
-                    seenInfo[t.id], channel?.isDirectMessage == true, ::nameOf, { channel?.memberAvatars?.get(it) }, { seenOpenId = t.id },
-                    time = ::seenTime, date = { com.cove.chat.ui.components.ltr(dayLabel(it)) }
-                ),
-                onReact = { e -> reactTarget = null; reactTo(t, e) },
-                onDismiss = { reactTarget = null }
-            )
-        }
-        seenOpenId?.let { id ->
-            val info = seenInfo[id]
-            if (info == null || info.seenBy.isEmpty()) seenOpenId = null
-            else SeenReadersDialog(info, ::nameOf, { channel?.memberAvatars?.get(it) }) { seenOpenId = null }
-        }
-        whoTarget?.let { (mid, r) ->
-            // Read the live chip, so the list follows reactions that arrive while it is open.
-            val live = messages.firstOrNull { it.id == mid }?.reactions?.firstOrNull { it.emoji == r.emoji }
-            if (live == null) whoTarget = null
-            else ReactionWhoDialog(live, ::nameOf) { whoTarget = null }
-        }
-        if (searchPanelOpen) {
-            ChatSearchResultList(
-                results = searchResults, currentId = searchHitId, filters = filters, scanning = searchIndex.scanning,
-                complete = searchIndex.complete, failed = searchIndex.failed,
-                nameOf = ::nameOf, avatarOf = { channel?.memberAvatars?.get(it) },
-                onPick = ::showHit,
-                onScanOlder = { searchRun++ },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-        }
-
-        // @mention suggestions: tapping one inserts it (the web popup needed Enter).
-        val mentionQuery = detectMention(input)
-        if (mentionQuery != null) {
-            MentionSuggestions(
-                query = mentionQuery,
-                members = filterMentionMembers(mentionMembers, me, mentionQuery),
-                special = if (MentionLogic.canMentionAll(channel)) filterSpecialMentions(mentionQuery) else emptyList(),
-                onPick = { input = applyMention(input, it.username) },
-                onPickSpecial = { input = applyMention(input, it) }
-            )
-        }
-
-        // Slash-command suggestions: tapping one inserts it.
-        val slashTyped = if (botsSupported && mentionQuery == null) com.cove.chat.bots.BotLogic.slashQuery(input) else null
-        val slashMatches = slashTyped?.let { com.cove.chat.bots.BotLogic.filterCommands(commands, it) }.orEmpty()
-        if (slashMatches.isNotEmpty()) {
-            SlashSuggestions(slashMatches, onPick = { input = com.cove.chat.bots.BotLogic.commandInsertText(it, commands) })
-        }
-        // A persistent action menu the user closed comes back from this strip.
-        if (keyboardView.showToggle && activeKeyboard != null) {
-            ActionMenuToggle(activeKeyboard.botUsername, onShow = { keyboardChoice = keyboardSig?.let { it to com.cove.chat.bots.BotLogic.KeyboardMode.Menu } })
-        }
-
-        if (typingText.isNotEmpty()) TypingIndicatorRow(typingText)
-        LinkPreviewChip(composerPreview.state, onDismiss = { composerPreview.dismiss() })
-        if (com.cove.chat.data.model.SlowModeLogic.isOn(channel) && channel?.isSystemChat != true) SlowModeHint(channel?.slowModeSeconds ?: 0, slowRemaining, exempt = com.cove.chat.data.model.SlowModeLogic.isExempt(myRole))
-        pendingUpload?.let { u ->
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                if (u.isImage) ImageUploadCard(u, onClose = { pendingUpload = null }) else FileUploadPill(u)
             }
         }
-
-        if (restriction != null) {
-            ComposerNotice(restriction)
-        } else if (keyboardView.showMenu && activeKeyboard != null) {
-            // The bot's action menu REPLACES the composer's input area until the user switches back to typing.
-            androidx.compose.runtime.CompositionLocalProvider(LocalBotRequest provides { b -> if (b.request == "contact") botContactRequest = activeKeyboard.botUsername else if (b.request == "location") botLocationRequest = activeKeyboard.botUsername }) {
-            ActionMenu(
-                keyboard = activeKeyboard,
-                pendingId = botPending,
-                onTyping = { keyboardChoice = keyboardSig?.let { it to com.cove.chat.bots.BotLogic.KeyboardMode.Typing } },
-                onPress = { id ->
-                    scope.launch {
-                        val ok = interact(com.cove.chat.bots.InteractionRequest(type = "keyboard", botId = activeKeyboard.botId, customId = id), activeKeyboard.botUsername, id)
-                        if (ok) com.cove.chat.bots.BotLogic.modeAfterPress(activeKeyboard, keyboardMode)?.let { m -> keyboardChoice = keyboardSig?.let { it to m } }
-                    }
+    }
+    LaunchedEffect(channelId) { ws.channelsChangedFlow.collect { api.getChannels().onSuccess { l -> channel = l.firstOrNull { it.id == channelId } }; loadBots() } }
+    LaunchedEffect(channelId) { loadBots() }
+    // Pinned messages: loaded once the chat is known (a chat shared with another server has none), again after the
+    // socket came back, and kept current by `pins_update` (a new pin is fetched, an unpin is dropped).
+    val pinsAvailable = channel?.let { com.cove.chat.data.model.PinLogic.available(it) } == true
+    suspend fun loadPins() {
+        if (pinsAvailable) api.getPins(channelId).onSuccess { pins = it }
+    }
+    LaunchedEffect(channelId, pinsAvailable) { loadPins() }
+    // My pending scheduled messages of this chat (a refresh of what the app loaded at start).
+    LaunchedEffect(channelId) {
+        api.getChannelScheduled(channelId).onSuccess { mine ->
+            ws.setScheduled(ws.scheduled.value.filterNot { it.channelId == channelId } + mine)
+        }
+    }
+    LaunchedEffect(channelId, pinsAvailable) {
+        var dropped = false
+        ws.connectionState.collect { up -> if (!up) dropped = true else if (dropped) { dropped = false; loadPins() } }
+    }
+    LaunchedEffect(channelId, pinsAvailable) {
+        ws.pinsFlow.collect { u ->
+            if (u.channelId != channelId) return@collect
+            if (u.pinned) loadPins() else pins = com.cove.chat.data.model.PinLogic.without(pins, u.messageId)
+        }
+    }
+    LaunchedEffect(channelId) {
+        ws.keyboardFlow.collect { u -> if (u.channelId == channelId) keyboards = com.cove.chat.bots.BotLogic.applyKeyboardUpdate(keyboards, u) }
+    }
+    // Delivery states of your own messages in a federated DM (`message_delivery`). One can arrive right after its
+    // message was sent but before the message event itself is collected, so the newest states are kept briefly and
+    // also applied when that message shows up.
+    val notedDeliveries = remember { java.util.concurrent.ConcurrentHashMap<String, Pair<String, String?>>() }
+    LaunchedEffect(channelId) {
+        ws.deliveryFlow.collect { u ->
+            if (u.channelId != channelId) return@collect
+            if (notedDeliveries.size > 200) notedDeliveries.clear()
+            val error = u.error?.takeIf { it.isNotBlank() }
+            notedDeliveries[u.messageId] = u.delivery to error
+            messages = messages.map { if (it.id == u.messageId) it.copy(delivery = u.delivery, deliveryError = error) else it }
+        }
+    }
+    LaunchedEffect(channelId) {
+        ws.messageFlow.collect { incoming ->
+            if (incoming.channelId == channelId && messages.none { it.id == incoming.id }) {
+                val m = notedDeliveries.remove(incoming.id)?.let { (d, e) -> incoming.copy(delivery = d, deliveryError = e) } ?: incoming
+                val joins = joinsShownRow(m, messages, me)
+                // Keep the list on the newest message so it rises into place; decided before the list changes.
+                val moves = com.cove.chat.ui.components.MotionRules.messageMoves(
+                    placed, historyFresh,
+                    atBottom = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 48,
+                    jumping = highlightId != null || searching
+                )
+                if (moves && !joins) { arrival = m.id; listState.requestScrollToItem(0) }
+                messages = listOf(m) + messages
+                if (MentionLogic.mentionsMe(m, me)) { mentionCycler.add(m.id); mentionCount = mentionCycler.count }
+                ws.sendReadReceipt(channelId)
+                if (!moves && !joins) { if (listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0) else if (m.senderId != me) newCount++ }
+            }
+        }
+    }
+    // Slow mode: my own message (from any of my devices) starts the wait; a (re)loaded channel brings the server's value.
+    LaunchedEffect(channelId) {
+        ws.messageFlow.collect { incoming ->
+            if (incoming.channelId == channelId && incoming.senderId == me) {
+                val role = channel?.let { it.memberRoles[me] ?: it.userRole } ?: 0
+                val next = com.cove.chat.data.model.SlowModeLogic.deadlineAfterOwnMessage(android.os.SystemClock.elapsedRealtime(), channel?.slowModeSeconds ?: 0, role)
+                if (next > 0L) slowDeadline = next
+            }
+        }
+    }
+    LaunchedEffect(channel) {
+        channel?.let {
+            slowDeadline = com.cove.chat.data.model.SlowModeLogic.deadlineAfterLoad(slowDeadline, android.os.SystemClock.elapsedRealtime(), it.slowModeRetryMs, it.slowModeSeconds)
+        }
+    }
+    LaunchedEffect(channelId) {
+        ws.messageUpdateFlow.collect { u ->
+            if (u.channelId == channelId) {
+                messages = messages.map { if (it.id == u.id) com.cove.chat.data.model.ReactionLogic.keepReactions(it, u) else it }
+                if (u.type == "text") com.cove.chat.data.model.indexMessage(u.id, u.senderId, u.sentAt, u.type, u.sourceText())?.let { com.cove.chat.data.local.ClientCache.updateIndexedMessage(channelId, it) }
+            }
+        }
+    }
+    // Emoji reactions: each `reaction_update` changes one chip; a refusal (limits...) is told to the user.
+    LaunchedEffect(channelId) {
+        ws.reactionFlow.collect { u ->
+            if (u.channelId == channelId) {
+                com.cove.chat.ui.components.LiveMotion.mark("reaction:${u.messageId}")
+                messages = messages.map { if (it.id == u.messageId) it.copy(reactions = com.cove.chat.data.model.ReactionLogic.apply(it.reactions, u, me)) else it }
+            }
+        }
+    }
+    LaunchedEffect(channelId) {
+        ws.reactionErrorFlow.collect { e ->
+            if (e.channelId == channelId) toast(when (e.code) {
+                "reaction_limit" -> "This message already has the most different reactions."
+                else -> "Couldn't add that reaction."
+            })
+        }
+    }
+    // Polls: `poll_update` carries the tally for everyone, `poll_me` my own selection (only my connections get it).
+    LaunchedEffect(channelId) {
+        ws.pollUpdateFlow.collect { u -> if (u.channelId == channelId) messages = com.cove.chat.polls.PollLogic.applyUpdate(messages, u) }
+    }
+    LaunchedEffect(channelId) {
+        ws.pollMeFlow.collect { e -> if (e.channelId == channelId) messages = com.cove.chat.polls.PollLogic.applyMe(messages, e) }
+    }
+    LaunchedEffect(channelId) {
+        ws.pollErrorFlow.collect { e ->
+            if (e.channelId != channelId) return@collect
+            messages = com.cove.chat.polls.PollLogic.applyError(messages, e)
+            toast(when (e.code) {
+                "poll_closed" -> "This poll is closed."
+                "not_found" -> "That poll no longer exists."
+                "forbidden" -> "You can't do that on this poll."
+                "poll_unsupported" -> "Polls aren't available in shared chats."
+                else -> "That poll isn't valid."
+            })
+            // A refused vote may leave my shown selection wrong: take the tallies from the server again.
+            if (e.messageId.isNotEmpty()) api.getMessages(channelId, pageSize).onSuccess { page ->
+                messages = com.cove.chat.polls.PollLogic.mergeHistory(messages, page.items)
+            }
+        }
+    }
+    // A live location moved or ended: the bubble reads it from the message's liveState.
+    LaunchedEffect(channelId) {
+        ws.locationLiveFlow.collect { e ->
+            if (e.channelId == channelId) messages = messages.map { m -> if (m.id == e.messageId) m.copy(liveState = com.cove.chat.location.LocationLogic.applyEvent(m.liveState, e)) else m }
+        }
+    }
+    // An SOS or an emergency-contact request line changed (safe, cancelled, someone on their way, a new position).
+    LaunchedEffect(channelId) {
+        ws.sosUpdateFlow.collect { e -> if (e.channelId == channelId) messages = com.cove.chat.sos.SosLogic.applyUpdate(messages, e) }
+    }
+    // A poll refused when it was sent (a chat shared with another server, or bad settings).
+    LaunchedEffect(channelId) {
+        ws.messageErrorFlow.collect { e ->
+            if (e.channelId != channelId) return@collect
+            when (e.code) {
+                "location_invalid" -> { com.cove.chat.location.LiveShareManager.cancelExpected(channelId); toast("That location could not be sent.") }
+                "federation_unsupported_type" -> { com.cove.chat.location.LiveShareManager.cancelExpected(channelId); toast("Locations cannot be sent to chats shared with another server.") }
+                "poll_unsupported" -> toast("Polls aren't available in shared chats.")
+                "poll_invalid" -> toast("That poll isn't valid.")
+                "slow_mode" -> {
+                    slowDeadline = com.cove.chat.data.model.SlowModeLogic.deadlineAfterRefusal(android.os.SystemClock.elapsedRealtime(), e.retryAfterMs)
+                    toast(com.cove.chat.data.model.SlowModeLogic.refusalText(e.retryAfterMs))
                 }
-            )
             }
-        } else ChatInputBar(
-            // Sticker packs cannot be shared with someone on another server; null hides the Stickers tab.
-            onSendSticker = if (sharedWith.isEmpty()) ({ p, i -> sendSticker(p, i) }) else null,
-            onSendGif = { g -> sendGifMessage(g) },
-            input = input,
-            onInputChange = { input = it },
-            targetLabel = if (isDm) "@$title" else "#$title",
-            placeholder = if (isSaved) "Message…" else if (isDm) "Message @$title" else "Message #$title",
-            context = (replyTo ?: editing)?.let { InputContext(editing != null, nameOf(it.senderId), bodyOf(it), it.id) },
-            onCancelContext = { replyTo = null; if (editing != null) { editing = null; input = "" } },
-            onJumpToContext = { (replyTo ?: editing)?.let { jumpTo(it.id) } },
-            uploading = uploading,
-            recording = recording,
-            elapsedSeconds = elapsed,
-            onSend = { send() },
-            onPickMedia = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-            onPickAudio = { pickAudio.launch(arrayOf("audio/*", "application/ogg")) },
-            onPickFile = { pickFile.launch("*/*") },
-            onStartRecording = {
-                if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
-                } else if (!uploading && recorder.start()) recording = true else toast("Couldn't start the microphone.")
+        }
+    }
+    LaunchedEffect(channelId) {
+        ws.messageDeleteFlow.collect { d ->
+            if (d.channelId == channelId) {
+                messages = messages.filterNot { it.id == d.messageId }
+                // The server dropped the pin together with the message.
+                pins = com.cove.chat.data.model.PinLogic.without(pins, d.messageId)
+                com.cove.chat.data.local.ClientCache.forgetIndexedMessage(channelId, d.messageId)
+            }
+        }
+    }
+}
+
+/** Everything above the messages: the top bar, search filters, the player, shares, reminders and pins. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.ChatHeader(
+    channelState: androidx.compose.runtime.MutableState<Channel?>,
+    inputState: androidx.compose.runtime.MutableState<String>,
+    replyToState: androidx.compose.runtime.MutableState<Message?>,
+    editingState: androidx.compose.runtime.MutableState<Message?>,
+    selectedIdsState: androidx.compose.runtime.MutableState<Set<String>>,
+    pinsState: androidx.compose.runtime.MutableState<List<com.cove.chat.data.model.PinnedMessage>>,
+    pinIndexState: androidx.compose.runtime.MutableState<Int>,
+    pinsListOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    confirmDeleteState: androidx.compose.runtime.MutableState<Boolean>,
+    searchingState: androidx.compose.runtime.MutableState<Boolean>,
+    filtersState: androidx.compose.runtime.MutableState<com.cove.chat.data.model.SearchFilters>,
+    filtersOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    showProfileState: androidx.compose.runtime.MutableState<Boolean>,
+    showExportState: androidx.compose.runtime.MutableState<Boolean>,
+    showFilesDlgState: androidx.compose.runtime.MutableState<Boolean>,
+    forwardMsgsState: androidx.compose.runtime.MutableState<List<Message>>,
+    muteSheetState: androidx.compose.runtime.MutableState<Boolean>,
+    remindersOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    botConfirmState: androidx.compose.runtime.MutableState<String?>,
+    channelId: String,
+    onBack: () -> Unit,
+    me: String,
+    c: com.cove.chat.ui.theme.CoveExtendedColors,
+    context: android.content.Context,
+    selecting: Boolean,
+    chatMuted: Boolean,
+    remindersOn: Boolean,
+    reminders: List<com.cove.chat.data.model.Reminder>,
+    isDm: Boolean,
+    isSaved: Boolean,
+    remoteDomain: String?,
+    sharedWith: List<String>,
+    title: String,
+    selectedRows: List<com.cove.chat.data.outbox.FeedItem>,
+    selectedMessages: List<Message>,
+    myRole: Int,
+    canPinHere: Boolean,
+    pinText: (com.cove.chat.data.model.PinnedMessage) -> String,
+    searchIndex: HistoryIndexView,
+    searchResults: List<com.cove.chat.data.model.IndexedMessage>,
+    searchPos: Int,
+    toast: (String) -> Unit,
+    saveMute: (Long?, Boolean) -> Unit,
+    setPinned: (Message, Boolean) -> Unit,
+    nameOf: (String) -> String,
+    closeSearch: () -> Unit,
+    stepSearch: (Int) -> Unit,
+    jumpTo: (String) -> Unit,
+    saveToSaved: (List<Message>) -> Unit
+) {
+    var channel by channelState
+    var input by inputState
+    var replyTo by replyToState
+    var editing by editingState
+    var selectedIds by selectedIdsState
+    var pins by pinsState
+    var pinIndex by pinIndexState
+    var pinsListOpen by pinsListOpenState
+    var confirmDelete by confirmDeleteState
+    var searching by searchingState
+    var filters by filtersState
+    var filtersOpen by filtersOpenState
+    var showProfile by showProfileState
+    var showExport by showExportState
+    var showFilesDlg by showFilesDlgState
+    var forwardMsgs by forwardMsgsState
+    var muteSheet by muteSheetState
+    var remindersOpen by remindersOpenState
+    var botConfirm by botConfirmState
+    // Top bar: the card colour also fills the status-bar inset so it blends into the system bar.
+    Column(Modifier.fillMaxWidth().background(c.chatCanvas).statusBarsPadding()) {
+        if (selecting) SelectionBar(
+            count = selectedRows.size, actions = selectionActions(selectedRows.map { SelectedMessage(it.message.senderId, it.message.type) }, isAdmin = myRole >= 10), me = me,
+            onClose = { selectedIds = emptySet() },
+            onReply = { replyTo = selectedMessages.first(); editing = null; selectedIds = emptySet() },
+            onCopy = {
+                (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("message", selectedMessages.joinToString("\n") { bodyOf(it) }))
+                selectedIds = emptySet()
+                toast("Copied")
             },
-            onCancelRecording = { recording = false; recorder.cancel() },
-            onFinishRecording = { finishRecording() },
-            onStopRecording = { stopForPreview() },
-            liveLevels = recorder.liveLevels,
-            pendingVoice = pendingVoice,
-            onSendPendingVoice = { sendPending(it) },
-            onDiscardPendingVoice = { pendingVoice?.file?.delete(); pendingVoice = null },
-            onVideo = { if (!uploading) showVideoRecorder = true },
-            // A poll's votes are not relayed to another server, so polls are not offered in a shared chat.
-            onPoll = if (sharedWith.isEmpty()) ({ pollCreateOpen = true }) else null,
-            // A location stays on this server like a poll, so it is not offered in a shared chat or on a server that does not know it.
-            onLocation = if (locationOn && sharedWith.isEmpty()) ({ locationPickerOpen = true }) else null,
-            onContact = if (contactsOn && sharedWith.isEmpty()) ({ contactPickerOpen = true }) else null,
-            // Only plain text can be scheduled, never an edit, and not in a chat shared with another server.
-            onSchedule = if (com.cove.chat.data.model.ScheduledLogic.available(channel, editing != null, input.isNotBlank())) ({ scheduleOpen = true }) else null,
-            scheduledCount = scheduledHere.size,
-            onOpenScheduled = { scheduledListOpen = true },
-            slowModeWaitSeconds = slowRemaining,
-            onFocusChange = { composerFocused = it }
+            onForward = { forwardMsgs = selectedMessages; selectedIds = emptySet() },
+            onSave = if (isSaved) null else ({ val batch = selectedMessages; selectedIds = emptySet(); saveToSaved(batch) }),
+            onEdit = { val target = selectedMessages.first(); editing = target; replyTo = null; input = bodyOf(target); selectedIds = emptySet() },
+            onDelete = { confirmDelete = true }
+        ) else if (searching) ChatSearchTopBar(
+            filters = filters, total = searchResults.size, position = searchPos, scanning = searchIndex.scanning,
+            onQuery = { filters = filters.copy(query = it) }, onStep = stepSearch, onClose = closeSearch
+        ) else ChatTitleBar(
+            channelId, channel, title, me, isDm, isSaved, remoteDomain, sharedWith, chatMuted,
+            onBack = onBack, onProfile = { showProfile = true }, onSearch = { searching = true },
+            onMute = { if (chatMuted) saveMute(null, true) else muteSheet = true },
+            onFiles = { showFilesDlg = true }, onExport = { showExport = true }, onBotAction = { botConfirm = it }
+        )
+        SectionDivider()
+    }
+
+    if (searching) {
+        ChatSearchFilterRow(filters, onChange = { filters = it }, onOpenFilters = { filtersOpen = true })
+        if (filtersOpen) ChatSearchFilterSheet(
+            channel, nameOf, { channel?.memberAvatars?.get(it) }, filters, onChange = { filters = it }, onDismiss = { filtersOpen = false }
         )
     }
 
-    botConfirm?.let { action ->
-        val botPeerId = channel?.members?.firstOrNull { it != me }.orEmpty()
-        val botName = channel?.memberNames?.get(botPeerId) ?: "the bot"
-        com.cove.chat.ui.components.CoveConfirmDialog(
-            title = when (action) { "clear" -> "Clear history"; "remove" -> "Remove conversation"; else -> "Block bot" },
-            message = when (action) {
-                "clear" -> if (isSaved) "Clear everything in Saved Messages? This can't be undone."
-                    else "Clear your messages with $botName? This only affects your side; $botName keeps its own copy. The chat stays in your list."
-                "remove" -> "Remove the chat with $botName from your list? You can start it again from Explore > Bots; the old messages stay hidden."
-                else -> "Block $botName? It can no longer message you or be started until you unblock it."
-            },
-            confirmLabel = when (action) { "clear" -> "Clear history"; "remove" -> "Remove conversation"; else -> "Block bot" },
-            destructive = true,
-            onDismiss = { botConfirm = null },
-            onConfirm = {
-                botConfirm = null
+    // Persistent voice-note player (shown while a voice note is loaded), like the web top player bar
+    VoicePlayerBar()
+
+    // While one of my live locations in this chat is being sent: how long is left, and Stop.
+    LiveShareBar(channelId)
+
+    if (isSaved && remindersOn && reminders.isNotEmpty()) RemindersBar(reminders.size) { remindersOpen = true }
+
+    // Pinned bar: the current pin and "Pinned 2/5"; a tap jumps to it and moves on to the next older pin.
+    PinnedBar(
+        pins = pins, index = pinIndex, textOf = pinText, canUnpin = canPinHere,
+        onTap = {
+            val current = com.cove.chat.data.model.PinLogic.clamp(pinIndex, pins.size)
+            pins.getOrNull(current)?.let { jumpTo(it.messageId) }
+            pinIndex = com.cove.chat.data.model.PinLogic.nextIndex(current, pins.size)
+        },
+        onList = { pinsListOpen = true },
+        onUnpin = { p -> setPinned(p.message, false) }
+    )
+    if (pinsListOpen) PinnedListSheet(
+        pins = pins, textOf = pinText, senderOf = { nameOf(it.message.senderId) }, canUnpin = canPinHere,
+        avatarOf = { channel?.memberAvatars?.get(it.message.senderId) },
+        timeOf = { p -> p.message.localDate().let { if (it == null || it == LocalDate.now()) p.message.timeLabel() else com.cove.chat.ui.components.t(dayLabel(it)) } },
+        onJump = { p -> pinsListOpen = false; jumpTo(p.messageId) },
+        onUnpin = { p -> setPinned(p.message, false) },
+        onDismiss = { pinsListOpen = false }
+    )
+}
+
+/** The message list, newest at the bottom. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ChatFeed(
+    channelState: androidx.compose.runtime.MutableState<Channel?>,
+    messagesState: androidx.compose.runtime.MutableState<List<Message>>,
+    replyToState: androidx.compose.runtime.MutableState<Message?>,
+    editingState: androidx.compose.runtime.MutableState<Message?>,
+    selectedIdsState: androidx.compose.runtime.MutableState<Set<String>>,
+    reactTargetState: androidx.compose.runtime.MutableState<Message?>,
+    whoTargetState: androidx.compose.runtime.MutableState<Pair<String, com.cove.chat.data.model.Reaction>?>,
+    highlightIdState: androidx.compose.runtime.MutableState<String?>,
+    inviteDialogState: androidx.compose.runtime.MutableState<String?>,
+    arrivalState: androidx.compose.runtime.MutableState<String?>,
+    unreadAnchorState: androidx.compose.runtime.MutableState<SeenLogic.Anchor?>,
+    historyFreshState: androidx.compose.runtime.MutableState<Boolean>,
+    seenOpenIdState: androidx.compose.runtime.MutableState<String?>,
+    filtersState: androidx.compose.runtime.MutableState<com.cove.chat.data.model.SearchFilters>,
+    forwardMsgsState: androidx.compose.runtime.MutableState<List<Message>>,
+    profileMentionState: androidx.compose.runtime.MutableState<MentionMember?>,
+    profileLookupState: androidx.compose.runtime.MutableState<com.cove.chat.bots.ProfileRef?>,
+    botProfileIdState: androidx.compose.runtime.MutableState<String?>,
+    botLocationRequestState: androidx.compose.runtime.MutableState<String?>,
+    botContactRequestState: androidx.compose.runtime.MutableState<String?>,
+    pollVotesForState: androidx.compose.runtime.MutableState<String?>,
+    remindForState: androidx.compose.runtime.MutableState<Pair<com.cove.chat.data.model.ReminderTarget, String>?>,
+    pollCloseForState: androidx.compose.runtime.MutableState<String?>,
+    botPendingState: androidx.compose.runtime.MutableState<String?>,
+    botDoneState: androidx.compose.runtime.MutableState<String?>,
+    channelId: String,
+    onOpenChat: (String, String) -> Unit,
+    me: String,
+    scope: kotlinx.coroutines.CoroutineScope,
+    context: android.content.Context,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    rootView: android.view.View,
+    keyVersion: Int,
+    selecting: Boolean,
+    albums: AlbumState,
+    reducedMotion: Boolean,
+    mentionMembers: List<MentionMember>,
+    strongMentionNames: Set<String>,
+    isDm: Boolean,
+    isSaved: Boolean,
+    remoteDomain: String?,
+    sharedWith: List<String>,
+    title: String,
+    shown: List<com.cove.chat.data.outbox.FeedItem>,
+    myRole: Int,
+    pinEvents: Map<String, List<com.cove.chat.data.model.PinnedMessage>>,
+    searchHitId: String?,
+    firstUnread: SeenLogic.FirstUnread?,
+    seenInfo: Map<String, SeenLogic.Info>,
+    toast: (String) -> Unit,
+    reactTo: (Message, String) -> Unit,
+    messageCardPerson: (String, String) -> Unit,
+    setPollVotes: (Message, List<Int>) -> Unit,
+    votePoll: (Message, Int) -> Unit,
+    interact: suspend (com.cove.chat.bots.InteractionRequest, String, String?) -> Boolean,
+    nameOf: (String) -> String,
+    jumpTo: (String) -> Unit,
+    goToReminded: (com.cove.chat.data.model.ReminderTarget) -> Unit
+) {
+    var channel by channelState
+    var messages by messagesState
+    var replyTo by replyToState
+    var editing by editingState
+    var selectedIds by selectedIdsState
+    var reactTarget by reactTargetState
+    var whoTarget by whoTargetState
+    var highlightId by highlightIdState
+    var inviteDialog by inviteDialogState
+    var arrival by arrivalState
+    var unreadAnchor by unreadAnchorState
+    var historyFresh by historyFreshState
+    var seenOpenId by seenOpenIdState
+    var filters by filtersState
+    var forwardMsgs by forwardMsgsState
+    var profileMention by profileMentionState
+    var profileLookup by profileLookupState
+    var botProfileId by botProfileIdState
+    var botLocationRequest by botLocationRequestState
+    var botContactRequest by botContactRequestState
+    var pollVotesFor by pollVotesForState
+    var remindFor by remindForState
+    var pollCloseFor by pollCloseForState
+    var botPending by botPendingState
+    var botDone by botDoneState
+    val rtlLayout = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    LazyColumn(
+        state = listState,
+        reverseLayout = true,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        items(shown.size, key = { shown[it].key }) { i ->
+            val item = shown[i]
+            val m = item.shownMessage()
+            val older = shown.getOrNull(i + 1)?.message
+            val newDay = older == null || older.localDate() != m.localDate()
+            val bubblesOn = com.cove.chat.ui.components.MessageLayoutSettings.bubbles
+            val sameBlock = older != null && !newDay && older.senderId == m.senderId &&
+                ((parseInstant(m.sentAt)?.epochSecond ?: 0) - (parseInstant(older.sentAt)?.epochSecond ?: 0)) < 300 &&
+                // In bubbles a reply starts a new block, like the web feed.
+                !(bubblesOn && m.replyToId != null)
+            val newer = shown.getOrNull(i - 1)?.message
+            val isLastOfBlock = newer == null || !(
+                newer.senderId == m.senderId && newer.localDate() == m.localDate() && newer.replyToId == null && firstUnread?.id != newer.id &&
+                    ((parseInstant(newer.sentAt)?.epochSecond ?: 0) - (parseInstant(m.sentAt)?.epochSecond ?: 0)) < 300
+                )
+            Column(
+                Modifier
+                    .animateItem(
+                        fadeInSpec = null,
+                        placementSpec = if (arrival != null) com.cove.chat.ui.theme.Motion.move(reducedMotion, if (albums.flights.isEmpty()) com.cove.chat.ui.theme.Motion.MEDIUM else com.cove.chat.ui.theme.Motion.FLY) else null,
+                        fadeOutSpec = null
+                    )
+                    // From its own bottom corner: the end side for your bubbles, the start side for the rest.
+                    .enterFrom(
+                        active = arrival in item, dy = 44.dp, from = 0.96f,
+                        origin = androidx.compose.ui.graphics.TransformOrigin(if ((m.senderId == me && bubblesOn) != rtlLayout) 1f else 0f, 1f)
+                    )
+                    .fillMaxWidth()
+            ) {
+                if (newDay) m.localDate()?.let { DaySeparator(dayLabel(it).let { s -> if (s == "Today" || s == "Yesterday") s else com.cove.chat.ui.components.ltr(s) }) }
+                val startsUnread = firstUnread?.id in item
+                if (startsUnread) unreadAnchor?.let { UnreadDivider(it.count) }
+                val album = albums.album(item, albumWidth(), { rootView.originOnScreen() }, scope, context, channelId)
+                MessageRow(
+                    m = m,
+                    album = album,
+                    sending = item.batch != null,
+                    author = nameOf(m.senderId),
+                    isBot = channel?.memberBots?.get(m.senderId) == true,
+                    botParent = channel?.memberBotParents?.get(m.senderId),
+                    botVerified = channel?.memberVerified?.get(m.senderId) == true,
+                    remoteDomain = if (m.senderId != me) channel?.remoteDomainOf(m.senderId) else null,
+                    deliveryDomain = if (m.senderId == me) sharedWith.takeIf { it.isNotEmpty() }?.joinToString(", ") else null,
+                    botPendingId = botPending,
+                    botDoneId = botDone,
+                    onBotPress = { customId ->
+                        scope.launch {
+                            interact(
+                                com.cove.chat.bots.InteractionRequest(type = "button", botId = m.senderId, messageId = m.id, customId = customId),
+                                nameOf(m.senderId), customId
+                            )
+                        }
+                    },
+                    avatarId = channel?.memberAvatars?.get(m.senderId),
+                    showHeader = !sameBlock || startsUnread,
+                    bubbles = bubblesOn, isDm = isDm || isSaved, last = isLastOfBlock,
+                    seen = seenInfo[item.parts.maxByOrNull { it.sentAt }?.id ?: m.id],
+                    onOpenSeen = { seenOpenId = item.parts.maxByOrNull { it.sentAt }?.id ?: m.id },
+                    selected = m.id in selectedIds,
+                    selecting = selecting && !item.pending,
+                    highlighted = highlightId in item || searchHitId in item,
+                    quoted = m.replyToId?.let { rid -> messages.firstOrNull { it.id == rid } },
+                    quotedAuthor = m.replyToId?.let { rid -> messages.firstOrNull { it.id == rid }?.let { nameOf(it.senderId) } },
+                    keyVersion = keyVersion,
+                    onQuoteClick = { m.replyToId?.let { jumpTo(it) } },
+                    document = channel?.isSystemChat == true,
+                    mentionsMe = item.parts.any { MentionLogic.mentionsMe(it, me) },
+                    strongMentions = strongMentionNames,
+                    highlightTerm = if (searchHitId == m.id) filters.query.trim() else "",
+                    onOpenChat = onOpenChat,
+                    onInvite = { inviteDialog = it },
+                    onMention = { u ->
+                        val member = mentionMembers.firstOrNull { it.username.equals(u, ignoreCase = true) }
+                        if (member != null && !member.isBot) profileMention = member
+                        else com.cove.chat.bots.BotDiscoveryLogic.refOf(u)?.let { profileLookup = it }
+                    },
+                    onOpenSender = {
+                        if (channel?.memberBots?.get(m.senderId) == true) botProfileId = m.senderId
+                        else profileMention = MentionMember(m.senderId, nameOf(m.senderId), channel?.memberAvatars?.get(m.senderId))
+                    },
+                    // A tap only matters once selecting; starting a selection is a long press, like Telegram.
+                    onTap = { if (selecting && !item.pending) selectedIds = toggleSelected(selectedIds, m.id) },
+                    onLongPress = { if (!item.pending) { if (selecting) selectedIds = toggleSelected(selectedIds, m.id) else reactTarget = item.message } },
+                    onToggleReaction = { emoji -> reactTo(m, emoji) },
+                    onShowWho = { r -> whoTarget = m.id to r },
+                    me = me,
+                    myRole = myRole,
+                    onPollVote = { index -> if (selecting) selectedIds = toggleSelected(selectedIds, m.id) else votePoll(m, index) },
+                    onPollRetract = { setPollVotes(m, emptyList()) },
+                    onPollClose = { pollCloseFor = m.id },
+                    onPollVotes = { pollVotesFor = m.id },
+                    onBotRequest = { kind, bot -> if (kind == "contact") botContactRequest = bot else botLocationRequest = bot },
+                    onContactMessage = { id, name -> messageCardPerson(id, name) },
+                    sosNames = channel?.memberNames.orEmpty(),
+                    sosPartner = channel?.members?.firstOrNull { it != me }?.let { channel?.memberNames?.get(it) }.orEmpty(),
+                    onContactProfile = { id, name, avatar -> profileMention = MentionMember(id, name, avatar) },
+                    onReply = { if (!item.pending) { replyTo = item.message; editing = null; selectedIds = emptySet() } },
+                    onReminderGoTo = goToReminded,
+                    onReminderSnooze = { remindFor = it to "Snooze" },
+                    onForward = { if (!item.pending) { if (isForwardable(m.type)) forwardMsgs = item.parts else toast("This message cannot be forwarded.") } }
+                )
+                // "X pinned a message" lines come from the pin list, drawn under the message they follow.
+                item.parts.forEach { part -> pinEvents[part.id]?.forEach { p -> PinEventLine(nameOf(p.pinnedBy)) { jumpTo(p.messageId) } } }
+            }
+        }
+        item(key = welcomeKey(shown.isEmpty())) {
+            // An empty chat shows the start block once its first page has loaded, centred in the feed like the web.
+            if (shown.isEmpty()) {
+                if (historyFresh) Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                    if (isSaved) SavedEmptyState() else WelcomeHeader(title, isDm)
+                }
+            } else if (isSaved) SavedEmptyState() else WelcomeHeader(title, isDm)
+        }
+    }
+}
+
+/** The buttons over the list: first unread, latest and next mention. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ChatJumpButtons(
+    newCountState: androidx.compose.runtime.MutableState<Int>,
+    unreadAnchorState: androidx.compose.runtime.MutableState<SeenLogic.Anchor?>,
+    mentionCountState: androidx.compose.runtime.MutableState<Int>,
+    c: com.cove.chat.ui.theme.CoveExtendedColors,
+    scope: kotlinx.coroutines.CoroutineScope,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    reducedMotion: Boolean,
+    mentionCycler: MentionCycler,
+    unreadPill: Int,
+    showJump: Boolean,
+    jumpThen: (String, (Boolean) -> Unit) -> Unit,
+    scrollToDivider: suspend (Boolean) -> Unit
+) {
+    var newCount by newCountState
+    var unreadAnchor by unreadAnchorState
+    var mentionCount by mentionCountState
+    val popIn = androidx.compose.animation.fadeIn(com.cove.chat.ui.theme.Motion.move(reducedMotion, com.cove.chat.ui.theme.Motion.FAST)) +
+        androidx.compose.animation.scaleIn(com.cove.chat.ui.theme.Motion.move(reducedMotion, com.cove.chat.ui.theme.Motion.FAST), initialScale = 0.92f)
+    val popOut = androidx.compose.animation.fadeOut(com.cove.chat.ui.theme.Motion.move(reducedMotion, com.cove.chat.ui.theme.Motion.QUICK)) +
+        androidx.compose.animation.scaleOut(com.cove.chat.ui.theme.Motion.move(reducedMotion, com.cove.chat.ui.theme.Motion.QUICK), targetScale = 0.92f)
+    val newBump = com.cove.chat.ui.components.rememberBump(newCount)
+    // Jump to the first unread message while its divider is outside the view.
+    androidx.compose.animation.AnimatedVisibility(
+        visible = unreadPill != 0,
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
+        enter = popIn,
+        exit = popOut
+    ) {
+        UnreadPill(unreadAnchor?.count ?: 0, above = unreadPill == 1, onClick = { scope.launch { scrollToDivider(true) } })
+    }
+
+    androidx.compose.animation.AnimatedVisibility(
+        visible = showJump,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+        enter = popIn,
+        exit = popOut
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            Box(
+                Modifier.padding(top = 6.dp).size(44.dp).clip(CircleShape).background(c.card).border(1.dp, c.border, CircleShape)
+                    .clickable { scope.launch { listState.animateScrollToItem(0); newCount = 0 } },
+                contentAlignment = Alignment.Center
+            ) { Icon(CoveStyledIcons.ChevronDown, "Scroll to latest", tint = c.textPrimary, modifier = Modifier.size(26.dp)) }
+            if (newCount > 0) com.cove.chat.ui.components.CoveBadge(newCount, newBump)
+        }
+    }
+    // Jump to the next unread mention (oldest first); the button shows how many are left and goes away at 0.
+    androidx.compose.animation.AnimatedVisibility(
+        visible = mentionCount > 0,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (showJump) 72.dp else 12.dp),
+        enter = popIn,
+        exit = popOut
+    ) {
+        val next = com.cove.chat.ui.components.t("Next mention")
+        Box(contentAlignment = Alignment.TopEnd) {
+            Box(
+                Modifier.padding(top = 6.dp).size(44.dp).clip(CircleShape).background(c.card).border(1.5.dp, MENTION_ROW_COLOR, CircleShape)
+                    .semantics { contentDescription = next; role = androidx.compose.ui.semantics.Role.Button }
+                    .clickable {
+                        mentionCycler.next()?.let { id ->
+                            jumpThen(id) { _ -> mentionCycler.reached(id); mentionCount = mentionCycler.count }
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) { Icon(CoveStyledIcons.AtSign, null, tint = MENTION_ROW_COLOR, modifier = Modifier.size(24.dp)) }
+            if (mentionCount > 0) com.cove.chat.ui.components.CoveBadge(mentionCount)
+        }
+    }
+}
+
+/** The long-press sheet, who saw or reacted, and the search results over the list. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ChatListOverlays(
+    channelState: androidx.compose.runtime.MutableState<Channel?>,
+    messagesState: androidx.compose.runtime.MutableState<List<Message>>,
+    inputState: androidx.compose.runtime.MutableState<String>,
+    replyToState: androidx.compose.runtime.MutableState<Message?>,
+    editingState: androidx.compose.runtime.MutableState<Message?>,
+    selectedIdsState: androidx.compose.runtime.MutableState<Set<String>>,
+    reactTargetState: androidx.compose.runtime.MutableState<Message?>,
+    whoTargetState: androidx.compose.runtime.MutableState<Pair<String, com.cove.chat.data.model.Reaction>?>,
+    pinsState: androidx.compose.runtime.MutableState<List<com.cove.chat.data.model.PinnedMessage>>,
+    reportTargetState: androidx.compose.runtime.MutableState<Message?>,
+    confirmDeleteState: androidx.compose.runtime.MutableState<Boolean>,
+    deleteFromSheetState: androidx.compose.runtime.MutableState<Boolean>,
+    seenOpenIdState: androidx.compose.runtime.MutableState<String?>,
+    filtersState: androidx.compose.runtime.MutableState<com.cove.chat.data.model.SearchFilters>,
+    searchRunState: androidx.compose.runtime.MutableState<Int>,
+    forwardMsgsState: androidx.compose.runtime.MutableState<List<Message>>,
+    remindForState: androidx.compose.runtime.MutableState<Pair<com.cove.chat.data.model.ReminderTarget, String>?>,
+    channelId: String,
+    me: String,
+    context: android.content.Context,
+    remindersOn: Boolean,
+    isSaved: Boolean,
+    myRole: Int,
+    canPinHere: Boolean,
+    searchPanelOpen: Boolean,
+    searchIndex: HistoryIndexView,
+    searchResults: List<com.cove.chat.data.model.IndexedMessage>,
+    searchHitId: String?,
+    seenInfo: Map<String, SeenLogic.Info>,
+    toast: (String) -> Unit,
+    reactTo: (Message, String) -> Unit,
+    setPinned: (Message, Boolean) -> Unit,
+    nameOf: (String) -> String,
+    showHit: (Int) -> Unit,
+    saveToSaved: (List<Message>) -> Unit
+) {
+    var channel by channelState
+    var messages by messagesState
+    var input by inputState
+    var replyTo by replyToState
+    var editing by editingState
+    var selectedIds by selectedIdsState
+    var reactTarget by reactTargetState
+    var whoTarget by whoTargetState
+    var pins by pinsState
+    var reportTarget by reportTargetState
+    var confirmDelete by confirmDeleteState
+    var deleteFromSheet by deleteFromSheetState
+    var seenOpenId by seenOpenIdState
+    var filters by filtersState
+    var searchRun by searchRunState
+    var forwardMsgs by forwardMsgsState
+    var remindFor by remindForState
+    reactTarget?.let { t ->
+        // Long-press sheet: quick reactions on top, then every action that fits this one message.
+        val live = messages.firstOrNull { it.id == t.id } ?: t
+        val acts = selectionActions(listOf(SelectedMessage(t.senderId, t.type)), isAdmin = myRole >= 10)
+        val icons = CoveStyledIcons
+        val sheetActions = buildList {
+            add(MessageSheetAction(CoveStyledIcons.Reply, "Reply") { replyTo = t; editing = null; selectedIds = emptySet() })
+            if (acts.canForward) add(MessageSheetAction(CoveStyledIcons.Forward, "Forward") { forwardMsgs = com.cove.chat.data.model.partsOf(messages, t) })
+            if (acts.canCopy) add(MessageSheetAction(icons.Copy, "Copy") {
+                (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("message", bodyOf(t)))
+                toast("Copied")
+            })
+            val caption = if (t.type != "file") null else
+                com.cove.chat.data.model.partsOf(messages, t).firstNotNullOfOrNull { it.fileMeta()?.caption?.takeIf(String::isNotBlank) }
+            if (caption != null) add(MessageSheetAction(icons.Copy, "Copy") {
+                (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("message", caption))
+                toast("Copied")
+            })
+            if (remindersOn && t.type != "reminder") add(MessageSheetAction(icons.Clock, "Remind me") {
+                remindFor = com.cove.chat.data.model.ReminderTarget(channelId, t.id) to "Remind me"
+            })
+            if (canPinHere) {
+                val pinned = pins.any { it.messageId == t.id }
+                add(MessageSheetAction(if (pinned) PinIcons.Off else PinIcons.Pin, if (pinned) "Unpin" else "Pin") { setPinned(t, !pinned) })
+            }
+            if (!isSaved && acts.canSave) add(MessageSheetAction(icons.Bookmark, "Save") { saveToSaved(com.cove.chat.data.model.partsOf(messages, t)) })
+            if (acts.canEdit(me)) add(MessageSheetAction(icons.Edit, "Edit") { editing = t; replyTo = null; input = bodyOf(t); selectedIds = emptySet() })
+            add(MessageSheetAction(icons.CheckCircle, "Select") { selectedIds = toggleSelected(selectedIds, t.id) })
+            if (acts.canDelete(me)) add(MessageSheetAction(icons.Trash, "Delete", destructive = true) { deleteFromSheet = true; selectedIds = setOf(t.id); confirmDelete = true })
+            if (com.cove.chat.data.model.ReportLogic.canReportMessage(t, me, channel)) add(MessageSheetAction(icons.Flag, "Report", destructive = true) { reportTarget = t })
+        }
+        MessageActionSheet(
+            current = live.reactions,
+            actions = sheetActions,
+            seenRow = seenSheetRow(
+                seenInfo[t.id], channel?.isDirectMessage == true, nameOf, { channel?.memberAvatars?.get(it) }, { seenOpenId = t.id },
+                time = ::seenTime, date = { com.cove.chat.ui.components.ltr(dayLabel(it)) }
+            ),
+            onReact = { e -> reactTarget = null; reactTo(t, e) },
+            onDismiss = { reactTarget = null }
+        )
+    }
+    seenOpenId?.let { id ->
+        val info = seenInfo[id]
+        if (info == null || info.seenBy.isEmpty()) seenOpenId = null
+        else SeenReadersDialog(info, nameOf, { channel?.memberAvatars?.get(it) }) { seenOpenId = null }
+    }
+    whoTarget?.let { (mid, r) ->
+        // Read the live chip, so the list follows reactions that arrive while it is open.
+        val live = messages.firstOrNull { it.id == mid }?.reactions?.firstOrNull { it.emoji == r.emoji }
+        if (live == null) whoTarget = null
+        else ReactionWhoDialog(live, nameOf) { whoTarget = null }
+    }
+    if (searchPanelOpen) {
+        ChatSearchResultList(
+            results = searchResults, currentId = searchHitId, filters = filters, scanning = searchIndex.scanning,
+            complete = searchIndex.complete, failed = searchIndex.failed,
+            nameOf = nameOf, avatarOf = { channel?.memberAvatars?.get(it) },
+            onPick = showHit,
+            onScanOlder = { searchRun++ },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+/** Everything under the messages: suggestions, strips and the message box or what stands in for it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.ChatComposer(
+    channelState: androidx.compose.runtime.MutableState<Channel?>,
+    inputState: androidx.compose.runtime.MutableState<String>,
+    replyToState: androidx.compose.runtime.MutableState<Message?>,
+    editingState: androidx.compose.runtime.MutableState<Message?>,
+    composerFocusedState: androidx.compose.runtime.MutableState<Boolean>,
+    locationPickerOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    botLocationRequestState: androidx.compose.runtime.MutableState<String?>,
+    contactPickerOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    botContactRequestState: androidx.compose.runtime.MutableState<String?>,
+    pollCreateOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    scheduleOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    scheduledListOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    botsSupportedState: androidx.compose.runtime.MutableState<Boolean>,
+    commandsState: androidx.compose.runtime.MutableState<List<com.cove.chat.bots.ChannelCommand>>,
+    keyboardChoiceState: androidx.compose.runtime.MutableState<Pair<String, com.cove.chat.bots.BotLogic.KeyboardMode>?>,
+    botPendingState: androidx.compose.runtime.MutableState<String?>,
+    uploadingState: androidx.compose.runtime.MutableState<Boolean>,
+    pendingUploadState: androidx.compose.runtime.MutableState<UploadUi?>,
+    recordingState: androidx.compose.runtime.MutableState<Boolean>,
+    elapsedState: androidx.compose.runtime.MutableState<Int>,
+    pendingVoiceState: androidx.compose.runtime.MutableState<VoiceRecorder.Result?>,
+    showVideoRecorderState: androidx.compose.runtime.MutableState<Boolean>,
+    me: String,
+    scope: kotlinx.coroutines.CoroutineScope,
+    context: android.content.Context,
+    composerPreview: ComposerPreview,
+    mentionMembers: List<MentionMember>,
+    locationOn: Boolean,
+    contactsOn: Boolean,
+    scheduledHere: List<com.cove.chat.data.model.ScheduledItem>,
+    activeKeyboard: com.cove.chat.bots.BotKeyboard?,
+    keyboardSig: String?,
+    keyboardMode: com.cove.chat.bots.BotLogic.KeyboardMode?,
+    keyboardView: com.cove.chat.bots.BotLogic.KeyboardView,
+    isDm: Boolean,
+    isSaved: Boolean,
+    typingText: String,
+    restriction: ComposerRestriction?,
+    sharedWith: List<String>,
+    title: String,
+    myRole: Int,
+    slowRemaining: Int,
+    pickers: FilePickers,
+    recorder: VoiceRecorder,
+    micPermission: androidx.activity.result.ActivityResultLauncher<String>,
+    toast: (String) -> Unit,
+    interact: suspend (com.cove.chat.bots.InteractionRequest, String, String?) -> Boolean,
+    nameOf: (String) -> String,
+    jumpTo: (String) -> Unit,
+    finishRecording: () -> Unit,
+    stopForPreview: () -> Unit,
+    sendPending: (VoiceRecorder.Result) -> Unit,
+    sendSticker: (String, com.cove.chat.data.model.PackItem) -> Unit,
+    sendGifMessage: (com.cove.chat.data.model.GifResult) -> Unit,
+    send: () -> Unit
+) {
+    var channel by channelState
+    var input by inputState
+    var replyTo by replyToState
+    var editing by editingState
+    var composerFocused by composerFocusedState
+    var locationPickerOpen by locationPickerOpenState
+    var botLocationRequest by botLocationRequestState
+    var contactPickerOpen by contactPickerOpenState
+    var botContactRequest by botContactRequestState
+    var pollCreateOpen by pollCreateOpenState
+    var scheduleOpen by scheduleOpenState
+    var scheduledListOpen by scheduledListOpenState
+    var botsSupported by botsSupportedState
+    var commands by commandsState
+    var keyboardChoice by keyboardChoiceState
+    var botPending by botPendingState
+    var uploading by uploadingState
+    var pendingUpload by pendingUploadState
+    var recording by recordingState
+    var elapsed by elapsedState
+    var pendingVoice by pendingVoiceState
+    var showVideoRecorder by showVideoRecorderState
+    // @mention suggestions: tapping one inserts it (the web popup needed Enter).
+    val mentionQuery = detectMention(input)
+    if (mentionQuery != null) {
+        MentionSuggestions(
+            query = mentionQuery,
+            members = filterMentionMembers(mentionMembers, me, mentionQuery),
+            special = if (MentionLogic.canMentionAll(channel)) filterSpecialMentions(mentionQuery) else emptyList(),
+            onPick = { input = applyMention(input, it.username) },
+            onPickSpecial = { input = applyMention(input, it) }
+        )
+    }
+
+    // Slash-command suggestions: tapping one inserts it.
+    val slashTyped = if (botsSupported && mentionQuery == null) com.cove.chat.bots.BotLogic.slashQuery(input) else null
+    val slashMatches = slashTyped?.let { com.cove.chat.bots.BotLogic.filterCommands(commands, it) }.orEmpty()
+    if (slashMatches.isNotEmpty()) {
+        SlashSuggestions(slashMatches, onPick = { input = com.cove.chat.bots.BotLogic.commandInsertText(it, commands) })
+    }
+    // A persistent action menu the user closed comes back from this strip.
+    if (keyboardView.showToggle && activeKeyboard != null) {
+        ActionMenuToggle(activeKeyboard.botUsername, onShow = { keyboardChoice = keyboardSig?.let { it to com.cove.chat.bots.BotLogic.KeyboardMode.Menu } })
+    }
+
+    if (typingText.isNotEmpty()) TypingIndicatorRow(typingText)
+    LinkPreviewChip(composerPreview.state, onDismiss = { composerPreview.dismiss() })
+    if (com.cove.chat.data.model.SlowModeLogic.isOn(channel) && channel?.isSystemChat != true) SlowModeHint(channel?.slowModeSeconds ?: 0, slowRemaining, exempt = com.cove.chat.data.model.SlowModeLogic.isExempt(myRole))
+    pendingUpload?.let { u ->
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+            if (u.isImage) ImageUploadCard(u, onClose = { pendingUpload = null }) else FileUploadPill(u)
+        }
+    }
+
+    if (restriction != null) {
+        ComposerNotice(restriction)
+    } else if (keyboardView.showMenu && activeKeyboard != null) {
+        // The bot's action menu REPLACES the composer's input area until the user switches back to typing.
+        androidx.compose.runtime.CompositionLocalProvider(LocalBotRequest provides { b -> if (b.request == "contact") botContactRequest = activeKeyboard.botUsername else if (b.request == "location") botLocationRequest = activeKeyboard.botUsername }) {
+        ActionMenu(
+            keyboard = activeKeyboard,
+            pendingId = botPending,
+            onTyping = { keyboardChoice = keyboardSig?.let { it to com.cove.chat.bots.BotLogic.KeyboardMode.Typing } },
+            onPress = { id ->
                 scope.launch {
-                    when (action) {
-                        "clear" -> api.clearHistory(channelId).onSuccess {
-                            messages = emptyList(); olderCursor = null; hasMore = false
-                            com.cove.chat.data.local.ClientCache.writeMessages(channelId, emptyList())
-                            toast("History cleared")
-                        }.onFailure { toast(it.message ?: "Couldn't clear the history.") }
-                        "remove" -> api.deleteChannel(channelId).onSuccess { toast("Conversation removed"); onBack() }
-                            .onFailure { toast(it.message ?: "Couldn't remove the conversation.") }
-                        else -> api.relationshipAction(botPeerId, "block").onSuccess { toast("$botName blocked") }
-                            .onFailure { toast(it.message ?: "Couldn't block the bot.") }
-                    }
+                    val ok = interact(com.cove.chat.bots.InteractionRequest(type = "keyboard", botId = activeKeyboard.botId, customId = id), activeKeyboard.botUsername, id)
+                    if (ok) com.cove.chat.bots.BotLogic.modeAfterPress(activeKeyboard, keyboardMode)?.let { m -> keyboardChoice = keyboardSig?.let { it to m } }
                 }
             }
+        )
+        }
+    } else ChatInputBar(
+        // Sticker packs cannot be shared with someone on another server; null hides the Stickers tab.
+        onSendSticker = if (sharedWith.isEmpty()) ({ p, i -> sendSticker(p, i) }) else null,
+        onSendGif = { g -> sendGifMessage(g) },
+        input = input,
+        onInputChange = { input = it },
+        targetLabel = if (isDm) "@$title" else "#$title",
+        placeholder = if (isSaved) "Message…" else if (isDm) "Message @$title" else "Message #$title",
+        context = (replyTo ?: editing)?.let { InputContext(editing != null, nameOf(it.senderId), quoteOf(it), it.id) },
+        onCancelContext = { replyTo = null; if (editing != null) { editing = null; input = "" } },
+        onJumpToContext = { (replyTo ?: editing)?.let { jumpTo(it.id) } },
+        uploading = uploading,
+        recording = recording,
+        elapsedSeconds = elapsed,
+        onSend = { send() },
+        onPickMedia = pickers.media,
+        onPickAudio = pickers.audio,
+        onPickFile = pickers.file,
+        onStartRecording = {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+            } else if (!uploading && recorder.start()) recording = true else toast("Couldn't start the microphone.")
+        },
+        onCancelRecording = { recording = false; recorder.cancel() },
+        onFinishRecording = { finishRecording() },
+        onStopRecording = { stopForPreview() },
+        liveLevels = recorder.liveLevels,
+        pendingVoice = pendingVoice,
+        onSendPendingVoice = { sendPending(it) },
+        onDiscardPendingVoice = { pendingVoice?.file?.delete(); pendingVoice = null },
+        onVideo = { if (!uploading) showVideoRecorder = true },
+        // A poll's votes are not relayed to another server, so polls are not offered in a shared chat.
+        onPoll = if (sharedWith.isEmpty()) ({ pollCreateOpen = true }) else null,
+        // A location stays on this server like a poll, so it is not offered in a shared chat or on a server that does not know it.
+        onLocation = if (locationOn && sharedWith.isEmpty()) ({ locationPickerOpen = true }) else null,
+        onContact = if (contactsOn && sharedWith.isEmpty()) ({ contactPickerOpen = true }) else null,
+        // Only plain text can be scheduled, never an edit, and not in a chat shared with another server.
+        onSchedule = if (com.cove.chat.data.model.ScheduledLogic.available(channel, editing != null, input.isNotBlank())) ({ scheduleOpen = true }) else null,
+        scheduledCount = scheduledHere.size,
+        onOpenScheduled = { scheduledListOpen = true },
+        slowModeWaitSeconds = slowRemaining,
+        onFocusChange = { composerFocused = it }
+    )
+}
+
+/** The chat's dialogs, sheets and profile screens. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ChatDialogs(
+    channelState: androidx.compose.runtime.MutableState<Channel?>,
+    messagesState: androidx.compose.runtime.MutableState<List<Message>>,
+    hasMoreState: androidx.compose.runtime.MutableState<Boolean>,
+    olderCursorState: androidx.compose.runtime.MutableState<String?>,
+    replyToState: androidx.compose.runtime.MutableState<Message?>,
+    selectedIdsState: androidx.compose.runtime.MutableState<Set<String>>,
+    reportTargetState: androidx.compose.runtime.MutableState<Message?>,
+    confirmDeleteState: androidx.compose.runtime.MutableState<Boolean>,
+    deleteFromSheetState: androidx.compose.runtime.MutableState<Boolean>,
+    inviteDialogState: androidx.compose.runtime.MutableState<String?>,
+    arrivalState: androidx.compose.runtime.MutableState<String?>,
+    searchingState: androidx.compose.runtime.MutableState<Boolean>,
+    pendingJumpState: androidx.compose.runtime.MutableState<String?>,
+    showMembersState: androidx.compose.runtime.MutableState<Boolean>,
+    showProfileState: androidx.compose.runtime.MutableState<Boolean>,
+    showExportState: androidx.compose.runtime.MutableState<Boolean>,
+    showFilesDlgState: androidx.compose.runtime.MutableState<Boolean>,
+    forwardMsgsState: androidx.compose.runtime.MutableState<List<Message>>,
+    showSettingsState: androidx.compose.runtime.MutableState<Boolean>,
+    profileMentionState: androidx.compose.runtime.MutableState<MentionMember?>,
+    profileLookupState: androidx.compose.runtime.MutableState<com.cove.chat.bots.ProfileRef?>,
+    botProfileIdState: androidx.compose.runtime.MutableState<String?>,
+    muteSheetState: androidx.compose.runtime.MutableState<Boolean>,
+    locationPickerOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    botLocationRequestState: androidx.compose.runtime.MutableState<String?>,
+    contactPickerOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    botContactRequestState: androidx.compose.runtime.MutableState<String?>,
+    pollCreateOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    scheduleOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    scheduleBusyState: androidx.compose.runtime.MutableState<Boolean>,
+    scheduledListOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    pollVotesForState: androidx.compose.runtime.MutableState<String?>,
+    remindForState: androidx.compose.runtime.MutableState<Pair<com.cove.chat.data.model.ReminderTarget, String>?>,
+    remindersOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    pollCloseForState: androidx.compose.runtime.MutableState<String?>,
+    botConfirmState: androidx.compose.runtime.MutableState<String?>,
+    channelId: String,
+    onBack: () -> Unit,
+    onStartCall: (Boolean) -> Unit,
+    onStartWhisper: (String, String) -> Unit,
+    onOpenChat: (String, String) -> Unit,
+    onCallIn: (String, String, Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
+    app: CoveApp,
+    api: com.cove.chat.data.remote.ApiClient,
+    ws: com.cove.chat.data.remote.WebSocketManager,
+    me: String,
+    scope: kotlinx.coroutines.CoroutineScope,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    keyVersion: Int,
+    messageGroups: Boolean,
+    albums: AlbumState,
+    mentionMembers: List<MentionMember>,
+    mapsOn: Boolean,
+    mapsAttribution: String,
+    isDm: Boolean,
+    isSaved: Boolean,
+    remoteDomain: String?,
+    title: String,
+    shown: List<com.cove.chat.data.outbox.FeedItem>,
+    selectedRows: List<com.cove.chat.data.outbox.FeedItem>,
+    myRole: Int,
+    toast: (String) -> Unit,
+    saveMute: (Long?, Boolean) -> Unit,
+    sendLocation: (LocationChoice) -> Unit,
+    sendContacts: (List<String>) -> Unit,
+    createPoll: (String, com.cove.chat.polls.PollSettings) -> Unit,
+    nameOf: (String) -> String,
+    goToReminded: (com.cove.chat.data.model.ReminderTarget) -> Unit,
+    scheduleSend: (Long) -> Unit
+) {
+    var channel by channelState
+    var messages by messagesState
+    var hasMore by hasMoreState
+    var olderCursor by olderCursorState
+    var replyTo by replyToState
+    var selectedIds by selectedIdsState
+    var reportTarget by reportTargetState
+    var confirmDelete by confirmDeleteState
+    var deleteFromSheet by deleteFromSheetState
+    var inviteDialog by inviteDialogState
+    var arrival by arrivalState
+    var searching by searchingState
+    var pendingJump by pendingJumpState
+    var showMembers by showMembersState
+    var showProfile by showProfileState
+    var showExport by showExportState
+    var showFilesDlg by showFilesDlgState
+    var forwardMsgs by forwardMsgsState
+    var showSettings by showSettingsState
+    var profileMention by profileMentionState
+    var profileLookup by profileLookupState
+    var botProfileId by botProfileIdState
+    var muteSheet by muteSheetState
+    var locationPickerOpen by locationPickerOpenState
+    var botLocationRequest by botLocationRequestState
+    var contactPickerOpen by contactPickerOpenState
+    var botContactRequest by botContactRequestState
+    var pollCreateOpen by pollCreateOpenState
+    var scheduleOpen by scheduleOpenState
+    var scheduleBusy by scheduleBusyState
+    var scheduledListOpen by scheduledListOpenState
+    var pollVotesFor by pollVotesForState
+    var remindFor by remindForState
+    var remindersOpen by remindersOpenState
+    var pollCloseFor by pollCloseForState
+    var botConfirm by botConfirmState
+    botConfirm?.let { action ->
+        ChatConfirmDialog(
+            action, isSaved, channel, me, onDismiss = { botConfirm = null },
+            onCleared = {
+                messages = emptyList(); olderCursor = null; hasMore = false
+                com.cove.chat.data.local.ClientCache.writeMessages(channelId, emptyList())
+            },
+            channelId = channelId, scope = scope, onBack = onBack
         )
     }
 
     reportTarget?.let { m ->
         ReportDialog(onDismiss = { reportTarget = null }, channel = channel, message = m, chatMessages = messages)
     }
-    if (muteSheet && !showProfile) MuteSheet(onDismiss = { muteSheet = false }, onPick = { d -> saveMute(d) })
+    if (muteSheet && !showProfile) MuteSheet(onDismiss = { muteSheet = false }, onPick = { d -> saveMute(d, false) })
     if (showExport) channel?.let { ch -> com.cove.chat.ui.screens.ExportChatDialog(ch, me, onDismiss = { showExport = false }) }
     // Files straight from the chat menu: the shared files list on its Files tab (web reaches it from the header in two clicks too).
     if (showFilesDlg) channel?.let { ch ->
@@ -1634,8 +2605,8 @@ fun ChatScreen(
                 onCall = { video -> showProfile = false; onCallIn(channelId, title, video) },
                 onWhisper = { showProfile = false; onStartWhisper(peer, title) },
                 onSearch = { showProfile = false; searching = true },
-                onMute = { d -> saveMute(d) },
-                onUnmute = { saveMute(null, unmute = true) },
+                onMute = { d -> saveMute(d, false) },
+                onUnmute = { saveMute(null, true) },
                 onExport = { showProfile = false; showExport = true },
                 // The app removes or clears a conversation only for bots.
                 onClearHistory = if (peerIsBot) ({ showProfile = false; botConfirm = "clear" }) else null,
@@ -1657,30 +2628,45 @@ fun ChatScreen(
             forwardMsgs = emptyList()
             scope.launch {
                 // One by one in reading order, so the copies arrive in the same order they were written.
-                val ok = batch.all { forwardMessage(it, target) }
-                toast(if (ok) (if (batch.size == 1) "Forwarded" else "Forwarded ${batch.size} messages") else "Couldn't forward the messages.")
+                val ok = forwardAll(batch, target)
+                // A group counts as the one message it looks like.
+                val count = batch.map { it.groupKey ?: it.id }.distinct().size
+                toast(if (ok) (if (count == 1) "Forwarded" else "Forwarded $count messages") else "Couldn't forward the messages.")
             }
         })
     }
 
     if (confirmDelete) {
-        val count = selectedMessages.size
+        val count = selectedRows.size
         com.cove.chat.ui.components.CoveConfirmDialog(
             title = if (count == 1) "Delete message?" else "Delete $count messages?",
-            message = "This removes ${if (count == 1) "it" else "them"} for everyone in the chat.",
+            message = if (count == 1 && selectedRows.first().message.isGrouped) "Delete this message and its files?"
+                else "This removes ${if (count == 1) "it" else "them"} for everyone in the chat.",
             confirmLabel = "Delete",
             destructive = true,
             onConfirm = {
                 confirmDelete = false
                 deleteFromSheet = false
-                val ids = selectedMessages.map { it.id }
+                val targets = selectedRows.map { it.message }
                 selectedIds = emptySet()
-                scope.launch { if (!ids.all { ws.deleteMessage(channelId, it) }) toast("Couldn't delete every message.") }
+                scope.launch { if (!targets.all { ws.deleteMessage(channelId, it.id, group = it.isGrouped) }) toast("Couldn't delete every message.") }
             },
             onDismiss = { confirmDelete = false; if (deleteFromSheet) { deleteFromSheet = false; selectedIds = emptySet() } }
         )
     }
 
+    AlbumWindows(
+        albums, channelId, shown, keyVersion, me, isAdmin = myRole >= 10, canGroup = messageGroups,
+        onSend = { files, asOne, caption ->
+            app.outbox.send(channelId, files, asOne, caption, replyTo?.id, MentionExtractor.extract(caption, mentionMembers, me, MentionLogic.canMentionAll(channel)))
+            replyTo = null
+            // The moving pictures are the arrival; only the older messages slide.
+            arrival = if (albums.flights.isEmpty()) app.outbox.batches.value.lastOrNull()?.feedKey else "moving"
+            listState.requestScrollToItem(0)
+        },
+        onForward = { forwardMsgs = listOf(it) },
+        onDelete = { m -> scope.launch { if (!ws.deleteMessage(channelId, m.id)) toast("Couldn't delete the message.") } }
+    )
     if (scheduleOpen) ScheduleMessageDialog(onDismiss = { scheduleOpen = false }, onConfirm = { scheduleSend(it) }, busy = scheduleBusy)
     remindFor?.let { (target, title) ->
         ReminderChoiceDialog(title, onDismiss = { remindFor = null }, onPick = { at ->
@@ -1700,7 +2686,7 @@ fun ChatScreen(
         val live = messages.firstOrNull { it.id == id }
         val pollBody = live?.let { com.cove.chat.polls.PollLogic.decodeBody(CryptoManager.decryptMessage(it.channelId, it.ciphertext, it.nonce)) }
         if (live?.poll == null || pollBody == null) pollVotesFor = null
-        else PollVotesDialog(pollBody, live.poll, live.pollState, ::nameOf) { pollVotesFor = null }
+        else PollVotesDialog(pollBody, live.poll, live.pollState, nameOf) { pollVotesFor = null }
     }
     pollCloseFor?.let { id ->
         com.cove.chat.ui.components.CoveConfirmDialog(
@@ -1778,6 +2764,53 @@ fun ChatScreen(
     }
 }
 
+/** "Clear history", "Remove conversation" and "Block bot", asked first. */
+@Composable
+private fun ChatConfirmDialog(
+    action: String,
+    isSaved: Boolean,
+    channel: Channel?,
+    me: String,
+    onDismiss: () -> Unit,
+    onCleared: () -> Unit,
+    channelId: String,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onBack: () -> Unit
+) {
+    val api = CoveApp.instance.apiClient
+    val context = LocalContext.current
+    fun toast(msg: String) = I18nToast.make(context, msg, Toast.LENGTH_SHORT).show()
+    val botPeerId = channel?.members?.firstOrNull { it != me }.orEmpty()
+    val botName = channel?.memberNames?.get(botPeerId) ?: "the bot"
+    com.cove.chat.ui.components.CoveConfirmDialog(
+        title = when (action) { "clear" -> "Clear history"; "remove" -> "Remove conversation"; else -> "Block bot" },
+        message = when (action) {
+            "clear" -> if (isSaved) "Clear everything in Saved Messages? This can't be undone."
+                else "Clear your messages with $botName? This only affects your side; $botName keeps its own copy. The chat stays in your list."
+            "remove" -> "Remove the chat with $botName from your list? You can start it again from Explore > Bots; the old messages stay hidden."
+            else -> "Block $botName? It can no longer message you or be started until you unblock it."
+        },
+        confirmLabel = when (action) { "clear" -> "Clear history"; "remove" -> "Remove conversation"; else -> "Block bot" },
+        destructive = true,
+        onDismiss = onDismiss,
+        onConfirm = {
+            onDismiss()
+            scope.launch {
+                when (action) {
+                    "clear" -> api.clearHistory(channelId).onSuccess {
+                        onCleared()
+                        toast("History cleared")
+                    }.onFailure { toast(it.message ?: "Couldn't clear the history.") }
+                    "remove" -> api.deleteChannel(channelId).onSuccess { toast("Conversation removed"); onBack() }
+                        .onFailure { toast(it.message ?: "Couldn't remove the conversation.") }
+                    else -> api.relationshipAction(botPeerId, "block").onSuccess { toast("$botName blocked") }
+                        .onFailure { toast(it.message ?: "Couldn't block the bot.") }
+                }
+            }
+        }
+    )
+}
+
 /** "Today" pill between two hairlines (Rows), or a translucent card pill that reads on the wallpaper (bubbles). */
 @Composable
 internal fun DaySeparator(label: String) {
@@ -1846,6 +2879,10 @@ private fun WelcomeHeader(title: String, isDm: Boolean) {
 @Composable
 private fun MessageRow(
     m: Message,
+    /** Set when the row shows several files as one message. */
+    album: AlbumInfo? = null,
+    /** Some of its files are still on their way: no ticks yet. */
+    sending: Boolean = false,
     author: String,
     isBot: Boolean,
     /** For a sub-bot: the username of the bot that created it ("via @parent"). */
@@ -1928,7 +2965,7 @@ private fun MessageRow(
     val primary = MaterialTheme.colorScheme.primary
     val flash by androidx.compose.animation.animateColorAsState(
         if (highlighted) primary.copy(alpha = 0.2f) else Color.Transparent,
-        androidx.compose.animation.core.tween(350), label = "jumpFlash"
+        androidx.compose.animation.core.tween(com.cove.chat.ui.theme.Motion.SLOW), label = "jumpFlash"
     )
     // A reminder is posted in my name but reads as something that arrived.
     val arrived = m.type == "reminder"
@@ -1941,14 +2978,17 @@ private fun MessageRow(
     // end of the last text line, "pending"/"failed" render as their own little row below the bubble.
     val delivery = deliveryDomain?.let { d -> m.delivery.takeIf { it.isNotBlank() }?.let { s -> d to s } }
     // Every own message carries a sent / seen status mark, except where delivery to another server stands in for it.
-    val ownStatus = own && delivery == null
-    val plainTextFlow = fileMeta == null && m.type != "invite" && m.type != "bot" && m.type != "sticker" && m.type != "poll" && m.type != "location" && m.type != "contact" && m.type != "sos" && m.type != "reminder" &&
+    val ownStatus = own && delivery == null && !sending
+    val caption = album?.caption ?: fileMeta?.caption?.takeIf { m.type == "file" }.orEmpty()
+    val plainTextFlow = fileMeta == null && album == null && m.type != "invite" && m.type != "bot" && m.type != "sticker" && m.type != "poll" && m.type != "location" && m.type != "contact" && m.type != "sos" && m.type != "reminder" &&
         !(m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null) &&
         com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) &&
         emojiClass is com.cove.chat.emoji.EmojiMessageClass.Normal
     // A join link in a typed message becomes an invite card under the text, or the whole bubble when it is all there is.
     val ownHosts = rememberOwnHosts()
-    val foundInvite = remember(text, fileMeta, ownHosts) { if (m.type == "text" && fileMeta == null && com.cove.chat.emoji.StickerLogic.parseShare(text) == null) InviteLinks.find(text, ownHosts) else null }
+    val foundInvite = remember(text, fileMeta, ownHosts) { if (m.type == "text" && fileMeta == null && com.cove.chat.emoji.StickerLogic.parseShare(text) == null)
+            // A link inside hidden text makes no card.
+            InviteLinks.find(text, ownHosts)?.takeIf { InviteLinks.codeOn(com.cove.chat.ui.components.visibleSource(text), ownHosts) == it.code } else null }
     // When the app knows no separate web address, a dead invite shows the whole text again, link included.
     var inviteDead by androidx.compose.runtime.saveable.rememberSaveable(m.id, text) { mutableStateOf(false) }
     val invite = if (inviteDead && ownHosts.isEmpty()) foundInvite?.copy(text = text) else foundInvite
@@ -1967,7 +3007,23 @@ private fun MessageRow(
         .graphicsLayer { alpha = (1f - kotlin.math.abs(swipe.floatValue) / (trigger * 0.4f)).coerceIn(0f, 1f) }
     @Composable
     fun TypeContent() {
-                if (fileMeta != null) {
+                if (album != null) {
+                    val open: (AlbumTile) -> Unit = { if (selecting) onTap() else album.onOpen(it) }
+                    // A file that was not sent offers to be removed; one still going up has no menu.
+                    val hold: (AlbumTile) -> Unit = { tile ->
+                        if (tile.status == null) onLongPress()
+                        else if (tile.status == com.cove.chat.data.outbox.SendStatus.Failed) tile.picked?.let { album.onDiscard(it.id) }
+                    }
+                    if (album.media) AlbumGridView(
+                        m.channelId, album.tiles, album.width, keyVersion, open, hold, album.onRetry, album.hidden, album.onBounds,
+                        overlay = if (bubbles && caption.isBlank()) ({ BubbleTimeOverlay() }) else null
+                    ) else AlbumRows(
+                        album.tiles, open, hold, album.onRetry,
+                        textColor = if (bubbles) bubbleFg else c.textPrimary,
+                        metaColor = if (bubbles) com.cove.chat.ui.components.bubbleMetaColor(c, own) else c.textMuted,
+                        hidden = album.hidden, onBounds = album.onBounds
+                    )
+                } else if (fileMeta != null) {
                     when (m.type) {
                         "voice" -> VoiceBubble(m.channelId, fileMeta, keyVersion, author)
                         "video" -> VideoBubble(m.channelId, fileMeta, keyVersion)
@@ -2075,12 +3131,35 @@ private fun MessageRow(
                 }
     }
 
+    /** The words sent with the files; in a bubble the time ends their line. */
+    @Composable
+    fun CaptionLine(timeContent: (@Composable () -> Unit)?) {
+        val edge = album?.media ?: (fileMeta?.mime?.startsWith("image/") == true || fileMeta?.mime?.startsWith("video/") == true)
+        val wide = bubbles && edge
+        Row(
+            (if (wide) Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp) else Modifier.padding(top = 6.dp)),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            MessageText(
+                caption, color = if (bubbles) bubbleFg else c.textPrimary, fontSize = CoveType.body.fontSize,
+                linkColor = if (bubbles) bubbleLink else c.link, modifier = Modifier.weight(1f, fill = wide),
+                onMention = onMention, onInvite = onInvite, onLongPress = onLongPress,
+                strongMentions = if (mentionsMe) strongMentions else emptySet(), highlightTerm = highlightTerm
+            )
+            if (timeContent != null) {
+                Spacer(Modifier.width(8.dp))
+                timeContent()
+            }
+        }
+    }
+
     /** The content, with its link preview and the invite card of a join link in it. */
     @Composable
     fun MessageContent(timeContent: (@Composable () -> Unit)? = null) {
         val body: @Composable () -> Unit = {
-            Column {
+            Column(if (album?.media == true) Modifier.width(album.width) else Modifier) {
                 TypeContent()
+                if (caption.isNotBlank()) CaptionLine(timeContent.takeIf { bubbles && !hasChips })
                 // Link preview card: decrypted from the message's own `preview` field, never fetched by the reader.
                 if (previewShown) MessageLinkPreview(m.channelId, text, m.preview, keyVersion, Modifier.padding(top = 6.dp))
             }
@@ -2106,6 +3185,9 @@ private fun MessageRow(
     @Composable
     fun BubbleContent() {
         val claim: com.cove.chat.ui.components.BubbleClaim? = when {
+            album != null -> if (album.media) com.cove.chat.ui.components.BubbleClaim.Bleed else com.cove.chat.ui.components.BubbleClaim.Inline
+            // A caption needs the bubble's surface under it.
+            fileMeta != null && caption.isNotBlank() && fileMeta.mime.startsWith("video/") -> com.cove.chat.ui.components.BubbleClaim.Inline
             fileMeta != null -> when {
                 m.type == "voice" -> com.cove.chat.ui.components.BubbleClaim.Inline
                 m.type == "video" || fileMeta.mime.startsWith("video/") -> com.cove.chat.ui.components.BubbleClaim.Bare
@@ -2131,7 +3213,7 @@ private fun MessageRow(
         val showName = !own && !isDm && !arrived && showHeader
         val hasHeader = showName || m.replyToId != null
         val placement = when {
-            bleed || cardHasTime || textHasTime -> com.cove.chat.ui.components.MetaPlacement.None
+            bleed || cardHasTime || textHasTime || caption.isNotBlank() -> com.cove.chat.ui.components.MetaPlacement.None
             // A link preview card hangs under the text: the time and ticks go to the row under the card, not up on the text line.
             // An invite card is part of the main content too: a time tucked "after the last line" would cover its action.
             claim == null && plainTextFlow && m.type == "text" && m.preview == null && invite == null -> com.cove.chat.ui.components.MetaPlacement.Flow
@@ -2169,13 +3251,13 @@ private fun MessageRow(
                     if (!own && !isDm && !arrived) Box(Modifier.width(40.dp)) { if (last) UserAvatar(m.senderId, size = 32.dp, avatarId = avatarId) }
                     Column(Modifier.widthIn(max = maxBubble), horizontalAlignment = if (own) Alignment.End else Alignment.Start) {
                         Box(
-                            (if (bleed) Modifier.width(280.dp) else Modifier)
+                            (if (bleed) Modifier.width(album?.width ?: 280.dp) else Modifier)
                                 .then(if (claim == com.cove.chat.ui.components.BubbleClaim.Bare) Modifier else Modifier.bubbleSurface(shape, com.cove.chat.ui.components.bubbleFill(c, own), com.cove.chat.ui.components.bubbleShadow(c)))
                                 .then(if (bleed) Modifier.clip(shape) else Modifier)
                                 .padding(com.cove.chat.ui.components.bubblePadding(claim))
                         ) {
                             com.cove.chat.ui.components.ProvideBubble(
-                                com.cove.chat.ui.components.BubbleScope(own, claim, hasHeader, timeContent, overlayTime = !hasChips),
+                                com.cove.chat.ui.components.BubbleScope(own, claim, hasHeader, timeContent, overlayTime = !hasChips && caption.isBlank()),
                                 metaColor
                             ) {
                                 val inset = if (bleed) Modifier.padding(horizontal = 14.dp, vertical = 8.dp) else Modifier
@@ -2200,14 +3282,14 @@ private fun MessageRow(
                                                     Box(Modifier.width(3.dp).fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(accent))
                                                     Column(Modifier.padding(start = 8.dp)) {
                                                         Text(quotedAuthor ?: "Original message", color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
-                                                        Text(quoted?.let { bodyOf(it) } ?: "Tap to find the original", color = bubbleFg.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                                                        Text(quoted?.let { quoteOf(it) } ?: "Tap to find the original", color = bubbleFg.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
                                                     }
                                                 }
                                             }
                                         }
                                     }),
                                     chips = if (!hasChips) null else ({
-                                        Box(inset) { ReactionChips(m.reactions, onToggleReaction, onShowWho, ownBubble = own) }
+                                        Box(inset) { ReactionChips(m.reactions, onToggleReaction, onShowWho, ownBubble = own, messageId = m.id) }
                                     }),
                                     meta = timeContent,
                                     main = { Column { MessageContent(timeContent) } }
@@ -2312,7 +3394,7 @@ private fun MessageRow(
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.padding(vertical = 6.dp)) {
                             Text(quotedAuthor ?: "Original message", color = MaterialTheme.colorScheme.primary, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, maxLines = 1, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
-                            Text(quoted?.let { bodyOf(it) } ?: "Tap to find the original", color = c.textMuted, fontSize = CoveType.caption.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                            Text(quoted?.let { quoteOf(it) } ?: "Tap to find the original", color = c.textMuted, fontSize = CoveType.caption.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
                         }
                     }
                 }
@@ -2325,7 +3407,7 @@ private fun MessageRow(
                 }
                 // Files, voice notes and the like have no text line to carry the ticks: they get a row of their own.
                 if (ownStatus && (!plainTextFlow || cardOnly)) OwnStatus(seen, onOpenSeen, Modifier.padding(top = 2.dp).then(stay))
-                ReactionChips(m.reactions, onToggleReaction, onShowWho)
+                ReactionChips(m.reactions, onToggleReaction, onShowWho, messageId = m.id)
             }
         }
     } else BubbleContent()

@@ -8,6 +8,7 @@ import { Button, Input } from '@cove-suite/ui';
 import { useDeletePack, useDeleteSticker, usePack, usePacks, useRenamePack, useReorderStickers } from '../hooks/use-packs';
 import { moveItem } from '../utils/pack-order';
 import { packErrorMessage } from '../utils/pack-errors';
+import { toastPluginOwned } from '@/domains/plugins/owned';
 import { AddStickerFlow } from './add-sticker-flow';
 import { PackShareDialog } from './pack-share-dialog';
 import { StickerImage } from './sticker-image';
@@ -40,7 +41,7 @@ export function PackEditor({ packId, onBack }: { packId: string; onBack: () => v
 	}
 
 	const items = pack.items ?? [];
-	const fail = (err: unknown) => toast.error(packErrorMessage(err, t));
+	const fail = (err: unknown) => toastPluginOwned(err) || toast.error(packErrorMessage(err, t));
 
 	const saveName = async () => {
 		const next = (name ?? '').trim();

@@ -24,26 +24,30 @@ func slowModeKey(channelID, userID string) string { return prefixSlowMode + chan
 func (d *DB) TakeSlowModeSlot(channelID, userID string, now time.Time, interval time.Duration) (wait time.Duration, prev time.Time, err error) {
 	key := []byte(slowModeKey(channelID, userID))
 	err = d.eng.Update(func(txn engine.Txn) error {
-		wait, prev = 0, time.Time{}
-		switch val, gerr := txn.Get(key); {
-		case gerr == nil:
-			if len(val) == 8 {
-				prev = time.UnixMilli(int64(binary.BigEndian.Uint64(val)))
-			}
-		case !errors.Is(gerr, engine.ErrNotFound):
-			return gerr
-		}
-		if !prev.IsZero() {
-			if left := interval - now.Sub(prev); left > 0 {
-				wait = left
-				return nil
-			}
-		}
-		var buf [8]byte
-		binary.BigEndian.PutUint64(buf[:], uint64(now.UnixMilli()))
-		return txn.Set(key, buf[:])
+		wait, prev, err = takeSlowMode(txn, key, now, interval)
+		return err
 	})
 	return wait, prev, err
+}
+
+// takeSlowMode is TakeSlowModeSlot inside a transaction.
+func takeSlowMode(txn engine.Txn, key []byte, now time.Time, interval time.Duration) (wait time.Duration, prev time.Time, err error) {
+	switch val, gerr := txn.Get(key); {
+	case gerr == nil:
+		if len(val) == 8 {
+			prev = time.UnixMilli(int64(binary.BigEndian.Uint64(val)))
+		}
+	case !errors.Is(gerr, engine.ErrNotFound):
+		return 0, prev, gerr
+	}
+	if !prev.IsZero() {
+		if left := interval - now.Sub(prev); left > 0 {
+			return left, prev, nil
+		}
+	}
+	var buf [8]byte
+	binary.BigEndian.PutUint64(buf[:], uint64(now.UnixMilli()))
+	return 0, prev, txn.Set(key, buf[:])
 }
 
 // ReleaseSlowModeSlot undoes TakeSlowModeSlot when the message was not stored: it puts prev back, but only if the

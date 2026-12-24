@@ -386,6 +386,41 @@ phases:
         title: "Opus and quiet when you are silent"
         note: "Every call uses Opus, and your microphone sends almost nothing while you are not talking. That saves data."
         date: "2026-12-24"
+      - id: plugins
+        area: platform
+        title: "Plugins"
+        note: "One file adds a bot, a theme or stickers to your server. Admins install, switch off and remove them in Server admin."
+        date: "2026-12-24"
+      - id: rich-markdown
+        area: chat
+        title: "Text formatting"
+        note: "Underline, quotes, lists and links, with a small toolbar over the text you select. Works the same on every app."
+        date: "2026-12-24"
+      - id: spoilers
+        area: chat
+        title: "Hidden text"
+        note: "Cover a part of a message until someone taps it. It stays covered in notifications and the chat list."
+        date: "2026-12-24"
+      - id: in-app-calls
+        area: calls
+        title: "Open room"
+        note: "One call that everyone on the server can join at any time. Nothing rings, and admins switch it on."
+        date: "2026-12-24"
+      - id: email-notif
+        area: ops
+        title: "Email alerts"
+        note: "Get an email when you miss messages. It never contains names or message text, and admins set up the mail server."
+        date: "2026-12-24"
+      - id: app-badge
+        area: clients
+        title: "Unread number on the app icon"
+        note: "See how many messages are waiting on the icon of the desktop and Android apps. Reading on one device clears it on the others."
+        date: "2026-12-24"
+      - id: albums
+        area: files
+        title: "Several files in one message"
+        note: "Drop or pick up to 10 photos or files and send them as one message with one caption."
+        date: "2026-12-24"
 
   - id: now
     title: In progress
@@ -414,14 +449,10 @@ phases:
         area: chat
         title: "Quote part of a message"
         note: "Reply to just the sentence you mean."
-      - id: spoilers
+      - id: hidden-photos
         area: chat
-        title: "Hidden text and photos"
-        note: "Cover a spoiler until someone taps it."
-      - id: albums
-        area: files
-        title: "Photo albums"
-        note: "Several photos and videos sent together as one message."
+        title: "Hidden photos"
+        note: "Cover a photo or video until someone taps it."
       - id: qr-sign-in
         area: security
         title: "Sign in with a QR code"
@@ -448,22 +479,6 @@ phases:
         area: clients
         title: "iOS client"
         note: "Native app sharing the same encryption core."
-      - id: plugins
-        area: platform
-        title: "Plugin architecture"
-        note: "Bots, .covebot packages, themes and sticker packs already extend Cove. A single plugin system for community extensions is still to come."
-      - id: rich-markdown
-        area: chat
-        title: "Advanced markdown"
-        note: "Bold, italic, code blocks and maths are done. Still to come: underline and a formatting toolbar."
-      - id: in-app-calls
-        area: calls
-        title: "Server-wide call room"
-        note: "One open call room for the whole server. Calls in channels and direct messages already work."
-      - id: email-notif
-        area: ops
-        title: "Email notifications"
-        note: "Optional email alerts configured by the server admin."
       - id: topics
         area: chat
         title: "Topics in large groups"

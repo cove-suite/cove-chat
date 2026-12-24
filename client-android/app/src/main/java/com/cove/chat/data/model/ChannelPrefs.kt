@@ -60,3 +60,11 @@ fun prefsPatchBody(
     if (markedUnread != null) m["marked_unread"] = JsonPrimitive(markedUnread)
     return JsonObject(m)
 }
+
+/** A `read_state` event: you read a chat on another device; these are the counts now. */
+@Serializable
+data class ReadState(
+    @SerialName("channel_id") val channelId: String,
+    @SerialName("unread_count") val unreadCount: Int = 0,
+    @SerialName("unread_mentions") val unreadMentions: Int = 0,
+)

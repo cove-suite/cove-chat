@@ -5,12 +5,9 @@ import { decryptMessage, getChannelKey, base64ToBytes, onWS } from '@/ws';
 import { decryptAndDecompressFile, ensureZstdReady } from '@/utils/file';
 import { apiGetFile } from '@/api/client';
 import { db } from '@/lib/db';
-import { isWails } from '@/utils/wails';
-import { RevealFile, SaveFile } from '../../wailsjs/go/main/App';
-import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { bytesToBase64 } from '@/ws';
 import { useAuthStore } from '@/store/store';
+import { loadFileBytes, saveFileBytes } from '@/domains/files/utils/file-bytes';
 import { useBubble } from '@/domains/messages/components/bubble-context';
 
 
@@ -62,7 +59,16 @@ const isAutoOpenAnimated = (m: FileMetadata) =>
 export const FileBubble = memo(({ msg }: FileBubbleProps) => {
 	const bubble = useBubble();
 	const { t } = useTranslation();
-	const [meta, setMeta] = useState<FileMetadata | null>(null);
+	// From the body already read with the message, so that the bubble has its shape at once.
+	const [meta, setMeta] = useState<FileMetadata | null>(() => {
+		const text = (msg as { text?: string }).text;
+		if (msg.type !== 'file' || !text?.startsWith('{')) return null;
+		try {
+			return JSON.parse(text) as FileMetadata;
+		} catch {
+			return null;
+		}
+	});
 	const [thumbUrl, setThumbUrl] = useState<string | null>(null);
 	const [isDecrypting, setIsDecrypting] = useState(false);
 	const [progress, setProgress] = useState(0);
@@ -192,26 +198,7 @@ export const FileBubble = memo(({ msg }: FileBubbleProps) => {
 		setError(null);
 
 		try {
-			let decrypted: Uint8Array;
-			const cached = await db.getCachedFile(meta.file_id);
-			if (cached) {
-				decrypted = cached.data;
-			} else {
-				const key = getChannelKey(msg.channel_id);
-				if (!key) throw new Error('Missing channel key');
-				const encryptedBuffer = await apiGetFile(meta.file_id, (pe) => {
-					const pct = Math.round((pe.loaded * 100) / pe.total);
-					setProgress(pct);
-				});
-
-				decrypted = await decryptAndDecompressFile(
-					new Uint8Array(encryptedBuffer),
-					base64ToBytes(meta.nonce),
-					key,
-					meta.mime.startsWith('audio/') || msg.type === 'voice',
-				);
-				await db.cacheFile(meta.file_id, decrypted, meta.mime);
-			}
+			const decrypted = await loadFileBytes(msg.channel_id, meta, meta.mime.startsWith('audio/') || msg.type === 'voice', setProgress);
 
 			// If it's an image or video, also update fullUrl so it unblurs (unless it's a raw document)
 			if (!meta.as_document && (meta.mime.startsWith('image/') || meta.mime.startsWith('video/'))) {
@@ -222,26 +209,7 @@ export const FileBubble = memo(({ msg }: FileBubbleProps) => {
 				}
 			}
 
-			const blob = new Blob([decrypted as any], { type: meta.mime });
-			const filename = meta.name || `file-${meta.file_id.substring(0, 8)}.${meta.mime.split('/')[1] || 'bin'}`;
-
-			if (isWails()) {
-				// The shell saves straight into <Downloads>/Cove (no dialog, like Telegram) and returns the final path.
-				const savedPath = await SaveFile(filename, bytesToBase64(decrypted as any));
-				toast.success(t('downloads.savedTo', { path: 'Downloads/Cove' }), {
-					description: filename,
-					action: { label: t('downloads.showInFolder'), onClick: () => void RevealFile(savedPath) },
-				});
-			} else {
-				const downloadUrl = URL.createObjectURL(blob);
-				const a = document.createElement('a');
-				a.href = downloadUrl;
-				a.download = filename;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				setTimeout(() => URL.revokeObjectURL(downloadUrl), 100);
-			}
+			await saveFileBytes(meta.name, meta, decrypted);
 		} catch (err) {
 			console.error('Download error:', err);
 			setError(t('files_ui.download_failed'));

@@ -23,7 +23,7 @@ export function useCloseReport() {
 	const { t } = useTranslation();
 	const qc = useQueryClient();
 	return useMutation({
-		mutationFn: (v: { id: string; action: ReportAction; note?: string }) => apiCloseReport(v.id, v.action, v.note),
+		mutationFn: (v: { id: string; action: ReportAction; note?: string; group?: boolean }) => apiCloseReport(v.id, v.action, v.note, v.group),
 		onSuccess: () => {
 			toast.success(t('reports.queue.done'));
 			void qc.invalidateQueries({ queryKey: ['reports'] });

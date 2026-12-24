@@ -20,6 +20,11 @@ class ServerFeatures {
     /** True while the server lets admins upload bots (managed on the web; Android only points there). */
     val botUploads: StateFlow<Boolean> = _botUploads.asStateFlow()
 
+    private val _plugins = MutableStateFlow(false)
+
+    /** True while the server has plugins and server themes (capability "plugins"). */
+    val plugins: StateFlow<Boolean> = _plugins.asStateFlow()
+
     private val _location = MutableStateFlow(false)
 
     /** True while the server knows `location` messages (older servers do not). */
@@ -101,6 +106,16 @@ class ServerFeatures {
     /** True while the server has message reminders (capability "reminders"). */
     val reminders: StateFlow<Boolean> = _reminders.asStateFlow()
 
+    private val _emailAlerts = MutableStateFlow(false)
+
+    /** True while the server sends email alerts (capability "email_alerts"). */
+    val emailAlerts: StateFlow<Boolean> = _emailAlerts.asStateFlow()
+
+    private val _messageGroups = MutableStateFlow(false)
+
+    /** True while the server keeps files sent together as one message (capability "message_groups"). */
+    val messageGroups: StateFlow<Boolean> = _messageGroups.asStateFlow()
+
     private val _webAddress = MutableStateFlow("")
 
     /** A page of the server's web client (`app_sign_in_url`), so its links are known as this server's; empty when it names none. */
@@ -112,6 +127,7 @@ class ServerFeatures {
     /** Applies a capability list; null or empty (unknown) changes nothing visible. Returns true when Whisper changed. */
     fun update(capabilities: List<String>?): Boolean {
         _botUploads.value = ApiStandard.hasCapability(capabilities, "bot_uploads")
+        _plugins.value = ApiStandard.hasCapability(capabilities, "plugins")
         _location.value = ApiStandard.hasCapability(capabilities, "location")
         _contacts.value = ApiStandard.hasCapability(capabilities, "contacts")
         _sos.value = ApiStandard.hasCapability(capabilities, "sos")
@@ -120,6 +136,8 @@ class ServerFeatures {
         _passkeys.value = ApiStandard.hasCapability(capabilities, "passkeys")
         _chatFolders.value = ApiStandard.hasCapability(capabilities, "chat_folders")
         _reminders.value = ApiStandard.hasCapability(capabilities, "reminders")
+        _emailAlerts.value = ApiStandard.hasCapability(capabilities, "email_alerts")
+        _messageGroups.value = ApiStandard.hasCapability(capabilities, "message_groups")
         val on = ApiStandard.supportsWhisper(capabilities)
         val changed = _whisper.value != on
         _whisper.value = on
@@ -129,6 +147,7 @@ class ServerFeatures {
     /** Forgets what the last server said (signing out, switching server). */
     fun reset() {
         _botUploads.value = false
+        _plugins.value = false
         _location.value = false
         _contacts.value = false
         _sos.value = false
@@ -137,6 +156,8 @@ class ServerFeatures {
         _passkeys.value = false
         _chatFolders.value = false
         _reminders.value = false
+        _emailAlerts.value = false
+        _messageGroups.value = false
         _webAddress.value = ""
         _mapsArea.value = MapsArea()
         _whisper.value = true

@@ -17,7 +17,9 @@ import type { Message } from '@/types/api';
 import { useAppStore } from './app.slice';
 import { useProtectionStore } from '@/domains/sign-in/store/protection.store';
 import { useVoiceStore } from './voiceStore';
-import { buildMessagePreview } from '@/utils/messagePreview';
+import { loadRoom } from '@/domains/voice/room/lazy';
+import { buildMessagePreview, filesPreview } from '@/utils/messagePreview';
+import { plainPreview } from '@/utils/plain-preview';
 import { markNewestSendingFailed } from '@/utils/pendingMessages';
 import { initWhisperListeners } from './whisperStore';
 import { applyHelloCapabilities } from '@/domains/system/utils/server-features';
@@ -49,6 +51,16 @@ import { dropReasonKey, type ScheduledUpdate } from '@/domains/scheduled/utils/s
 import { useSlowModeStore } from '@/domains/slow-mode/store/slow-mode.store';
 import { deadlineAfterOwnMessage, deadlineAfterRefusal, formatCountdown } from '@/domains/slow-mode/utils/slow-mode';
 import type { ReportItem } from '@/domains/reports/utils/reports';
+
+/** Groups of files already counted. */
+const seenGroups = new Set<string>();
+function firstOfGroup(msg: Message): boolean {
+	const key = `${msg.channel_id} ${msg.sender_id} ${msg.group_id}`;
+	if (seenGroups.has(key)) return false;
+	if (seenGroups.size > 500) seenGroups.clear();
+	seenGroups.add(key);
+	return true;
+}
 
 let initialized = false;
 let refreshTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -133,6 +145,12 @@ export function initWebSocket() {
 	onWS('typing_stop', (payload: unknown) => {
 		const p = payload as { channel_id?: string; user_id?: string };
 		if (p.channel_id && p.user_id) useTypingStore.getState().clear(p.channel_id, p.user_id);
+	});
+
+	// I read a chat on another device.
+	onWS('read_state', (payload: any) => {
+		const { channel_id: id, unread_count, unread_mentions } = payload;
+		useChannelStore.setState((s) => ({ channels: s.channels.map((c) => (c.id === id ? { ...c, unread_count, unread_mentions } : c)) }));
 	});
 
 	// Another member read a direct message or small group (shared only when both of you send read receipts).
@@ -221,6 +239,7 @@ export function initWebSocket() {
 					msg.ciphertext,
 					msg.nonce,
 					currentUserId || '',
+					msg,
 				);
 				bumpLastMessage(msg.channel_id, msg.sent_at, preview, msg.id);
 			} catch {
@@ -243,6 +262,9 @@ export function initWebSocket() {
 
 		// 1. NEVER increment unread for our own messages
 		if (currentUserId && msg.sender_id === currentUserId) return;
+
+		// Files sent together are one message: one unread, one sound, one popup.
+		const another = !!msg.group_id && !firstOfGroup(msg);
 
 		// 2. If viewing the channel, send read receipt. Otherwise, increment unread.
 		const plan = planMessageNotification({
@@ -268,7 +290,7 @@ export function initWebSocket() {
 			if (mention !== 'none') useMentionStore.getState().add(msg.channel_id, [msg.id]);
 			wsSendReadReceipt(msg.channel_id);
 			useChannelStore.getState().markChannelRead(msg.channel_id, msg.sent_at);
-		} else {
+		} else if (!another) {
 			incrementUnread(msg.channel_id);
 			
 			// A muted chat makes no sound and no popup (its unread count still grows, shown in grey).
@@ -289,7 +311,8 @@ export function initWebSocket() {
 				if (channel && currentUserId) {
 					const senderName = channel.member_names?.[msg.sender_id] || 'Someone';
 					const channelName = getChannelDisplayName(channel, currentUserId);
-					const text = msg.type === 'text' ? await decryptMessage(msg) : `Sent a ${msg.type}`;
+					const files = msg.type === 'file' ? await filesPreview(await decryptMessage(msg), msg) : null;
+					const text = msg.type === 'text' ? plainPreview(await decryptMessage(msg)) : (files ?? `Sent a ${msg.type}`);
 					const title =
 						mention === 'none'
 							? `${senderName} (#${channelName})`
@@ -439,6 +462,7 @@ export function initWebSocket() {
 			msg.ciphertext,
 			msg.nonce,
 			currentUserId || '',
+			msg,
 		);
 		bumpLastMessage(msg.channel_id, msg.sent_at, preview, msg.id);
 	});
@@ -602,6 +626,9 @@ export function initWebSocket() {
 			}
 		}
 	});
+
+	// The open room is not a channel: who is in it has its own event, kept by the room's lazy chunk.
+	onWS('voice_state', (payload: unknown) => void loadRoom().then((m) => m.onRoomState(payload)));
 
 	onWS('voice_update', (rawPayload: unknown) => {
 		const payload = rawPayload as { channel_id?: string; users?: string[] };

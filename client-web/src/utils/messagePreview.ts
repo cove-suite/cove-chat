@@ -1,10 +1,14 @@
-import type { Channel } from '@/types/api';
+import type { Channel, Message } from '@/types/api';
+import { loadAlbums } from '@/domains/albums/lazy';
+import { db } from '@/lib/db';
 import { decryptText } from '@/ws';
 import { isDirectMessage, getChannelDisplayName } from '@/utils/channel';
 import i18n from '@/i18n';
 import { pollPreview } from '@/domains/polls/utils/polls';
 import { apiGetUser } from '@/api/client';
 import { queryClient } from '@/lib/query-client';
+import { botMessagePreview } from '@/domains/bots/utils/bot-message';
+import { plainPreview } from '@/utils/plain-preview';
 
 const MAX_PREVIEW_LENGTH = 60;
 
@@ -13,17 +17,6 @@ function truncate(text: string): string {
 	return singleLine.length > MAX_PREVIEW_LENGTH
 		? `${singleLine.slice(0, MAX_PREVIEW_LENGTH)}…`
 		: singleLine;
-}
-
-/** The text of a `bot` message body (JSON); empty when it is not one. */
-function botText(body: string): string {
-	try {
-		const parsed: unknown = JSON.parse(body);
-		if (typeof parsed === 'object' && parsed !== null && 'text' in parsed && typeof parsed.text === 'string') return parsed.text;
-	} catch {
-		// Not JSON: nothing to show.
-	}
-	return '';
 }
 
 /** True when a `file` message body (JSON metadata) is a GIF from the picker. */
@@ -55,8 +48,8 @@ async function cardIsDeleted(text: string): Promise<boolean> {
 
 function bodyForType(type: string, text: string, deletedCard = false): string {
 	if (type === 'file' && isGifBody(text)) return i18n.t('gifs.badge');
-	if (type === 'text') return truncate(text);
-	if (type === 'bot') return truncate(botText(text)) || '[bot]';
+	if (type === 'text') return truncate(plainPreview(text));
+	if (type === 'bot') return truncate(botMessagePreview(text)) || '[bot]';
 	if (type === 'poll') return truncate(pollPreview(i18n.t('poll.label'), text));
 	if (type === 'location') {
 		const loc = (() => {
@@ -93,6 +86,14 @@ function bodyForType(type: string, text: string, deletedCard = false): string {
 	return `[${type}]`;
 }
 
+/** "4 photos" or the caption, for a file sent with others or with words; null when the usual preview will do. */
+export async function filesPreview(text: string, source: Message | string): Promise<string | null> {
+	const msg = typeof source === 'string' ? await db.messages.get(source).catch(() => undefined) : source;
+	if (!msg?.group_id && !text.includes('"caption":')) return null;
+	const chunk = await loadAlbums().catch(() => null);
+	return chunk ? chunk.preview(text, msg, typeof source === 'string') : null;
+}
+
 // Builds a Telegram-style "You: hey" / "Alice: [voice]" sidebar preview.
 // Text is decrypted client-side — the backend only ever holds ciphertext.
 export async function buildMessagePreview(
@@ -102,10 +103,13 @@ export async function buildMessagePreview(
 	ciphertext: string,
 	nonce: string,
 	currentUserId: string,
+	/** The message, or its id when only the chat's last one is known: files sent together read as one. */
+	source?: Message | string,
 ): Promise<string> {
 	if (type === 'reminder') return (await import('@/domains/reminders/load')).reminderPreview();
 	const text = type === 'text' || type === 'bot' || type === 'poll' || type === 'location' || type === 'contact' || type === 'sos' || type === 'file' ? await decryptText(channel.id, ciphertext, nonce) : '';
-	const body = bodyForType(type, text, type === 'contact' && (await cardIsDeleted(text)));
+	const files = type === 'file' && source ? await filesPreview(text, source) : null;
+	const body = files ? truncate(files) : bodyForType(type, text, type === 'contact' && (await cardIsDeleted(text)));
 
 	const prefix =
 		senderId === currentUserId

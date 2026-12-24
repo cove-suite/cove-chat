@@ -1,0 +1,94 @@
+{
+	"email": {
+		"section": "Email",
+		"me": "Email me when I miss messages",
+		"wait": "Wait before sending",
+		"wait_hint": "No email if you read them first",
+		"wait_15": "15 minutes",
+		"wait_60": "1 hour",
+		"wait_240": "4 hours",
+		"wait_1440": "24 hours",
+		"only_direct": "Only direct messages and mentions",
+		"check_title": "Check your email",
+		"code_sent": "We sent a 6-digit code to {{address}}.",
+		"code_label": "Code",
+		"resend": "Send it again",
+		"resend_in": "Send it again in {{seconds}} s",
+		"change": "Change address",
+		"remove": "Remove address",
+		"options": "Email options",
+		"address": "Email address",
+		"add_title": "Your email address",
+		"add_description": "We send a code to check that it is yours. Nobody else sees the address.",
+		"send_code": "Send code",
+		"refused_note": "The mail server refused this address.",
+		"load_failed": "Could not load your email settings.",
+		"removed": "Address removed",
+		"admin": {
+			"title": "Email alerts",
+			"hint": "People can ask for an email when they miss messages",
+			"host": "Mail server",
+			"port_security": "Port and security",
+			"port": "Port",
+			"security": "Security",
+			"security_none": "None",
+			"username": "Username",
+			"password": "Password",
+			"from": "Sent from",
+			"server_url": "Address of this server",
+			"test": "Send a test email",
+			"test_to": "Send to",
+			"test_description": "Sends one email with these settings.",
+			"tested": "Test sent to you at {{time}}"
+		},
+		"errors": {
+			"address": "Enter a valid email address.",
+			"code": "That code is not right.",
+			"code_expired": "That code no longer works. Send it again.",
+			"internal": "Something went wrong. Try again.",
+			"invalid_json": "Invalid request.",
+			"limit": "Too many emails for now. Try again later.",
+			"none": "Add an email address first.",
+			"off": "Email is turned off on this server.",
+			"password_long": "The mail password is too long.",
+			"test_first": "Send a test email with these settings first.",
+			"unconfirmed": "Confirm your email address first.",
+			"wait": "Choose one of the waiting times.",
+			"host": "Check the mail server name.",
+			"port": "The port must be between 1 and 65535.",
+			"security": "Choose STARTTLS or TLS. None works only for a mail server on this machine.",
+			"username": "Check the username.",
+			"from": "Check the sender address.",
+			"server_url": "Enter an address that starts with http:// or https://.",
+			"connect": "Could not connect to the mail server.",
+			"tls": "The secure connection to the mail server failed.",
+			"auth": "The mail server did not accept the username or password.",
+			"refused": "The mail server refused the email."
+		}
+	},
+	"admin": {
+		"config": {
+			"groups": {
+				"email": "Email alerts"
+			},
+			"keys": {
+				"email": {
+					"allow_private": "Allow a mail server in your own network"
+				}
+			}
+		},
+		"audit": {
+			"actions": {
+				"email": {
+					"update": "changed the email settings for",
+					"test": "sent a test email through"
+				},
+				"voice": {
+					"server_room": {
+						"remove": "removed from the open room:"
+					}
+				}
+			}
+		}
+	}
+}

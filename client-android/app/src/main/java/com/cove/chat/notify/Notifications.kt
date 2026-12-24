@@ -28,7 +28,12 @@ import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import com.cove.chat.MainActivity
 import com.cove.chat.CoveApp
+import com.cove.chat.data.model.Channel
+import com.cove.chat.ui.components.AppLanguage
 import com.cove.chat.ui.components.t
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** What the user is looking at right now; used to suppress notifications for the open chat. */
 object ActiveChat {
@@ -63,15 +68,18 @@ class NotificationHelper(private val app: Application) {
     }
 
     /** One line of a conversation notification (kept in memory only; cleared when the chat is read). */
-    private class Line(val sender: String?, val text: String, val time: Long, val avatar: android.graphics.Bitmap? = null)
+    private class Line(val sender: String?, var text: String, val time: Long, val avatar: android.graphics.Bitmap? = null, val group: String? = null)
     private class Conversation(var title: String, var isGroup: Boolean) {
         val lines = ArrayList<Line>(); var unread = 0
         /** "<Sender> mentioned you in <chat>" while the latest alert here was a mention; shown instead of the chat name. */
         var headline: String? = null
-        /** A reminder to open the chat at. */
-        var openMessageId: String? = null
+        /** False for a muted or archived chat: its notification stays off the launcher's number (see [BadgeRules]). */
+        var counted = true
     }
     private val conversations = LinkedHashMap<String, Conversation>()
+    private val groupNotices = GroupNotices()
+    /** Posted reminder notifications per chat, cleared with it. */
+    private val reminders = HashMap<String, MutableSet<Int>>()
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -82,9 +90,19 @@ class NotificationHelper(private val app: Application) {
                     enableLights(true); lightColor = Color.rgb(0x58, 0x65, 0xF2)
                 }
             )
-            // A channel's sound cannot change once created, so the calls channel got a new id when Cove's own ring replaced
-            // the system ringtone; the old one is removed.
-            nm.deleteNotificationChannel(LEGACY_CHANNEL_CALLS)
+            // Mentions in muted chats and messages in archived ones alert as usual but add nothing to the launcher's number.
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_MESSAGES_UNCOUNTED, BadgeRules.quietChannelName(AppLanguage.code), NotificationManager.IMPORTANCE_HIGH).apply {
+                    enableLights(true); lightColor = Color.rgb(0x58, 0x65, 0xF2)
+                    setShowBadge(false)
+                }
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_REMINDERS, t("Reminders"), NotificationManager.IMPORTANCE_HIGH).apply { setShowBadge(false) }
+            )
+            // A channel's sound and badge cannot change once created, so the calls channel gets a new id when either does;
+            // the old ones are removed.
+            LEGACY_CHANNELS_CALLS.forEach(nm::deleteNotificationChannel)
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_CALLS, t("Incoming calls"), NotificationManager.IMPORTANCE_HIGH).apply {
                     description = t("Rings when a friend calls you")
@@ -94,6 +112,7 @@ class NotificationHelper(private val app: Application) {
                     )
                     enableVibration(true); vibrationPattern = longArrayOf(0, 700, 500, 700, 500, 700)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    setShowBadge(false)
                 }
             )
             nm.createNotificationChannel(
@@ -119,7 +138,10 @@ class NotificationHelper(private val app: Application) {
         // Track whether any activity is visible so notifications fire only when they are useful.
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             private var started = 0
-            override fun onActivityStarted(a: Activity) { started++; ActiveChat.foreground = true }
+            override fun onActivityStarted(a: Activity) {
+                if (started++ == 0) syncFromServer()
+                ActiveChat.foreground = true
+            }
             override fun onActivityStopped(a: Activity) { started--; if (started <= 0) ActiveChat.foreground = false }
             override fun onActivityCreated(a: Activity, s: Bundle?) {}
             override fun onActivityResumed(a: Activity) {}
@@ -127,6 +149,44 @@ class NotificationHelper(private val app: Application) {
             override fun onActivitySaveInstanceState(a: Activity, s: Bundle) {}
             override fun onActivityDestroyed(a: Activity) {}
         })
+    }
+
+    /** Back on screen: chats read on another device in the meantime lose their notification and number. */
+    private fun syncFromServer() {
+        val cove = app as? CoveApp ?: return
+        val system = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (cove.preferencesManager.authToken.isNullOrBlank() || system.activeNotifications.none { it.notification.group == GROUP_MESSAGES }) return
+        CoroutineScope(Dispatchers.IO).launch { cove.apiClient.getChannels().onSuccess { sync(it) } }
+    }
+
+    /** Brings the message notifications into step with the channel list just loaded from the server. */
+    @Synchronized fun sync(channels: List<Channel>) {
+        val now = System.currentTimeMillis()
+        var cleared = false
+        for (ch in channels) {
+            if (ch.unreadCount == 0) {
+                manager.cancel(ch.id.hashCode())
+                if (conversations.remove(ch.id) != null) cleared = true
+                continue
+            }
+            val convo = conversations[ch.id] ?: continue
+            val unread = BadgeRules.number(convo.unread, ch.unreadCount)
+            val counted = BadgeRules.counts(ch, now)
+            if (unread == convo.unread && counted == convo.counted) continue
+            convo.unread = unread; convo.counted = counted
+            post(ch.id, convo, alert = false)
+        }
+        if (cleared) postSummary()
+    }
+
+    /** A chat was read on another device and [unread] messages are left. */
+    @Synchronized fun readElsewhere(channelId: String, unread: Int) {
+        if (unread == 0) return clear(channelId)
+        val convo = conversations[channelId] ?: return
+        val left = BadgeRules.number(convo.unread, unread)
+        if (left == convo.unread) return
+        convo.unread = left
+        post(channelId, convo, alert = false)
     }
 
     /** A sound bundled in `res/raw`, as a URI a notification channel can use. */
@@ -156,23 +216,56 @@ class NotificationHelper(private val app: Application) {
      * Shows (or updates) the notification for [channelId]. [sender] is the author's display name (null for the
      * user's own lines); DMs read as a plain chat, groups get a conversation title.
      */
-    @Synchronized fun showMessage(channelId: String, title: String, isGroup: Boolean, sender: String, text: String, silent: Boolean = false, avatar: android.graphics.Bitmap? = null, mentionHeadline: String? = null, openMessageId: String? = null) {
+    @Synchronized fun showMessage(channelId: String, title: String, isGroup: Boolean, sender: String, text: String, silent: Boolean = false, avatar: android.graphics.Bitmap? = null, mentionHeadline: String? = null, counted: Boolean = true, group: String? = null) {
         val prefs = (app as CoveApp).preferencesManager
         if (!prefs.notificationsEnabled || !canNotify()) return
+        if (group != null) {
+            val line = conversations[channelId]?.lines?.firstOrNull { it.group == group }
+            when (groupNotices.decide(group, line != null)) {
+                GroupNotices.Action.Skip -> return
+                GroupNotices.Action.Update -> {
+                    // Another part: the same line with the new words, counted once and quiet.
+                    line!!.text = text
+                    post(channelId, conversations.getValue(channelId), alert = false)
+                    return
+                }
+                GroupNotices.Action.New -> {}
+            }
+        }
         val convo = conversations.getOrPut(channelId) { Conversation(title, isGroup) }
         convo.title = title; convo.isGroup = isGroup
         if (mentionHeadline != null) convo.headline = mentionHeadline
-        convo.openMessageId = openMessageId
-        convo.lines.add(Line(sender, text, System.currentTimeMillis(), avatar))
+        convo.counted = counted
+        convo.lines.add(Line(sender, text, System.currentTimeMillis(), avatar, group))
         convo.unread++
         while (convo.lines.size > MAX_LINES) convo.lines.removeAt(0)
         post(channelId, convo, alert = !silent && prefs.notificationSound)
     }
 
+    /** A reminder that came due. It has its own notification, which adds nothing to the launcher's number. */
+    @Synchronized fun showReminder(channelId: String, title: String, text: String, messageId: String) {
+        val prefs = (app as CoveApp).preferencesManager
+        if (!prefs.notificationsEnabled || !canNotify()) return
+        val id = ("reminder$messageId").hashCode()
+        val n = NotificationCompat.Builder(app, CHANNEL_REMINDERS)
+            .setSmallIcon(com.cove.chat.R.drawable.ic_notification)
+            .setColor(0xFFB54B30.toInt())
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(openChatIntent(channelId, title, id, messageId))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSilent(!prefs.notificationSound)
+            .build()
+        reminders.getOrPut(channelId) { mutableSetOf() }.add(id)
+        safeNotify(id, n)
+    }
+
     /** Appends the user's own inline reply to the visible notification without alerting again. */
     @Synchronized fun onReplySent(channelId: String, text: String) {
         val convo = conversations[channelId] ?: return
-        convo.lines.add(Line(null, text, System.currentTimeMillis()))
+        convo.lines.add(Line(null, com.cove.chat.ui.components.plainPreview(text), System.currentTimeMillis()))
         while (convo.lines.size > MAX_LINES) convo.lines.removeAt(0)
         post(channelId, convo, alert = false)
     }
@@ -209,7 +302,7 @@ class NotificationHelper(private val app: Application) {
                 }.build()
             androidx.core.content.pm.ShortcutManagerCompat.pushDynamicShortcut(app, shortcut)
         }
-        val n = NotificationCompat.Builder(app, CHANNEL_MESSAGES)
+        val n = NotificationCompat.Builder(app, if (convo.counted) CHANNEL_MESSAGES else CHANNEL_MESSAGES_UNCOUNTED)
             .setShortcutId(channelId)
             .setSmallIcon(com.cove.chat.R.drawable.ic_notification)
             .setColor(0xFFB54B30.toInt())
@@ -217,12 +310,12 @@ class NotificationHelper(private val app: Application) {
             .setContentTitle(convo.headline ?: convo.title)
             .setLargeIcon(convo.lines.lastOrNull { it.avatar != null }?.avatar?.let { circleCrop(it) })
             .setContentText(convo.lines.lastOrNull()?.text)
-            .setContentIntent(openChatIntent(channelId, convo.title, channelId.hashCode(), convo.openMessageId))
+            .setContentIntent(openChatIntent(channelId, convo.title, channelId.hashCode()))
             .setDeleteIntent(actionIntent(ACTION_DISMISSED, channelId))
             .addAction(reply).addAction(markRead)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setNumber(convo.unread) // launcher icon badge count (shown by Pixel/Samsung/etc. launchers)
+            .setNumber(if (convo.counted) convo.unread else 0) // launcher icon badge count (shown by Pixel/Samsung/etc. launchers)
             .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setGroup(GROUP_MESSAGES)
@@ -251,14 +344,15 @@ class NotificationHelper(private val app: Application) {
         if (conversations.size < 2) { manager.cancel(SUMMARY_ID); return }
         val inbox = NotificationCompat.InboxStyle().setBigContentTitle("Cove")
         conversations.values.forEach { inbox.addLine("${it.title}: ${it.lines.lastOrNull()?.text.orEmpty()}") }
-        val n = NotificationCompat.Builder(app, CHANNEL_MESSAGES)
+        // No number on the summary: launchers that add up every notification would count each message twice.
+        val channel = if (conversations.values.any { it.counted }) CHANNEL_MESSAGES else CHANNEL_MESSAGES_UNCOUNTED
+        val n = NotificationCompat.Builder(app, channel)
             .setSmallIcon(com.cove.chat.R.drawable.ic_notification)
             .setColor(0xFFB54B30.toInt())
             .setStyle(inbox)
             .setContentTitle("Cove")
             .setContentText(t("${conversations.size} conversations"))
             .setGroup(GROUP_MESSAGES).setGroupSummary(true)
-            .setNumber(conversations.values.sumOf { it.unread })
             .setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(app, 0, Intent(app, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .build()
@@ -269,6 +363,7 @@ class NotificationHelper(private val app: Application) {
     @Synchronized fun clear(channelId: String) {
         conversations.remove(channelId)
         manager.cancel(channelId.hashCode())
+        reminders.remove(channelId)?.forEach { manager.cancel(it) }
         postSummary()
     }
 
@@ -371,8 +466,10 @@ class NotificationHelper(private val app: Application) {
 
     companion object {
         const val CHANNEL_MESSAGES = "messages"
-        const val CHANNEL_CALLS = "calls_v2"
-        private const val LEGACY_CHANNEL_CALLS = "calls"
+        const val CHANNEL_MESSAGES_UNCOUNTED = "messages_uncounted"
+        const val CHANNEL_REMINDERS = "reminders"
+        const val CHANNEL_CALLS = "calls_v3"
+        private val LEGACY_CHANNELS_CALLS = listOf("calls", "calls_v2")
         const val CHANNEL_WHISPERS = "whispers"
         const val CHANNEL_SERVICE = "background_connection"
         const val GROUP_MESSAGES = "cove_messages"

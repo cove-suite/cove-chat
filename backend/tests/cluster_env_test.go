@@ -214,13 +214,14 @@ func newTestCluster(t *testing.T, voiceMode string) *testCluster {
 		n.hub.SetBotSink(dispatcher)
 		n.hub.SetVoiceMode(voiceMode)
 
+		members := calls.ServerRoomMembership{Members: c.store, Accounts: c.store, Settings: n.settings.ServerRoom}
 		var stopEngine func()
 		if voiceMode == "raw_udp" {
 			// Not listening: signalling is what is under test.
-			r := mediarouter.New(mediarouter.Config{MaxParticipantsPerCall: 8}, c.store, n.hub)
+			r := mediarouter.New(mediarouter.Config{MaxParticipantsPerCall: 8}, members, n.hub)
 			n.engine, stopEngine = r, r.Stop
 		} else {
-			manager, err := rtc.NewManager(rtc.Config{Mode: rtc.ModeWebRTC, MaxParticipantsPerCall: 8, LoopbackOnly: true}, c.store, n.hub)
+			manager, err := rtc.NewManager(rtc.Config{Mode: rtc.ModeWebRTC, MaxParticipantsPerCall: 8, LoopbackOnly: true}, members, n.hub)
 			if err != nil {
 				t.Fatal(err)
 			}

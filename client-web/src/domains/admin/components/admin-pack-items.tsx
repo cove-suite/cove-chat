@@ -9,6 +9,7 @@ import { StickerImage } from '@/domains/stickers/components/sticker-image';
 import { usePack } from '@/domains/stickers/hooks/use-packs';
 import { moveItem } from '@/domains/stickers/utils/pack-order';
 import { packErrorMessage } from '@/domains/stickers/utils/pack-errors';
+import { toastPluginOwned } from '@/domains/plugins/owned';
 import { useAdminDeleteSticker, useAdminReorderStickers, useAdminUploadSticker } from '../api/use-admin-packs';
 
 /**
@@ -24,7 +25,7 @@ export function AdminPackItems({ packId, onOpenChange }: { packId: string | null
 	const remove = useAdminDeleteSticker();
 	const reorder = useAdminReorderStickers();
 	const items = pack?.items ?? [];
-	const fail = (err: unknown) => toast.error(packErrorMessage(err, t));
+	const fail = (err: unknown) => toastPluginOwned(err) || toast.error(packErrorMessage(err, t));
 	const editable = pack?.scope === 'server';
 
 	return (

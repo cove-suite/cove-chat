@@ -37,6 +37,7 @@ type Config struct {
 	Whisper      WhisperConfig      `toml:"whisper"`
 	Maps         MapsConfig         `toml:"maps"`
 	Safety       SafetyConfig       `toml:"safety"`
+	Email        EmailConfig        `toml:"email"`
 	Metrics      MetricsConfig      `toml:"metrics"`
 	Retention    RetentionConfig    `toml:"retention"`
 	Privacy      PrivacyConfig      `toml:"privacy"`
@@ -171,6 +172,13 @@ type AdminConfig struct {
 	OwnerUsername string `toml:"owner_username"`
 }
 
+// The open room's size limits (voice.server_room_max).
+const (
+	DefaultServerRoomMax = 25
+	MinServerRoomMax     = 2
+	MaxServerRoomMax     = 100
+)
+
 // VoiceConfig selects and configures the group audio/video calling engine.
 //
 // Mode "webrtc" is the production, internet-capable path: a self-hosted SFU
@@ -187,6 +195,9 @@ type VoiceConfig struct {
 	Mode string `toml:"mode"` // "webrtc" (default) | "raw_udp"
 
 	MaxParticipantsPerCall int `toml:"max_participants_per_call"`
+	// ServerRoom is the open room: one call every person of this server may join. ServerRoomMax is how many fit.
+	ServerRoom    bool `toml:"server_room"`
+	ServerRoomMax int  `toml:"server_room_max"`
 
 	// WebRTC media (ICE/DTLS/SRTP) UDP port range. Firewall this range on
 	// the host; each active track negotiation uses one ephemeral port.
@@ -378,6 +389,7 @@ func defaults() *Config {
 		Whisper:     WhisperConfig{Enabled: true},
 		Maps:        DefaultMaps(),
 		Safety:      DefaultSafety(),
+		Email:       DefaultEmail(),
 		Packs:       PacksConfig{UserUploadsEnabled: true, MaxPacksPerUser: 10, MaxStickersPerPack: 60, MaxUserStorageMB: 20},
 		Sessions:    SessionsConfig{LoginNotifications: true, GeoIP: GeoIPCountry},
 		Update:      UpdateConfig{ManifestURL: "https://covechat.dev/releases/manifest.json", GitHubFallback: true, NotifyAdmins: true},
@@ -425,6 +437,7 @@ func defaults() *Config {
 		Voice: VoiceConfig{
 			Mode:                   "webrtc",
 			MaxParticipantsPerCall: 10,
+			ServerRoomMax:          DefaultServerRoomMax,
 			WebRTCPortMin:          50000,
 			WebRTCPortMax:          50100,
 			// "webrtc" mode is the internet-capable path — a deployment
@@ -632,6 +645,12 @@ func (c *Config) Validate() error {
 		return err
 	}
 	if err := ValidateMaps(c.Maps); err != nil {
+		return err
+	}
+	if n := c.Voice.ServerRoomMax; n != 0 && (n < MinServerRoomMax || n > MaxServerRoomMax) {
+		return fmt.Errorf("config: voice.server_room_max must be between %d and %d", MinServerRoomMax, MaxServerRoomMax)
+	}
+	if err := validateEmailConfig(c.Email); err != nil {
 		return err
 	}
 	if err := ValidateSafety(c.Safety); err != nil {
