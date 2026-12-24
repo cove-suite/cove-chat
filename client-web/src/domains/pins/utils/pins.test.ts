@@ -53,10 +53,10 @@ describe('pinned bar cycling', () => {
 		expect(clampPinIndex(2, 0)).toBe(0);
 	});
 
-	it('numbers the position from 1 for the "Pinned 2/5" counter', () => {
-		expect(pinPosition(0, 5)).toEqual({ current: 1, total: 5 });
-		expect(pinPosition(4, 5)).toEqual({ current: 5, total: 5 });
-		expect(pinPosition(9, 5)).toEqual({ current: 5, total: 5 });
+	it('numbers the pins from 1 so that the newest (index 0) has the highest number', () => {
+		expect(pinPosition(0, 5)).toEqual({ current: 5, total: 5 });
+		expect(pinPosition(4, 5)).toEqual({ current: 1, total: 5 });
+		expect(pinPosition(9, 5)).toEqual({ current: 1, total: 5 });
 		expect(pinPosition(0, 0)).toEqual({ current: 0, total: 0 });
 	});
 });

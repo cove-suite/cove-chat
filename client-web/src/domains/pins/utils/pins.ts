@@ -83,9 +83,9 @@ export function clampPinIndex(index: number, count: number): number {
 	return Math.min(Math.max(index, 0), count - 1);
 }
 
-/** The "Pinned 2/5" counter: the position is 1-based. */
+/** The "Pinned message 2 of 5" counter: 1-based in pinning order, so the newest pin (index 0) has the highest number. */
 export function pinPosition(index: number, count: number): { current: number; total: number } {
-	return { current: count <= 0 ? 0 : clampPinIndex(index, count) + 1, total: count };
+	return { current: count <= 0 ? 0 : count - clampPinIndex(index, count), total: count };
 }
 
 const SNIPPET_LENGTH = 90;

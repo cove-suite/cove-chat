@@ -1,7 +1,8 @@
 import { memo } from 'react';
 import { EmojiText } from '@/domains/emoji/components/emoji';
 import { useTranslation } from 'react-i18next';
-import { IconArchive, IconArrowDown, IconArrowUp, IconBell, IconBellOff, IconLock, IconMessageSquare, IconPin, IconPinOff, IconTrash, IconUnarchive, IconUser, IconVolume } from '@cove-suite/icons';
+import { IconArchive, IconArrowDown, IconArrowUp, IconBell, IconBellOff, IconLock, IconMessageSquare, IconTrash, IconUnarchive, IconUser, IconVolume } from '@cove-suite/icons';
+import { IconPin, IconPinOff } from '@/components/icons/pins';
 
 import { Avatar, ChannelInitialsAvatar, SavedAvatar } from '@/components/Avatar';
 import { isDirectMessage, isSavedChannel } from '@/utils/channel';

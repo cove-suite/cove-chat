@@ -374,10 +374,12 @@
 		"pins": {
 			"pin": "Sabitle",
 			"unpin": "Sabitlemeyi kaldır",
-			"counter": "Sabitlenen {{current}}/{{total}}",
+			"title": "Sabitlenmiş mesaj",
+			"title_of": "Sabitlenmiş mesaj {{current}}/{{total}}",
+			"count_one": "{{count}} sabitlenmiş mesaj",
+			"count_other": "{{count}} sabitlenmiş mesaj",
 			"all": "Tüm sabitlenmiş mesajlar",
 			"jump": "Sabitlenmiş mesaja git",
-			"empty": "Sabitlenmiş mesaj yok",
 			"event": "{{name}} bir mesajı sabitledi",
 			"limit": "Bu sohbette zaten 50 sabitlenmiş mesaj var. Önce birinin sabitlemesini kaldırın.",
 			"unsupported": "Sabitlenmiş mesajlar, diğer sunucularla paylaşılan sohbetlerde kullanılamaz.",
@@ -392,8 +394,7 @@
 				"bot": "Bot mesajı",
 				"other": "Mesaj",
 				"poll": "Anket"
-			},
-			"empty_hint": "Bir mesajı sabitleyin, hep elinizin altında olsun."
+			}
 		},
 		"next_mention": "Sonraki bahsetmeye git ({{count}})",
 		"mentioned_you": "{{sender}} sizden #{{chat}} sohbetinde bahsetti"
