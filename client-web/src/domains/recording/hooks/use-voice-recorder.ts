@@ -8,6 +8,7 @@ import {
 	extractWaveformPeaks,
 	sliceAudioBuffer,
 } from '@/utils/audio';
+import { useAppStore } from '@/store/app.slice';
 import { logger } from '@/utils/logger';
 import {
 	LIVE_BAR_COUNT,
@@ -198,10 +199,11 @@ export function useVoiceRecorder({ onFile, onSendVoice }: UseVoiceRecorderArgs) 
 				throw new Error('Your browser environment does not support microphone access.');
 			}
 
-			const preferredMicId = localStorage.getItem('preferred-mic-id');
+			const { preferredMicId } = useAppStore.getState();
 			const stream = await navigator.mediaDevices.getUserMedia({
 				audio:
-					preferredMicId && preferredMicId !== 'default' ? { deviceId: { exact: preferredMicId } } : true,
+					// Not `exact`: an unplugged remembered device must not block the default microphone.
+					preferredMicId && preferredMicId !== 'default' ? { deviceId: { ideal: preferredMicId } } : true,
 			});
 			mediaStreamRef.current = stream;
 

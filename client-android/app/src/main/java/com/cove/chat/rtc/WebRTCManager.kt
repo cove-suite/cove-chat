@@ -54,6 +54,7 @@ import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoCapturer
 import org.webrtc.VideoTrack
+import org.webrtc.audio.JavaAudioDeviceModule
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -78,6 +79,11 @@ class WebRTCManager(
 
     val eglBase: EglBase = EglBase.create()
     private var factory: PeerConnectionFactory? = null
+    /**
+     * One factory per state of the echo and noise switches: the built-in effects are chosen when an audio module is
+     * built. A factory is kept once made, never disposed.
+     */
+    private val factories = HashMap<Pair<Boolean, Boolean>, PeerConnectionFactory>()
 
     private var publishPc: PeerConnection? = null
     private var subscribePc: PeerConnection? = null
@@ -172,10 +178,6 @@ class WebRTCManager(
     init {
         val opts = PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions()
         PeerConnectionFactory.initialize(opts)
-        factory = PeerConnectionFactory.builder()
-            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
-            .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
-            .createPeerConnectionFactory()
         scope.launch { wsManager.signalingFlow.collect { (type, payload) -> runCatching { onSignal(type, payload.jsonObject) }.onFailure { Log.e(tag, "signal $type failed", it) } } }
         // A dropped and re-established socket means the server already removed us from the room: join again.
         scope.launch {
@@ -192,6 +194,8 @@ class WebRTCManager(
     fun joinCall(channel: String, enableVideo: Boolean = false) {
         if (_inCall.value) return
         channelId = channel
+        val prefs = CoveApp.instance.preferencesManager
+        factory = factoryFor(prefs.echoCancellation, prefs.noiseSuppression)
         _inCall.value = true
         _videoOn.value = enableVideo
         _deafened.value = false
@@ -201,6 +205,19 @@ class WebRTCManager(
         registerNetworkCallback()
         statsJob = scope.launch { statsLoop() }
         sendJoin()
+    }
+
+    /** Switched off means off: the device's own effect is not used either. */
+    private fun factoryFor(echo: Boolean, noise: Boolean): PeerConnectionFactory = factories.getOrPut(echo to noise) {
+        val audio = JavaAudioDeviceModule.builder(context)
+            .setUseHardwareAcousticEchoCanceler(echo && JavaAudioDeviceModule.isBuiltInAcousticEchoCancelerSupported())
+            .setUseHardwareNoiseSuppressor(noise && JavaAudioDeviceModule.isBuiltInNoiseSuppressorSupported())
+            .createAudioDeviceModule()
+        PeerConnectionFactory.builder()
+            .setAudioDeviceModule(audio)
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
+            .createPeerConnectionFactory()
     }
 
     private fun sendJoin() {
@@ -358,7 +375,7 @@ class WebRTCManager(
             "call_publish_answer" -> {
                 val answer = sdpOf(p, SessionDescription.Type.ANSWER) ?: return
                 publishPc?.let { pc ->
-                    pc.setRemote(answer)
+                    pc.setRemote(SessionDescription(answer.type, withOpusDtx(answer.description)))
                     publishRemoteSet = true
                     pendingPublishIce.forEach { pc.addIceCandidate(it) }
                     pendingPublishIce.clear()
@@ -452,11 +469,12 @@ class WebRTCManager(
             }
         })
 
-        // Local microphone (echo/noise preferences come from Settings > Voice & Video)
+        // Local microphone (processing preferences come from Settings > Voice & Video)
         if (localAudio == null) {
             val constraints = MediaConstraints().apply {
                 mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", me.echoCancellation.toString()))
                 mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", me.noiseSuppression.toString()))
+                mandatory.add(MediaConstraints.KeyValuePair("googAutoGainControl", me.automaticGain.toString()))
             }
             localAudio = f.createAudioTrack("audio-${self.userId}", f.createAudioSource(constraints))
         }

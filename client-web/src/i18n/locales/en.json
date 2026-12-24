@@ -661,8 +661,6 @@
 		"test_mic": "Test Microphone",
 		"stop_test": "Stop Test",
 		"mic_help": "Select which microphone the app should use.",
-		"wip_title": "Work in Progress",
-		"wip_description": "These settings are coming in a future update.",
 		"storage": "Data & Storage",
 		"storage_description": "Manage locally cached media, audio files, and messages stored on this device.",
 		"cached_items": "items cached",
@@ -2812,7 +2810,12 @@
 	"voice_settings": {
 		"silent": "Silent",
 		"loud": "Loud",
-		"processing_note": "Echo cancellation, noise suppression, and automatic gain control settings are currently managed by your operating system. Advanced controls will be available in the next version."
+		"noise": "Noise suppression",
+		"noise_hint": "Cuts background noise",
+		"echo": "Echo cancellation",
+		"echo_hint": "Keeps speaker sound out of the mic",
+		"gain": "Automatic volume",
+		"gain_hint": "Keeps your voice level steady"
 	},
 	"whisper_toast": {
 		"incoming": "Incoming Whisper request",

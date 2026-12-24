@@ -18,7 +18,6 @@ import {
 	type ParticipantInfo,
 } from '@/ws';
 import { useVoiceStore, type ScreenShareSettings } from '@/store/voiceStore';
-import { useAppStore } from '@/store/app.slice';
 import { useAuthStore } from '@/store/store';
 import { toast } from 'sonner';
 import i18n from '@/i18n';
@@ -82,7 +81,8 @@ function serverAddress(): string {
 
 export class UdpMediaManager {
 	private channelId: string | null = null;
-	private bridge: MediaBridge | null = null;
+	// Members without `private` are also used by ./live-microphone (loaded on demand).
+	bridge: MediaBridge | null = null;
 	private readonly bridgeFactory: () => MediaBridge;
 	private unsubs: Array<() => void> = [];
 	private connectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -93,14 +93,16 @@ export class UdpMediaManager {
 	private userMediaIds = new Map<string, number>();
 
 	private audioContext: AudioContext | null = null;
-	private localAnalyser: AnalyserNode | null = null;
+	localAnalyser: AnalyserNode | null = null;
 	private remoteAudio = new Map<string, RemoteAudio>();
 	private remoteVideo = new Map<string, RemoteVideo>(); // key `${user}:${kind}`
 	private speakerLastSpoke = new Map<string, number>();
 	private vadInterval: ReturnType<typeof setInterval> | null = null;
 
-	private micCapture: Capture | null = null;
-	private micTrack: MediaStreamTrack | null = null;
+	micCapture: Capture | null = null;
+	micTrack: MediaStreamTrack | null = null;
+	/** Ends the live switching of the microphone. */
+	private stopMicFollow: (() => void) | null = null;
 	private camCapture: Capture | null = null;
 	private screenCapture: Capture | null = null;
 	private forceKey = new Set<number>();
@@ -186,6 +188,8 @@ export class UdpMediaManager {
 		wsSendCallLeave(prev);
 		this.unsubs.forEach((u) => u());
 		this.unsubs = [];
+		this.stopMicFollow?.();
+		this.stopMicFollow = null;
 		this.micCapture?.stop();
 		this.camCapture?.stop();
 		this.screenCapture?.stop();
@@ -463,33 +467,16 @@ export class UdpMediaManager {
 
 	private async startMic(): Promise<boolean> {
 		if (this.micCapture) return true;
-		const preferred = useAppStore.getState().preferredMicId;
-		const base: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
-		try {
-			let stream: MediaStream;
-			try {
-				stream = await navigator.mediaDevices.getUserMedia({
-					audio: preferred && preferred !== 'default' ? { ...base, deviceId: { exact: preferred } } : base,
-				});
-			} catch (err) {
-				if (err instanceof DOMException && err.name === 'OverconstrainedError') stream = await navigator.mediaDevices.getUserMedia({ audio: base });
-				else throw err;
-			}
-			const track = stream.getAudioTracks()[0];
-			if (!track) return false;
-			this.micTrack = track;
-			this.setupLocalAnalyser(track);
-			this.micCapture = this.startAudioEncoder(track);
-			useVoiceStore.getState()._setInternalState({ localStream: this.localStream() });
-			return true;
-		} catch (err) {
-			useVoiceStore.getState().addLog(`[UDP] Failed to acquire microphone: ${err}`);
-			toast.error(i18n.t('call.micError'));
-			return false;
-		}
+		const stop = await import('./live-microphone')
+			.then((m) => m.startUdpMicrophone(this))
+			.catch(() => void toast.error(i18n.t('call.micError')));
+		if (!stop) return false;
+		this.stopMicFollow?.();
+		this.stopMicFollow = stop;
+		return true;
 	}
 
-	private startAudioEncoder(track: MediaStreamTrack): Capture {
+	startAudioEncoder(track: MediaStreamTrack): Capture {
 		const Proc = (globalThis as unknown as { MediaStreamTrackProcessor: TrackProcessorCtor }).MediaStreamTrackProcessor;
 		const encoder = new AudioEncoder({
 			output: (chunk) => {
@@ -615,7 +602,7 @@ export class UdpMediaManager {
 		if (this.channelId) wsSendCallTrackState(this.channelId, 'screen', false);
 	}
 
-	private localStream(): MediaStream {
+	localStream(): MediaStream {
 		const tracks: MediaStreamTrack[] = [];
 		if (this.micTrack) tracks.push(this.micTrack);
 		if (this.camCapture) tracks.push(this.camCapture.track);
@@ -762,7 +749,7 @@ export class UdpMediaManager {
 		this.userMediaIds.delete(userId);
 	}
 
-	private setupLocalAnalyser(track: MediaStreamTrack): void {
+	setupLocalAnalyser(track: MediaStreamTrack): void {
 		try {
 			const ctx = this.initAudioContext();
 			if (!ctx) return;

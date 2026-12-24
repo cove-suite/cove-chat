@@ -54,6 +54,12 @@ export interface AppSlice {
 	// Voice Settings
 	preferredMicId: string;
 	setPreferredMicId: (id: string) => void;
+	/** Microphone processing for calls and the mic test. On by default. */
+	echoCancellation: boolean;
+	noiseSuppression: boolean;
+	/** Automatic volume (gain control). */
+	autoGainControl: boolean;
+	setAudioProcessing: (patch: Partial<Pick<AppSlice, 'echoCancellation' | 'noiseSuppression' | 'autoGainControl'>>) => void;
 
 	fetchVersion: () => Promise<void>;
 	setWsState: (s: AppSlice['wsState']) => void;
@@ -108,6 +114,9 @@ export const useAppStore = create<AppSlice>()(
 			enableNotificationSounds: true,
 			notifyEveryoneInMuted: false,
 			preferredMicId: 'default',
+			echoCancellation: true,
+			noiseSuppression: true,
+			autoGainControl: true,
 
 			setWsState: (wsState) => set({ wsState }),
 			setMode: (mode) => {
@@ -141,6 +150,7 @@ export const useAppStore = create<AppSlice>()(
 			setNotifyEveryoneInMuted: (notifyEveryoneInMuted) => set({ notifyEveryoneInMuted }),
 			setLayoutDirection: (layoutDirection) => set({ layoutDirection }),
 			setPreferredMicId: (preferredMicId) => set({ preferredMicId }),
+			setAudioProcessing: (patch) => set(patch),
 
 			fetchVersion: async () => {
 				try {
@@ -171,6 +181,9 @@ export const useAppStore = create<AppSlice>()(
 				enableNotificationSounds: s.enableNotificationSounds,
 				notifyEveryoneInMuted: s.notifyEveryoneInMuted,
 				preferredMicId: s.preferredMicId,
+				echoCancellation: s.echoCancellation,
+				noiseSuppression: s.noiseSuppression,
+				autoGainControl: s.autoGainControl,
 			}),
 			// Every load goes through the same validation, so edited or stale storage cannot inject an invalid theme.
 			merge: (persisted, current) => {

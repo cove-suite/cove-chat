@@ -7,9 +7,13 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
+
+/** The microphone processing switches of Settings > Voice & Video. */
+data class AudioProcessing(val echoCancel: Boolean, val noiseSuppress: Boolean, val autoGain: Boolean)
 
 /**
  * Microphone capture, Opus encoding, per-sender decoding with a jitter buffer, mixing and playout for the encrypted
@@ -17,9 +21,13 @@ import java.util.concurrent.ConcurrentHashMap
  * `AudioTrack.write`, so neither needs a timer. Output routing (earpiece / speaker / Bluetooth) is the shared
  * `CallAudioRouter`'s job; this class only produces `USAGE_VOICE_COMMUNICATION` audio so the platform follows it.
  *
+ * @param processing read for every captured frame, so a changed switch applies during the call.
  * @param onPacket receives each encoded 20 ms Opus packet and its timestamp in milliseconds (sample count / 48).
  */
-class UdpAudioEngine(private val onPacket: (data: ByteArray, tsMs: Long) -> Unit) {
+class UdpAudioEngine(
+    private val processing: () -> AudioProcessing,
+    private val onPacket: (data: ByteArray, tsMs: Long) -> Unit,
+) {
     private class Remote {
         val jitter = AudioJitterBuffer()
         val decoder = OpusFrameDecoder()
@@ -45,12 +53,12 @@ class UdpAudioEngine(private val onPacket: (data: ByteArray, tsMs: Long) -> Unit
     @Volatile var micFailed = false
         private set
 
-    /** Starts capture and playout. [echoCancel] / [noiseSuppress] enable the platform effects when the device has them. */
-    fun start(echoCancel: Boolean, noiseSuppress: Boolean) {
+    /** Starts capture and playout. */
+    fun start() {
         if (running) return
         running = true
         playoutThread = Thread({ playoutLoop() }, "udp-audio-play").apply { priority = Thread.MAX_PRIORITY; start() }
-        captureThread = Thread({ captureLoop(echoCancel, noiseSuppress) }, "udp-audio-capture").apply { priority = Thread.MAX_PRIORITY; start() }
+        captureThread = Thread({ captureLoop() }, "udp-audio-capture").apply { priority = Thread.MAX_PRIORITY; start() }
     }
 
     /** Queues one reassembled Opus frame from [userId]. */
@@ -75,20 +83,31 @@ class UdpAudioEngine(private val onPacket: (data: ByteArray, tsMs: Long) -> Unit
     }
 
     @SuppressLint("MissingPermission") // RECORD_AUDIO is requested before a call starts; a SecurityException is handled below
-    private fun captureLoop(echoCancel: Boolean, noiseSuppress: Boolean) {
+    private fun captureLoop() {
         val frame = OpusFormat.FRAME_SAMPLES
         val min = AudioRecord.getMinBufferSize(OpusFormat.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         var rec: AudioRecord? = null
         var aec: AcousticEchoCanceler? = null
         var ns: NoiseSuppressor? = null
+        var agc: AutomaticGainControl? = null
+        var applied = processing()
+        // Each effect the device has is held for the whole call, switched on or off, so it can change live.
+        fun apply(want: AudioProcessing) {
+            aec?.enabled = want.echoCancel
+            ns?.enabled = want.noiseSuppress
+            agc?.enabled = want.autoGain
+            applied = want
+        }
         try {
             rec = AudioRecord(
                 MediaRecorder.AudioSource.VOICE_COMMUNICATION, OpusFormat.SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, frame * 2 * 4),
             )
             if (rec.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException("AudioRecord not initialised")
-            if (echoCancel && AcousticEchoCanceler.isAvailable()) aec = AcousticEchoCanceler.create(rec.audioSessionId)?.also { it.enabled = true }
-            if (noiseSuppress && NoiseSuppressor.isAvailable()) ns = NoiseSuppressor.create(rec.audioSessionId)?.also { it.enabled = true }
+            if (AcousticEchoCanceler.isAvailable()) aec = AcousticEchoCanceler.create(rec.audioSessionId)
+            if (NoiseSuppressor.isAvailable()) ns = NoiseSuppressor.create(rec.audioSessionId)
+            if (AutomaticGainControl.isAvailable()) agc = AutomaticGainControl.create(rec.audioSessionId)
+            apply(applied)
             rec.startRecording()
         } catch (e: Exception) {
             Log.w(TAG, "microphone unavailable: ${e.javaClass.simpleName}")
@@ -101,6 +120,7 @@ class UdpAudioEngine(private val onPacket: (data: ByteArray, tsMs: Long) -> Unit
         var samples = 0L
         try {
             while (running) {
+                processing().let { if (it != applied) apply(it) }
                 var got = 0
                 while (got < frame && running) {
                     val n = rec.read(pcm, got, frame - got, AudioRecord.READ_BLOCKING)
@@ -116,7 +136,7 @@ class UdpAudioEngine(private val onPacket: (data: ByteArray, tsMs: Long) -> Unit
             }
         } finally {
             runCatching { rec.stop() }
-            aec?.release(); ns?.release()
+            aec?.release(); ns?.release(); agc?.release()
             rec.release()
         }
     }

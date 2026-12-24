@@ -395,6 +395,7 @@ export const ChatTopbar: React.FC<ChatTopbarProps> = ({
 								aria-disabled={callsBlocked}
 								className={cn(TOPBAR_BUTTON, 'relative text-success hover:bg-hover animate-in fade-in', callsBlocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer')}
 								title={callsBlocked ? t('calls.nativeRequiredTitle') : t('topbar.voice_join', { count: participantCount })}
+								aria-label={callsBlocked ? t('calls.nativeRequiredTitle') : t('topbar.voice_join', { count: participantCount })}
 							>
 								<IconPhoneCall size={18} className="animate-pulse" />
 	<CountBadge count={participantCount} tone="success" className="absolute -top-1.5 -end-1.5 h-4 min-w-4 border-2 border-background text-[10px]" />
