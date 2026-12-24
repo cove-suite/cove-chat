@@ -371,6 +371,11 @@ phases:
         title: "Message reminders"
         note: "Ask to be reminded of a message later. It arrives in your Saved Messages at the time you picked, and only you can see it."
         date: "2026-12-24"
+      - id: pwa
+        area: clients
+        title: "Install the web app"
+        note: "Add Cove to your computer or phone from the browser, with its own window and icon. It also opens without a connection."
+        date: "2026-12-24"
 
   - id: now
     title: In progress
@@ -437,10 +442,6 @@ phases:
     subtitle: Platforms and ecosystem
     status: planned
     items:
-      - id: pwa
-        area: clients
-        title: "Progressive Web App"
-        note: "Install the web client like an app. The web app has a service worker for push notifications, but no install manifest yet."
       - id: ios
         area: clients
         title: "iOS client"

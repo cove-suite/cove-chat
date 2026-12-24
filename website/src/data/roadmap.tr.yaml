@@ -60,7 +60,7 @@ items:
   voice-dsp: { title: "Gürültü bastırma ve AGC kontrolleri", note: "Android'de gürültü bastırma anahtarı var ve aramalar yankı engelleme, gürültü bastırma ve otomatik ses seviyesini varsayılan olarak açar. Web ve masaüstü şimdilik bunları sisteme bırakıyor; asıl kontroller henüz gelmedi." }
   opus-vad: { title: "Opus ve ses etkinliği algılama", note: "Opus, kapalı ağlardaki Android UDP aramalarında zaten kullanılıyor. Ses etkinliği algılama ve her arama yolunda Opus henüz gelmedi." }
   video-player: { title: "Satır içi video oynatıcı", note: "Videolar doğrudan sohbette oynatılır: web, masaüstü ve Android'de." }
-  pwa: { title: "Progressive Web App", note: "Web istemcisini uygulama olarak yükleyin. Web uygulamasında anlık bildirimler için bir service worker var, ancak henüz yükleme bildirimi (manifest) yok." }
+  pwa: { title: "Web uygulamasını yükleme", note: "Cove'u tarayıcıdan bilgisayarınıza veya telefonunuza ekleyin; kendi penceresi ve simgesi olur. Bağlantı olmadan da açılır." }
   ios: { title: "iOS istemcisi", note: "Aynı şifreleme çekirdeğine sahip yerel uygulama." }
   plugins: { title: "Eklenti mimarisi", note: "Botlar, .covebot paketleri, temalar ve çıkartma paketleri Cove'u zaten genişletiyor. Topluluk uzantıları için tek bir eklenti sistemi henüz gelmedi." }
   s3: { title: "PostgreSQL ve S3 uyumlu depolama", note: "Veriler için Badger veya PostgreSQL, dosyalar için yerel disk veya S3 uyumlu herhangi bir hizmet (AWS, MinIO, Cloudflare R2, Garage) seçin. Mevcut dosyalar tek komutla taşınabilir." }
