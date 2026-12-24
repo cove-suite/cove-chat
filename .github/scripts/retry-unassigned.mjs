@@ -22,6 +22,9 @@ const short = (sha) => (sha ? String(sha).slice(0, 7) : 'unknown');
 export function decide({ run, jobs, latestSha, isRelease }) {
   const stuck = jobs.filter(isUnassignedCancel).map((j) => j.name);
   if (stuck.length === 0) return { retry: false, reason: 'no job was cancelled without a runner', jobs: [] };
+  // ci-gate only repeats what the other jobs said; any other failure is real and a retry would not help.
+  const failed = jobs.filter((j) => j.conclusion === 'failure' && j.name !== 'ci-gate').map((j) => j.name);
+  if (failed.length > 0) return { retry: false, reason: `also really failed: ${failed.join(', ')}`, jobs: stuck };
   if (run.run_attempt >= MAX_ATTEMPTS) {
     return { retry: false, reason: `attempt ${run.run_attempt} is already the limit (${MAX_ATTEMPTS})`, jobs: stuck };
   }
@@ -79,7 +82,7 @@ async function latestShaFor(repo, run) {
 async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   const run = JSON.parse(process.env.RUN_JSON);
-  if (run.conclusion !== 'cancelled') {
+  if (!['cancelled', 'failure'].includes(run.conclusion)) {
     console.log(`Run ${run.id} (${run.name}) ended ${run.conclusion}; nothing to retry.`);
     return;
   }
