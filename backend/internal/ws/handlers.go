@@ -398,6 +398,9 @@ func (c *Client) handleEditMessage(raw *models.WSMessage) error {
 	if msg.Type == models.MessageTypeSOS {
 		return fmt.Errorf("sos messages cannot be edited")
 	}
+	if msg.Type == models.MessageTypeReminder {
+		return fmt.Errorf("reminder messages cannot be edited")
+	}
 
 	ch, err := c.hub.store.GetChannel(body.ChannelID)
 	if err != nil {

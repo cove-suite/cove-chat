@@ -646,6 +646,8 @@ func main() {
 		run(func() { purger.Run(ctx, time.Hour) })
 		// Send scheduled messages when they are due (and those that came due while the server was down).
 		run(func() { hub.RunScheduledSender(ctx, 5*time.Second) })
+		// The same for reminders.
+		run(func() { hub.RunReminderSender(ctx, 5*time.Second) })
 		// End live locations whose time ran out and tell their chats.
 		run(func() { every(ctx, 20*time.Second, hub.SweepLiveLocations) })
 		// End SOS alerts whose time ran out and tell the chats they were posted in.

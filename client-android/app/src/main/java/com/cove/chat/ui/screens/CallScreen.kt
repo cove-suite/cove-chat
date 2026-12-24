@@ -1,6 +1,8 @@
 package com.cove.chat.ui.screens
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import dev.cove.kit.icons.CoveStyledIcons
 import android.content.Context
 import android.media.projection.MediaProjectionManager
@@ -48,6 +50,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import com.cove.chat.security.PermissionRules
 import com.cove.chat.CoveApp
 import com.cove.chat.rtc.ReceiveQuality
 import com.cove.chat.service.CallService
@@ -131,9 +135,35 @@ fun CallScreen(
     var viewer by remember { mutableStateOf<CallTile?>(null) }
     var elapsed by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(channelId) {
-        rtc.joinCall(channelId, withVideo)
+    fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    // Microphone and camera are asked for here, when a call starts or is answered.
+    fun join() {
+        val cameraOk = granted(Manifest.permission.CAMERA)
+        val start = PermissionRules.callStart(withVideo, granted(Manifest.permission.RECORD_AUDIO), cameraOk)
+        if (start == PermissionRules.CallStart.Refused) {
+            toast("Allow microphone access in Settings to join calls.")
+            onCallEnded()
+            return
+        }
+        if (withVideo && !cameraOk) toast("Camera is off. Allow camera access in Settings to use video.")
+        rtc.joinCall(channelId, start == PermissionRules.CallStart.Video)
         CallService.start(context, channelName)
+    }
+    val askForCall = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { join() }
+    LaunchedEffect(channelId) {
+        val missing = PermissionRules.forCall(withVideo, granted(Manifest.permission.RECORD_AUDIO), granted(Manifest.permission.CAMERA))
+        if (missing.isEmpty() || rtc.isInCall.value) join() else askForCall.launch(missing.toTypedArray())
+    }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) toast("Camera is off. Allow camera access in Settings to use video.")
+        else if (!rtc.isVideoEnabled.value) {
+            // The call service may only use the camera in the background once it knows the permission is there.
+            CallService.start(context, channelName, screenShare = rtc.isScreenSharing.value)
+            rtc.toggleVideo()
+        }
+    }
+    fun toggleCamera() {
+        if (videoOn || granted(Manifest.permission.CAMERA)) rtc.toggleVideo() else askCamera.launch(Manifest.permission.CAMERA)
     }
     // The notification's Leave button (or a fatal error) ends the call outside this screen.
     // Only a call that was seen running can end; the flow may still report the initial `false` right after joinCall().
@@ -240,7 +270,7 @@ fun CallScreen(
             val err = MaterialTheme.colorScheme.error
             val prim = MaterialTheme.colorScheme.primary
             CoveIconButton(if (muted) CoveStyledIcons.MicOff else CoveStyledIcons.Mic, if (muted) "Unmute" else "Mute", { rtc.toggleMute() }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp, selected = muted, selectedColor = err)
-            CoveIconButton(if (videoOn) CoveStyledIcons.Video else CoveStyledIcons.VideoOff, if (videoOn) "Turn camera off" else "Turn camera on", { rtc.toggleVideo() }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp, selected = videoOn, selectedColor = prim)
+            CoveIconButton(if (videoOn) CoveStyledIcons.Video else CoveStyledIcons.VideoOff, if (videoOn) "Turn camera off" else "Turn camera on", { toggleCamera() }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp, selected = videoOn, selectedColor = prim)
             CoveIconButton(if (sharing) CoveStyledIcons.StopShare else CoveStyledIcons.ScreenShare, if (sharing) "Stop sharing" else "Share screen", { toggleShare() }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp, selected = sharing, selectedColor = prim)
             CoveIconButton(CoveStyledIcons.More, "More call options", { showMore = true }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp)
             CoveIconButton(CoveStyledIcons.EndCall, "Leave call", { onCallEnded() }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp, selected = true, selectedColor = err)

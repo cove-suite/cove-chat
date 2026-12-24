@@ -371,6 +371,10 @@ const (
 	// Its live state is a side record (internal/db/safety.go), listed as `sos_state`. Clients cannot send, edit or
 	// schedule it, it never crosses to another server and bots never receive it.
 	MessageTypeSOS MessageType = "sos"
+	// MessageTypeReminder is a due reminder in the owner's Saved Messages, sent in their name (an encrypted JSON body
+	// `{channel_id, message_id}`). Only the server writes it, so it is not in Valid. It cannot be edited. It counts as
+	// unread and wakes devices although its owner is the sender.
+	MessageTypeReminder MessageType = "reminder"
 )
 
 // Valid reports whether t is one of the message types clients may send.

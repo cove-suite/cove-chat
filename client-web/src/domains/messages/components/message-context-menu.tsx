@@ -13,6 +13,8 @@ import { QUICK_REACTIONS } from '@/domains/reactions/utils/reactions';
 /** One row of the message menu. */
 export interface MessageMenuAction {
 	id: string;
+	/** Drawn in place of the row (a submenu); label, icon and onSelect are then unused. */
+	custom?: ReactNode;
 	label: string;
 	icon: ReactNode;
 	onSelect: () => void;
@@ -228,6 +230,7 @@ export function MessageContextMenu({ children, actions, react, seen, onOpen, dis
 				{actions.map((a, i) => (
 					<Fragment key={a.id}>
 						{a.tone === 'danger' && actions[i - 1]?.tone !== 'danger' && i > 0 && <ContextMenuSeparator className="mx-1" />}
+						{a.custom ?? (
 						<ContextMenuItem
 							onSelect={a.onSelect}
 							data-testid={`menu-${a.id}`}
@@ -238,6 +241,7 @@ export function MessageContextMenu({ children, actions, react, seen, onOpen, dis
 							</span>
 							<span className="truncate">{a.label}</span>
 						</ContextMenuItem>
+						)}
 					</Fragment>
 				))}
 			</ContextMenuContent>

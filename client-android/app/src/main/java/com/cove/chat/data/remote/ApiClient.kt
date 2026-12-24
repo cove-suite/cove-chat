@@ -448,6 +448,11 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
         page<Message>("/api/channels/$channelId/messages", cursor, limit)
     }
 
+    /** One message, shaped like a history item; 403 or 404 when it is not there for me. */
+    suspend fun getMessage(channelId: String, messageId: String): Result<Message> = runCatching {
+        client.get(url("/api/channels/${channelId.encodeURLPath()}/messages/${messageId.encodeURLPath()}")) { bearer() }.ok().body()
+    }
+
     /** The pinned messages of a chat, newest pinned first (bodies still encrypted). */
     suspend fun getPins(channelId: String): Result<List<com.cove.chat.data.model.PinnedMessage>> = runCatching {
         client.get(url("/api/channels/$channelId/pins")) { bearer() }.ok().body<com.cove.chat.data.model.PinList>().items
@@ -481,6 +486,24 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
     /** Sends a pending scheduled message right now. */
     suspend fun sendScheduledNow(id: String): Result<com.cove.chat.data.model.ScheduledSendResult> = runCatching {
         client.post(url("/api/me/scheduled/${id.encodeURLPath()}/send")) { bearer() }.ok().body()
+    }
+
+    /** My waiting reminders, soonest first. */
+    suspend fun getReminders(): Result<List<com.cove.chat.data.model.Reminder>> = runCatching {
+        collectAllPages { c -> page<com.cove.chat.data.model.Reminder>("/api/me/reminders", c) }
+    }
+
+    /** Sets a reminder; a message that already has one gets it moved. */
+    suspend fun createReminder(req: com.cove.chat.data.model.ReminderRequest): Result<com.cove.chat.data.model.Reminder> = runCatching {
+        client.post(url("/api/me/reminders")) { contentType(ContentType.Application.Json); bearer(); setBody(req) }.ok().body()
+    }
+
+    suspend fun updateReminder(id: String, patch: com.cove.chat.data.model.ReminderPatch): Result<com.cove.chat.data.model.Reminder> = runCatching {
+        client.patch(url("/api/me/reminders/${id.encodeURLPath()}")) { contentType(ContentType.Application.Json); bearer(); setBody(patch) }.ok().body()
+    }
+
+    suspend fun deleteReminder(id: String): Result<Unit> = runCatching {
+        client.delete(url("/api/me/reminders/${id.encodeURLPath()}")) { bearer() }.ok(); Unit
     }
 
     /** Saves my draft of a chat (encrypted). `applied` is false when the server already holds a newer one. */

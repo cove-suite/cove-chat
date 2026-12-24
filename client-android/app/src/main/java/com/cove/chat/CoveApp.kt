@@ -73,6 +73,8 @@ class CoveApp : Application() {
         webSocketManager.disconnect()
         draftSync.reset()
         folderStore.reset()
+        com.cove.chat.data.ReminderStore.reset()
+        com.cove.chat.ui.screens.forgetQuoted()
         com.cove.chat.push.PushRegistration.forget(this)
         whisperManager.reset()
         serverFeatures.reset()
@@ -139,6 +141,8 @@ class CoveApp : Application() {
             webSocketManager.capabilitiesFlow.collect { caps ->
                 serverFeatures.update(caps)
                 // Every hello (also after a reconnect) may follow changes this phone missed.
+                if (serverFeatures.reminders.value) com.cove.chat.data.ReminderStore.refresh { apiClient.getReminders() }
+                else com.cove.chat.data.ReminderStore.reset()
                 if (serverFeatures.chatFolders.value) withContext(Dispatchers.Main) { folderStore.refresh() }
                 if (serverFeatures.sos.value && !preferencesManager.authToken.isNullOrBlank()) com.cove.chat.sos.SosManager.refresh(this@CoveApp)
                 if (!serverFeatures.whisper.value) withContext(Dispatchers.Main) { whisperManager.dropPendingInvites() }
@@ -164,6 +168,11 @@ class CoveApp : Application() {
                         this@CoveApp, inviteRefusedText(refused.address), android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
+            }
+        }
+        appScope.launch {
+            webSocketManager.reminderFlow.collect {
+                if (serverFeatures.reminders.value) com.cove.chat.data.ReminderStore.refresh { apiClient.getReminders() }
             }
         }
         appScope.launch { webSocketManager.foldersFlow.collect { withContext(Dispatchers.Main) { folderStore.onServerState(it) } } }

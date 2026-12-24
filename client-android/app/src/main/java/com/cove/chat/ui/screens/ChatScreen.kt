@@ -169,7 +169,11 @@ internal fun dayLabel(d: LocalDate, lang: String = AppLanguage.code, today: Loca
 
 /** Plain text of a message, decrypted client-side; non-text kinds show a placeholder. */
 private fun bodyOf(m: Message): String =
-    if (m.type == "voice" || m.type == "video") "Sent a ${m.type} message (play it on the web or desktop client)" else m.previewText()
+    when (m.type) {
+        "voice", "video" -> "Sent a ${m.type} message (play it on the web or desktop client)"
+        "reminder" -> com.cove.chat.ui.components.t(m.previewText())
+        else -> m.previewText()
+    }
 
 /**
  * Chat view. Layout follows design-reference/09-chat-messages.png: 48dp top bar, welcome header,
@@ -188,7 +192,9 @@ fun ChatScreen(
     /** Starts a call in another DM (from a profile card), unlike [onStartCall] which is for this chat. */
     onCallIn: (channelId: String, name: String, withVideo: Boolean) -> Unit = { _, _, _ -> },
     /** Opens Settings (the contact sheet's "Add your phone or email in Settings"). */
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    /** Opens another chat on top of this one (a reminder's "Go to message"). */
+    onGoToChat: (channelId: String, name: String) -> Unit = onOpenChat
 ) {
     val app = CoveApp.instance
     val api = app.apiClient
@@ -392,6 +398,11 @@ fun ChatScreen(
     var scheduleBusy by remember { mutableStateOf(false) }
     var scheduledListOpen by remember { mutableStateOf(false) }
     var pollVotesFor by remember { mutableStateOf<String?>(null) }
+    // Reminders: the message "Remind me" or Snooze is choosing a time for, and the list in Saved Messages.
+    val remindersOn by app.serverFeatures.reminders.collectAsState()
+    val reminders by com.cove.chat.data.ReminderStore.items.collectAsState()
+    var remindFor by remember { mutableStateOf<Pair<com.cove.chat.data.model.ReminderTarget, String>?>(null) }
+    var remindersOpen by remember { mutableStateOf(false) }
     var pollCloseFor by remember { mutableStateOf<String?>(null) }
 
     /** Sets my whole selection in a poll: shown at once, then confirmed by the server's `poll_me`. */
@@ -465,7 +476,10 @@ fun ChatScreen(
     DisposableEffect(channelId) {
         ActiveChat.channelId = channelId
         app.notificationHelper.clear(channelId)
-        onDispose { if (ActiveChat.channelId == channelId) ActiveChat.channelId = null }
+        onDispose {
+            if (ActiveChat.channelId == channelId) ActiveChat.channelId = null
+            if (PendingMessageJump.target.value?.channelId == channelId) PendingMessageJump.target.value = null
+        }
     }
     LaunchedEffect(channelId) {
         ws.connectionState.collect {
@@ -804,6 +818,30 @@ fun ChatScreen(
     LaunchedEffect(searchHitId, showSearchList) {
         val id = searchHitId
         if (id != null && !showSearchList) { delay(250); jumpTo(id) }
+    }
+
+    fun goToReminded(target: com.cove.chat.data.model.ReminderTarget) {
+        if (target.channelId == channelId) { jumpTo(target.messageId); return }
+        scope.launch {
+            val chat = api.getChannels().getOrNull()?.firstOrNull { it.id == target.channelId }
+            if (chat == null) { toast("This message is no longer available"); return@launch }
+            PendingMessageJump.target.value = PendingMessageJump.Target(target.channelId, target.messageId)
+            onGoToChat(chat.id, chat.displayName(me))
+        }
+    }
+    // A jump asked for before this chat was on screen, once its history is here and placed.
+    val jumpRequest by PendingMessageJump.target.collectAsState()
+    LaunchedEffect(jumpRequest, historyFresh, placed) {
+        val target = jumpRequest ?: return@LaunchedEffect
+        if (target.channelId != channelId || !historyFresh || !placed) return@LaunchedEffect
+        // In the screen's scope: clearing the request restarts this effect.
+        scope.launch {
+            if (target.wait) kotlinx.coroutines.withTimeoutOrNull(3000) {
+                androidx.compose.runtime.snapshotFlow { messages.any { it.id == target.messageId } }.first { it }
+            } ?: return@launch
+            jumpTo(target.messageId)
+        }
+        PendingMessageJump.target.value = null
     }
 
     /** Saves [batch] to Saved Messages (created on first use) with an attribution line, reusing the forward machinery. */
@@ -1192,6 +1230,8 @@ fun ChatScreen(
         // While one of my live locations in this chat is being sent: how long is left, and Stop.
         LiveShareBar(channelId)
 
+        if (isSaved && remindersOn && reminders.isNotEmpty()) RemindersBar(reminders.size) { remindersOpen = true }
+
         // Pinned bar: the current pin and "Pinned 2/5"; a tap jumps to it and moves on to the next older pin.
         PinnedBar(
             pins = pins, index = pinIndex, textOf = pinText,
@@ -1298,6 +1338,8 @@ fun ChatScreen(
                         sosPartner = channel?.members?.firstOrNull { it != me }?.let { channel?.memberNames?.get(it) }.orEmpty(),
                         onContactProfile = { id, name, avatar -> profileMention = MentionMember(id, name, avatar) },
                         onReply = { replyTo = m; editing = null; selectedIds = emptySet() },
+                        onReminderGoTo = ::goToReminded,
+                        onReminderSnooze = { remindFor = it to "Snooze" },
                         onForward = { if (isForwardable(m.type)) forwardMsgs = listOf(m) else toast("This message cannot be forwarded.") }
                     )
                     // "X pinned a message" lines come from the pin list, drawn under the message they follow.
@@ -1373,6 +1415,9 @@ fun ChatScreen(
                     (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                         .setPrimaryClip(android.content.ClipData.newPlainText("message", bodyOf(t)))
                     toast("Copied")
+                })
+                if (remindersOn && t.type != "reminder") add(MessageSheetAction(icons.Clock, "Remind me") {
+                    remindFor = com.cove.chat.data.model.ReminderTarget(channelId, t.id) to "Remind me"
                 })
                 if (canPinHere) {
                     val pinned = pins.any { it.messageId == t.id }
@@ -1616,6 +1661,13 @@ fun ChatScreen(
     }
 
     if (scheduleOpen) ScheduleMessageDialog(onDismiss = { scheduleOpen = false }, onConfirm = { scheduleSend(it) }, busy = scheduleBusy)
+    remindFor?.let { (target, title) ->
+        ReminderChoiceDialog(title, onDismiss = { remindFor = null }, onPick = { at ->
+            remindFor = null
+            setReminder(scope, target.channelId, target.messageId, at)
+        })
+    }
+    if (remindersOpen) RemindersSheet(onOpen = { remindersOpen = false; goToReminded(it) }, onDismiss = { remindersOpen = false })
     if (scheduledListOpen) channel?.let { ch -> ScheduledMessagesSheet(ch, mentionMembers, onDismiss = { scheduledListOpen = false }) }
     if (locationPickerOpen) LocationPickerSheet(mapsOn, mapsAttribution, onSend = { sendLocation(it) }, onDismiss = { locationPickerOpen = false })
     botLocationRequest?.let { bot -> BotLocationConsentDialog(bot, onSend = { sendLocation(it) }, onDismiss = { botLocationRequest = null }) }
@@ -1830,6 +1882,9 @@ private fun MessageRow(
     /** A contact card's "Message" and "View profile". */
     onContactMessage: (userId: String, name: String) -> Unit = { _, _ -> },
     onContactProfile: (userId: String, name: String, avatarId: String?) -> Unit = { _, _, _ -> },
+    /** A reminder card's "Go to message" and "Snooze". */
+    onReminderGoTo: (com.cove.chat.data.model.ReminderTarget) -> Unit = {},
+    onReminderSnooze: (com.cove.chat.data.model.ReminderTarget) -> Unit = {},
     /** For an `sos` card: the chat's member names (who is on the way) and the other person of a direct chat. */
     sosNames: Map<String, String> = emptyMap(),
     sosPartner: String = ""
@@ -1854,7 +1909,9 @@ private fun MessageRow(
         if (highlighted) primary.copy(alpha = 0.2f) else Color.Transparent,
         androidx.compose.animation.core.tween(350), label = "jumpFlash"
     )
-    val own = m.senderId == me
+    // A reminder is posted in my name but reads as something that arrived.
+    val arrived = m.type == "reminder"
+    val own = m.senderId == me && !arrived
     val bubbleFg = com.cove.chat.ui.components.bubbleText(c, own)
     val bubbleLink = if (own) bubbleFg else c.link
     val lastLine = com.cove.chat.ui.components.rememberLastLine(m.id to text)
@@ -1864,7 +1921,7 @@ private fun MessageRow(
     val delivery = deliveryDomain?.let { d -> m.delivery.takeIf { it.isNotBlank() }?.let { s -> d to s } }
     // Every own message carries a sent / seen status mark, except where delivery to another server stands in for it.
     val ownStatus = own && delivery == null
-    val plainTextFlow = fileMeta == null && m.type != "invite" && m.type != "bot" && m.type != "sticker" && m.type != "poll" && m.type != "location" && m.type != "contact" && m.type != "sos" &&
+    val plainTextFlow = fileMeta == null && m.type != "invite" && m.type != "bot" && m.type != "sticker" && m.type != "poll" && m.type != "location" && m.type != "contact" && m.type != "sos" && m.type != "reminder" &&
         !(m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null) &&
         com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) &&
         emojiClass is com.cove.chat.emoji.EmojiMessageClass.Normal
@@ -1925,6 +1982,9 @@ private fun MessageRow(
                 } else if (m.type == "contact") {
                     val card = remember(m.id, m.ciphertext, keyVersion) { com.cove.chat.contacts.ContactLogic.parseBody(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
                     ContactBubble(card, showDetails = m.self, onMessage = onContactMessage, onViewProfile = onContactProfile)
+                } else if (m.type == "reminder") {
+                    val target = remember(m.id, m.ciphertext, keyVersion) { com.cove.chat.data.model.ReminderLogic.parseBody(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
+                    ReminderCard(target, textColor = if (bubbles) bubbleFg else c.textPrimary, accent = if (bubbles) bubbleLink else c.link, onGoTo = onReminderGoTo, onSnooze = onReminderSnooze)
                 } else if (m.type == "sos") {
                     val sosBody = remember(m.id, m.ciphertext, keyVersion) { com.cove.chat.sos.SosLogic.parseBody(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
                     val sosMaps by CoveApp.instance.serverFeatures.maps.collectAsState()
@@ -1992,7 +2052,7 @@ private fun MessageRow(
                 fileMeta.mime.startsWith("image/") && !fileMeta.mime.contains("svg") -> com.cove.chat.ui.components.BubbleClaim.Bleed
                 else -> com.cove.chat.ui.components.BubbleClaim.Inline
             }
-            m.type == "invite" || m.type == "bot" || m.type == "poll" -> com.cove.chat.ui.components.BubbleClaim.Inline
+            m.type == "invite" || m.type == "bot" || m.type == "poll" || m.type == "reminder" -> com.cove.chat.ui.components.BubbleClaim.Inline
             m.type == "sticker" -> com.cove.chat.ui.components.BubbleClaim.Bare
             m.type == "location" || m.type == "contact" || m.type == "sos" -> com.cove.chat.ui.components.BubbleClaim.Bleed
             m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null -> com.cove.chat.ui.components.BubbleClaim.Inline
@@ -2005,7 +2065,7 @@ private fun MessageRow(
         val tail = last && claim != com.cove.chat.ui.components.BubbleClaim.Bare && !bleed
         val shape = remember(own, grouped, tail) { com.cove.chat.ui.components.BubbleShape(own, grouped, tail) }
         val hasChips = m.reactions.isNotEmpty()
-        val showName = !own && !isDm && showHeader
+        val showName = !own && !isDm && !arrived && showHeader
         val hasHeader = showName || m.replyToId != null
         val placement = when {
             bleed -> com.cove.chat.ui.components.MetaPlacement.None
@@ -2044,7 +2104,7 @@ private fun MessageRow(
                     verticalAlignment = Alignment.Bottom
                 ) {
                     // Others sit on the leading side; in groups the avatar stands beside the last bubble of a block.
-                    if (!own && !isDm) Box(Modifier.width(40.dp)) { if (last) UserAvatar(m.senderId, size = 32.dp, avatarId = avatarId) }
+                    if (!own && !isDm && !arrived) Box(Modifier.width(40.dp)) { if (last) UserAvatar(m.senderId, size = 32.dp, avatarId = avatarId) }
                     Column(Modifier.widthIn(max = maxBubble), horizontalAlignment = if (own) Alignment.End else Alignment.Start) {
                         Box(
                             (if (bleed) Modifier.width(280.dp) else Modifier)

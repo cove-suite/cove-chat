@@ -256,7 +256,8 @@ export const ChatMessageFeed = memo(
 				onJumpDone?.(true);
 				return;
 			}
-			if (isFetchingNextPage) return;
+			// A chat that was just opened has no answer from the server yet: too early to say the message is gone.
+			if (isFetchingNextPage || historyFresh === false) return;
 			if (hasNextPage && jumpAttempts.current < 200) {
 				jumpAttempts.current += 1;
 				fetchNextPage?.();
@@ -264,7 +265,7 @@ export const ChatMessageFeed = memo(
 			}
 			onJumpDone?.(false);
 			// eslint-disable-next-line react-hooks/exhaustive-deps
-		}, [jumpTo, renderedItems, hasNextPage, isFetchingNextPage]);
+		}, [jumpTo, renderedItems, hasNextPage, isFetchingNextPage, historyFresh]);
 		useEffect(() => {
 			if (!highlightId) return;
 			const timer = window.setTimeout(() => setHighlightId(null), 1800);

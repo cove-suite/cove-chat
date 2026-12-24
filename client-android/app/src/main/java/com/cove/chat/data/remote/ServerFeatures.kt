@@ -96,6 +96,11 @@ class ServerFeatures {
         setMapsArea(h.areaCache, h.radiusKm, h.maxZoom)
     }
 
+    private val _reminders = MutableStateFlow(false)
+
+    /** True while the server has message reminders (capability "reminders"). */
+    val reminders: StateFlow<Boolean> = _reminders.asStateFlow()
+
     /** Applies a capability list; null or empty (unknown) changes nothing visible. Returns true when Whisper changed. */
     fun update(capabilities: List<String>?): Boolean {
         _botUploads.value = ApiStandard.hasCapability(capabilities, "bot_uploads")
@@ -106,6 +111,7 @@ class ServerFeatures {
         _twoFactor.value = ApiStandard.hasCapability(capabilities, "two_factor")
         _passkeys.value = ApiStandard.hasCapability(capabilities, "passkeys")
         _chatFolders.value = ApiStandard.hasCapability(capabilities, "chat_folders")
+        _reminders.value = ApiStandard.hasCapability(capabilities, "reminders")
         val on = ApiStandard.supportsWhisper(capabilities)
         val changed = _whisper.value != on
         _whisper.value = on
@@ -122,6 +128,7 @@ class ServerFeatures {
         _twoFactor.value = false
         _passkeys.value = false
         _chatFolders.value = false
+        _reminders.value = false
         _mapsArea.value = MapsArea()
         _whisper.value = true
     }

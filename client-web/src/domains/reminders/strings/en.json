@@ -1,0 +1,30 @@
+{
+	"reminders": {
+		"title": "Reminder",
+		"list": "Reminders",
+		"remind_me": "Remind me",
+		"hour": "In 1 hour",
+		"evening": "This evening",
+		"tomorrow": "Tomorrow morning",
+		"monday": "Next Monday",
+		"pick": "Pick a time",
+		"when": "Time",
+		"set": "Set reminder",
+		"go": "Go to message",
+		"snooze": "Snooze",
+		"unavailable": "This message is no longer available",
+		"load_failed": "Couldn't load the message.",
+		"change": "Change time",
+		"remove": "Remove",
+		"removed": "Reminder removed",
+		"set_for": "Reminder set: {{time}}",
+		"today_at": "Today, {{time}}",
+		"tomorrow_at": "Tomorrow, {{time}}",
+		"notify_body": "A message in {{chat}}",
+		"notify_generic": "Open Cove to see it.",
+		"too_soon": "Pick a time at least 2 minutes from now.",
+		"too_far": "You can set a reminder up to one year ahead.",
+		"limit": "You have 100 reminders. Remove one first.",
+		"failed": "Couldn't save the reminder. Try again."
+	}
+}

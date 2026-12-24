@@ -2,7 +2,11 @@ package com.cove.chat.notify
 
 import com.cove.chat.CoveApp
 import com.cove.chat.data.model.Message
+import com.cove.chat.data.model.ReminderLogic
+import com.cove.chat.data.model.ReminderLookup
 import com.cove.chat.data.model.previewText
+import com.cove.chat.ui.screens.loadQuoted
+import com.cove.chat.ui.screens.quotedText
 import com.cove.chat.ui.screens.MentionKind
 import com.cove.chat.ui.screens.MentionLogic
 
@@ -14,7 +18,7 @@ import com.cove.chat.ui.screens.MentionLogic
 suspend fun CoveApp.notifyIncoming(m: Message) {
     val me = preferencesManager.userId
     val watching = ActiveChat.foreground && ActiveChat.channelId == m.channelId
-    if (m.senderId == me) return
+    if (!ReminderLogic.notifies(m.type, m.senderId, me)) return
     // Someone I agreed to help sent an SOS: it rings through mute, as its own alert, and it alerts even while I am
     // looking at that very chat (the card appearing in the open chat is not enough for an emergency).
     if (m.type == "sos") {
@@ -41,5 +45,14 @@ suspend fun CoveApp.notifyIncoming(m: Message) {
         val chat = if (channel?.isDirectMessage == false) "#$title" else title
         com.cove.chat.ui.components.t("{sender} mentioned you in {chat}").replace("{sender}", sender).replace("{chat}", chat)
     } else null
+    // A reminder shows the message it is about when that is found quickly, else just that it is a reminder.
+    if (m.type == "reminder") {
+        val word = com.cove.chat.ui.components.t("Reminder")
+        val target = ReminderLogic.parseBody(com.cove.chat.crypto.CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce))
+        val found = target?.let { kotlinx.coroutines.withTimeoutOrNull(4000) { loadQuoted(it) } }
+        val quoted = (found?.lookup as? ReminderLookup.Found)?.let { "${found.author}: ${quotedText(it.message)}" }
+        notificationHelper.showMessage(m.channelId, title, false, word, quoted ?: word, openMessageId = m.id)
+        return
+    }
     notificationHelper.showMessage(m.channelId, title, channel?.isDirectMessage == false, sender, m.previewText().let { if (m.type == "text") it else com.cove.chat.ui.components.t(it) }, avatar = photo, mentionHeadline = headline)
 }

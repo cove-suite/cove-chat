@@ -7,7 +7,6 @@ import (
 	"cove/backend/internal/apistd"
 	"cove/backend/internal/auth"
 	"cove/backend/internal/db"
-	"cove/backend/internal/logger"
 	"cove/backend/internal/models"
 	"cove/backend/internal/store"
 )
@@ -160,35 +159,22 @@ func (h *Handler) ListPins(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, "list pins of "+ch.ID, err, "apiErrors.pin_failed")
 		return
 	}
-	after := func(*models.Message) bool { return true }
+	var uc *models.UserChannel
 	if session != nil {
-		if uc, err := h.Store.GetUserChannel(session.UserID, ch.ID); err == nil && uc != nil && !uc.ClearedAt.IsZero() {
-			after = func(m *models.Message) bool { return m.SentAt.After(uc.ClearedAt) }
-		}
+		uc, _ = h.Store.GetUserChannel(session.UserID, ch.ID)
 	}
 	items := make([]PinnedMessage, 0, len(pins))
 	msgs := make([]*models.Message, 0, len(pins))
 	for _, p := range pins {
 		m, err := h.Store.GetMessage(ch.ID, p.MessageID)
-		if err != nil || !after(m) {
+		if err != nil || len(visibleHistory(uc, []*models.Message{m})) == 0 {
 			continue
 		}
 		items = append(items, PinnedMessage{MessageID: p.MessageID, PinnedBy: p.PinnedBy, PinnedAt: p.PinnedAt, Message: m})
 		msgs = append(msgs, m)
 	}
 	if session != nil {
-		if err := h.Store.AttachReactions(ch.ID, session.UserID, msgs); err != nil {
-			logger.Warnf("api: reactions of pins of %s: %v", ch.ID, err)
-		}
-		if err := h.Store.AttachPolls(ch.ID, session.UserID, msgs); err != nil {
-			logger.Warnf("api: polls of pins of %s: %v", ch.ID, err)
-		}
-		if err := h.Store.AttachLive(ch.ID, msgs); err != nil {
-			logger.Warnf("api: live locations of pins of %s: %v", ch.ID, err)
-		}
-		if err := h.Store.AttachSOS(ch.ID, msgs); err != nil {
-			logger.Warnf("api: SOS of pins of %s: %v", ch.ID, err)
-		}
+		h.attachMessageState(ch.ID, session.UserID, msgs)
 	}
 	writeJSON(w, http.StatusOK, PinListResponse{Items: items})
 }

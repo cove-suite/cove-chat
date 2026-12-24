@@ -196,7 +196,7 @@ func (d *DB) CountUnreadSince(userID, channelID string, lastReadAt time.Time) (i
 		if err := json.Unmarshal(val, &m); err != nil {
 			return nil // an unreadable message is not counted
 		}
-		if m.SenderID == userID {
+		if m.SenderID == userID && m.Type != models.MessageTypeReminder {
 			return nil
 		}
 		if m.SentAt.After(uc.LastReadAt) {

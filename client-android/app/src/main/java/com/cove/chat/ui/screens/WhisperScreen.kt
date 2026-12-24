@@ -549,13 +549,20 @@ private fun WhisperInputBar(
     var pending by remember { mutableStateOf<VoiceRecorder.Result?>(null) }
     LaunchedEffect(recording) { seconds = 0; while (recording) { delay(1000); seconds++ } }
     DisposableEffect(Unit) { onDispose { recorder.cancel(); pending?.file?.delete() } }
+    val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) toast("Allow microphone access in Settings to record voice messages.")
+    }
 
     ChatInputBar(
         input = input, onInputChange = onInput, targetLabel = "", placeholder = "Whisper…",
         context = null, onCancelContext = {},
         uploading = busy, recording = recording, elapsedSeconds = seconds,
         onSend = onSend, onAttach = onAttach,
-        onStartRecording = { if (recorder.start()) recording = true else toast("Couldn't start the microphone.") },
+        onStartRecording = {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+            } else if (recorder.start()) recording = true else toast("Couldn't start the microphone.")
+        },
         onCancelRecording = { recording = false; recorder.cancel() },
         onFinishRecording = {
             recording = false

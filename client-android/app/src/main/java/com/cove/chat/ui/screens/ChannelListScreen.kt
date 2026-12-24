@@ -77,6 +77,7 @@ internal fun previewFor(ch: Channel, me: String?): String {
     val cipher = ch.lastMessageCiphertext ?: return ""
     val nonce = ch.lastMessageNonce ?: return ""
     val type = ch.lastMessageType ?: "text"
+    if (type == "reminder") return com.cove.chat.ui.components.t("Reminder")
     val body = when (type) { "text" -> CryptoManager.decryptMessage(ch.id, cipher, nonce); "bot" -> com.cove.chat.bots.BotLogic.preview(CryptoManager.decryptMessage(ch.id, cipher, nonce)).ifBlank { "Sent a bot message" }; "invite" -> "Sent an invitation"; "file" -> com.cove.chat.data.model.filePreviewText(runCatching { com.cove.chat.data.model.parseFileMeta(CryptoManager.decryptMessage(ch.id, cipher, nonce)) }.getOrNull()); "voice" -> "Sent a voice message"; "video" -> "Sent a video message"; "sticker" -> "Sent a sticker"; "poll" -> com.cove.chat.polls.PollLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce)); "contact" -> com.cove.chat.ui.components.t(com.cove.chat.contacts.ContactLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce))); "sos" -> com.cove.chat.ui.components.t(com.cove.chat.sos.SosLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce))); "location" -> com.cove.chat.ui.components.t(com.cove.chat.location.LocationLogic.previewText(CryptoManager.decryptMessage(ch.id, cipher, nonce))); else -> "Sent a $type" }
     val sender = ch.lastMessageSenderId
     val prefix = when {
