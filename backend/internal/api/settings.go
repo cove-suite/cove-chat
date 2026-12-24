@@ -35,6 +35,9 @@ type SettingsInit struct {
 	PasskeysDisabled  bool
 	RequireProtection string
 	ProtectionDays    int
+	// PasswordSignInDisabled and SSOAllowPrivate are the live single sign-on settings.
+	PasswordSignInDisabled bool
+	SSOAllowPrivate        bool
 	// WhisperDisabled switches Whisper off (the zero value keeps it on, so older callers are unaffected).
 	WhisperDisabled bool
 }
@@ -87,6 +90,20 @@ func (s *Settings) SetSignIn(passkeys bool, require string, days int) (passkeysC
 	rulesChanged = passkeysChanged || s.init.RequireProtection != require
 	s.init.PasskeysDisabled, s.init.RequireProtection, s.init.ProtectionDays = !passkeys, require, days
 	return passkeysChanged, rulesChanged
+}
+
+// SSO returns whether the password switch is on and whether providers may be in the private network.
+func (s *Settings) SSO() (passwordSignIn, allowPrivate bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return !s.init.PasswordSignInDisabled, s.init.SSOAllowPrivate
+}
+
+// SetSSO replaces the single sign-on settings.
+func (s *Settings) SetSSO(passwordSignIn, allowPrivate bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.init.PasswordSignInDisabled, s.init.SSOAllowPrivate = !passwordSignIn, allowPrivate
 }
 
 // Maps returns the live maps proxy configuration.

@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -31,6 +32,9 @@ var gateExempt = map[string]bool{
 	"POST /api/me/passkeys/start":            true,
 	"POST /api/me/passkeys":                  true,
 	"POST /api/me/passkeys/{id}/remove":      true,
+	"POST /api/me/passkeys/confirm/start":    true,
+	"POST /api/me/passkeys/confirm":          true,
+	"POST /api/me/sso/{id}/link":             true,
 	"POST /api/logout":                       true,
 }
 
@@ -72,22 +76,50 @@ func covered(require string, u *models.User) bool {
 	return false
 }
 
-// protected is two-step sign-in, or a passkey while passkeys work.
-func (h *Handler) protected(sec *models.UserSecurity) bool {
-	return sec.TwoStep() || len(sec.Passkeys) > 0 && h.PasskeysAvailable()
+// ssoRule is what the rules need to know about the providers: read once, outside any transaction.
+type ssoRule struct {
+	enabled     []string
+	passwordOff bool
+}
+
+func (h *Handler) ssoRule() (ssoRule, error) {
+	list, err := h.enabledProviders()
+	if err != nil {
+		return ssoRule{}, err
+	}
+	off, err := h.passwordsOff()
+	rule := ssoRule{passwordOff: off}
+	for _, p := range list {
+		rule.enabled = append(rule.enabled, p.ID)
+	}
+	return rule, err
+}
+
+// protected is two-step sign-in, a passkey while passkeys work, or a sign-in provider for an account that cannot be
+// signed in to with a password alone.
+func (h *Handler) protected(u *models.User, sec *models.UserSecurity, rule ssoRule) bool {
+	if sec.TwoStep() || len(sec.Passkeys) > 0 && h.PasskeysAvailable() {
+		return true
+	}
+	return !passwordWorks(u, rule.passwordOff) &&
+		slices.ContainsFunc(sec.SSO, func(l models.SSOLink) bool { return slices.Contains(rule.enabled, l.ProviderID) })
 }
 
 // askProtection is the moment the server asks a person to protect the account: it starts their time when the rules
 // want protection they do not have, and forgets it otherwise. sec is the record the caller just read.
 func (h *Handler) askProtection(u *models.User, sec *models.UserSecurity) (ProtectionStatus, error) {
 	policy := h.signIn()
-	required := covered(policy.require, u) && !h.protected(sec)
+	rule, err := h.ssoRule()
+	if err != nil {
+		return ProtectionStatus{}, err
+	}
+	required := covered(policy.require, u) && !h.protected(u, sec, rule)
 	asked := sec.AskedAt
 	if required == (asked == nil) {
 		now := h.now().UTC()
 		err := h.Store.UpdateUserSecurity(u.ID, func(sec *models.UserSecurity) error {
 			switch {
-			case !covered(policy.require, u) || h.protected(sec):
+			case !covered(policy.require, u) || h.protected(u, sec, rule):
 				sec.AskedAt = nil
 			case sec.AskedAt == nil:
 				sec.AskedAt = &now
@@ -138,14 +170,18 @@ func (h *Handler) askedAt(userID, require string) (time.Time, error) {
 		return time.Time{}, err
 	}
 	sec, err := h.Store.UserSecurity(userID)
-	if err != nil || h.protected(sec) {
+	if err != nil {
+		return time.Time{}, err
+	}
+	rule, err := h.ssoRule()
+	if err != nil || h.protected(u, sec, rule) {
 		return time.Time{}, err
 	}
 	if sec.AskedAt == nil {
 		// An app that never reads /api/me/security must not keep the time from starting.
 		now := h.now().UTC()
 		err := h.Store.UpdateUserSecurity(userID, func(sec *models.UserSecurity) error {
-			if sec.AskedAt == nil && !h.protected(sec) {
+			if sec.AskedAt == nil && !h.protected(u, sec, rule) {
 				sec.AskedAt = &now
 			}
 			if sec.AskedAt != nil {
@@ -213,13 +249,18 @@ func (h *Handler) clearStaleAsked() {
 		return
 	}
 	require := h.signIn().require
+	rule, err := h.ssoRule()
+	if err != nil {
+		logger.Warnf("api: apply the new sign-in rules: %v", err)
+		return
+	}
 	for _, id := range ids {
 		u, err := h.Store.GetUser(id)
 		var sec *models.UserSecurity
 		if err == nil {
 			sec, err = h.Store.UserSecurity(id)
 		}
-		if err == nil && (!covered(require, u) || h.protected(sec)) {
+		if err == nil && (!covered(require, u) || h.protected(u, sec, rule)) {
 			err = h.forgetAsked(id)
 			h.gateCache.drop(id)
 		}

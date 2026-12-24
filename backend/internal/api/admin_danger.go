@@ -333,9 +333,12 @@ func (h *Handler) AdminRestore(w http.ResponseWriter, r *http.Request) {
 		case "file":
 			if !verified {
 				// Either no password was sent, or it came after the file; both are refused without reading on.
-				if status, key := h.checkStepUp(actor, ""); status != 0 {
-					writeError(w, status, key)
+				status, key := h.checkStepUp(actor, "")
+				if status == 0 {
+					// Confirmed another way, but the password field must still come before the file.
+					status, key = http.StatusForbidden, "admin.errors.password_invalid"
 				}
+				writeError(w, status, key)
 				return
 			}
 			if confirm != "RESTORE" {
@@ -351,9 +354,11 @@ func (h *Handler) AdminRestore(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !verified {
-		if status, key := h.checkStepUp(actor, ""); status != 0 {
-			writeError(w, status, key)
+		status, key := h.checkStepUp(actor, "")
+		if status == 0 {
+			status, key = http.StatusForbidden, "admin.errors.password_invalid"
 		}
+		writeError(w, status, key)
 		return
 	}
 	if confirm != "RESTORE" {

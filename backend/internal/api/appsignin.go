@@ -48,21 +48,27 @@ func hashAppCode(code string) string {
 
 // giveAppCode answers a finished sign-in of u with a code instead of a session.
 func (h *Handler) giveAppCode(w http.ResponseWriter, u *models.User, challenge string) {
-	raw := make([]byte, 32)
-	_, err := rand.Read(raw)
-	code := base64.RawURLEncoding.EncodeToString(raw)
-	if err == nil {
-		h.sweepOneUse()
-		err = h.Store.PutAppCode(hashAppCode(code), db.AppCode{
-			UserID: u.ID, Challenge: challenge, Password: passkey.PasswordMark(u.PwdHash), Expires: h.now().Add(appCodeTTL).UTC(),
-		})
-	}
+	code, err := h.makeAppCode(u, challenge, "")
 	if err != nil {
 		writeInternal(w, "app sign-in: make code", err, "auth.errors.session_failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, AppCodeResponse{Code: code})
+}
+
+// makeAppCode stores a one-time code for u. providerID is set when a sign-in provider vouched for the person.
+func (h *Handler) makeAppCode(u *models.User, challenge, providerID string) (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	code := base64.RawURLEncoding.EncodeToString(raw)
+	h.sweepOneUse()
+	return code, h.Store.PutAppCode(hashAppCode(code), db.AppCode{
+		UserID: u.ID, Challenge: challenge, Password: passkey.PasswordMark(u.PwdHash), Provider: providerID,
+		Expires: h.now().Add(appCodeTTL).UTC(),
+	})
 }
 
 // AppSignIn godoc
@@ -115,5 +121,25 @@ func (h *Handler) AppSignIn(w http.ResponseWriter, r *http.Request) {
 		invalid()
 		return
 	}
-	h.startSession(w, r, u)
+	if code.Provider == "" {
+		h.startSession(w, r, u)
+		return
+	}
+	// A provider switched off or removed since then stops this sign-in too.
+	if _, err := h.enabledProvider(code.Provider); errors.Is(err, db.ErrNotFound) {
+		invalid()
+		return
+	} else if err != nil {
+		writeInternal(w, "app sign-in: load provider", err, "auth.errors.session_failed")
+		return
+	}
+	session, token, err := h.newSession(w, r, u)
+	if err == nil {
+		err = h.markConfirmed(session.ID, u.ID)
+	}
+	if err != nil {
+		writeInternal(w, "app sign-in: start session", err, "auth.errors.session_failed")
+		return
+	}
+	writeLogin(w, u, token)
 }

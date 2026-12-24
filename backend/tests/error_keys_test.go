@@ -15,7 +15,7 @@ var keyedHandlers = []string{"channels.go", "files.go", "users.go", "relationshi
 var (
 	// the message argument of writeError / writeInternal / decodeJSON*, when it is a string literal or a Sprintf format
 	literalMsg = regexp.MustCompile(`(?:writeError\(w, [^,]+, |writeInternal\(w, [^\n]*?, err, |decodeJSON(?:Limit)?\(w, r, &\w+, (?:1<<\d+, )?)(?:fmt\.Sprintf\()?"([^"]*)"`)
-	keyShape   = regexp.MustCompile(`^(apiErrors|auth\.errors|admin\.errors)\.[a-z_]+(: .*)?$`)
+	keyShape   = regexp.MustCompile(`^(apiErrors|auth\.errors|admin\.errors|security\.errors)\.[a-z_]+(: .*)?$`)
 	usedAPIKey = regexp.MustCompile(`"apiErrors\.([a-z_]+)`)
 )
 

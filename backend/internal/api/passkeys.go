@@ -344,14 +344,21 @@ func (h *Handler) RemovePasskey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	err := h.Store.UpdateUserSecurity(u.ID, func(sec *models.UserSecurity) error {
+	err := h.Store.UpdateSignIn(u.ID, func(sec *models.UserSecurity, facts db.SignInFacts) error {
 		i := slices.IndexFunc(sec.Passkeys, func(p models.Passkey) bool { return p.ID == id })
 		if i < 0 {
 			return errPasskeyMissing
 		}
 		sec.Passkeys = slices.Delete(sec.Passkeys, i, i+1)
+		if !h.hasWayIn(u, sec, facts) {
+			return errLastWay
+		}
 		return nil
 	})
+	if errors.Is(err, errLastWay) {
+		writeError(w, http.StatusConflict, "security.errors.last_sign_in")
+		return
+	}
 	if errors.Is(err, errPasskeyMissing) {
 		writeError(w, http.StatusNotFound, "security.errors.passkey_not_found")
 		return
@@ -410,7 +417,7 @@ func (h *Handler) StartPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 			writeInternal(w, "passkey sign-in: load user", err, "auth.errors.session_failed")
 			return
 		}
-		if !canUseTwoStep(u) || !challenge.SamePassword(u.PwdHash) {
+		if !canUseTwoStep(u) || len(u.PwdHash) == 0 || !challenge.SamePassword(u.PwdHash) {
 			expired()
 			return
 		}

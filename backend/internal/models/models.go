@@ -68,6 +68,10 @@ type User struct {
 	RemoteAvatarID string `json:"remote_avatar_id,omitempty"`
 	// FetchedAt is when the profile was last read from the other server.
 	FetchedAt time.Time `json:"fetched_at,omitempty,omitzero"`
+
+	// Confirmed is set for one request when an account without a password has just proved who it is, with a passkey
+	// or a provider sign-in. It is never stored.
+	Confirmed bool `json:"-"`
 }
 
 // UserKindRemote marks an account that stands for a user of another server.

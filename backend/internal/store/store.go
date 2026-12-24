@@ -143,6 +143,11 @@ func (s *Store) AuthenticateUser(username, password string) (*models.User, error
 		crypto.BurnPasswordVerify(password)
 		return nil, ErrInvalidCredentials
 	}
+	if len(u.PwdHash) == 0 {
+		// Made by a sign-in provider and never given a password: same cost and answer as a wrong one.
+		crypto.BurnPasswordVerify(password)
+		return nil, ErrInvalidCredentials
+	}
 	ok, err := crypto.VerifyPassword(password, u.PwdHash)
 	if err != nil {
 		return nil, fmt.Errorf("store: password verification error: %w", err)

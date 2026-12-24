@@ -129,7 +129,7 @@ func main() {
 	// Without cluster.redis_url there is no Redis connection and this server is on its own. The one-off restore
 	// and remove-two-step commands do not join it.
 	var node *cluster.Node
-	if oneOff := len(os.Args) >= 2 && (os.Args[1] == "restore" || os.Args[1] == "remove-two-step"); cfg.Cluster.Enabled() && !oneOff {
+	if oneOff := len(os.Args) >= 2 && (os.Args[1] == "restore" || os.Args[1] == "remove-two-step" || os.Args[1] == "allow-passwords"); cfg.Cluster.Enabled() && !oneOff {
 		node = connectCluster(cfg, kek)
 		defer func() { _ = node.Close() }()
 	}
@@ -164,6 +164,10 @@ func main() {
 	// it never lands in shell history or the process list.
 	if len(os.Args) >= 3 && os.Args[1] == "restore" {
 		os.Exit(runRestore(dataStore, os.Args[2], len(os.Args) > 3 && os.Args[3] == "--force"))
+	}
+	// "cove-server allow-passwords" switches password sign-in back on when no provider works any more.
+	if len(os.Args) >= 2 && os.Args[1] == "allow-passwords" {
+		os.Exit(runAllowPasswords(dataStore, config.Path(), cfg.Cluster.Enabled()))
 	}
 	// "cove-server remove-two-step <username>" is the way back for someone, the owner included, who lost both
 	// their authenticator and their recovery codes. Whoever can run it already controls the server.
@@ -305,24 +309,26 @@ func main() {
 		EnforceMinClient:      cfg.Server.EnforceMinClient,
 		VoiceMode:             cfg.Voice.Mode,
 		Settings: api.NewSettings(api.SettingsInit{
-			RegistrationMode:      cfg.Registration.Mode,
-			CaptchaEnabled:        cfg.Captcha.Enabled,
-			CaptchaDifficulty:     cfg.Captcha.Difficulty,
-			MaxFileSizeMB:         cfg.Server.MaxFileSizeMB,
-			MaxVideoSizeMB:        cfg.Server.MaxVideoSizeMB,
-			MaxVideoDurationSec:   cfg.Server.MaxVideoDurationSec,
-			Emoji:                 cfg.Emoji,
-			Packs:                 cfg.Packs,
-			Bots:                  cfg.Bots,
-			Marketplace:           cfg.Marketplace,
-			WhisperDisabled:       !cfg.Whisper.Enabled,
-			PasskeysDisabled:      !cfg.Security.Passkeys,
-			RequireProtection:     cfg.Security.RequireProtection,
-			ProtectionDays:        cfg.Security.ProtectionDays,
-			Maps:                  cfg.Maps,
-			Safety:                cfg.Safety,
-			SafetySet:             true,
-			RetentionMessagesDays: cfg.Retention.MessagesDays,
+			RegistrationMode:       cfg.Registration.Mode,
+			CaptchaEnabled:         cfg.Captcha.Enabled,
+			CaptchaDifficulty:      cfg.Captcha.Difficulty,
+			MaxFileSizeMB:          cfg.Server.MaxFileSizeMB,
+			MaxVideoSizeMB:         cfg.Server.MaxVideoSizeMB,
+			MaxVideoDurationSec:    cfg.Server.MaxVideoDurationSec,
+			Emoji:                  cfg.Emoji,
+			Packs:                  cfg.Packs,
+			Bots:                   cfg.Bots,
+			Marketplace:            cfg.Marketplace,
+			WhisperDisabled:        !cfg.Whisper.Enabled,
+			PasskeysDisabled:       !cfg.Security.Passkeys,
+			PasswordSignInDisabled: !cfg.Security.PasswordSignIn,
+			SSOAllowPrivate:        cfg.Security.SSOAllowPrivate,
+			RequireProtection:      cfg.Security.RequireProtection,
+			ProtectionDays:         cfg.Security.ProtectionDays,
+			Maps:                   cfg.Maps,
+			Safety:                 cfg.Safety,
+			SafetySet:              true,
+			RetentionMessagesDays:  cfg.Retention.MessagesDays,
 		}),
 		Demo:               cfg.Demo,
 		LoginNotifications: cfg.Sessions.LoginNotifications,
@@ -844,6 +850,26 @@ func runRestore(dataStore *store.Store, path string, force bool) int {
 		return 1
 	}
 	logger.Info("restore complete - start the server normally")
+	return 0
+}
+
+// runAllowPasswords implements "cove-server allow-passwords" and returns the exit code.
+func runAllowPasswords(dataStore *store.Store, configPath string, clustered bool) int {
+	err := config.PatchFile(configPath, []config.Change{{Section: "security", Key: "password_sign_in", Value: true}})
+	if err == nil && clustered {
+		err = dataStore.MergeClusterSettings(map[string]any{"security.password_sign_in": true})
+	}
+	if err == nil {
+		err = dataStore.SwitchPasswordsOn()
+	}
+	if err == nil {
+		err = dataStore.Audit(nil, "config.update", "security.password_sign_in (server command)")
+	}
+	if err != nil {
+		logger.Errorf("allow-passwords failed: %v", err)
+		return 1
+	}
+	logger.Infof("allow-passwords: people can sign in with their password again (restart the server if it is running)")
 	return 0
 }
 

@@ -21,6 +21,7 @@ import (
 	"cove/backend/internal/middleware"
 	"cove/backend/internal/models"
 	"cove/backend/internal/packs"
+	"cove/backend/internal/sso"
 	"cove/backend/internal/storage"
 	"cove/backend/internal/store"
 )
@@ -163,6 +164,9 @@ type Handler struct {
 	MapsCacheDir string
 	mapsSt       mapsState
 
+	// SSONet overrides how sign-in providers are reached (tests); the address check stays.
+	SSONet *sso.Net
+
 	// Packs overrides the built-in emoji and sticker assets (tests); nil means the ones embedded in the binary.
 	Packs *packs.Catalog
 }
@@ -277,6 +281,13 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 		writeError(w, http.StatusNotFound, "admin.errors.not_found")
 	}))
 
+	// Sign-in providers (docs/sso.md). Admins and the owner; moderators are refused.
+	mux.Handle("GET /api/admin/sso", protectInstaller(h.AdminListSSO))
+	mux.Handle("POST /api/admin/sso", protectInstaller(h.AdminAddSSO))
+	mux.Handle("POST /api/admin/sso/test", protectInstaller(h.AdminTestSSO))
+	mux.Handle("PATCH /api/admin/sso/{id}", protectInstaller(h.AdminUpdateSSO))
+	mux.Handle("POST /api/admin/sso/{id}/remove", protectInstaller(h.AdminRemoveSSO))
+
 	// Public
 	mux.Handle("GET /api/version", http.HandlerFunc(h.GetVersion))
 	mux.Handle("GET /api/server-info", http.HandlerFunc(h.GetServerInfo))
@@ -286,6 +297,8 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/login/passkey/start", authLimiter.Limit(http.HandlerFunc(h.StartPasskeySignIn)))
 	mux.Handle("POST /api/login/passkey/finish", authLimiter.Limit(http.HandlerFunc(h.FinishPasskeySignIn)))
 	mux.Handle("POST /api/login/app", authLimiter.Limit(http.HandlerFunc(h.AppSignIn)))
+	mux.Handle("GET /api/sso/{id}/start", authLimiter.Limit(http.HandlerFunc(h.StartSSO)))
+	mux.Handle("GET /api/sso/done", authLimiter.Limit(http.HandlerFunc(h.FinishSSO)))
 	// Deliberately not behind authLimiter: a challenge is cheap to issue and worthless without a sign-up, which
 	// has its own limit, and the strict sign-in limit would turn a retry or a shared address into a failed check.
 	// It still gets the general per-IP limit so the endpoint (which signs a fresh challenge per call) cannot be
@@ -305,6 +318,10 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/me/passkeys/start", protect(h.StartPasskey))
 	mux.Handle("POST /api/me/passkeys", protect(h.AddPasskey))
 	mux.Handle("POST /api/me/passkeys/{id}/remove", protect(h.RemovePasskey))
+	mux.Handle("POST /api/me/passkeys/confirm/start", protect(h.StartPasskeyConfirm))
+	mux.Handle("POST /api/me/passkeys/confirm", protect(h.ConfirmPasskey))
+	mux.Handle("POST /api/me/sso/{id}/link", protect(h.LinkSSO))
+	mux.Handle("POST /api/me/sso/{id}/unlink", protect(h.UnlinkSSO))
 	mux.Handle("GET /api/me/folders", protect(h.GetFolders))
 	mux.Handle("PUT /api/me/folders", protect(h.PutFolders))
 	mux.Handle("POST /api/me/saved", protect(h.GetOrCreateSavedChannel))

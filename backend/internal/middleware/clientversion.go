@@ -27,7 +27,9 @@ func exemptFromMinimum(r *http.Request) bool {
 	p := r.URL.Path
 	return r.Method == http.MethodOptions ||
 		!strings.HasPrefix(p, "/api/") ||
-		p == "/api/version" || p == "/api/server-info"
+		p == "/api/version" || p == "/api/server-info" ||
+		// Opened by the browser and the sign-in provider, which send no client header.
+		strings.HasPrefix(p, "/api/sso/")
 }
 
 // ClientVersion stamps X-Cove-API-Version / X-Cove-Server-Version on every response, parses X-Cove-Client, and

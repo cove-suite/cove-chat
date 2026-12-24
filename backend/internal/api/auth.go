@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -61,10 +62,21 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	passwordOff, err := h.passwordsOff()
+	if err != nil {
+		writeInternal(w, "register: sign-in rules", err, "auth.errors.session_failed")
+		return
+	}
+
 	mode := h.registrationMode()
 	// A fresh server has no owner yet; its first account must always be able
 	// to register, otherwise a closed or invite-only server could never be set up.
 	bootstrap := !h.Store.HasOwner()
+	// The first account is the owner, who can always use a password.
+	if passwordOff && !bootstrap {
+		writeError(w, http.StatusForbidden, "auth.errors.password_off")
+		return
+	}
 
 	// The proof-of-work check runs before an invite use or a per-IP slot is consumed. The bootstrap owner is
 	// exempt so an operator can always set a fresh server up.
@@ -201,15 +213,43 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.logins.reset(body.Username)
+	// Said only after a right password, so it tells a stranger nothing about the account.
+	if h.refusedAsPasswordOff(w, u) {
+		return
+	}
 	if h.secondStepNeeded(w, u) {
 		return
 	}
 	h.startSession(w, r, u)
 }
 
+// refusedAsPasswordOff answers for itself when u may not sign in with a password now.
+func (h *Handler) refusedAsPasswordOff(w http.ResponseWriter, u *models.User) bool {
+	off, err := h.passwordsOff()
+	if err != nil {
+		writeInternal(w, "login: sign-in rules", err, "auth.errors.session_failed")
+		return true
+	}
+	if passwordWorks(u, off) {
+		return false
+	}
+	writeError(w, http.StatusForbidden, "auth.errors.password_off")
+	return true
+}
+
 // startSession signs u in: session, cookies, login notice and the login answer. Only call it once every check the
 // account asks for has passed.
 func (h *Handler) startSession(w http.ResponseWriter, r *http.Request, u *models.User) {
+	_, token, err := h.newSession(w, r, u)
+	if err != nil {
+		writeInternal(w, "sign-in: start session", err, "auth.errors.session_failed")
+		return
+	}
+	writeLogin(w, u, token)
+}
+
+// newSession makes the session, its cookies and the login notice, and returns the session and its token.
+func (h *Handler) newSession(w http.ResponseWriter, r *http.Request, u *models.User) (auth.Session, string, error) {
 	// The time to set up protection starts when a person who must have it signs in.
 	if covered(h.signIn().require, u) {
 		sec, err := h.Store.UserSecurity(u.ID)
@@ -217,20 +257,17 @@ func (h *Handler) startSession(w http.ResponseWriter, r *http.Request, u *models
 			_, err = h.askProtection(u, sec)
 		}
 		if err != nil {
-			writeInternal(w, "sign-in: apply the rules", err, "auth.errors.session_failed")
-			return
+			return auth.Session{}, "", fmt.Errorf("apply the rules: %w", err)
 		}
 	}
 	meta := h.sessionMetaFor(r)
-	token, _, err := h.Sessions.CreateWithMeta(u.ID, u.Username, meta)
+	token, session, err := h.Sessions.CreateWithMeta(u.ID, u.Username, meta)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "auth.errors.session_failed")
-		return
+		return auth.Session{}, "", err
 	}
 	csrfToken, err := auth.GenerateCSRFToken()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "auth.errors.session_failed")
-		return
+		return auth.Session{}, "", err
 	}
 	h.recordLogin(u.ID, meta)
 	// Set cookies for the web client. The desktop (Wails) client ignores
@@ -239,7 +276,10 @@ func (h *Handler) startSession(w http.ResponseWriter, r *http.Request, u *models
 	// cookie+CSRF scheme is architecturally unusable cross-origin, not just
 	// a stopgap.
 	auth.SetSessionCookies(w, token, csrfToken, h.TokenTTL, !h.IsDev)
+	return session, token, nil
+}
 
+func writeLogin(w http.ResponseWriter, u *models.User, token string) {
 	writeJSON(w, http.StatusOK, LoginResponse{
 		ID:                   u.ID,
 		Username:             u.Username,

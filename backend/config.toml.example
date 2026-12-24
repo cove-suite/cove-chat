@@ -48,6 +48,11 @@ token_expire_hours = 24
 # Sign-in with passkeys. They also need frontend_origin to be an https:// address with a host name (not an IP); with
 # [server] dev = true, http://localhost works too. Passkeys are tied to that host name: changing it stops them working.
 passkeys = true
+# Whether people other than the owner may sign in with a password. false only takes effect while a tested single
+# sign-on provider is switched on (see docs/sso.md); "cove-server allow-passwords" turns it back on.
+password_sign_in = true
+# Let a single sign-on provider be inside the private network. Loopback and link-local stay refused.
+sso_allow_private = false
 # Who must protect their account with two-step sign-in or a passkey: "nobody", "team" (owner, admins and moderators)
 # or "everyone".
 require_protection = "nobody"
