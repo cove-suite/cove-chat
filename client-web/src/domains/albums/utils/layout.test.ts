@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import cases from '../../../../../docs/album-layout-cases.json';
 import { albumLayout, boxRadius } from './layout';
+
+// Loaded by pattern, not imported: see test/own-folder.test.ts.
+const files = import.meta.glob<{ width: number; ratios: number[]; boxes: number[][]; height: number }[]>(
+	'../../../../../docs/album-layout-cases.json',
+	{ eager: true, import: 'default' },
+);
+const cases = Object.values(files).flat();
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
