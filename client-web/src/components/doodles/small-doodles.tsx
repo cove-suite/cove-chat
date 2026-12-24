@@ -11,11 +11,7 @@ import {
 } from './doodles.generated';
 import type { DoodleProps } from './doodle-svg';
 
-/** The quiet size (96px high) for lists, pickers and panels, where the full-size illustration would be too much. */
-const small = (Doodle: React.FC<DoodleProps>): React.FC<DoodleProps> =>
-	function SmallDoodle(props) {
-		return <Doodle {...props} className="max-h-24" />;
-	};
+/* The quiet size (96px high) for lists, pickers and panels, where the full-size illustration would be too much. */
 
 export const SearchStartArt: React.FC<DoodleProps> = (props) => <SearchStartDoodle {...props} className="max-h-24" />;
 export const NoMatchArt: React.FC<DoodleProps> = (props) => <NoSearchResultsDoodle {...props} className="max-h-24" />;

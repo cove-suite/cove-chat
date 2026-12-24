@@ -142,7 +142,7 @@ export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, un
 				/>
 				{!dead && (
 					<ActionRow>
-						<button type="button" className={ACTION} onClick={() => void preview.refetch()}>
+						<button type="button" data-bubble-action="" className={ACTION} onClick={() => void preview.refetch()}>
 							{t('channel.invite.preview.retry')}
 						</button>
 					</ActionRow>
@@ -175,11 +175,11 @@ export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, un
 
 			<ActionRow>
 				{data.already_member ? (
-					<button type="button" className={ACTION} onClick={() => void openChannel(data.id)}>
+					<button type="button" data-bubble-action="" className={ACTION} onClick={() => void openChannel(data.id)}>
 						{t('channel.invite.preview.open')}
 					</button>
 				) : (
-					<button type="button" className={ACTION} onClick={() => void handleJoin()} disabled={join.isPending}>
+					<button type="button" data-bubble-action="" className={ACTION} onClick={() => void handleJoin()} disabled={join.isPending}>
 						{join.isPending && <IconLoader size={14} className="animate-spin motion-reduce:animate-none" aria-hidden />}
 						{join.isPending ? t('channel.invite.preview.joining') : t('channel.invite.preview.join')}
 					</button>
