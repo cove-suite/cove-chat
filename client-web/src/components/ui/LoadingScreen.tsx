@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useAppStore } from '@/store/app.slice';
 import { useAuthStore } from '@/store/auth.slice';
-import GooLoaderDark from './GooLoaderDark';
-import GooLoaderLight from './GooLoaderLight';
+import TideLoader from './TideLoader';
 import { IconLogin, IconRefresh, IconRotateCcw } from '@cove-suite/icons';
 import { APP_NAME } from '@/lib/brand';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +17,6 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   const { t } = useTranslation();
   const title = message ?? t('common.connecting_to_app', { app: APP_NAME });
   const detail = subtext ?? t('common.establishing_session');
-  const theme = useAppStore((s) => s.theme);
   const [showTroubleshoot, setShowTroubleshoot] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
 
@@ -47,7 +44,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background select-none">
       <div className="mb-6">
-        {theme === 'light' ? <GooLoaderLight /> : <GooLoaderDark />}
+        <TideLoader />
       </div>
 
       <div className="flex flex-col items-center text-center space-y-1.5 px-4">
