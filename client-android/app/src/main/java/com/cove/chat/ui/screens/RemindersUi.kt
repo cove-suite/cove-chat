@@ -203,7 +203,7 @@ internal fun ReminderCard(
 ) {
     Column(Modifier.width(260.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(CoveStyledIcons.Bell, null, tint = accent, modifier = Modifier.size(16.dp))
+            Icon(CoveStyledIcons.Bell, null, tint = CoveTheme.extendedColors.accentBrand, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text("Reminder", color = textColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -260,7 +260,7 @@ internal fun RemindersBar(count: Int, onClick: () -> Unit) {
         Modifier.fillMaxWidth().background(c.card).clickable(onClick = onClick).heightIn(min = 44.dp).padding(horizontal = Spacing.lg),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(CoveStyledIcons.Bell, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Icon(CoveStyledIcons.Bell, null, tint = c.accentBrand, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(Spacing.sm))
         Text("Reminders", color = c.textPrimary, style = CoveType.body, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Text(count.toString(), color = c.textMuted, style = CoveType.label)
