@@ -14,6 +14,7 @@ import { isDirectMessage, isSavedChannel } from '@/utils/channel';
 import { encryptAndUploadFile } from '@/domains/files/utils/upload-encrypted-file';
 import { copyMessageToChannels } from '@/domains/messages/utils/forward-copy';
 import { foldForSearch } from '@/utils/search';
+import { NoMatchArt } from '@/components/doodles';
 
 interface ForwardModalProps {
 	/** Messages to forward, oldest first. Omit when sharing a file instead. */
@@ -183,7 +184,7 @@ export const ForwardModal: React.FC<ForwardModalProps> = ({ messages = [], outgo
 					);
 				})}
 				{filteredChannels.length === 0 && (
-					<EmptyState title={t('chat.forward.no_results')} />
+					<EmptyState illustration={NoMatchArt} surface="card" title={t('chat.forward.no_results')} />
 				)}
 			</div>
 		</ModalShell>

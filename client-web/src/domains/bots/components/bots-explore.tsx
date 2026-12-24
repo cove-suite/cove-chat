@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { Avatar } from '@/components/Avatar';
-import { Button } from '@cove-suite/ui';
+import { Button, EmptyState } from '@cove-suite/ui';
 import { SearchRow, SearchSectionTitle } from '@/domains/channels/components/search-rows';
 import { useChannelStore } from '@/store/store';
 import { errorText } from '../hooks/use-bot-interaction';
 import { useStartBot } from '../hooks/use-bots';
 import type { Bot } from '../types/bots.types';
 import { BotBadge } from './bot-badge';
+import { NoMatchArt } from '@/components/doodles';
 
 interface BotsExploreProps {
 	/** The public bots to list (the search box filters them). */
@@ -59,7 +60,7 @@ export function BotsExplore({ bots, isFetching, selectedIndex, onHover, onOpenPr
 				{isFetching && <IconLoader className="h-3 w-3 animate-spin text-link" />}
 			</SearchSectionTitle>
 			{bots.length === 0 && !isFetching && (
-				<p className="px-3 py-6 text-center text-sm text-muted-foreground">{t('bots.explore.empty')}</p>
+				<EmptyState illustration={NoMatchArt} surface="popover" title={t('bots.explore.empty')} className="py-6" />
 			)}
 			<div className="flex flex-col gap-0.5">
 				{bots.map((bot, index) => (

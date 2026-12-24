@@ -15,6 +15,7 @@ import { encodeInvite } from '@/domains/channels/utils/invite-message';
 import { logger } from '@/utils/logger';
 import { useServerCapabilities } from '@/domains/system/api/use-server-capabilities';
 import { foldForSearch } from '@/utils/search';
+import { NoFriendsDoodle, NoMatchArt } from '@/components/doodles';
 
 interface FriendPickerModalProps {
 	open: boolean;
@@ -161,6 +162,8 @@ export const FriendPickerModal: React.FC<FriendPickerModalProps> = ({
 				<div className="flex max-h-60 flex-col gap-1 overflow-y-auto">
 					{filteredFriends.length === 0 ? (
 						<EmptyState
+							illustration={search ? NoMatchArt : NoFriendsDoodle}
+							surface="card"
 							title={search ? t('channel.invite.no_match') : t('channel.invite.no_friends')}
 						/>
 					) : (

@@ -11,6 +11,7 @@ import type { MarketplaceItem } from '../types/marketplace.types';
 import { adminErrorMessage } from '../utils/admin-errors';
 import { filterItems, localizedText } from '../utils/marketplace';
 import { MarketplaceDetail } from './marketplace-detail';
+import { NoBotsArt, NoMatchArt } from '@/components/doodles';
 
 /** The bot's picture (the server sends it inline); without one, or when it cannot be shown, a tile with the initial. */
 function BotAvatar({ src, name }: { src: string; name: string }) {
@@ -139,6 +140,7 @@ export function MarketplacePanel() {
 
 			{items.length === 0 ? (
 				<EmptyState
+					illustration={data.items.length === 0 ? NoBotsArt : NoMatchArt}
 					title={t(data.items.length === 0 ? 'admin.marketplace.empty_title' : 'admin.marketplace.no_match_title')}
 					description={t(data.items.length === 0 ? 'admin.marketplace.empty_description' : 'admin.marketplace.no_match_description')}
 				/>

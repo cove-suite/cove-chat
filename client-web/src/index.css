@@ -491,6 +491,14 @@ html[data-app-idle] :is(.animate-spin, .animate-pulse, .animate-bounce, .animate
 [data-bubble='own'] .text-link {
   color: inherit;
 }
+
+/* A full-width button at the bottom of a bubble tints the tail beside it too: the tail is painted over the button's corner. */
+[data-bubble='own']:has([data-bubble-action]:hover) + [data-bubble-tail] {
+  fill: color-mix(in srgb, hsl(var(--message-own-foreground)) 10%, hsl(var(--message-own)));
+}
+[data-bubble='incoming']:has([data-bubble-action]:hover) + [data-bubble-tail] {
+  fill: color-mix(in srgb, hsl(var(--link)) 10%, hsl(var(--message-incoming)));
+}
 [data-bubble='own'] a {
   text-decoration: underline;
 }

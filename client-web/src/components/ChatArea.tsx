@@ -90,7 +90,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 		useReportJump.getState().clear();
 	}, [reportJump, channel.id, requestJump]);
 	const search = useChatSearch(channel.id, filters, searchOpen);
-	const searchPanelOpen = searchOpen && listShown && search.active;
+	const searchPanelOpen = searchOpen && listShown;
 	const stepSearch = useCallback(
 		(direction: 1 | -1) => {
 			const id = search.step(direction);

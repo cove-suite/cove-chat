@@ -11,6 +11,7 @@ import { isDirectMessage } from '@/utils/channel';
 import { wsSendMessage } from '@/ws';
 import { encodePackShare } from '../utils/pack-share';
 import { foldForSearch } from '@/utils/search';
+import { NoMatchArt } from '@/components/doodles';
 
 interface PackShareDialogProps {
 	/** Pack to share; null keeps the dialog closed. */
@@ -112,7 +113,7 @@ export function PackShareDialog({ packId, onOpenChange }: PackShareDialogProps) 
 						/>
 					);
 				})}
-				{filtered.length === 0 && <EmptyState title={t('chat.forward.no_results')} />}
+				{filtered.length === 0 && <EmptyState illustration={NoMatchArt} surface="card" title={t('chat.forward.no_results')} />}
 			</div>
 		</ModalShell>
 	);

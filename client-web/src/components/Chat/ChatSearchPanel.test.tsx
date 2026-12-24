@@ -117,7 +117,7 @@ describe('in-chat search: results list', () => {
 	it('shows a hint, not results, until something is set', () => {
 		seed();
 		render(<Harness initial={NO_FILTERS} onJump={() => {}} />);
-		expect(screen.getByText('Type a word or pick a filter to search this chat.')).toBeInTheDocument();
+		expect(screen.getByText('Type a word or pick a filter.')).toBeInTheDocument();
 		expect(rows()).toHaveLength(0);
 	});
 
@@ -144,7 +144,7 @@ describe('in-chat search: results list', () => {
 		unmount();
 		history.view.scanning = false;
 		render(<Harness initial={{ ...NO_FILTERS, query: 'zzz' }} onJump={() => {}} />);
-		expect(screen.getByText('No messages match.')).toBeInTheDocument();
+		expect(screen.getByText('No messages match')).toBeInTheDocument();
 		expect(screen.getByTestId('chat-search-counter')).toHaveTextContent('No results');
 	});
 });
@@ -166,7 +166,7 @@ describe('in-chat search: filter row', () => {
 		expect(tab('Media')).toHaveAttribute('aria-pressed', 'false');
 		expect(rows()[0]).toHaveTextContent('Alice');
 		fireEvent.click(tab('Links'));
-		expect(screen.getByText('No messages match.')).toBeInTheDocument();
+		expect(screen.getByText('No messages match')).toBeInTheDocument();
 		fireEvent.click(tab('All'));
 		expect(rows()).toHaveLength(2);
 	});

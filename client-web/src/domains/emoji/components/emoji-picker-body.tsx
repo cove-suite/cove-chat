@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type CoveIcon, IconClock, IconClose, IconDumbbell, IconFlag, IconLeaf, IconLightbulb, IconLoader, IconPalette, IconPlane, IconSearch, IconShapes, IconSmile, IconSparkles, IconUtensils } from '@cove-suite/icons';
 
-import { Input, Popover, PopoverContent, PopoverTrigger, Select, SelectContent, SelectItem, SelectTrigger } from '@cove-suite/ui';
+import { Input, Popover, PopoverContent, PopoverTrigger, Select, SelectContent, SelectItem, SelectTrigger, EmptyState } from '@cove-suite/ui';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useElementSize } from '@/hooks/use-element-size';
 import { cn } from '@/lib/utils';
@@ -17,6 +17,7 @@ import { getPickerCategories } from '../utils/picker-cache';
 import { searchEmoji, type PickerCategory } from '../utils/picker-data';
 import { hasGaps } from '../utils/sprite';
 import { CustomEmojiImage, EmojiSprite } from './emoji';
+import { NoMatchArt } from '@/components/doodles';
 
 /** Row height in px; columns share the full width equally, so emoji are evenly spaced edge to edge. */
 const ROW = 38;
@@ -357,7 +358,7 @@ export default function EmojiPickerBody({ onSelect, className }: EmojiPickerBody
 					<PickerSkeleton cols={cols} />
 				) : results ? (
 					results.length + customResults.length === 0 ? (
-						<p className="py-8 text-center text-sm text-muted-foreground">{t('emoji.picker.no_results')}</p>
+						<EmptyState illustration={NoMatchArt} surface="popover" title={t('emoji.picker.no_results')} className="py-8" />
 					) : (
 						<div className="grid py-1" style={gridStyle}>
 							{customResults.map((c) => (

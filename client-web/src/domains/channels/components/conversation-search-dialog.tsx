@@ -6,7 +6,7 @@ import { Avatar, ChannelAvatar, IconAvatar, SavedAvatar } from '@/components/Ava
 import { isSavedChannel } from '@/utils/channel';
 import { Button, EmptyState, SearchField } from '@cove-suite/ui';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { NoSearchResultsDoodle } from '@/components/doodles';
+import { NoMatchArt } from '@/components/doodles';
 import { RemoteBadge } from '@/domains/federation/components/remote-badge';
 import { formatFederatedAddress } from '@/domains/federation/utils/federation';
 import { ModalShell } from '@/components/modal-shell';
@@ -155,7 +155,7 @@ const SearchPanel = ({
 					/>
 				) : items.length === 0 ? (
 					<EmptyState
-						illustration={NoSearchResultsDoodle}
+						illustration={NoMatchArt}
 						surface="popover"
 						title={t('search.empty_title')}
 						description={s.search ? t('search.empty_hint') : t('search.empty_category')}

@@ -47,7 +47,7 @@ const Row = ({ avatar, title, subline, time }: RowProps) => (
 );
 
 /** The flat full-width action under a hairline. */
-const ActionRow = ({ children }: { children: ReactNode }) => <div className={cn('-mx-3.5 -mb-2.5 mt-2.5', HAIRLINE)}>{children}</div>;
+const ActionRow = ({ children }: { children: ReactNode }) => <div className={cn('-mx-[var(--bubble-px,14px)] -mb-[var(--bubble-py,10px)] mt-2.5', HAIRLINE)}>{children}</div>;
 
 interface JoinPreviewProps {
 	inviteCode: string;
@@ -102,7 +102,7 @@ export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, un
 
 	const frame = (children: ReactNode) =>
 		bubble ? (
-			<div data-testid="invite-card" className={cn('text-start', underText && cn('-mx-3.5 mt-2.5 px-3.5 pt-[11px]', HAIRLINE))}>
+			<div data-testid="invite-card" className={cn('text-start', underText && cn('-mx-[var(--bubble-px,14px)] mt-2.5 px-[var(--bubble-px,14px)] pt-[11px]', HAIRLINE))}>
 				<div className="flex w-[272px] min-w-full max-w-full flex-col">{children}</div>
 			</div>
 		) : (
@@ -142,7 +142,7 @@ export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, un
 				/>
 				{!dead && (
 					<ActionRow>
-						<button type="button" className={ACTION} onClick={() => void preview.refetch()}>
+						<button type="button" data-bubble-action="" className={ACTION} onClick={() => void preview.refetch()}>
 							{t('channel.invite.preview.retry')}
 						</button>
 					</ActionRow>
@@ -175,11 +175,11 @@ export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, un
 
 			<ActionRow>
 				{data.already_member ? (
-					<button type="button" className={ACTION} onClick={() => void openChannel(data.id)}>
+					<button type="button" data-bubble-action="" className={ACTION} onClick={() => void openChannel(data.id)}>
 						{t('channel.invite.preview.open')}
 					</button>
 				) : (
-					<button type="button" className={ACTION} onClick={() => void handleJoin()} disabled={join.isPending}>
+					<button type="button" data-bubble-action="" className={ACTION} onClick={() => void handleJoin()} disabled={join.isPending}>
 						{join.isPending && <IconLoader size={14} className="animate-spin motion-reduce:animate-none" aria-hidden />}
 						{join.isPending ? t('channel.invite.preview.joining') : t('channel.invite.preview.join')}
 					</button>

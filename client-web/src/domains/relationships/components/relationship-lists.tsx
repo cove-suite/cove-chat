@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { IconCheck, IconClose, IconMessageSquare, IconSearch, IconUserMinus } from '@cove-suite/icons';
 
 import { Button, Input, EmptyState, IconButton } from '@cove-suite/ui';
-import { NoFriendsDoodle } from '@/components/doodles';
+import { NoBlockedArt, NoFriendsDoodle, NoMatchArt, NoRequestsArt } from '@/components/doodles';
 import type { RelationshipAction, RelationshipResponse } from '@/types/api';
 import { RelationshipCard } from './relationship-card';
 import { foldForSearch } from '@/utils/search';
@@ -48,7 +48,7 @@ export const FriendsList = ({
 
 			{filtered.length === 0 ? (
 				query ? (
-				<EmptyState title={t('friends.no_match')} />
+				<EmptyState illustration={NoMatchArt} title={t('friends.no_match')} />
 			) : (
 				<EmptyState illustration={NoFriendsDoodle} title={t('friends.no_friends')} description={t('friends.no_friends_hint')} />
 			)
@@ -96,7 +96,7 @@ export const FriendsList = ({
 /** Friend requests sent to the current user, with accept / decline. */
 export const PendingRequests = ({ items, loadingId, onAction }: ListProps) => {
 	const { t } = useTranslation();
-	if (items.length === 0) return <EmptyState title={t('friends.no_pending')} />;
+	if (items.length === 0) return <EmptyState illustration={NoRequestsArt} title={t('friends.no_pending')} />;
 
 	return (
 		<div className="flex flex-col gap-2">
@@ -141,7 +141,7 @@ export const PendingRequests = ({ items, loadingId, onAction }: ListProps) => {
 /** Requests the current user sent that are still waiting, with cancel. */
 export const SentRequests = ({ items, loadingId, onAction }: ListProps) => {
 	const { t } = useTranslation();
-	if (items.length === 0) return <EmptyState title={t('friends.none_sent')} />;
+	if (items.length === 0) return <EmptyState illustration={NoRequestsArt} title={t('friends.none_sent')} />;
 
 	return (
 		<div className="flex flex-col gap-2">
@@ -173,7 +173,7 @@ export const SentRequests = ({ items, loadingId, onAction }: ListProps) => {
 /** Blocked users, with unblock. */
 export const BlockedUsers = ({ items, loadingId, onAction }: ListProps) => {
 	const { t } = useTranslation();
-	if (items.length === 0) return <EmptyState title={t('friends.none_blocked')} />;
+	if (items.length === 0) return <EmptyState illustration={NoBlockedArt} title={t('friends.none_blocked')} />;
 
 	return (
 		<div className="flex flex-col gap-2">
