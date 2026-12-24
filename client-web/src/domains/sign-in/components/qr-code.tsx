@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import qrcode from 'qrcode-generator';
 
 // The plate stays white and the ink dark in both themes: many apps cannot read a light code on a dark background.
+// guardrail-allow hexOrRgbLiteral: a QR code must stay dark on white in every theme, or phones cannot read it.
 const PLATE = '#FFFFFF';
 const INK = '#16263B';
 const BLUE = '#2E5E8C';

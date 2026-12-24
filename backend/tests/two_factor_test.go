@@ -333,7 +333,8 @@ func TestTwoFactor_OneUseUnderConcurrency(t *testing.T) {
 		var ok atomic.Int32
 		var wg sync.WaitGroup
 		start := make(chan struct{})
-		for range 6 {
+		// Both rounds together stay under the limit of 10 wrong codes.
+		for range 4 {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
