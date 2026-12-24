@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.10](https://github.com/cove-suite/cove-chat/compare/v0.13.9...v0.13.10) (2026-12-24)
+
+
+### Bug Fixes
+
+* build the web client image again ([#300](https://github.com/cove-suite/cove-chat/issues/300)) ([34f612c](https://github.com/cove-suite/cove-chat/commit/34f612c3a3391fb762b7ad5550eb339652c4cd7f))
+
 ## [0.13.9](https://github.com/cove-suite/cove-chat/compare/v0.13.8...v0.13.9) (2026-12-24)
 
 
