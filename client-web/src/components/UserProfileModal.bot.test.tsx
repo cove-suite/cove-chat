@@ -81,7 +81,8 @@ describe('UserProfileModal for a bot', () => {
 		h.card = { ...baseCard, can_message: false };
 		render(<UserProfileModal userId="b1" open onOpenChange={() => {}} />);
 		await screen.findByText('Rolls dice for your chat');
-		expect(screen.getByRole('button', { name: 'Message' })).toBeDisabled();
+		// The profile learns this from the loaded card, one render after the card's text shows.
+		await waitFor(() => expect(screen.getByRole('button', { name: 'Message' })).toBeDisabled());
 	});
 
 	it('offers "Add to a chat" only when allowed and the user administers a group', async () => {
