@@ -144,7 +144,7 @@ fun SignInPage() {
             ssoSite = webClientAddress(v.appSignInUrl, app.preferencesManager.serverUrl)
             security.ssoWebsite = ssoSite.takeIf { providers.isNotEmpty() }
         }
-        app.apiClient.getSecurity().onSuccess { info = it; failed = false; security.hasPassword = it.hasPassword }.onFailure { failed = true }
+        app.apiClient.getSecurity().onSuccess { info = it; failed = false; security.hasPassword = it.hasPassword; security.confirmed = it.confirmed }.onFailure { failed = true }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -265,7 +265,7 @@ fun SecurityDialogs(state: SecurityViewModel) {
     when {
         codes != null -> CodesDialog(codes, state::done)
         action != null && state.secret != null -> SetupDialog(state)
-        action != null && state.hasPassword == false -> NoPasswordDialog(state)
+        action != null && state.step == PasswordStep.Website -> NoPasswordDialog(state)
         action != null -> PasswordDialog(state, action)
     }
 }
@@ -282,16 +282,36 @@ private fun DialogBody(content: @Composable () -> Unit) {
 @Composable
 private fun NoPasswordDialog(state: SecurityViewModel) {
     val context = LocalContext.current
+    val website = rememberWebsite()
     CoveConfirmDialog(
         title = "No password on this account",
         message = "Make this change on the server's website, in Settings, Sign-in.",
         confirmLabel = "Open browser",
         onConfirm = {
-            state.ssoWebsite?.let { openWebsite(context, it) }
+            website?.let { openWebsite(context, it) }
             state.close()
         },
         onDismiss = state::close
     )
+}
+
+/** Where the web client is, for the changes an account without a password makes there. */
+@Composable
+private fun rememberWebsite(): String? {
+    val app = CoveApp.instance
+    val server = app.preferencesManager.serverUrl
+    var website by remember { mutableStateOf(webClientAddress("", server)) }
+    LaunchedEffect(Unit) { app.apiClient.getVersion().onSuccess { website = webClientAddress(it.appSignInUrl, server) } }
+    return website
+}
+
+/** Stands in for the password field when there is no password and the app cannot confirm who this is. */
+@Composable
+internal fun NoPasswordNote() {
+    val context = LocalContext.current
+    val website = rememberWebsite()
+    Text("No password? Make this change on the server's website.", color = CoveTheme.extendedColors.textMuted, fontSize = CoveType.label.fontSize)
+    website?.let { CoveButton("Open browser", { openWebsite(context, it) }, variant = ButtonVariant.Outline, size = ButtonSize.Sm) }
 }
 
 @Composable
@@ -302,8 +322,11 @@ private fun PasswordDialog(state: SecurityViewModel, action: SecurityAction) {
     fun send() {
         state.viewModelScope.launch { state.submitPassword(api) }
     }
+    // Asked again here: a confirmation only lasts a few minutes.
+    LaunchedEffect(Unit) { api.getSecurity().onSuccess { state.hasPassword = it.hasPassword; state.confirmed = it.confirmed } }
+    val confirmed = state.step == PasswordStep.Confirmed
     val (title, message) = when (action) {
-        SecurityAction.TurnOn -> "Set up two-step sign-in" to "Enter your password to continue."
+        SecurityAction.TurnOn -> "Set up two-step sign-in" to if (confirmed) "Confirmed it's you" else "Enter your password to continue."
         SecurityAction.TurnOff -> "Turn off two-step sign-in?" to "Signing in will only need your password."
         SecurityAction.NewCodes -> "Make new recovery codes?" to "Your old codes will stop working."
         is SecurityAction.RemovePasskey -> "Remove passkey" to "You won't be able to sign in with this passkey."
@@ -312,22 +335,24 @@ private fun PasswordDialog(state: SecurityViewModel, action: SecurityAction) {
         onDismiss = state::close, title = title, size = DialogSize.Sm, showClose = false,
         footer = {
             CoveButton("Cancel", state::close, variant = ButtonVariant.Ghost, size = ButtonSize.Sm, enabled = !state.busy)
-            CoveButton("Continue", { send() }, size = ButtonSize.Sm, loading = state.busy, enabled = state.password.isNotEmpty())
+            CoveButton("Continue", { send() }, size = ButtonSize.Sm, loading = state.busy, enabled = confirmed || state.password.isNotEmpty())
         }
     ) {
         DialogBody {
             if (action is SecurityAction.RemovePasskey) androidx.compose.material3.Text(action.name, style = CoveType.body, color = c.textPrimary, fontWeight = FontWeight.Medium)
             Text(message, color = c.textMuted, fontSize = CoveType.label.fontSize)
             state.error?.let { ErrorBanner(it) }
-            FieldLabel("Password")
-            CoveTextField(
-                value = state.password,
-                onValueChange = { state.password = it },
-                password = true,
-                enabled = !state.busy,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go, autoCorrectEnabled = false),
-                keyboardActions = KeyboardActions(onGo = { send() })
-            )
+            if (!confirmed) {
+                FieldLabel("Password")
+                CoveTextField(
+                    value = state.password,
+                    onValueChange = { state.password = it },
+                    password = true,
+                    enabled = !state.busy,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go, autoCorrectEnabled = false),
+                    keyboardActions = KeyboardActions(onGo = { send() })
+                )
+            }
             // The server did not say whether there is a password, and single sign-on accounts have none.
             val website = state.ssoWebsite
             if (website != null && state.hasPassword == null) {

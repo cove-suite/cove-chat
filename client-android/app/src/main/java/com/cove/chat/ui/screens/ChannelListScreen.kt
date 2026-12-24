@@ -319,6 +319,8 @@ fun ChannelListScreen(
                         )
                     }
                 }
+                // The very first load, with no saved list to draw yet.
+                if (!loaded) com.cove.chat.ui.components.ConnectingPlaceholder(Modifier.align(Alignment.Center))
                 // Each tab keeps its own scroll position.
                 listStates.SaveableStateProvider("$shownTab/$filtering") {
                     LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState()) {

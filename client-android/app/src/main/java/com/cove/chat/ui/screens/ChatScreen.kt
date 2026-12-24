@@ -272,9 +272,10 @@ fun ChatScreen(
     // In-chat search: the text, the filters (sender, dates, has link/file/media/voice) and whether their fields are shown.
     var filters by remember { mutableStateOf(com.cove.chat.data.model.SearchFilters()) }
     var filtersOpen by remember { mutableStateOf(false) }
-    // Which hit the navigator is on (0 = the newest) and whether the hits are listed instead of shown in the chat.
+    // Which hit is current (0 = the newest), whether it was stepped to or picked, and whether the list covers the chat.
     var resultPos by remember { mutableStateOf(0) }
-    var showSearchList by remember { mutableStateOf(false) }
+    var searchVisited by remember { mutableStateOf(false) }
+    var showSearchList by remember { mutableStateOf(true) }
     var searchRun by remember { mutableStateOf(0) }
     // A message to scroll to once the search results (or settings dialog) it was picked from are gone.
     var pendingJump by remember { mutableStateOf<String?>(null) }
@@ -775,11 +776,22 @@ fun ChatScreen(
         if (searching && filters.isActive) com.cove.chat.data.model.filterIndexed(searchIndex.entries, filters) else emptyList()
     }
     val searchPos = com.cove.chat.data.model.SearchNavLogic.clamp(resultPos, searchResults.size)
-    // The hit the navigator is on stays highlighted in the chat for as long as the search is open.
-    val searchHitId = if (searching) searchResults.getOrNull(searchPos)?.id else null
-    fun closeSearch() { searching = false; filters = com.cove.chat.data.model.SearchFilters(); filtersOpen = false; showSearchList = false; resultPos = 0 }
-    androidx.activity.compose.BackHandler(enabled = searching && !selecting) { if (showSearchList) showSearchList = false else closeSearch() }
-    LaunchedEffect(filters) { resultPos = 0 }
+    // The hit that was stepped to or picked stays highlighted in the chat for as long as the search is open.
+    val searchHitId = if (searching && searchVisited) searchResults.getOrNull(searchPos)?.id else null
+    fun closeSearch() { searching = false; filters = com.cove.chat.data.model.SearchFilters(); filtersOpen = false; showSearchList = true; resultPos = 0; searchVisited = false }
+    androidx.activity.compose.BackHandler(enabled = searching && !selecting) { closeSearch() }
+    // Typing or filtering goes back to the newest hit and shows the list again.
+    LaunchedEffect(filters) { resultPos = 0; searchVisited = false; showSearchList = true }
+    fun showHit(index: Int) {
+        val hit = searchResults.getOrNull(index) ?: return
+        resultPos = index
+        searchVisited = true
+        showSearchList = false
+        pendingJump = hit.id
+    }
+    fun stepSearch(direction: Int) {
+        com.cove.chat.data.model.SearchNavLogic.step(searchPos, searchVisited, direction, searchResults.size)?.let(::showHit)
+    }
 
     /** Scrolls to a message and flashes it, loading older pages first when it is further back than what is shown. */
     fun jumpTo(id: String, onResult: ((found: Boolean) -> Unit)? = null) {
@@ -813,11 +825,6 @@ fun ChatScreen(
     LaunchedEffect(pendingJump, searchPanelOpen) {
         val id = pendingJump
         if (id != null && !searchPanelOpen) { pendingJump = null; jumpTo(id) }
-    }
-    // The navigator (and the first hit of a new query) scrolls the chat to the hit; typing waits a moment first.
-    LaunchedEffect(searchHitId, showSearchList) {
-        val id = searchHitId
-        if (id != null && !showSearchList) { delay(250); jumpTo(id) }
     }
 
     fun goToReminded(target: com.cove.chat.data.model.ReminderTarget) {
@@ -1141,8 +1148,8 @@ fun ChatScreen(
                 onEdit = { val target = selectedMessages.first(); editing = target; replyTo = null; input = bodyOf(target); selectedIds = emptySet() },
                 onDelete = { confirmDelete = true }
             ) else if (searching) ChatSearchTopBar(
-                filters = filters, onQuery = { filters = filters.copy(query = it) },
-                onFilters = { filtersOpen = true }, onClose = ::closeSearch
+                filters = filters, total = searchResults.size, position = searchPos, scanning = searchIndex.scanning,
+                onQuery = { filters = filters.copy(query = it) }, onStep = ::stepSearch, onClose = ::closeSearch
             ) else Row(
                 Modifier.fillMaxWidth().height(56.dp).padding(end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1213,12 +1220,7 @@ fun ChatScreen(
         }
 
         if (searching) {
-            ChatSearchNavigator(
-                filters = filters, total = searchResults.size, position = searchPos, scanning = searchIndex.scanning, listOpen = showSearchList,
-                onOlder = { resultPos = com.cove.chat.data.model.SearchNavLogic.older(searchPos, searchResults.size) },
-                onNewer = { resultPos = com.cove.chat.data.model.SearchNavLogic.newer(searchPos, searchResults.size) },
-                onToggleList = { showSearchList = !showSearchList }
-            )
+            ChatSearchFilterRow(filters, onChange = { filters = it }, onOpenFilters = { filtersOpen = true })
             if (filtersOpen) ChatSearchFilterSheet(
                 channel, ::nameOf, { channel?.memberAvatars?.get(it) }, filters, onChange = { filters = it }, onDismiss = { filtersOpen = false }
             )
@@ -1234,16 +1236,19 @@ fun ChatScreen(
 
         // Pinned bar: the current pin and "Pinned 2/5"; a tap jumps to it and moves on to the next older pin.
         PinnedBar(
-            pins = pins, index = pinIndex, textOf = pinText,
+            pins = pins, index = pinIndex, textOf = pinText, canUnpin = canPinHere,
             onTap = {
                 val current = com.cove.chat.data.model.PinLogic.clamp(pinIndex, pins.size)
                 pins.getOrNull(current)?.let { jumpTo(it.messageId) }
                 pinIndex = com.cove.chat.data.model.PinLogic.nextIndex(current, pins.size)
             },
-            onList = { pinsListOpen = true }
+            onList = { pinsListOpen = true },
+            onUnpin = { p -> setPinned(p.message, false) }
         )
-        if (pinsListOpen) PinnedListDialog(
+        if (pinsListOpen) PinnedListSheet(
             pins = pins, textOf = pinText, senderOf = { nameOf(it.message.senderId) }, canUnpin = canPinHere,
+            avatarOf = { channel?.memberAvatars?.get(it.message.senderId) },
+            timeOf = { p -> p.message.localDate().let { if (it == null || it == LocalDate.now()) p.message.timeLabel() else com.cove.chat.ui.components.t(dayLabel(it)) } },
             onJump = { p -> pinsListOpen = false; jumpTo(p.messageId) },
             onUnpin = { p -> setPinned(p.message, false) },
             onDismiss = { pinsListOpen = false }
@@ -1421,7 +1426,7 @@ fun ChatScreen(
                 })
                 if (canPinHere) {
                     val pinned = pins.any { it.messageId == t.id }
-                    add(MessageSheetAction(icons.Pin, if (pinned) "Unpin" else "Pin") { setPinned(t, !pinned) })
+                    add(MessageSheetAction(if (pinned) PinIcons.Off else PinIcons.Pin, if (pinned) "Unpin" else "Pin") { setPinned(t, !pinned) })
                 }
                 if (!isSaved && acts.canSave) add(MessageSheetAction(icons.Bookmark, "Save") { saveToSaved(listOf(t)) })
                 if (acts.canEdit(me)) add(MessageSheetAction(icons.Edit, "Edit") { editing = t; replyTo = null; input = bodyOf(t); selectedIds = emptySet() })
@@ -1453,10 +1458,10 @@ fun ChatScreen(
         }
         if (searchPanelOpen) {
             ChatSearchResultList(
-                results = searchResults, current = searchPos, filters = filters, scanning = searchIndex.scanning,
+                results = searchResults, currentId = searchHitId, filters = filters, scanning = searchIndex.scanning,
                 complete = searchIndex.complete, failed = searchIndex.failed,
                 nameOf = ::nameOf, avatarOf = { channel?.memberAvatars?.get(it) },
-                onPick = { i -> resultPos = i; showSearchList = false },
+                onPick = ::showHit,
                 onScanOlder = { searchRun++ },
                 modifier = Modifier.fillMaxSize()
             )
@@ -1925,6 +1930,16 @@ private fun MessageRow(
         !(m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null) &&
         com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) &&
         emojiClass is com.cove.chat.emoji.EmojiMessageClass.Normal
+    // A join link in a typed message becomes an invite card under the text, or the whole bubble when it is all there is.
+    val invite = remember(text) { if (m.type == "text" && fileMeta == null && com.cove.chat.emoji.StickerLogic.parseShare(text) == null) InviteLinks.find(text) else null }
+    val cardOnly = invite != null && invite.text.isEmpty()
+    val previewShown = m.type == "text" && m.preview != null &&
+        (invite == null || !InviteLinks.isInviteUrl(com.cove.chat.data.model.extractLinks(text).firstOrNull()?.url, invite.code))
+    val inviteCode = remember(m.id, m.ciphertext, keyVersion) { if (m.type == "invite") parseInviteCode(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) else null }
+    val hasChips = m.reactions.isNotEmpty()
+    // Who carries the time of a bubble with a card: the card itself, the text above it, or (neither) the usual meta row.
+    val cardHasTime = bubbles && !hasChips && (cardOnly || inviteCode != null)
+    val textHasTime = bubbles && !hasChips && invite != null && !cardOnly && !previewShown
     // Seen / sent ticks stay where they are while the bubble content slides.
     val stay = Modifier
         .offset { androidx.compose.ui.unit.IntOffset(-swipe.floatValue.toInt(), 0) }
@@ -1947,8 +1962,10 @@ private fun MessageRow(
                     }
                 } else if (m.type == "invite") {
                     // An invitation is a card with a Join button, never text or a link.
-                    val inviteCode = remember(m.id, m.ciphertext, keyVersion) { parseInviteCode(CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce)) }
-                    if (inviteCode != null) InviteCard(inviteCode, onOpenChat, Modifier.padding(top = 6.dp))
+                    if (inviteCode != null) InviteCard(
+                        inviteCode, onOpenChat, Modifier.padding(top = if (bubbles) 0.dp else 6.dp),
+                        showTime = cardHasTime, bleedBottom = cardHasTime, onLongPress = onLongPress
+                    )
                     else Text("This invitation can't be shown.", color = c.textMuted, fontSize = CoveType.label.fontSize)
                 } else if (m.type == "bot") {
                     // Text plus a glass button grid; callback buttons become interactions for the bot.
@@ -2006,10 +2023,12 @@ private fun MessageRow(
                 } else if (emojiClass !is com.cove.chat.emoji.EmojiMessageClass.Normal && m.type == "text") {
                     // One animated emoji, or up to three jumbo ones: large, no bubble, tap replays the animation.
                     com.cove.chat.emoji.BigEmojiMessage(emojiClass, text)
+                } else if (cardOnly) {
+                    if (!bubbles && m.editedAt != null) Text("(edited)", color = c.textMuted, fontSize = 10.sp)
                 } else if (bubbles) {
                     // The time and ticks are the bubble's meta (see BubbleBody), so the text carries no end badge.
                     MessageText(
-                        text, color = bubbleFg, fontSize = CoveType.body.fontSize, linkColor = bubbleLink,
+                        invite?.text ?: text, color = bubbleFg, fontSize = CoveType.body.fontSize, linkColor = bubbleLink,
                         onMention = onMention, onInvite = onInvite, onLongPress = onLongPress,
                         document = document,
                         strongMentions = if (mentionsMe) strongMentions else emptySet(),
@@ -2018,7 +2037,7 @@ private fun MessageRow(
                     )
                 } else Row(verticalAlignment = Alignment.Bottom) {
                     MessageText(
-                        text, color = c.textPrimary, fontSize = CoveType.body.fontSize, linkColor = CoveTheme.extendedColors.link,
+                        invite?.text ?: text, color = c.textPrimary, fontSize = CoveType.body.fontSize, linkColor = CoveTheme.extendedColors.link,
                         modifier = Modifier.weight(1f, fill = false), onMention = onMention, onInvite = onInvite, onLongPress = onLongPress,
                         document = document,
                         strongMentions = if (mentionsMe) strongMentions else emptySet(),
@@ -2034,10 +2053,33 @@ private fun MessageRow(
                         Text("(edited)", color = c.textMuted, fontSize = 10.sp)
                     }
                 }
-                // A channel invite in the text gets a card with the channel's details and a Join / Open button.
-                if (fileMeta == null) InviteLinks.code(text)?.let { InviteCard(it, onOpenChat, Modifier.padding(top = 6.dp)) }
+    }
+
+    /** The content, with its link preview and the invite card of a join link in it. */
+    @Composable
+    fun MessageContent(timeContent: (@Composable () -> Unit)? = null) {
+        val body: @Composable () -> Unit = {
+            Column {
+                TypeContent()
                 // Link preview card: decrypted from the message's own `preview` field, never fetched by the reader.
-                if (m.type == "text" && m.preview != null) MessageLinkPreview(m.channelId, text, m.preview, keyVersion, Modifier.padding(top = 6.dp))
+                if (previewShown) MessageLinkPreview(m.channelId, text, m.preview, keyVersion, Modifier.padding(top = 6.dp))
+            }
+        }
+        if (invite == null) return body()
+        val card: @Composable () -> Unit = {
+            InviteCard(
+                invite.code, onOpenChat, Modifier.padding(top = if (bubbles) 0.dp else 6.dp), underText = !cardOnly,
+                showTime = cardHasTime, bleedBottom = cardHasTime || textHasTime, onLongPress = onLongPress
+            )
+        }
+        when {
+            cardOnly -> card()
+            !bubbles -> Column { body(); card() }
+            textHasTime && timeContent != null -> TextWithInvite({
+                com.cove.chat.ui.components.BubbleBody(com.cove.chat.ui.components.MetaPlacement.Flow, lastLine, meta = timeContent, main = body)
+            }, card)
+            else -> TextWithInvite(body, card)
+        }
     }
 
     @Composable
@@ -2058,21 +2100,20 @@ private fun MessageRow(
             m.type == "text" && com.cove.chat.emoji.StickerLogic.parseShare(text) != null -> com.cove.chat.ui.components.BubbleClaim.Inline
             !com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) -> null
             emojiClass !is com.cove.chat.emoji.EmojiMessageClass.Normal && m.type == "text" -> com.cove.chat.ui.components.BubbleClaim.Bare
+            cardOnly -> com.cove.chat.ui.components.BubbleClaim.Inline
             else -> null
         }
         val bleed = claim == com.cove.chat.ui.components.BubbleClaim.Bleed
         val grouped = !showHeader
         val tail = last && claim != com.cove.chat.ui.components.BubbleClaim.Bare && !bleed
         val shape = remember(own, grouped, tail) { com.cove.chat.ui.components.BubbleShape(own, grouped, tail) }
-        val hasChips = m.reactions.isNotEmpty()
         val showName = !own && !isDm && !arrived && showHeader
         val hasHeader = showName || m.replyToId != null
         val placement = when {
-            bleed -> com.cove.chat.ui.components.MetaPlacement.None
+            bleed || cardHasTime || textHasTime -> com.cove.chat.ui.components.MetaPlacement.None
             // A link preview card hangs under the text: the time and ticks go to the row under the card, not up on the text line.
-            // An invite link in the text gets a Join card under it, so the same goes: the card is part of the main content, and a
-            // time tucked "after the last line" would be placed over the card's button.
-            claim == null && plainTextFlow && m.type == "text" && m.preview == null && InviteLinks.code(text) == null -> com.cove.chat.ui.components.MetaPlacement.Flow
+            // An invite card is part of the main content too: a time tucked "after the last line" would cover its action.
+            claim == null && plainTextFlow && m.type == "text" && m.preview == null && invite == null -> com.cove.chat.ui.components.MetaPlacement.Flow
             else -> com.cove.chat.ui.components.MetaPlacement.Row
         }
         val metaColor = if (claim == com.cove.chat.ui.components.BubbleClaim.Bare) c.textMuted else com.cove.chat.ui.components.bubbleMetaColor(c, own)
@@ -2148,7 +2189,7 @@ private fun MessageRow(
                                         Box(inset) { ReactionChips(m.reactions, onToggleReaction, onShowWho, ownBubble = own) }
                                     }),
                                     meta = timeContent,
-                                    main = { Column { TypeContent() } }
+                                    main = { Column { MessageContent(timeContent) } }
                                 )
                             }
                         }
@@ -2254,15 +2295,15 @@ private fun MessageRow(
                         }
                     }
                 }
-                TypeContent()
-                if (delivery != null && !(delivery.second == "delivered" && plainTextFlow)) {
+                MessageContent()
+                if (delivery != null && !(delivery.second == "delivered" && plainTextFlow && !cardOnly)) {
                     com.cove.chat.ui.components.DeliveryStatusLine(
                         domain = delivery.first, state = delivery.second, error = m.deliveryError,
                         modifier = Modifier.padding(top = 2.dp).then(stay)
                     )
                 }
                 // Files, voice notes and the like have no text line to carry the ticks: they get a row of their own.
-                if (ownStatus && !plainTextFlow) OwnStatus(seen, onOpenSeen, Modifier.padding(top = 2.dp).then(stay))
+                if (ownStatus && (!plainTextFlow || cardOnly)) OwnStatus(seen, onOpenSeen, Modifier.padding(top = 2.dp).then(stay))
                 ReactionChips(m.reactions, onToggleReaction, onShowWho)
             }
         }

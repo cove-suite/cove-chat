@@ -38,7 +38,8 @@ class BubbleChromeTest {
     }
 
     @Test fun spacingAndPaddingMatchTheSpec() {
-        assertEquals(14f, BubbleGeometry.PaddingH.value, 0f); assertEquals(10f, BubbleGeometry.PaddingV.value, 0f)
+        assertEquals(12f, BubbleGeometry.PaddingH.value, 0f); assertEquals(7f, BubbleGeometry.PaddingV.value, 0f)
+        assertEquals(14f, BubbleGeometry.CardPaddingH.value, 0f); assertEquals(10f, BubbleGeometry.CardPaddingV.value, 0f)
         assertEquals(6f, BubbleGeometry.GroupGap.value, 0f); assertEquals(10f, BubbleGeometry.BlockGap.value, 0f)
     }
 

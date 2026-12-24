@@ -1,5 +1,6 @@
 package com.cove.chat.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
 import android.content.Context
 import dev.cove.kit.icons.CoveStyledIcons
 import android.net.Uri
@@ -247,7 +248,12 @@ internal fun StepUpDialog(
     var typed by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val ready = password.isNotEmpty() && (phrase == null || typed == phrase) && (!needsPassphrase || passphrase.length >= 12)
+    // Accounts made by single sign-on have no password; asked each time, as a confirmation only lasts a few minutes.
+    var step by remember { mutableStateOf(PasswordStep.Ask) }
+    var recheck by remember { mutableIntStateOf(0) }
+    LaunchedEffect(recheck) { CoveApp.instance.apiClient.getSecurity().onSuccess { step = passwordStep(it.hasPassword, it.confirmed) } }
+    val proven = step == PasswordStep.Confirmed || (step == PasswordStep.Ask && password.isNotEmpty())
+    val ready = proven && (phrase == null || typed == phrase) && (!needsPassphrase || passphrase.length >= 12)
 
     CoveDialog(
         onDismiss = { if (!busy) onDismiss() },
@@ -261,7 +267,13 @@ internal fun StepUpDialog(
                     busy = true
                     error = null
                     scope.launch {
-                        onSubmit(password, passphrase).fold({ onDismiss() }, { error = adminError(it.message); busy = false })
+                        onSubmit(if (step == PasswordStep.Ask) password else "", passphrase).fold({ onDismiss() }, {
+                            if (it.message == "security.errors.confirm_required") {
+                                error = signInError(it.message)
+                                recheck++
+                            } else error = adminError(it.message)
+                            busy = false
+                        })
                     }
                 },
                 variant = if (destructive) ButtonVariant.Destructive else ButtonVariant.Default,
@@ -272,8 +284,12 @@ internal fun StepUpDialog(
         Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Text(description, color = c.textMuted, style = CoveType.label)
             fileName?.let { name -> FormField(adm("admin.step_up.file")) { Text(name, color = c.textPrimary, style = CoveType.label) } }
-            FormField(adm("admin.step_up.password"), required = true) {
-                CoveTextField(password, { password = it }, password = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
+            when (step) {
+                PasswordStep.Ask -> FormField(adm("admin.step_up.password"), required = true) {
+                    CoveTextField(password, { password = it }, password = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
+                }
+                PasswordStep.Confirmed -> Text("Confirmed it's you", color = c.textPrimary, style = CoveType.label)
+                PasswordStep.Website -> NoPasswordNote()
             }
             if (needsPassphrase) {
                 FormField(adm("admin.step_up.passphrase"), required = true, hint = adm("admin.step_up.passphrase_hint")) {

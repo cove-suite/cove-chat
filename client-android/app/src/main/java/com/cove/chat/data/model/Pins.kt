@@ -57,8 +57,11 @@ object PinLogic {
     /** Keeps a remembered index inside the list after pins came or went. */
     fun clamp(index: Int, count: Int): Int = if (count <= 0) 0 else index.coerceIn(0, count - 1)
 
-    /** The 1-based position and the total for the "Pinned 2/5" counter. */
-    fun position(index: Int, count: Int): Pair<Int, Int> = (if (count <= 0) 0 else clamp(index, count) + 1) to count
+    /** The "Pinned message 2 of 5" counter: 1-based in pinning order, so the newest pin (index 0) has the highest number. */
+    fun position(index: Int, count: Int): Pair<Int, Int> = (if (count <= 0) 0 else count - clamp(index, count)) to count
+
+    /** The first pin of the [max] marks the bar shows: the window keeps the current pin in view. */
+    fun firstMark(current: Int, count: Int, max: Int): Int = minOf(current - 1, count - max).coerceAtLeast(0)
 
     /** [pins] without the pin of [messageId] (a deleted message, or an unpin); the same list when it was not pinned. */
     fun without(pins: List<PinnedMessage>, messageId: String): List<PinnedMessage> =

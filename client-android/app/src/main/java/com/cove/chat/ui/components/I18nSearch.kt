@@ -7,6 +7,15 @@ package com.cove.chat.ui.components
  */
 
 internal val SearchFa: Map<String, String> = mapOf(
+    "Search this chat" to "جستجو در این گفتگو",
+    "Type a word or pick a filter." to "کلمه‌ای بنویسید یا فیلتری انتخاب کنید.",
+    "No messages match" to "پیامی مطابقت ندارد",
+    "Try another word or filter." to "کلمه یا فیلتر دیگری را امتحان کنید.",
+    "Previous match" to "مورد قبلی",
+    "Next match" to "مورد بعدی",
+    "%1\$d of %2\$d" to "%1\$d از %2\$d",
+    "Today, %s" to "امروز، %s",
+    "Search filters" to "فیلترهای جستجو",
     "Links" to "پیوندها",
     "Search links" to "جستجوی پیوندها",
     "No links shared in this chat yet." to "هنوز پیوندی در این گفتگو به اشتراک گذاشته نشده است.",
@@ -32,6 +41,15 @@ internal val SearchFa: Map<String, String> = mapOf(
 )
 
 internal val SearchAr: Map<String, String> = mapOf(
+    "Search this chat" to "البحث في هذه الدردشة",
+    "Type a word or pick a filter." to "اكتب كلمة أو اختر عامل تصفية.",
+    "No messages match" to "لا توجد رسائل مطابقة",
+    "Try another word or filter." to "جرّب كلمة أخرى أو عامل تصفية آخر.",
+    "Previous match" to "النتيجة السابقة",
+    "Next match" to "النتيجة التالية",
+    "%1\$d of %2\$d" to "%1\$d من %2\$d",
+    "Today, %s" to "اليوم، %s",
+    "Search filters" to "عوامل تصفية البحث",
     "Links" to "الروابط",
     "Search links" to "البحث في الروابط",
     "No links shared in this chat yet." to "لم تتم مشاركة أي روابط في هذه الدردشة بعد.",
@@ -57,6 +75,15 @@ internal val SearchAr: Map<String, String> = mapOf(
 )
 
 internal val SearchRu: Map<String, String> = mapOf(
+    "Search this chat" to "Поиск в этом чате",
+    "Type a word or pick a filter." to "Введите слово или выберите фильтр.",
+    "No messages match" to "Подходящих сообщений нет",
+    "Try another word or filter." to "Попробуйте другое слово или фильтр.",
+    "Previous match" to "Предыдущее совпадение",
+    "Next match" to "Следующее совпадение",
+    "%1\$d of %2\$d" to "%1\$d из %2\$d",
+    "Today, %s" to "Сегодня, %s",
+    "Search filters" to "Фильтры поиска",
     "Links" to "Ссылки",
     "Search links" to "Поиск ссылок",
     "No links shared in this chat yet." to "В этом чате ещё нет ссылок.",
@@ -82,6 +109,15 @@ internal val SearchRu: Map<String, String> = mapOf(
 )
 
 internal val SearchTr: Map<String, String> = mapOf(
+    "Search this chat" to "Bu sohbette ara",
+    "Type a word or pick a filter." to "Bir sözcük yazın veya bir filtre seçin.",
+    "No messages match" to "Eşleşen mesaj yok",
+    "Try another word or filter." to "Başka bir sözcük veya filtre deneyin.",
+    "Previous match" to "Önceki eşleşme",
+    "Next match" to "Sonraki eşleşme",
+    "%1\$d of %2\$d" to "%1\$d / %2\$d",
+    "Today, %s" to "Bugün %s",
+    "Search filters" to "Arama filtreleri",
     "Links" to "Bağlantılar",
     "Search links" to "Bağlantılarda ara",
     "No links shared in this chat yet." to "Bu sohbette henüz paylaşılan bağlantı yok.",

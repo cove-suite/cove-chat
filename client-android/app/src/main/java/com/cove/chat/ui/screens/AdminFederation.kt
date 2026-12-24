@@ -29,7 +29,6 @@ import com.cove.chat.ui.components.ButtonSize
 import com.cove.chat.ui.components.ButtonVariant
 import com.cove.chat.ui.components.CoveButton
 import com.cove.chat.ui.components.CoveConfirmDialog
-import com.cove.chat.ui.components.CoveDialog
 import com.cove.chat.ui.components.CoveTextField
 import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.adm
@@ -50,7 +49,7 @@ private fun fedWhen(iso: String?): String =
     if (iso.isNullOrBlank()) adm("admin.federation.never")
     else runCatching { OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault()).format(fedDateFormat) }.getOrDefault(iso)
 
-/** The password step of the owner's peer actions (resume, accept a new key). */
+/** The confirmation step of the owner's peer actions (resume, accept a new key). */
 private data class PeerStepUp(val peer: FederationPeerInfo, val action: String)
 
 /**
@@ -70,8 +69,6 @@ internal fun FederationPanel(isOwner: Boolean) {
     var busy by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<FederationPeerInfo?>(null) }
     var stepUp by remember { mutableStateOf<PeerStepUp?>(null) }
-    var password by remember { mutableStateOf("") }
-    var stepError by remember { mutableStateOf<String?>(null) }
 
     fun run(peer: FederationPeerInfo, action: String) {
         busy = true
@@ -122,10 +119,10 @@ internal fun FederationPanel(isOwner: Boolean) {
                         Spacer(Modifier.height(Spacing.sm))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             if (FederationAdminLogic.canAcceptKey(p, isOwner)) {
-                                CoveButton(adm("admin.federation.accept_key"), { password = ""; stepError = null; stepUp = PeerStepUp(p, "accept-key") }, size = ButtonSize.Sm)
+                                CoveButton(adm("admin.federation.accept_key"), { stepUp = PeerStepUp(p, "accept-key") }, size = ButtonSize.Sm)
                             }
                             if (FederationAdminLogic.canResume(p, isOwner)) {
-                                CoveButton(adm("admin.federation.resume"), { password = ""; stepError = null; stepUp = PeerStepUp(p, "resume") }, variant = ButtonVariant.Outline, size = ButtonSize.Sm)
+                                CoveButton(adm("admin.federation.resume"), { stepUp = PeerStepUp(p, "resume") }, variant = ButtonVariant.Outline, size = ButtonSize.Sm)
                             }
                             if (FederationAdminLogic.canPause(p)) {
                                 CoveButton(adm("admin.federation.pause"), { run(p, "pause") }, variant = ButtonVariant.Outline, size = ButtonSize.Sm, enabled = !busy)
@@ -174,36 +171,14 @@ internal fun FederationPanel(isOwner: Boolean) {
 
     stepUp?.let { s ->
         val key = s.peer.pendingKeyId ?: ""
-        CoveDialog(
-            onDismiss = { stepUp = null },
+        StepUpDialog(
             title = adm("admin.federation.confirm.${s.action}_title", "domain" to s.peer.domain),
-            footer = {
-                CoveButton(t("Cancel"), { stepUp = null }, variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
-                CoveButton(
-                    t("Confirm"),
-                    {
-                        busy = true
-                        scope.launch {
-                            api.adminFederationPeerAction(s.peer.domain, s.action, password, key.ifBlank { null }).fold({
-                                stepUp = null
-                            }, { stepError = adminError(it.message) })
-                            busy = false
-                            loader.reload()
-                        }
-                    },
-                    size = ButtonSize.Sm, enabled = password.isNotEmpty() && !busy, loading = busy,
-                    variant = if (s.action == "accept-key") ButtonVariant.Destructive else ButtonVariant.Default
-                )
-            }
-        ) {
-            Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                Text(adm("admin.federation.confirm.${s.action}_description", "key" to key), color = c.textMuted, style = CoveType.body)
-                CoveTextField(
-                    password, { password = it }, Modifier.fillMaxWidth(), password = true, enabled = !busy,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
-                )
-                stepError?.let { Text(it, color = MaterialThemeError(), style = CoveType.caption) }
-            }
+            description = adm("admin.federation.confirm.${s.action}_description", "key" to key),
+            confirmLabel = t("Confirm"),
+            destructive = s.action == "accept-key",
+            onDismiss = { stepUp = null },
+        ) { password, _ ->
+            api.adminFederationPeerAction(s.peer.domain, s.action, password, key.ifBlank { null }).also { loader.reload() }
         }
     }
 }

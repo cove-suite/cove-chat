@@ -135,7 +135,7 @@ fun BotsSettings() {
         }
         if (isAdmin) CoveSwitchRow("Show every bot on the server", all, onChange = { all = it })
         if (loading && p == null) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-        if (p != null && p.items.isEmpty()) EmptyState(icon = CoveStyledIcons.Bot, title = "You have no bots yet.")
+        if (p != null && p.items.isEmpty()) EmptyState(title = "You have no bots yet", doodle = com.cove.chat.ui.doodles.Doodle.NoBots)
         SubBotLogic.group(p?.items.orEmpty()).forEach { group ->
             BotListRow(group.bot, onClick = { managing = group.bot })
             if (group.subs.isNotEmpty()) Column(Modifier.padding(start = 24.dp), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

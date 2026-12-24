@@ -286,25 +286,24 @@ fun AccountSettings(onLogout: () -> Unit) {
             CoveButton("Open browser", variant = ButtonVariant.Outline, size = ButtonSize.Sm, onClick = { openWebsite(context, website) })
         }
 
-        if (hasPassword != false) {
-            FieldLabel("Delete account")
-            Text(
-                "Deleting your account is permanent and cannot be undone. All your data, including messages and contacts, will be anonymized or removed.",
-                color = c.textMuted, style = CoveType.label
+        // Without a password the dialog asks for none, or points to the website.
+        FieldLabel("Delete account")
+        Text(
+            "Deleting your account is permanent and cannot be undone. All your data, including messages and contacts, will be anonymized or removed.",
+            color = c.textMuted, style = CoveType.label
+        )
+        CoveButton("Delete account", modifier = Modifier.fillMaxWidth(), size = ButtonSize.Lg, variant = ButtonVariant.Destructive, onClick = { showDeleteAccount = true })
+        if (showDeleteAccount) {
+            // The server re-checks the password, so a stolen session alone cannot erase the account. A wrong
+            // password (403) keeps the dialog open with the server's message.
+            StepUpDialog(
+                title = "Delete account",
+                description = "Are you absolutely sure you want to delete your account? This will permanently remove your profile, the channels you own, and all your messages. This cannot be undone.",
+                confirmLabel = "Delete account",
+                destructive = true,
+                onDismiss = { showDeleteAccount = false },
+                onSubmit = { password, _ -> api.deleteAccount(password).onSuccess { onLogout() } }
             )
-            CoveButton("Delete account", modifier = Modifier.fillMaxWidth(), size = ButtonSize.Lg, variant = ButtonVariant.Destructive, onClick = { showDeleteAccount = true })
-            if (showDeleteAccount) {
-                // The server re-checks the password, so a stolen session alone cannot erase the account. A wrong
-                // password (403) keeps the dialog open with the server's message.
-                StepUpDialog(
-                    title = "Delete account",
-                    description = "Are you absolutely sure you want to delete your account? This will permanently remove your profile, the channels you own, and all your messages. This cannot be undone.",
-                    confirmLabel = "Delete account",
-                    destructive = true,
-                    onDismiss = { showDeleteAccount = false },
-                    onSubmit = { password, _ -> api.deleteAccount(password).onSuccess { onLogout() } }
-                )
-            }
         }
 
         Text(

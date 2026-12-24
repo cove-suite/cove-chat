@@ -7,6 +7,7 @@ package com.cove.chat.ui.components
  */
 
 internal val TidewaterFa: Map<String, String> = mapOf(
+    "You have no friends to invite" to "دوستی برای دعوت ندارید",
     "Coastal" to "ساحلی",
     "Botanical" to "گیاهی",
     "Mythic" to "اسطوره‌ای",
@@ -43,9 +44,19 @@ internal val TidewaterFa: Map<String, String> = mapOf(
     "Standard" to "استاندارد",
     "Hand-drawn" to "دست‌کشیده",
     "Standard is the clean line set. Hand-drawn gives icons a sketched look." to "استاندارد مجموعه‌ای ساده و خطی است. دست‌کشیده به آیکون‌ها ظاهری طراحی‌شده با دست می‌دهد.",
+    "No conversations match your search" to "هیچ گفتگویی با جستجوی شما مطابقت ندارد",
+    "You have no friends added yet" to "هنوز دوستی اضافه نکرده‌اید",
+    "No pending friend requests" to "درخواست دوستی در انتظاری نیست",
+    "You have not sent any pending friend requests" to "درخواست دوستی در انتظاری ارسال نکرده‌اید",
+    "You have no blocked users" to "کاربر مسدودی ندارید",
+    "You have no bots yet" to "هنوز رباتی ندارید",
+    "No bots found" to "رباتی پیدا نشد",
+    "No sticker packs yet" to "هنوز بستهٔ استیکری نیست",
+    "Messages you schedule in this chat will wait here until they are sent." to "پیام‌هایی که در این گفتگو زمان‌بندی کنید تا زمان ارسال اینجا می‌مانند.",
 )
 
 internal val TidewaterAr: Map<String, String> = mapOf(
+    "You have no friends to invite" to "ليس لديك أصدقاء لدعوتهم",
     "Coastal" to "ساحلي",
     "Botanical" to "نباتي",
     "Mythic" to "أسطوري",
@@ -82,9 +93,19 @@ internal val TidewaterAr: Map<String, String> = mapOf(
     "Standard" to "قياسي",
     "Hand-drawn" to "مرسوم يدويًا",
     "Standard is the clean line set. Hand-drawn gives icons a sketched look." to "القياسي مجموعة خطوط نظيفة. المرسوم يدويًا يمنح الأيقونات مظهرًا مرسومًا باليد.",
+    "No conversations match your search" to "لا توجد محادثات تطابق بحثك",
+    "You have no friends added yet" to "لم تضف أي أصدقاء بعد",
+    "No pending friend requests" to "لا توجد طلبات صداقة معلقة",
+    "You have not sent any pending friend requests" to "لم ترسل أي طلبات صداقة معلقة",
+    "You have no blocked users" to "ليس لديك مستخدمون محظورون",
+    "You have no bots yet" to "ليس لديك روبوتات بعد",
+    "No bots found" to "لم يتم العثور على روبوتات",
+    "No sticker packs yet" to "لا توجد حزم ملصقات بعد",
+    "Messages you schedule in this chat will wait here until they are sent." to "الرسائل التي تجدولها في هذه المحادثة تنتظر هنا حتى يحين وقت إرسالها.",
 )
 
 internal val TidewaterRu: Map<String, String> = mapOf(
+    "You have no friends to invite" to "У вас нет друзей, которых можно пригласить",
     "Coastal" to "Побережье",
     "Botanical" to "Ботаника",
     "Mythic" to "Мифы",
@@ -121,9 +142,19 @@ internal val TidewaterRu: Map<String, String> = mapOf(
     "Standard" to "Стандартный",
     "Hand-drawn" to "Нарисованный от руки",
     "Standard is the clean line set. Hand-drawn gives icons a sketched look." to "Стандартный: аккуратные линии. Нарисованный от руки придаёт значкам вид эскиза.",
+    "No conversations match your search" to "Нет бесед по вашему запросу",
+    "You have no friends added yet" to "Вы еще не добавили друзей",
+    "No pending friend requests" to "Нет ожидающих заявок в друзья",
+    "You have not sent any pending friend requests" to "Нет отправленных заявок в друзья",
+    "You have no blocked users" to "Нет заблокированных пользователей",
+    "You have no bots yet" to "У вас пока нет ботов",
+    "No bots found" to "Боты не найдены",
+    "No sticker packs yet" to "Наборов стикеров пока нет",
+    "Messages you schedule in this chat will wait here until they are sent." to "Сообщения, отложенные в этом чате, будут ждать здесь до отправки.",
 )
 
 internal val TidewaterTr: Map<String, String> = mapOf(
+    "You have no friends to invite" to "Davet edecek arkadaşınız yok",
     "Coastal" to "Sahil",
     "Botanical" to "Botanik",
     "Mythic" to "Mitik",
@@ -160,4 +191,13 @@ internal val TidewaterTr: Map<String, String> = mapOf(
     "Standard" to "Standart",
     "Hand-drawn" to "El çizimi",
     "Standard is the clean line set. Hand-drawn gives icons a sketched look." to "Standart temiz çizgi setidir. El çizimi simgelere eskiz görünümü verir.",
+    "No conversations match your search" to "Aramanızla eşleşen sohbet yok",
+    "You have no friends added yet" to "Henüz eklenmiş arkadaşınız yok",
+    "No pending friend requests" to "Bekleyen arkadaşlık isteği yok",
+    "You have not sent any pending friend requests" to "Gönderilmiş bekleyen arkadaşlık isteğiniz yok",
+    "You have no blocked users" to "Engellenmiş kullanıcınız yok",
+    "You have no bots yet" to "Henüz botunuz yok",
+    "No bots found" to "Bot bulunamadı",
+    "No sticker packs yet" to "Henüz çıkartma paketi yok",
+    "Messages you schedule in this chat will wait here until they are sent." to "Bu sohbette zamanladığınız mesajlar gönderilene kadar burada bekler.",
 )

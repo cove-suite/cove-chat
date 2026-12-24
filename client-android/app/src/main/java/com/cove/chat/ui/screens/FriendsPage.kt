@@ -1,5 +1,7 @@
 package com.cove.chat.ui.screens
 
+import com.cove.chat.ui.doodles.Doodle
+import com.cove.chat.ui.components.EmptyState
 import com.cove.chat.ui.components.CoveSegmented
 import com.cove.chat.ui.components.Segment
 import com.cove.chat.ui.components.CoveButton
@@ -69,14 +71,17 @@ fun FriendsPage(onOpenChat: (channelId: String, name: String) -> Unit, onStartWh
     var relationships by remember { mutableStateOf<List<Relationship>>(emptyList()) }
     var incoming by remember { mutableStateOf<List<Relationship>>(emptyList()) }
     var tick by remember { mutableStateOf(0) }
+    // The empty drawings wait for the answer, so they never flash over a list that is still loading.
+    var loaded by remember { mutableStateOf(false) }
+    var incomingLoaded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<UserSummary>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(tick) {
-        api.getRelationships().onSuccess { relationships = it }
-        api.getIncomingRequests().onSuccess { incoming = it }
+        api.getRelationships().onSuccess { relationships = it; loaded = true }
+        api.getIncomingRequests().onSuccess { incoming = it; incomingLoaded = true }
     }
     LaunchedEffect(query) {
         if (query.isBlank()) { results = emptyList(); return@LaunchedEffect }
@@ -125,9 +130,9 @@ fun FriendsPage(onOpenChat: (channelId: String, name: String) -> Unit, onStartWh
         val blocked = relationships.filter { it.type == "blocked" }
         when (tab) {
             FriendsTab.Friends -> {
-                if (friends.isEmpty()) com.cove.chat.ui.components.EmptyState(
-                    title = "You have no friends added yet.", message = "Add someone to start chatting.",
-                    doodle = com.cove.chat.ui.doodles.Doodle.NoFriends, modifier = Modifier.padding(vertical = 0.dp)
+                if (loaded && friends.isEmpty()) EmptyState(
+                    title = "You have no friends added yet", message = "Add someone to start chatting.",
+                    doodle = Doodle.NoFriends, modifier = Modifier.padding(vertical = 0.dp)
                 )
                 friends.forEach { f ->
                     val name = f.user?.username ?: "Unknown"
@@ -139,7 +144,7 @@ fun FriendsPage(onOpenChat: (channelId: String, name: String) -> Unit, onStartWh
                 }
             }
             FriendsTab.Pending -> {
-                if (incoming.isEmpty()) Text("No pending requests.", color = CoveTheme.extendedColors.textMuted, style = CoveType.label, fontWeight = FontWeight.Normal, modifier = Modifier.padding(vertical = Spacing.md))
+                if (incomingLoaded && incoming.isEmpty()) EmptyState(title = "No pending friend requests", doodle = Doodle.NoRequests, modifier = Modifier.padding(vertical = 0.dp))
                 incoming.forEach { r ->
                     CoveListRow(title = r.user?.username ?: "Unknown", contentPadding = PaddingValues(vertical = Spacing.xs), leading = { UserAvatar(r.fromUserId, size = 36.dp, avatarId = r.user?.avatarId) }, trailing = {
                         CoveButton("Accept", variant = ButtonVariant.Ghost, size = ButtonSize.Sm, contentColor = MaterialTheme.colorScheme.primary, onClick = { act(r.fromUserId, "accept") })
@@ -148,7 +153,7 @@ fun FriendsPage(onOpenChat: (channelId: String, name: String) -> Unit, onStartWh
                 }
             }
             FriendsTab.Sent -> {
-                if (sent.isEmpty()) Text("No outgoing requests.", color = CoveTheme.extendedColors.textMuted, style = CoveType.label, fontWeight = FontWeight.Normal, modifier = Modifier.padding(vertical = Spacing.md))
+                if (loaded && sent.isEmpty()) EmptyState(title = "You have not sent any pending friend requests", doodle = Doodle.NoRequests, modifier = Modifier.padding(vertical = 0.dp))
                 sent.forEach { r ->
                     CoveListRow(title = r.user?.username ?: "Unknown", contentPadding = PaddingValues(vertical = Spacing.xs), leading = { UserAvatar(r.toUserId, size = 36.dp, avatarId = r.user?.avatarId) }, trailing = {
                         CoveButton("Cancel", variant = ButtonVariant.Ghost, size = ButtonSize.Sm, contentColor = MaterialTheme.colorScheme.error, onClick = { act(r.toUserId, "cancel") })
@@ -156,7 +161,7 @@ fun FriendsPage(onOpenChat: (channelId: String, name: String) -> Unit, onStartWh
                 }
             }
             FriendsTab.Blocked -> {
-                if (blocked.isEmpty()) Text("You haven't blocked anyone.", color = CoveTheme.extendedColors.textMuted, style = CoveType.label, fontWeight = FontWeight.Normal, modifier = Modifier.padding(vertical = Spacing.md))
+                if (loaded && blocked.isEmpty()) EmptyState(title = "You have no blocked users", doodle = Doodle.NoBlocked, modifier = Modifier.padding(vertical = 0.dp))
                 blocked.forEach { r ->
                     CoveListRow(title = r.user?.username ?: "Unknown", contentPadding = PaddingValues(vertical = Spacing.xs), leading = { UserAvatar(r.toUserId, size = 36.dp, avatarId = r.user?.avatarId) }, trailing = {
                         CoveButton("Unblock", variant = ButtonVariant.Ghost, size = ButtonSize.Sm, contentColor = MaterialTheme.colorScheme.primary, onClick = { act(r.toUserId, "unblock") })

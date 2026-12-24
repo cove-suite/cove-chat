@@ -156,7 +156,7 @@ fun ChatItemMenu(expanded: Boolean, onDismiss: () -> Unit, ch: Channel, now: Lon
         // The lengths open as a bottom sheet (MuteSheet) instead of four more rows in this small menu.
         if (!muted) item("Mute…", CoveStyledIcons.BellOff) { onMute() }
         if (!ch.archived) {
-            item(if (ch.pinned) "Unpin" else "Pin", CoveStyledIcons.Pin) { ctl.togglePin(ch) }
+            item(if (ch.pinned) "Unpin" else "Pin", if (ch.pinned) PinIcons.Off else PinIcons.Pin) { ctl.togglePin(ch) }
             if (ch.pinned && ChatListLogic.canMoveUp(pinnedIds, ch.id)) item("Move up", CoveStyledIcons.ArrowUp) { ctl.move(ch, -1) }
             if (ch.pinned && ChatListLogic.canMoveDown(pinnedIds, ch.id)) item("Move down", CoveStyledIcons.ArrowDown) { ctl.move(ch, 1) }
         }
@@ -216,7 +216,7 @@ fun ChatListItem(
             },
             trailing = if (ch.unreadCount > 0 || ch.unreadMentions > 0 || ch.pinned || FolderLogic.showsDot(ch)) ({
                 if (ch.pinned) {
-                    Icon(CoveStyledIcons.Pin, "Pinned", tint = CoveTheme.extendedColors.textMuted, modifier = Modifier.size(14.dp))
+                    Icon(PinIcons.Pin, "Pinned", tint = CoveTheme.extendedColors.textMuted, modifier = Modifier.size(14.dp))
                     if (ch.unreadCount > 0 || ch.unreadMentions > 0 || FolderLogic.showsDot(ch)) Spacer(Modifier.width(6.dp))
                 }
                 if (ch.unreadMentions > 0) {

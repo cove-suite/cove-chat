@@ -280,7 +280,7 @@ fun ConversationSearchDialog(
         } else if (filter == SearchFilter.Bots) {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 item { SectionHeader("Public bots", loading = loadingBots) }
-                if (bots.isEmpty() && !loadingBots) item { Text("No public bots found.", color = c.textMuted, style = CoveType.label, modifier = Modifier.padding(Spacing.lg)) }
+                if (bots.isEmpty() && !loadingBots) item { EmptyState(title = "No bots found", doodle = com.cove.chat.ui.doodles.Doodle.NoSearchResults) }
                 items(bots, key = { "bot-" + it.id }) { b ->
                     CoveListRow(
                         title = b.username,

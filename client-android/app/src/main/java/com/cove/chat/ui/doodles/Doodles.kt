@@ -21,10 +21,14 @@ import com.cove.chat.ui.theme.CoveTheme
  * text colour, the accent is the theme's `accent-brand` (coral), and paper is the surface the illustration sits on: its
  * knock-out shapes take that colour, so it MUST match the surface behind (the chat area, a card, a sheet).
  */
-enum class Doodle(internal val geometry: () -> DoodleGeometry) {
+enum class Doodle(
+    internal val geometry: () -> DoodleGeometry,
+    /** Set for the quiet size used in lists, pickers and panels (the web's small-doodles.tsx): its height in dp. */
+    internal val smallHeight: Int? = null,
+) {
     NotFound({ DoodleData.NotFound }),
     EmptyConversations({ DoodleData.EmptyConversations }),
-    NoSearchResults({ DoodleData.NoSearchResults }),
+    NoSearchResults({ DoodleData.NoSearchResults }, 96),
     Offline({ DoodleData.Offline }),
     Connect({ DoodleData.Connect }),
     ChatStart({ DoodleData.ChatStart }),
@@ -32,7 +36,14 @@ enum class Doodle(internal val geometry: () -> DoodleGeometry) {
     EncryptedDevices({ DoodleData.EncryptedDevices }),
     NoFiles({ DoodleData.NoFiles }),
     NoFriends({ DoodleData.NoFriends }),
-    EmptyPins({ DoodleData.EmptyPins });
+    EmptyPins({ DoodleData.EmptyPins }),
+    SearchStart({ DoodleData.SearchStart }, 96),
+    NoRequests({ DoodleData.NoRequests }, 96),
+    // The gate is wide, so it is a little lower to keep the same weight as the others.
+    NoBlocked({ DoodleData.NoBlocked }, 80),
+    NoBots({ DoodleData.NoBots }, 96),
+    NoStickers({ DoodleData.NoStickers }, 96),
+    NoScheduled({ DoodleData.NoScheduled }, 96);
 
     /** The illustration drawn with these colours; build it once per colour set (see [rememberDoodle]). */
     fun imageVector(ink: Color, accent: Color, paper: Color): ImageVector {
@@ -51,6 +62,10 @@ enum class Doodle(internal val geometry: () -> DoodleGeometry) {
     }
 }
 
+/** The width that keeps an illustration within [maxWidth] and, when given, within [maxHeight]. */
+internal fun doodleWidth(viewWidth: Float, viewHeight: Float, maxWidth: Float, maxHeight: Int?): Float =
+    if (maxHeight == null) maxWidth else minOf(maxWidth, maxHeight * viewWidth / viewHeight)
+
 @Composable
 fun rememberDoodle(doodle: Doodle, paper: Color): ImageVector {
     val c = CoveTheme.extendedColors
@@ -58,7 +73,8 @@ fun rememberDoodle(doodle: Doodle, paper: Color): ImageVector {
 }
 
 /**
- * An illustration at [maxWidth] (the web: 160-176 dp in a list, 288 on the server screen), keeping its aspect ratio.
+ * An illustration at [maxWidth] (the web: 160-176 dp in a list, 288 on the server screen), keeping its aspect ratio; the
+ * small ones are also held to their height.
  * [paper] is the colour of the surface behind it (default the chat area).
  */
 @Composable
@@ -69,8 +85,9 @@ fun DoodleImage(
     maxWidth: androidx.compose.ui.unit.Dp = 176.dp,
 ) {
     val vector = rememberDoodle(doodle, paper)
+    val width = doodleWidth(vector.viewportWidth, vector.viewportHeight, maxWidth.value, doodle.smallHeight).dp
     Image(
         imageVector = vector, contentDescription = null, contentScale = ContentScale.Fit,
-        modifier = modifier.widthIn(max = maxWidth).fillMaxWidth().aspectRatio(vector.viewportWidth / vector.viewportHeight),
+        modifier = modifier.widthIn(max = width).fillMaxWidth().aspectRatio(vector.viewportWidth / vector.viewportHeight),
     )
 }

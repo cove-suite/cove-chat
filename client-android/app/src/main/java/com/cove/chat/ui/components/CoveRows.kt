@@ -285,7 +285,7 @@ fun EmptyState(
     actions: (@Composable RowScope.() -> Unit)? = null
 ) {
     val c = CoveTheme.extendedColors
-    Column(modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fillMaxWidth().padding(vertical = if (doodle?.smallHeight != null) Spacing.xl else 40.dp, horizontal = Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally) {
         if (doodle != null) {
             com.cove.chat.ui.doodles.DoodleImage(doodle, paper = if (paper == Color.Unspecified) c.chatCanvas else paper)
         } else Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {

@@ -1,28 +1,25 @@
 package com.cove.chat.data.model
 
 /**
- * The position in the in-chat search results, as the Telegram-style navigator shows it ("3 of 12"). Results are newest
- * first, so index 0 is the newest hit: the up arrow goes to an older hit (a higher index), the down arrow to a newer one.
+ * The position in the in-chat search results, as the search header shows it ("3 of 12"). Results are newest first, so
+ * index 0 is the newest hit: the up arrow goes to an older hit (a higher index), the down arrow to a newer one.
  * Pure, so it is unit tested.
  */
 object SearchNavLogic {
     /** [index] kept inside the results; 0 when there are none. */
     fun clamp(index: Int, total: Int): Int = if (total <= 0) 0 else index.coerceIn(0, total - 1)
 
-    /** Index after the up arrow (towards older messages), staying on the oldest hit. */
-    fun older(index: Int, total: Int): Int = clamp(index + 1, total)
+    /**
+     * Index after an arrow: [direction] 1 is the next older hit, -1 the next newer one, wrapping at the ends. The first
+     * step ([visited] false) lands on the hit already counted as current instead of skipping past it. Null without hits.
+     */
+    fun step(index: Int, visited: Boolean, direction: Int, total: Int): Int? = when {
+        total <= 0 -> null
+        !visited -> clamp(index, total)
+        else -> (clamp(index, total) + direction + total) % total
+    }
 
-    /** Index after the down arrow (towards newer messages), staying on the newest hit. */
-    fun newer(index: Int, total: Int): Int = clamp(index - 1, total)
-
-    fun canGoOlder(index: Int, total: Int): Boolean = total > 0 && clamp(index, total) < total - 1
-
-    fun canGoNewer(index: Int, total: Int): Boolean = total > 0 && clamp(index, total) > 0
-
-    /** "3 of 12" (English source text; the app translates it). */
-    fun label(index: Int, total: Int): String = "${clamp(index, total) + 1} of $total"
-
-    /** What the navigator shows. */
+    /** What the counter shows. */
     enum class Status { Idle, Searching, Empty, Results }
 
     /** [active] is whether a query or filter is set; [scanning] whether the history scan is still running. */

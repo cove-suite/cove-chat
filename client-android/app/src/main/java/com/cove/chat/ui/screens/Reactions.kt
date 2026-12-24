@@ -82,7 +82,8 @@ internal fun ReactionEmoji(emoji: String, size: androidx.compose.ui.unit.Dp) {
 }
 
 /**
- * The pills under a bubble (Telegram style): emoji and count in a 28dp full-round pill, 6dp apart. My reaction is
+ * The pills under a bubble (Telegram style): emoji and count in a 24dp full-round pill, 4dp apart. A pill is smaller than
+ * a finger, so Compose stretches its touch area to the minimum touch target without changing how it looks. My reaction is
  * tinted with the primary colour and outlined; the others are neutral. Tap sets / removes mine (one per message),
  * long-press lists who reacted. A new pill grows in, the count slides, and the row animates its size.
  */
@@ -101,9 +102,9 @@ internal fun ReactionChips(
     val primary = MaterialTheme.colorScheme.primary
     val chipStyle = ReactionChipStyle.of(c, ownBubble, MaterialTheme.colorScheme.secondary, primary)
     FlowRow(
-        modifier.padding(top = 6.dp).animateContentSize(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier.padding(top = 4.dp).animateContentSize(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         reactions.forEach { r ->
             androidx.compose.runtime.key(r.emoji) {
@@ -119,16 +120,16 @@ internal fun ReactionChips(
                     val label = "${r.emoji} ${r.count}"
                     Row(
                         Modifier
-                            .height(28.dp)
+                            .heightIn(min = 24.dp)
                             .clip(CircleShape)
                             .background(bg)
                             .border(1.dp, line, CircleShape)
                             .semantics(mergeDescendants = true) { contentDescription = label; selected = r.me }
                             .combinedClickable(role = Role.Button, onClick = { onToggle(r.emoji) }, onLongClick = { onWho(r) })
-                            .padding(horizontal = 8.dp),
+                            .padding(start = 6.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ReactionEmoji(r.emoji, 16.dp)
+                        ReactionEmoji(r.emoji, 15.dp)
                         Spacer(Modifier.width(4.dp))
                         AnimatedContent(
                             targetState = r.count,

@@ -1,5 +1,7 @@
 package com.cove.chat.ui.screens
 
+import com.cove.chat.ui.doodles.Doodle
+import com.cove.chat.ui.components.EmptyState
 import androidx.compose.foundation.background
 import dev.cove.kit.icons.CoveStyledIcons
 import androidx.compose.foundation.border
@@ -245,7 +247,7 @@ private fun EmojiTab(onEmoji: (String) -> Unit, query: String, tone: Int, onClea
         Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { widthDp = with(density) { it.width.toDp().value } }) {
             LazyVerticalGrid(GridCells.Fixed(cols), state = grid, modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) {
                 if (results != null) {
-                    if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text("No emoji found", color = c.textMuted, fontSize = 13.sp, modifier = Modifier.padding(16.dp)) }
+                    if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(title = "No emoji found", doodle = Doodle.NoSearchResults, paper = c.popover) }
                     items(results, key = { "s" + it.native }) { e -> EmojiCell(e.forTone(tone)) { pick(e.forTone(tone)) } }
                 } else sections.forEach { s ->
                     item(key = "h-" + s.id, span = { GridItemSpan(maxLineSpan) }) {
@@ -323,7 +325,7 @@ private fun StickerTab(onSticker: (String, PackItem) -> Unit, query: String) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                packs.isEmpty() -> Text("No sticker packs yet.", color = c.textMuted, fontSize = 13.sp, modifier = Modifier.padding(24.dp))
+                packs.isEmpty() -> EmptyState(title = "No sticker packs yet", doodle = Doodle.NoStickers, paper = c.popover)
                 active == "recent" -> StickerGrid(visibleRecents.map { it.second }.filter { matchesSticker(it, query) }, { item -> visibleRecents.firstOrNull { it.second.id == item.id }?.let { pick(it.first, it.second) } })
                 pack == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp), color = c.textMuted) }
                 else -> Column {
