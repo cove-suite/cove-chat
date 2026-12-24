@@ -1,6 +1,9 @@
 /*
- * Cove service worker. Its only job is push notifications; it caches nothing and intercepts no requests, so it
- * cannot interfere with the app, the Vite build or the SharedWorker that owns the WebSocket.
+ * Cove service worker: push notifications, and a copy of the app's own files so an installed app opens without a
+ * connection.
+ *
+ * The copy is only a fallback. Every request goes to the network first, so nobody ever gets an old version while the
+ * server answers. Only the start page and /assets are kept: never the API, uploads, messages or anything personal.
  *
  * What a push contains: {"type":"message","channel_id":"...","message_id":"...","unread":N}, encrypted for this
  * browser by the server (RFC 8291). Never message text, never a sender, never a chat name.
@@ -26,6 +29,144 @@
 	};
 	// Channel ids are server-generated; anything else is ignored rather than put into a URL.
 	var CHANNEL_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+	var APP_CACHE = 'cove-app';
+	var SHELL_URL = '/index.html';
+	// How long the start page may take before the kept copy is shown instead.
+	var SLOW_START_MS = 4000;
+	// Pages of the server itself, which the app's start page must never stand in for.
+	var SERVER_PATH = /^\/(api|ws|fed|\.well-known)(\/|$)/;
+	// Built files, icons, and the font and logo that live next to the start page.
+	var ASSET_PATH = /^\/((assets|icons)\/[\w./-]+|[\w-]+\.(ttf|woff2|svg))$/;
+
+	function openApp() {
+		return scope.caches.open(APP_CACHE);
+	}
+
+	function keptShell() {
+		return openApp()
+			.then(function (cache) {
+				return cache.match(SHELL_URL);
+			})
+			.catch(function () {
+				return undefined;
+			});
+	}
+
+	/** The start page: from the network, or the kept copy when that fails, is too slow or the server is down. */
+	function startPage(request) {
+		var network = scope.fetch(request);
+		var slow = new Promise(function (resolve) {
+			setTimeout(resolve, SLOW_START_MS);
+		}).then(function () {
+			return keptShell().then(function (kept) {
+				return kept || network;
+			});
+		});
+		return Promise.race([network, slow]).then(
+			function (res) {
+				if (res.status < 502 || res.status > 504) return res;
+				return keptShell().then(function (kept) {
+					return kept || res;
+				});
+			},
+			function (err) {
+				return keptShell().then(function (kept) {
+					if (kept) return kept;
+					throw err;
+				});
+			},
+		);
+	}
+
+	/** One of the app's files: from the network (or the browser's own cache), kept for later, or the kept copy. */
+	function appFile(request) {
+		return scope.fetch(request).then(
+			function (res) {
+				if (res.status !== 200) return res;
+				var copy = res.clone();
+				openApp()
+					.then(function (cache) {
+						return cache.match(request.url).then(function (had) {
+							return had ? undefined : cache.put(request.url, copy);
+						});
+					})
+					.catch(function () {});
+				return res;
+			},
+			function (err) {
+				return openApp()
+					.then(function (cache) {
+						return cache.match(request.url);
+					})
+					.then(function (kept) {
+						if (kept) return kept;
+						throw err;
+					});
+			},
+		);
+	}
+
+	function handleFetch(event) {
+		var request = event.request;
+		if (request.method !== 'GET' || !scope.caches || request.headers.has('range')) return;
+		var url = new URL(request.url);
+		if (url.origin !== new URL(scope.registration.scope).origin) return;
+		if (request.mode === 'navigate') {
+			if (SERVER_PATH.test(url.pathname) || /\.\w+$/.test(url.pathname)) return;
+			event.respondWith(startPage(request));
+		} else if (ASSET_PATH.test(url.pathname)) {
+			event.respondWith(appFile(request));
+		}
+	}
+
+	/**
+	 * Keeps the version the page is running: first its files, then the start page, and only then drops the files of an
+	 * older version, so the kept copy is complete at every moment.
+	 */
+	function keepApp(files) {
+		var origin = new URL(scope.registration.scope).origin;
+		var urls = files.filter(function (f) {
+			return typeof f === 'string' && f.indexOf(origin + '/') === 0 && ASSET_PATH.test(new URL(f).pathname);
+		});
+		if (!scope.caches || urls.length === 0) return Promise.resolve();
+		return Promise.all([openApp(), scope.fetch(SHELL_URL, { cache: 'no-cache' })]).then(function (got) {
+			var cache = got[0];
+			var shell = got[1];
+			if (shell.status !== 200) return undefined;
+			return Promise.all([shell.clone().text(), keptShell()])
+				.then(function (r) {
+					return r[1] ? r[1].text().then(function (old) { return [r[0], old]; }) : [r[0], null];
+				})
+				.then(function (r) {
+					var entry = /\/assets\/main-[\w-]+\.js/.exec(r[0]);
+					// The server was updated after this page loaded: its files do not belong to the new start page.
+					if (!entry || urls.indexOf(origin + entry[0]) < 0) return undefined;
+					return Promise.all(
+						urls.map(function (u) {
+							return cache.match(u).then(function (had) {
+								return had ? undefined : cache.add(u);
+							});
+						}),
+					)
+						.then(function () {
+							// A redirected answer may not be used for a page load, so the copy is a fresh response.
+							return cache.put(SHELL_URL, new Response(r[0], { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+						})
+						.then(function () {
+							if (r[1] === r[0]) return undefined;
+							return cache.keys().then(function (keys) {
+								return Promise.all(
+									keys.map(function (k) {
+										var keep = k.url === origin + SHELL_URL || urls.indexOf(k.url) >= 0;
+										return keep ? undefined : cache.delete(k);
+									}),
+								);
+							});
+						});
+				});
+		});
+	}
 
 	/** Reads the localized strings the page stored, falling back to English. */
 	function loadStrings() {
@@ -129,6 +270,8 @@
 		var msg = event.data;
 		if (msg && msg.type === 'cove-push-strings' && msg.strings && typeof msg.strings === 'object') {
 			event.waitUntil(saveStrings(msg.strings));
+		} else if (msg && msg.type === 'cove-keep-app' && Array.isArray(msg.files)) {
+			event.waitUntil(keepApp(msg.files).catch(function () {}));
 		}
 	}
 
@@ -138,6 +281,7 @@
 	scope.addEventListener('activate', function (event) {
 		event.waitUntil(scope.clients.claim());
 	});
+	scope.addEventListener('fetch', handleFetch);
 	scope.addEventListener('push', function (event) {
 		event.waitUntil(handlePush(event));
 	});

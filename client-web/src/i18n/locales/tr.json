@@ -2847,6 +2847,11 @@
 		"messages_count_other": "{{count}} mesaj"
 	},
 	"settings_nav": {
+		"install_app": "Uygulamayı yükle",
+		"install_done": "Tamam",
+		"install_share": "Tarayıcının Paylaş menüsünü açın.",
+		"install_add": "\"Ana Ekrana Ekle\" seçeneğini seçin.",
+		"install_open": "Cove'u yeni simgesinden açın.",
 		"friends": "Arkadaşlar",
 		"logout_title": "Çıkış yap",
 		"logout_message": "Çıkış yapmak istediğinizden emin misiniz? Mesajlarınıza erişmek için tekrar giriş yapmanız gerekecektir."

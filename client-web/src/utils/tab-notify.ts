@@ -26,6 +26,15 @@ export function hasUnseenMessages(
 	return channels.some((c) => !c.archived && !isMuted(c, now) && (c.unread_count ?? 0) > 0);
 }
 
+/** The number on an installed app's icon: messages waiting in chats that may notify. Browsers without it do nothing. */
+function showCount(channels: Pick<Channel, 'archived' | 'unread_count' | 'muted_until'>[]): void {
+	const n = channels.reduce((sum, c) => sum + (c.archived || isMuted(c) ? 0 : (c.unread_count ?? 0)), 0);
+	if (n === shownCount || !('setAppBadge' in navigator)) return;
+	shownCount = n;
+	navigator.setAppBadge(n).catch(() => {}); // 0 clears it; a page that is not installed may be refused
+}
+let shownCount = -1;
+
 /** Whether unseen Whisper messages should show the dot (skipped when the peer's DM chat is archived or muted). */
 export function hasUnseenWhisperMessages(
 	unreadCount: number,
@@ -149,6 +158,7 @@ export function initTabNotifications(): () => void {
 				queued = false;
 				const channels = useChannelStore.getState().channels;
 				const whisper = useWhisperStore.getState();
+				showCount(channels);
 				const want: 'plain' | 'badge' =
 					hasUnseenMessages(channels) ||
 					hasPendingWhisperInvite(whisper.incomingInvite) ||

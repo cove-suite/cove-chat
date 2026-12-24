@@ -25,8 +25,10 @@ import { DemoBanner } from './domains/demo/components/demo-banner';
 import { VersionGate } from './domains/system/components/version-gate';
 import { syncTrayLabels } from './domains/desktop/utils/tray-labels';
 import { installPageActivity } from './lib/page-activity';
+import { startPwa } from './domains/pwa/lib/pwa';
 
 installPageActivity();
+startPwa();
 
 
 if (typeof window !== 'undefined') {

@@ -4,6 +4,7 @@ import { useAuthStore } from '@/store/store';
 import { isStaff } from '@/domains/admin/lib/roles';
 import { TabButton } from './TabButton';
 import type { SettingsTab } from './types';
+import { InstallEntry } from '@/domains/pwa/components/install-entry';
 
 interface SidebarProps {
 	activeTab: SettingsTab;
@@ -29,7 +30,7 @@ export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => 
 	const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
 	return (
-		<div className={`${isMobile ? 'w-full px-6' : 'w-[260px] border-e border-border/50 px-4'} bg-secondary flex flex-col pt-8 h-full ${isMobile ? 'pt-safe' : ''}`}>
+		<div className={`${isMobile ? 'w-full px-6' : 'w-[260px] border-e border-border/50 px-4'} bg-secondary flex flex-col overflow-y-auto pt-8 pb-4 h-full ${isMobile ? 'pt-safe' : ''}`}>
 			<div className="space-y-6">
 				<div>
 					<div className="text-[11px] font-bold text-muted-foreground uppercase px-3 mb-1.5 tracking-wider">
@@ -159,6 +160,7 @@ export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => 
 
 				<div className="pt-4 mt-auto">
 					<div className="h-[1px] bg-border mb-4 mx-2" />
+					<InstallEntry />
 					<button
 						onClick={() => setShowLogoutConfirm(true)}
 						className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-destructive hover:bg-destructive/10 transition-all text-sm font-medium cursor-pointer select-none"

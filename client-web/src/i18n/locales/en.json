@@ -2847,6 +2847,11 @@
 		"messages_count_other": "{{count}} messages"
 	},
 	"settings_nav": {
+		"install_app": "Install app",
+		"install_done": "Done",
+		"install_share": "Open your browser's Share menu.",
+		"install_add": "Choose \"Add to Home Screen\".",
+		"install_open": "Open Cove from its new icon.",
 		"friends": "Friends",
 		"logout_title": "Log out",
 		"logout_message": "Are you sure you want to log out? You will need to sign in again to access your messages."

@@ -2882,6 +2882,11 @@
 		"messages_count_other": "{{count}} сообщения"
 	},
 	"settings_nav": {
+		"install_app": "Установить приложение",
+		"install_done": "Готово",
+		"install_share": "Откройте меню «Поделиться» в браузере.",
+		"install_add": "Выберите «На экран „Домой“».",
+		"install_open": "Откройте Cove с нового значка.",
 		"friends": "Друзья",
 		"logout_title": "Выйти",
 		"logout_message": "Выйти из аккаунта? Чтобы читать сообщения, нужно будет войти снова."

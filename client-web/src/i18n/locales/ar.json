@@ -2895,6 +2895,11 @@
     "messages_count_other": "{{count}} رسائل"
   },
   "settings_nav": {
+    "install_app": "تثبيت التطبيق",
+    "install_done": "تم",
+    "install_share": "افتح قائمة المشاركة في المتصفح.",
+    "install_add": "اختر «إضافة إلى الشاشة الرئيسية».",
+    "install_open": "افتح Cove من أيقونته الجديدة.",
     "friends": "الأصدقاء",
     "logout_title": "تسجيل الخروج",
     "logout_message": "هل تريد تسجيل الخروج؟ ستحتاج إلى تسجيل الدخول مجددًا للوصول إلى رسائلك."
