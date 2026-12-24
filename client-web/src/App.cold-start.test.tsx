@@ -19,6 +19,9 @@ vi.mock('./domains/security/hooks/use-auto-lock', () => ({ useAutoLock: () => {}
 vi.mock('./domains/security/store/lock.store', () => ({
 	useLockStore: (sel: (s: unknown) => unknown) => sel({ status: { enabled: false, locked: false } }),
 }));
+// Loaded in the background after the first render: the test would end, and close its environment, while they still load.
+vi.mock('./utils/tab-notify', () => ({ initTabNotifications: () => () => {} }));
+vi.mock('./domains/sign-in/components/protect-prompt', () => ({ default: () => null }));
 vi.mock('./domains/themes/components/theme-preview-bar', () => ({ ThemePreviewBar: () => null }));
 vi.mock('./domains/themes/utils/theme-engine', () => ({ getThemeEngine: () => ({ apply: vi.fn() }) }));
 vi.mock('./domains/themes/utils/theme-settings', () => ({ definitionFor: () => ({}) }));
