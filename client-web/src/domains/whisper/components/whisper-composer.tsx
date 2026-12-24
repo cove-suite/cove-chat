@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { IconClose, IconFileText, IconSmile } from '@cove-suite/icons';
 
 import { AttachMenu } from '@/components/attach-menu';
+import { composerButtonClass, composerButtonOpenClass, COMPOSER_ICON_SIZE } from '@/components/composer-button';
 import { ComposerEmojiPanel } from '@/domains/messages/components/composer-emoji-panel';
 import { insertAtSelection } from '@/domains/emoji/utils/insert-text';
 import { RichInput, type ComposerInputHandle } from '@/domains/emoji/components/rich-input';
@@ -39,14 +40,10 @@ interface WhisperComposerProps {
 /** Whisper video messages are limited to 15 MB (everything stays in memory/IndexedDB on both devices). */
 const MAX_WHISPER_VIDEO_BYTES = 15 * 1024 * 1024;
 
-const iconButtonClass =
-	'group flex cursor-pointer items-center justify-center rounded-full p-1 text-muted-foreground transition hover:bg-secondary/80 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted-foreground';
-
 /** Dashed "incognito" composer for Whisper sessions: text, attachments, voice, video, emoji. */
 export const WhisperComposer = ({
 	channelId,
 	peerUsername,
-	isMobile,
 	isClosed,
 	hasSessionKey,
 	queuedFiles,
@@ -66,7 +63,6 @@ export const WhisperComposer = ({
 
 	const filePicker = useFilePicker((files) => onQueueFiles(files));
 	const disabled = isClosed || !hasSessionKey;
-	const iconSize = isMobile ? 18 : 22;
 	const hasContent = inputText.trim() !== '' || queuedFiles.length > 0;
 	const canSend = hasContent && !disabled && !isSending;
 
@@ -126,7 +122,7 @@ export const WhisperComposer = ({
 
 	return (
 		<div className="relative z-10 shrink-0 px-2 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0 sm:px-4">
-			<div className="relative flex flex-col overflow-hidden rounded-xl border border-dashed border-border/90 bg-secondary/70 text-flat transition-all focus-within:border-foreground/50 focus-within:ring-0">
+			<div className="relative flex flex-col overflow-hidden min-h-[38px] justify-center rounded-[19px] border border-dashed border-border/90 bg-secondary/70 text-flat transition-colors focus-within:border-foreground/50 focus-within:ring-0">
 				{queuedFiles.length > 0 && (
 					<div className="flex gap-3 overflow-x-auto border-b border-dashed border-border/80 p-3">
 						{queuedFiles.map((f, idx) => (
@@ -135,14 +131,16 @@ export const WhisperComposer = ({
 					</div>
 				)}
 
-				<div className={cn('flex items-start', isMobile ? 'gap-2 px-2 py-2' : 'gap-3 px-4 py-2.5')}>
-					<AttachMenu compact={isMobile} disabled={disabled} onPick={filePicker.open} />
+				<div className="flex items-end gap-1 px-0.5">
+					<div className="flex h-9 shrink-0 items-center">
+						<AttachMenu disabled={disabled} onPick={filePicker.open} />
+					</div>
 					<input {...filePicker.inputProps} />
 
 					<RichInput
 						ref={textareaRef}
 						data-chat-input
-						className="max-h-[140px] min-h-[24px] min-w-0 flex-1 bg-transparent pb-0 pt-[3px] text-[15px] leading-6 text-foreground"
+						className="max-h-[140px] min-h-[36px] min-w-0 flex-1 bg-transparent px-1 py-[6px] text-[15px] leading-6 text-foreground"
 						placeholder={
 							isClosed ? t('whisper.chat.session_ended') : t('composer.message_to', { target: peerUsername })
 						}
@@ -153,37 +151,35 @@ export const WhisperComposer = ({
 						onKeyDown={handleKeyDown}
 					/>
 
-					<div className={cn('flex shrink-0 items-center', isMobile ? 'gap-1' : 'gap-1.5')}>
+					<div className="flex h-9 shrink-0 items-center gap-1">
 						<button
 								type="button"
 								disabled={disabled}
 								data-emoji-toggle
 								ref={emojiButtonRef}
+								aria-pressed={showEmoji}
 								onMouseDown={(e) => e.preventDefault()}
 								onClick={(e) => {
 									e.stopPropagation();
 									setShowEmoji((v) => !v);
 								}}
-								className={iconButtonClass}
+								className={cn(composerButtonClass, showEmoji && composerButtonOpenClass)}
 								title={t('composer.add_emoji')}
 								aria-label={t('composer.add_emoji')}
 							>
-								<IconSmile
-									size={iconSize}
-									className="transition-transform group-hover:scale-110 group-disabled:scale-100"
-								/>
+								<IconSmile size={COMPOSER_ICON_SIZE} />
 							</button>
 							<VoiceRecorder
 								channelId={channelId}
 								onFile={(file) => onQueueFiles([file])}
 								onSendVoice={sendVoice}
-								size={iconSize}
+								size={COMPOSER_ICON_SIZE}
 								renderIdle={(start) => (
 									<ComposerActionButton
 										hasContent={hasContent}
 										sending={isSending}
 										disabled={disabled}
-										size={iconSize}
+										size={COMPOSER_ICON_SIZE}
 										onSend={handleSend}
 										onRecordVoice={start}
 										onRecordVideo={() => setShowVideoRecorder(true)}

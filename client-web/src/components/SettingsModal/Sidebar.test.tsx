@@ -52,3 +52,11 @@ describe('Settings sidebar Safety entry', () => {
 		sos.pending = 0;
 	});
 });
+
+describe('Settings sidebar Formatting entry', () => {
+	it('comes right after Emoji and stickers', () => {
+		show();
+		const labels = screen.getAllByRole('button').map((b) => b.textContent);
+		expect(labels.indexOf('settings.formatting')).toBe(labels.indexOf('emoji.settings.tab') + 1);
+	});
+});

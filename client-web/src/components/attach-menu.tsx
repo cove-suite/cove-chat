@@ -4,13 +4,12 @@ import { IconCalendarClock, IconContact, IconFileText, IconImage, IconMusic, Ico
 
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@cove-suite/ui';
-import { cn } from '@/lib/utils';
+import { composerButtonClass, COMPOSER_ICON_SIZE } from '@/components/composer-button';
 import type { UploadMode } from '@/hooks/use-file-picker';
 
 
 
 interface AttachMenuProps {
-	compact: boolean;
 	disabled?: boolean;
 	onPick: (mode: UploadMode) => void;
 	/** Opens the "Share a location" dialog; the entry is hidden when missing (a server or chat that cannot take locations). */
@@ -26,7 +25,7 @@ interface AttachMenuProps {
 }
 
 /** "+" button with the photo/video, audio and document choices. */
-export const AttachMenu = ({ compact, disabled, onPick, onLocation, onContact, onPoll, onSchedule, scheduleDisabled }: AttachMenuProps) => {
+export const AttachMenu = ({ disabled, onPick, onLocation, onContact, onPoll, onSchedule, scheduleDisabled }: AttachMenuProps) => {
 	const { t } = useTranslation();
 	const itemClass = 'flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium';
 
@@ -36,16 +35,11 @@ export const AttachMenu = ({ compact, disabled, onPick, onLocation, onContact, o
 				<button
 					type="button"
 					disabled={disabled}
-					className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition hover:bg-hover hover:text-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+					className={composerButtonClass}
 					title={t('composer.add_attachment')}
 					aria-label={t('composer.add_attachment')}
 				>
-					<IconPlus
-						className={cn(
-							'rounded-full bg-muted-foreground/10 p-1 hover:bg-muted-foreground/20',
-							compact ? 'h-5 w-5' : 'h-6 w-6',
-						)}
-					/>
+					<IconPlus size={COMPOSER_ICON_SIZE} />
 				</button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent

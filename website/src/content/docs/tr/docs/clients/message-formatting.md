@@ -5,7 +5,7 @@ description: Cove mesajlarında kalın, italik, renkli kod blokları ve matemati
 
 Mesajlarda küçük bir Markdown söz dizimi kullanılır. Web, masaüstü ve Android'de aynı çalışır; botlar da aynı söz dizimini kullanır.
 
-Mesaj kutusunun yanındaki **Biçimlendirme** düğmesine (`</>` simgesi) tıklayın. En sık kullanılan örnekleri ve her birinin nasıl görüneceğini yan yana gösterir.
+En sık kullanılan örnekleri görmek için **Ayarlar**'ı, ardından **Biçimlendirme**'yi açın. Her örneğin yanında nasıl görüneceği gösterilir.
 
 ## Metin
 

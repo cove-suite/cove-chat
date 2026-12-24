@@ -23,6 +23,7 @@ import { ReactionChips } from '@/domains/reactions/components/reaction-chips';
 import { myReaction, reactionBlock, reactionErrorKey, reactionToggle } from '@/domains/reactions/utils/reactions';
 import { RetryButton } from '@/domains/messages/components/retry-button';
 import { JoinPreview } from './JoinPreview';
+import { findInvite, isInviteUrl } from '@/domains/channels/utils/invite-link-text';
 import { InviteMessage } from './InviteMessage';
 import { UnknownMessage } from '@/domains/messages/components/unknown-message';
 import { isKnownMessageType } from '@/domains/messages/utils/message-types';
@@ -172,12 +173,7 @@ export const MessageItem = memo(
 			return () => window.removeEventListener('edit-message', handler);
 		}, [msg.id, msg.text]);
 
-		const joinCode = useMemo(() => {
-			if (!msg.text) return null;
-			// Match /join/ followed by alphanumeric/dashes
-			const match = msg.text.match(/\/join\/([a-zA-Z0-9-]+)/);
-			return match ? match[1] : null;
-		}, [msg.text]);
+		const invite = useMemo(() => (msg.type === 'text' ? findInvite(msg.text) : null), [msg.type, msg.text]);
 
 		const isMentioned = useMemo(() => {
 			if (!user) return false;
@@ -380,9 +376,13 @@ export const MessageItem = memo(
 			const bareBubble = bare || claim === 'bare';
 		/** Text flows its own time at the end of the last line; everything else gets a footer row. */
 		/** A link in the text gets a preview card below it: the time then goes to the row under the card, not up on the text line. */
-		const hasLinkCard = hasText && !isEditing && (!!msg.preview || (!!msg.text && !!firstLink(msg.text)));
-		const flowsMeta = hasText && !isEditing && !packShareId && !bigEmoji && !hasLinkCard;
-		const showFooter = !flowsMeta && !claim && !isEditing;
+		// An invite link gets the invite card instead of a link preview, and is left out of the text where it can be.
+		const shownText = invite ? invite.text : msg.text;
+		const cardOnly = !!invite && !invite.text && !isEditing;
+		const inviteIsFirstLink = !!invite && isInviteUrl(firstLink(msg.text ?? ''), invite.code);
+		const hasLinkCard = hasText && !isEditing && !inviteIsFirstLink && (!!msg.preview || (!!msg.text && !!firstLink(msg.text)));
+		const flowsMeta = hasText && !isEditing && !packShareId && !bigEmoji && !hasLinkCard && !cardOnly;
+		const showFooter = !flowsMeta && !claim && !isEditing && !cardOnly;
 		const hasReactions = !msg.pending && !!msg.reactions && msg.reactions.length > 0;
 		/** With reactions, the time and ticks share their row (trailing end) instead of following the text. */
 		const metaInReactions = bubble && hasReactions && !claim && (flowsMeta || showFooter);
@@ -411,6 +411,17 @@ export const MessageItem = memo(
 				? <EmojiText text={stripMarkdown(replyTarget.text ?? '')} em={1.25} />
 				: `[${replyTarget.type}]`
 			: t('chat.reply_missing');
+		/** The invite card's action row reaches the bubble's edge; give the space back when something follows it. */
+		const cardFollowed = bubble && (hasReactions || (msg.type === 'text' && (msg.pending === 'failed' || (showFooter && !metaInReactions))));
+		const copiedBadge = copied && (
+			<span
+				role="status"
+				className="animate-copy-pop pointer-events-none absolute -top-7 start-0 z-30 flex items-center gap-1 rounded-md border border-border bg-popover px-2 py-1 text-xs font-medium text-foreground"
+			>
+				<IconCheck size={12} className="text-success" />
+				{t('chat.copied')}
+			</span>
+		);
 		const body = (
 			<>
 				{msg.type === 'text' && (
@@ -463,22 +474,16 @@ export const MessageItem = memo(
 							<div data-no-quick-bar className={msg.pending ? 'opacity-60' : ''}>
 								<BigEmoji text={msg.text} classification={emojiClass} />
 							</div>
+						) : cardOnly ? (
+							<div className="relative">{copiedBadge}</div>
 						) : (
 							<div
 								className={`relative align-ui-start text-[15px] ${bubble ? '' : 'text-foreground/90 flex-1'} leading-[22px] whitespace-pre-wrap break-words min-w-0 rounded-sm ${isMobile ? '' : 'select-text cursor-text [@media(pointer:coarse)]:select-none'} ${msg.pending ? 'opacity-60' : ''} ${copied ? 'animate-copy-flash' : ''}`}
 								dir="auto"
 								data-selectable={isMobile ? undefined : ''}
 							>
-								{copied && (
-									<span
-										role="status"
-										className="animate-copy-pop pointer-events-none absolute -top-7 start-0 z-30 flex items-center gap-1 rounded-md border border-border bg-popover px-2 py-1 text-xs font-medium text-foreground"
-									>
-										<IconCheck size={12} className="text-success" />
-										{t('chat.copied')}
-									</span>
-								)}
-								{msg.text ? renderBody(msg.text) : t('chat.encrypted_placeholder')}
+								{copiedBadge}
+								{shownText ? renderBody(shownText) : t('chat.encrypted_placeholder')}
 								{!bubble && msg.edited_at && (
 									<span className="text-[10px] text-muted-foreground ms-1 inline-block select-none">
 										{t('chat.edited')}
@@ -502,13 +507,18 @@ export const MessageItem = memo(
 							</div>
 						)}
 						<div data-no-quick-bar className="contents">
-						{msg.type === 'text' && msg.preview && !isEditing && (
+						{msg.type === 'text' && msg.preview && !isEditing && !inviteIsFirstLink && (
 							<LinkPreviewCard channelId={channel.id} blob={msg.preview} text={msg.text} />
 						)}
-						{msg.type === 'text' && !msg.preview && !isEditing && !msg.pending && msg.text && (
+						{msg.type === 'text' && !msg.preview && !isEditing && !inviteIsFirstLink && !msg.pending && msg.text && (
 							<FetchedLinkPreviewCard text={msg.text} />
 						)}
 						</div>
+						{invite && !isEditing && (
+							<div data-no-quick-bar className={`${cardFollowed ? 'mb-2.5' : ''} ${msg.pending ? 'opacity-60' : ''}`}>
+								<JoinPreview inviteCode={invite.code} underText={!cardOnly} edited={!!msg.edited_at} />
+							</div>
+						)}
 						{msg.pending === 'failed' && (
 							<div className="flex items-center gap-1.5 text-[10px] text-destructive mt-0.5">
 								<IconAlertCircle size={10} />
@@ -516,12 +526,11 @@ export const MessageItem = memo(
 								<RetryButton onRetry={(msg as any)._retry} notBefore={msg.retry_not_before} />
 							</div>
 						)}
-						{joinCode && !isEditing && <div data-no-quick-bar className="contents"><JoinPreview inviteCode={joinCode} /></div>}
 					</>
 				)}
 				{/* Cards, polls and media: a click inside them never opens the quick reaction bar. */}
 				<div data-no-quick-bar className="contents">
-				{msg.type === 'invite' && <InviteMessage text={msg.text} />}
+				{msg.type === 'invite' && <div className={cardFollowed ? 'mb-2.5' : ''}><InviteMessage text={msg.text} /></div>}
 			{msg.type === 'sticker' && <StickerMessage text={msg.text} />}
 				{msg.type === 'poll' && <PollMessage msg={msg} channel={channel} />}
 				{msg.type === 'contact' && (
@@ -566,10 +575,10 @@ export const MessageItem = memo(
 							<div className={`mt-1 flex items-center justify-end gap-1 text-[11px] leading-none select-none ${bare ? 'text-muted-foreground' : metaTone}`}>{renderMeta('bubble')}</div>
 						)
 					) : (
-						<div className="swipe-fixed">{isOwn && fedStatus && !msg.pending && msg.type !== 'text' && (
+						<div className="swipe-fixed">{cardOnly && msg.edited_at && <span className="select-none text-[10px] text-muted-foreground">{t('chat.edited')}</span>}{isOwn && fedStatus && !msg.pending && (msg.type !== 'text' || cardOnly) && (
 					<DeliveryStatus msg={msg} domain={otherServers(channel).join(', ')} inline={false} />
 				)}
-				{isOwn && !(fedStatus && !msg.pending) && msg.type !== 'text' && <OwnStatus pending={msg.pending} seen={seen} nameOf={seenName} inline={false} />}</div>
+				{isOwn && !(fedStatus && !msg.pending) && (msg.type !== 'text' || cardOnly) && <OwnStatus pending={msg.pending} seen={seen} nameOf={seenName} inline={false} />}</div>
 					)}
 			</>
 		);

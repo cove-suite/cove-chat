@@ -5,7 +5,7 @@ description: Bold, italic, code blocks with colours and maths in Cove messages, 
 
 Messages use a small Markdown syntax. It works the same on web, desktop and Android, and bots use the same syntax.
 
-Click the **Formatting** button (the `</>` icon) next to the message box to see the most common examples. It shows each one next to how it will look.
+Open **Settings**, then **Formatting**, to see the most common examples. It shows each one next to how it will look.
 
 ## Text
 

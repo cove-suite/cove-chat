@@ -3,6 +3,7 @@ export type SettingsTab =
 	| 'friends'
 	| 'appearance'
 	| 'emoji'
+	| 'formatting'
 	| 'bots'
 	| 'privacy'
 	| 'safety'

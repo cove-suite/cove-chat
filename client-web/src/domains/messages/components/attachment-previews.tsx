@@ -40,7 +40,7 @@ const RemoveButton = ({ onClick, className }: { onClick: () => void; className?:
 			onClick={onClick}
 			aria-label={t('composer.remove_file')}
 			className={cn(
-				'z-20 flex h-6 w-6 items-center justify-center rounded-full bg-overlay/70 text-overlay-foreground backdrop-blur transition hover:bg-destructive hover:text-destructive-foreground',
+				'z-20 flex h-6 w-6 items-center justify-center rounded-full bg-overlay/70 text-overlay-foreground backdrop-blur transition-[color,background-color,opacity] hover:bg-destructive hover:text-destructive-foreground',
 				className,
 			)}
 		>

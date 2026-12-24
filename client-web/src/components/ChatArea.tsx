@@ -50,6 +50,7 @@ import { hasTextBody } from '@/domains/messages/utils/message-types';
 import { EmojiDock } from '@/domains/messages/components/emoji-dock';
 import { ChatSearchPanel } from './Chat/ChatSearchPanel';
 import { ChatSearchBar } from './Chat/ChatSearchBar';
+import { ChatSearchFilters } from './Chat/ChatSearchFilters';
 import { useChatSearch } from '@/hooks/useChatSearch';
 import { useFindShortcut } from '@/hooks/useFindShortcut';
 import { useChatSearchSession } from '@/hooks/useChatSearchSession';
@@ -328,7 +329,6 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 					onSearchOpenChange={(open) => (open ? openSearch() : closeSearch())}
 					searchBar={
 						<ChatSearchBar
-							channel={channel}
 							filters={filters}
 							onFiltersChange={changeFilters}
 							total={search.results.length}
@@ -342,6 +342,8 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 					}
 					onJumpToMessage={requestJump}
 				/>
+				{/* Pushes the content down: the feed is anchored at its bottom, so the messages in view stay put. */}
+				{searchOpen && <ChatSearchFilters channel={channel} filters={filters} onFiltersChange={changeFilters} />}
 				{/* Integrated Discord Call Stage */}
 				{isCallActiveInThisChannel && (
 					<VoiceCallStage channel={channel} />
@@ -408,7 +410,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 						complete={search.complete}
 						failed={search.failed}
 						onScanMore={search.scanMore}
-						currentId={search.currentId}
+						currentId={search.results[search.position]?.id ?? null}
 						onJump={(id) => {
 							// The list steps aside to show the chat at the message; the search bar stays for the next match.
 							search.select(id);

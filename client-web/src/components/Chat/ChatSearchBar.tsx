@@ -1,15 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconChevronDown, IconChevronUp, IconClose, IconLoader } from '@cove-suite/icons';
+import { IconChevronDown, IconChevronUp, IconClose, IconLoader, IconSearch } from '@cove-suite/icons';
 
-import { SearchField } from '@cove-suite/ui';
-import { cn } from '@/lib/utils';
 import type { SearchFilters } from '@/lib/history-filter';
-import type { Channel } from '@/types/api';
-import { ChatSearchFilters } from './ChatSearchFilters';
 
 interface Props {
-	channel: Channel;
 	filters: SearchFilters;
 	onFiltersChange: (next: SearchFilters) => void;
 	/** Number of matches, and the 0-based one the user is on. */
@@ -23,18 +18,17 @@ interface Props {
 	onClose: () => void;
 	/** Changes to focus and select the field again (Ctrl/Cmd+F while it is already open). */
 	focusTick?: number;
-	className?: string;
 }
 
 const ICON_BUTTON =
-	'flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:pointer-events-none disabled:opacity-40';
+	'flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-muted-foreground transition-colors duration-[120ms] hover:bg-hover hover:text-foreground active:!transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:pointer-events-none disabled:opacity-40';
 
 /**
- * The in-chat search as it sits in the chat header: one slim field, a "3 of 12" counter with up and down arrows, the
- * filter popover and a close button. Enter / Shift+Enter and the arrow keys step through the matches, Escape closes.
- * Up goes to the next older match, like Telegram.
+ * The in-chat search as it takes over the chat header: a borderless field, a "3 of 12" counter with up and down arrows
+ * and a close button (the filters are the row under it, see ChatSearchFilters). Enter / Shift+Enter and the arrow keys
+ * step through the matches, Escape closes. Up goes to the next older match, like Telegram.
  */
-export function ChatSearchBar({ channel, filters, onFiltersChange, total, position, active, scanning, onStep, onClose, focusTick = 0, className }: Props) {
+export function ChatSearchBar({ filters, onFiltersChange, total, position, active, scanning, onStep, onClose, focusTick = 0 }: Props) {
 	const { t } = useTranslation();
 	const input = useRef<HTMLInputElement>(null);
 
@@ -90,32 +84,36 @@ export function ChatSearchBar({ channel, filters, onFiltersChange, total, positi
 	);
 
 	return (
-		<div className={cn('flex w-full min-w-0 items-center gap-0.5', className)} role="search" data-testid="chat-search-bar">
-			<SearchField
+		<div className="flex h-full w-full min-w-0 items-center gap-1 animate-in fade-in duration-150 motion-reduce:animate-none" role="search" data-testid="chat-search-bar">
+			<IconSearch className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+			<input
 				ref={input}
+				type="text"
+				enterKeyHint="search"
+				autoComplete="off"
 				autoFocus
+				dir="auto"
 				value={filters.query}
-				onValueChange={(query) => onFiltersChange({ ...filters, query })}
+				onChange={(e) => onFiltersChange({ ...filters, query: e.target.value })}
 				onKeyDown={onKeyDown}
 				placeholder={t('topbar.search_placeholder')}
 				aria-label={t('topbar.search')}
-				clearLabel={t('common.clear')}
-				className="min-w-0 flex-1"
+				className="h-8 min-w-0 flex-1 border-0 bg-transparent px-2 text-start text-base text-foreground caret-link outline-none placeholder:text-muted-foreground focus:ring-0 focus-visible:outline-none"
 			/>
 			<span
-				className="min-w-9 shrink-0 whitespace-nowrap px-1.5 text-center text-xs tabular-nums text-muted-foreground"
+				className="shrink-0 whitespace-nowrap px-1.5 text-[13px] tabular-nums text-muted-foreground"
 				aria-live="polite"
 				data-testid="chat-search-counter"
 			>
 				{counter}
 			</span>
 			<button type="button" className={ICON_BUTTON} onClick={() => onStep(1)} disabled={total === 0} aria-label={t('chat_search.previous')} title={t('chat_search.previous')}>
-				<IconChevronUp className="h-5 w-5" aria-hidden />
+				<IconChevronUp className="h-[22px] w-[22px]" aria-hidden />
 			</button>
 			<button type="button" className={ICON_BUTTON} onClick={() => onStep(-1)} disabled={total === 0} aria-label={t('chat_search.next')} title={t('chat_search.next')}>
-				<IconChevronDown className="h-5 w-5" aria-hidden />
+				<IconChevronDown className="h-[22px] w-[22px]" aria-hidden />
 			</button>
-			<ChatSearchFilters channel={channel} filters={filters} onFiltersChange={onFiltersChange} />
+			<span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
 			<button type="button" className={ICON_BUTTON} onClick={onClose} aria-label={t('common.close')} title={t('common.close')}>
 				<IconClose className="h-5 w-5" aria-hidden />
 			</button>

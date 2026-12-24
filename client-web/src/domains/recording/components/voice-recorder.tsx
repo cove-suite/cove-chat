@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconLoader, IconMic, IconPause, IconPlay, IconRotateCcw, IconScissors, IconSend, IconTrash } from '@cove-suite/icons';
 
+import { composerButtonClass } from '@/components/composer-button';
 import { TrimTimeline } from '@/components/trim-timeline';
 import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { isTrimmed } from '@/utils/trim';
@@ -36,11 +37,11 @@ export default function VoiceRecorder({ onFile, onSendVoice, size = 20, renderId
 			<button
 				type="button"
 				onClick={r.start}
-				className="group flex cursor-pointer items-center justify-center h-9 w-9 rounded-full text-muted-foreground transition hover:bg-hover hover:text-foreground"
+				className={composerButtonClass}
 				title={t('chat.record_voice')}
 				aria-label={t('chat.record_voice')}
 			>
-				<IconMic size={size} className="transition-transform group-hover:scale-110" />
+				<IconMic size={size} />
 			</button>
 		);
 	}
@@ -62,7 +63,7 @@ export default function VoiceRecorder({ onFile, onSendVoice, size = 20, renderId
 					{r.liveLevels.map((level, idx) => (
 						<div
 							key={idx}
-							className="w-1 rounded-full bg-primary transition-all duration-75"
+							className="w-1 rounded-full bg-primary transition-[height] duration-75"
 							style={{ height: `${level}%` }}
 						/>
 					))}
@@ -72,7 +73,7 @@ export default function VoiceRecorder({ onFile, onSendVoice, size = 20, renderId
 					<button
 						type="button"
 						onClick={r.discard}
-						className="cursor-pointer rounded-full p-1.5 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+						className="cursor-pointer rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
 						title={t('chat.discard_recording')}
 						aria-label={t('chat.discard_recording')}
 					>
@@ -81,7 +82,7 @@ export default function VoiceRecorder({ onFile, onSendVoice, size = 20, renderId
 					<button
 						type="button"
 						onClick={r.pauseAndReview}
-						className="cursor-pointer rounded-full p-1.5 text-muted-foreground transition hover:bg-accent hover:text-foreground"
+						className="cursor-pointer rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 						title={t('chat.pause_recording')}
 						aria-label={t('chat.pause_recording')}
 					>
@@ -91,7 +92,7 @@ export default function VoiceRecorder({ onFile, onSendVoice, size = 20, renderId
 						type="button"
 						onClick={r.quickSend}
 						disabled={r.isSending}
-						className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:scale-105 hover:bg-primary/90 active:scale-95"
+						className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80"
 						title={t('chat.send_voice')}
 						aria-label={t('chat.send_voice')}
 					>
@@ -117,7 +118,7 @@ export default function VoiceRecorder({ onFile, onSendVoice, size = 20, renderId
 			<button
 				type="button"
 				onClick={r.togglePreviewPlay}
-				className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:scale-105 active:scale-95"
+				className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80"
 				title={r.isPlayingPreview ? t('voice.pause') : t('voice.play_preview')}
 				aria-label={r.isPlayingPreview ? t('voice.pause') : t('voice.play_preview')}
 			>
@@ -152,7 +153,7 @@ export default function VoiceRecorder({ onFile, onSendVoice, size = 20, renderId
 				<button
 					type="button"
 					onClick={r.resetTrim}
-					className="shrink-0 cursor-pointer rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
+					className="shrink-0 cursor-pointer rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					title={t('chat.reset_trim')}
 					aria-label={t('chat.reset_trim')}
 				>
@@ -165,7 +166,7 @@ export default function VoiceRecorder({ onFile, onSendVoice, size = 20, renderId
 					type="button"
 					onClick={r.discard}
 					disabled={r.isSending}
-					className="cursor-pointer rounded-full p-1.5 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+					className="cursor-pointer rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
 					title={t('chat.discard_recording')}
 					aria-label={t('chat.discard_recording')}
 				>
@@ -175,7 +176,7 @@ export default function VoiceRecorder({ onFile, onSendVoice, size = 20, renderId
 					type="button"
 					onClick={r.send}
 					disabled={r.isSending}
-					className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-bold text-primary-foreground transition hover:scale-105 hover:bg-primary/90 active:scale-95"
+					className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80"
 					title={t('chat.send_voice')}
 				>
 					{r.isSending ? (

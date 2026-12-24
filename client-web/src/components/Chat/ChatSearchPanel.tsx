@@ -4,6 +4,7 @@ import { IconLoader, IconSearch } from '@cove-suite/icons';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@cove-suite/ui';
+import { useChatSearchDates } from '@/hooks/useChatSearchDates';
 import { snippetAround } from '@/lib/search-snippet';
 import type { IndexedMessage } from '@/lib/history-index';
 import { cn } from '@/lib/utils';
@@ -36,6 +37,7 @@ interface Props {
  */
 export function ChatSearchPanel({ channel, results, query, active, scanning, complete, failed, onScanMore, currentId, onJump }: Props) {
 	const { t } = useTranslation();
+	const dates = useChatSearchDates();
 	const [limit, setLimit] = useState(PAGE);
 	const names = channel.member_names ?? NO_NAMES;
 	const avatars = channel.member_avatars;
@@ -47,7 +49,7 @@ export function ChatSearchPanel({ channel, results, query, active, scanning, com
 				{active && scanning && results.length === 0 && <SkeletonRows label={t('chat_search.scanning')} />}
 				{active && !scanning && results.length === 0 && <EmptyNote title={t('chat_search.no_results')} />}
 				{results.length > 0 && (
-					<ul className="py-1">
+					<ul className="flex flex-col gap-0.5 p-2">
 						{results.slice(0, limit).map((m) => {
 							const name = names[m.sender_id] || m.sender_id;
 							const text = m.text.trim();
@@ -59,25 +61,25 @@ export function ChatSearchPanel({ channel, results, query, active, scanning, com
 										onClick={() => onJump(m.id)}
 										aria-current={currentId === m.id ? 'true' : undefined}
 										className={cn(
-											'flex w-full min-w-0 cursor-pointer items-center gap-3 px-3 py-1.5 text-start transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none',
-											currentId === m.id && 'bg-accent/60',
+											'flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-[10px] px-2.5 py-[9px] text-start transition-colors duration-[120ms] hover:bg-hover active:!transform-none focus-visible:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60',
+											currentId === m.id && 'bg-hover',
 										)}
 									>
 										<Avatar userId={m.sender_id} avatarId={avatars?.[m.sender_id]} size={36} className="shrink-0" />
 										<span className="flex min-w-0 flex-1 flex-col">
 											<span className="flex items-baseline gap-2">
-												<span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{name}</span>
+												<span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{name}</span>
 												<span className="shrink-0 text-xs text-muted-foreground">
-													<bdi dir="ltr">{new Date(m.sent_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</bdi>
+													<bdi>{dates.row(m.sent_at)}</bdi>
 												</span>
 											</span>
 											<span className="truncate text-sm text-muted-foreground">
 												{snippet ? (
-													<>
+													<bdi>
 														{snippet.before}
-														{snippet.match && <mark className="rounded-sm bg-primary/20 px-px text-foreground">{snippet.match}</mark>}
+														{snippet.match && <mark className="rounded-[3px] bg-message-own px-0.5 text-message-own-foreground dark:bg-primary dark:text-primary-foreground">{snippet.match}</mark>}
 														{snippet.after}
-													</>
+													</bdi>
 												) : (
 													t(`chat_search.has_${m.kinds[0] ?? 'file'}`)
 												)}
@@ -121,9 +123,9 @@ function EmptyNote({ title }: { title: string }) {
 
 function SkeletonRows({ label }: { label: string }) {
 	return (
-		<ul className="py-1" aria-busy="true" aria-label={label} data-testid="chat-search-loading">
+		<ul className="flex flex-col gap-0.5 p-2" aria-busy="true" aria-label={label} data-testid="chat-search-loading">
 			{[0, 1, 2, 3].map((i) => (
-				<li key={i} className="flex items-center gap-3 px-3 py-1.5">
+				<li key={i} className="flex items-center gap-3 px-2.5 py-[9px]">
 					<span className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-secondary" />
 					<span className="flex flex-1 flex-col gap-1.5">
 						<span className="h-3 w-1/3 animate-pulse rounded bg-secondary" />

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { IconBell, IconBot, IconHardDrive, IconLifeBuoy, IconLogout, IconMic, IconPalette, IconServerCog, IconShield, IconSmile, IconUser, IconUsers } from '@cove-suite/icons';
+import { IconBell, IconBot, IconHardDrive, IconLifeBuoy, IconLogout, IconMic, IconPalette, IconServerCog, IconShield, IconSmile, IconType, IconUser, IconUsers } from '@cove-suite/icons';
 import { useAuthStore } from '@/store/store';
 import { isStaff } from '@/domains/admin/lib/roles';
 import { TabButton } from './TabButton';
@@ -85,6 +85,13 @@ export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => 
 							id="emoji"
 							label={t('emoji.settings.tab')}
 							icon={IconSmile}
+							activeTab={activeTab}
+							setActiveTab={setActiveTab}
+						/>
+						<TabButton
+							id="formatting"
+							label={t('settings.formatting')}
+							icon={IconType}
 							activeTab={activeTab}
 							setActiveTab={setActiveTab}
 						/>
