@@ -2,7 +2,7 @@ import { clearTextHighlight, highlightTextIn } from '@/lib/dom-highlight';
 import { FeedSkeleton } from './FeedSkeleton';
 import { useTranslation } from 'react-i18next';
 import { formatClockTime } from '@/utils/datetime';
-import { useRef, useMemo, memo, useEffect, useState, useCallback } from 'react';
+import { useRef, useMemo, memo, useEffect, useLayoutEffect, useState, useCallback } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { reverseElementScroll } from '@/lib/reverse-scroll';
 import { IconArrowDown, IconArrowUp, IconChevronDown, IconPin } from '@cove-suite/icons';
@@ -133,10 +133,22 @@ export const ChatMessageFeed = memo(
 
 		const [isAtBottom, setIsAtBottom] = useState(true);
 
+		// On the way to the newest message after the button was pressed, until it arrives or the user takes over.
+		const headingDown = useRef(false);
+		// Until this time the feed is held at the bottom: the browser's smooth scroll keeps running for a moment after
+		// it was cut short and would drag the feed up again.
+		const holdBottomUntil = useRef(0);
+		const stopHeadingDown = useCallback(() => {
+			headingDown.current = false;
+			holdBottomUntil.current = 0;
+		}, []);
 		const scrollToBottom = useCallback(() => {
+			headingDown.current = true;
 			feedRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
 		}, []);
 
+		// Tells the virtualizer about a scroll position we just wrote, without waiting for the scroll event.
+		const syncOffset = useRef<(() => void) | null>(null);
 		const virtualizer = useVirtualizer({
 			count: renderedItems.length,
 			getScrollElement: () => feedRef.current,
@@ -155,17 +167,52 @@ export const ChatMessageFeed = memo(
 					const distance = Math.abs(element.scrollTop);
 					cb(distance, isScrolling);
 					setIsAtBottom(distance < AT_BOTTOM_THRESHOLD);
+					if (distance < 1) headingDown.current = false;
 				};
 
-				const onScroll = () => handler(true);
+				const onScroll = () => {
+					if (element.scrollTop < -1 && performance.now() < holdBottomUntil.current) element.scrollTop = 0;
+					handler(true);
+				};
 				element.addEventListener('scroll', onScroll, { passive: true });
 				handler(false);
-				return () => element.removeEventListener('scroll', onScroll);
+				syncOffset.current = () => handler(false);
+				return () => {
+					syncOffset.current = null;
+					element.removeEventListener('scroll', onScroll);
+				};
 			},
 		});
 
 		const virtualItems = virtualizer.getVirtualItems();
 		const totalSize = virtualizer.getTotalSize();
+
+		// The feed hangs from its bottom edge, so a message arriving there pushes up everything above it. While the user
+		// reads older messages, scroll by the height of the new rows to keep the text where it is. The height is the one
+		// this render laid out (an estimate for new rows); the virtualizer itself corrects it once they are measured.
+		const previousItems = useRef(renderedItems);
+		const newestBefore = previousItems.current[0]?.id;
+		const addedBelow =
+			previousItems.current === renderedItems || !newestBefore
+				? 0
+				: (virtualizer.measurementsCache[renderedItems.findIndex((i) => i.id === newestBefore)]?.start ?? 0);
+		useLayoutEffect(() => {
+			previousItems.current = renderedItems;
+			const feed = feedRef.current;
+			if (!feed || addedBelow <= 0) return;
+			if (headingDown.current || performance.now() < holdBottomUntil.current) {
+				// Measuring the new rows interrupts the smooth scroll, which would leave the user stuck halfway.
+				holdBottomUntil.current = performance.now() + 1000;
+				feed.scrollTop = 0;
+				syncOffset.current?.();
+				return;
+			}
+			if (Math.abs(feed.scrollTop) < AT_BOTTOM_THRESHOLD) return;
+			feed.scrollTop -= addedBelow;
+			syncOffset.current?.();
+			// `addedBelow` belongs to this change of the rows; later renders must not apply it again.
+			// eslint-disable-next-line react-hooks/exhaustive-deps
+		}, [renderedItems]);
 
 		// Load more when reaching the top (end of our newest-first array)
 		const loaderRef = useRef<HTMLDivElement>(null);
@@ -195,6 +242,7 @@ export const ChatMessageFeed = memo(
 			}
 			const index = renderedItems.findIndex((i) => i.type === 'msg' && i.msg.id === jumpTo.id);
 			if (index >= 0) {
+				stopHeadingDown();
 				// Rows far from the viewport are only estimated until measured, so the position is corrected twice.
 				const go = () => {
 					const target = virtualizer.getOffsetForIndex(index, 'center');
@@ -339,7 +387,13 @@ export const ChatMessageFeed = memo(
 		const endSpacerHeight = totalSize - (virtualItems[virtualItems.length - 1]?.end || 0);
 
 		return (
-			<div className="flex-1 relative z-10 min-h-0">
+			<div
+				className="flex-1 relative z-10 min-h-0"
+				onWheelCapture={stopHeadingDown}
+				onTouchStartCapture={stopHeadingDown}
+				onPointerDownCapture={stopHeadingDown}
+				onKeyDownCapture={stopHeadingDown}
+			>
 			{loadingHistory && <FeedSkeleton />}
 			<div
 				className={`scrollbar-none absolute inset-0 overflow-y-auto overflow-x-hidden px-4 py-6 flex flex-col-reverse ${loadingHistory ? 'invisible' : ''}`}

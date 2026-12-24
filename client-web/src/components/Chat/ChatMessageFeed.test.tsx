@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({
@@ -12,7 +12,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 			Array.from({ length: opts.count }, (_, index) => ({ index, key: index, start: 0, end: 0, size: 0 })),
 		getTotalSize: () => 0,
 		measureElement: () => {},
-		measurementsCache: [],
+		measurementsCache: Array.from({ length: opts.count }, (_, index) => ({ start: index * 80, end: index * 80 + 80 })),
 		scrollOffset: 0,
 		scrollRect: { height: 0 },
 		scrollToIndex: () => {},
@@ -62,5 +62,46 @@ describe('ChatMessageFeed empty chat', () => {
 		render(<ChatMessageFeed messages={[]} channel={dm} historyLoaded={false} />);
 		expect(screen.queryByTestId('dm-doodle')).toBeNull();
 		expect(screen.queryByText('chat.start_dm:Alex')).toBeNull();
+	});
+});
+
+describe('ChatMessageFeed reading place', () => {
+	const at = (n: number) => ({ id: `m${n}`, sender_id: 'a', sent_at: new Date(2026, 0, 1, 12, n).toISOString() });
+	const feedAt = (scrollTop: number, before: number[], after: number[]) => {
+		const list = (ids: number[]) => ids.map(at) as never;
+		const { container, rerender } = render(<ChatMessageFeed messages={list(before)} channel={group} historyLoaded />);
+		const feed = container.querySelector('#messages-feed') as HTMLElement;
+		feed.scrollTop = scrollTop;
+		rerender(<ChatMessageFeed messages={list(after)} channel={group} historyLoaded />);
+		return feed.scrollTop;
+	};
+
+	it('scrolls by the height of new messages while the user reads older ones', () => {
+		expect(feedAt(-1000, [2, 1], [4, 3, 2, 1])).toBe(-1160);
+	});
+
+	it('follows new messages at the bottom', () => {
+		expect(feedAt(0, [2, 1], [3, 2, 1])).toBe(0);
+	});
+
+	it('goes to the newest message when one arrives during the jump to latest, unless the user scrolls', () => {
+		Element.prototype.scrollTo = vi.fn() as never;
+		const jump = (wheel: boolean) => {
+			const { container, rerender, unmount } = render(<ChatMessageFeed messages={[at(1)] as never} channel={group} historyLoaded />);
+			const feed = container.querySelector('#messages-feed') as HTMLElement;
+			feed.scrollTop = -1000;
+			fireEvent.click(screen.getByLabelText('chat.scroll_latest'));
+			if (wheel) fireEvent.wheel(feed);
+			rerender(<ChatMessageFeed messages={[at(2), at(1)] as never} channel={group} historyLoaded />);
+			const top = feed.scrollTop;
+			unmount();
+			return top;
+		};
+		expect(jump(false)).toBe(0);
+		expect(jump(true)).toBe(-1080);
+	});
+
+	it('does not move when older history is loaded', () => {
+		expect(feedAt(-1000, [3, 2], [3, 2, 1])).toBe(-1000);
 	});
 });
