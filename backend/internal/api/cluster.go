@@ -21,6 +21,8 @@ import (
 const (
 	sessionsTopic = "sessions"
 	settingsTopic = "settings"
+	// protectionTopic names the account whose sign-in protection changed.
+	protectionTopic = "protection"
 	// settingsReloadEvery re-reads the shared settings even without an announcement, in case one was lost.
 	settingsReloadEvery = 30 * time.Second
 )
@@ -92,9 +94,11 @@ func (h *Handler) JoinCluster(n *cluster.Node) (stop func()) {
 		})
 	}
 
+	n.Subscribe(protectionTopic, func(m cluster.Message) { h.gateCache.drop(string(m.Data)) })
 	n.Subscribe(settingsTopic, func(cluster.Message) { h.applyLiveSettings() })
 	n.OnReconnect(func() {
 		h.Sessions.Invalidate()
+		h.gateCache.drop("")
 		h.applyLiveSettings()
 	})
 	h.applyLiveSettings()

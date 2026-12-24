@@ -17,6 +17,8 @@ type VersionResponse struct {
 	MinClientVersion string `json:"min_client_version" example:"0.9.0"`
 	// Capabilities names the optional features this server supports; clients gate UI on these, not on versions.
 	Capabilities []string `json:"capabilities" example:"invite_messages,whisper,webrtc_sfu"`
+	// AppSignInURL is the page desktop and Android apps open in the browser to sign in; only with `passkeys`.
+	AppSignInURL string `json:"app_sign_in_url,omitempty" example:"https://chat.example.com/app-sign-in"`
 	// MapsAttribution is the credit line clients draw on every map; present only while the `maps` capability is.
 	MapsAttribution string `json:"maps_attribution,omitempty" example:"© OpenStreetMap"`
 	// MapsAreaCache is true while the server warms its tile cache around shared places (`[maps] area_cache`); clients then
@@ -53,6 +55,9 @@ func (h *Handler) GetVersion(w http.ResponseWriter, r *http.Request) {
 	h.FillMapsInfo(&info)
 	res.MapsAttribution, res.MapsCacheDays = info.MapsAttribution, info.MapsCacheDays
 	res.MapsAreaCache, res.MapsAreaRadiusKM, res.MapsAreaMaxZoom = info.MapsAreaCache, info.MapsAreaRadiusKM, info.MapsAreaMaxZoom
+	if rp, ok := h.passkeyRP(); ok {
+		res.AppSignInURL = rp.Origins[0] + "/app-sign-in"
+	}
 	writeJSON(w, http.StatusOK, res)
 }
 
@@ -83,6 +88,9 @@ func (h *Handler) capabilities() []string {
 	}
 	if h.Federation.Enabled() {
 		caps = append(caps, apistd.CapFederation)
+	}
+	if h.PasskeysAvailable() {
+		caps = append(caps, apistd.CapPasskeys)
 	}
 	if cfg := h.botSettings(); cfg.Enabled && cfg.Uploads.Enabled {
 		caps = append(caps, apistd.CapBotUploads)

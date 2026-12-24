@@ -45,7 +45,8 @@ function hasSavedUser(): boolean {
 
 export function startEarlyConnect(): void {
 	if (early || typeof window === 'undefined' || typeof SharedWorker === 'undefined') return;
-	if (isWails() || !hasSavedUser()) return;
+	// /app-sign-in never uses this browser's own session.
+	if (isWails() || !hasSavedUser() || window.location.pathname.startsWith('/app-sign-in')) return;
 	try {
 		const sw = createSharedWorker();
 		const conn: EarlyConnection = { sw, held: [], failed: false };

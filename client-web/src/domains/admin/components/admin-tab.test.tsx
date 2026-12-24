@@ -10,6 +10,10 @@ vi.mock('@/domains/system/api/use-server-capabilities', () => ({
 	useServerCapabilities: () => ({ capabilities: [], isLoaded: true, supports: () => false }),
 }));
 
+// The tab list reads the settings to know whether the server has sign-in rules.
+const config = vi.hoisted(() => ({ settings: [] as { key: string }[] }));
+vi.mock('../api/use-admin', () => ({ useAdminConfig: () => ({ data: config }) }));
+
 // The panels have their own tests and need a server; this file only checks which tabs each role gets.
 vi.mock('./overview-panel', () => ({ OverviewPanel: () => null }));
 vi.mock('./registration-panel', () => ({ RegistrationPanel: () => null }));
@@ -53,6 +57,13 @@ describe('AdminTab by role', () => {
 
 	it('shows the owner-only tabs to the owner only', () => {
 		expect(tabs('owner').textContent).toContain('Data');
+	});
+
+	it('adds the Sign-in tab only when the server has sign-in rules', () => {
+		expect(tabs('owner').textContent).not.toContain('Sign-in');
+		config.settings = [{ key: 'security.require_protection' }];
+		expect(tabs('owner').textContent).toContain('Sign-in');
+		config.settings = [];
 	});
 
 	it('renders nothing for an unknown role', () => {

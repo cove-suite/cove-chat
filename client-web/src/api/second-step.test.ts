@@ -4,6 +4,8 @@ vi.mock('@/utils/wails', () => ({ isWails: () => true }));
 vi.mock('@/lib/desktop-session', () => ({ getDesktopToken: () => 'bearer-1' }));
 vi.mock('../wailsjs/go/main/App', () => ({ AppVersion: async () => '1.2.3' }));
 
+import { useProtectionStore } from '@/domains/sign-in/store/protection.store';
+import { apiAppSignIn, apiPasskeyFinish } from '@/domains/sign-in/api/sign-in.api';
 import { APIError, apiClient, apiSecondStep, secondStepChallenge } from './client';
 
 const answer = (status: number, data: unknown) => {
@@ -36,6 +38,39 @@ describe('second sign-in step', () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		answer(401, { error: 'auth.errors.invalid_code' });
 		await expect(apiSecondStep('ch', '000000')).rejects.toThrow('auth.errors.invalid_code');
+		expect(unauthorized).not.toHaveBeenCalled();
+		window.removeEventListener('auth:unauthorized', unauthorized);
+	});
+
+	it('keeps passkeys, codes and verifiers out of the log and the session', async () => {
+		const unauthorized = vi.fn();
+		window.addEventListener('auth:unauthorized', unauthorized);
+		const logs = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'debug')].map((s) => s.mockImplementation(() => {}));
+		answer(401, { error: 'auth.errors.app_code_invalid' });
+		await expect(apiAppSignIn('secret-code', 'secret-verifier')).rejects.toThrow('auth.errors.app_code_invalid');
+		answer(401, { error: 'auth.errors.passkey_failed' });
+		await expect(apiPasskeyFinish('secret-state', { id: 'secret-credential' } as never)).rejects.toThrow('auth.errors.passkey_failed');
+		apiClient.defaults.adapter = async (config) => {
+			const { AxiosError } = await import('axios');
+			throw new AxiosError('offline', undefined, config);
+		};
+		await expect(apiClient.post('/api/me/passkeys/start', { password: 'secret-password' })).rejects.toThrow('offline');
+		expect(JSON.stringify(logs.map((s) => s.mock.calls))).not.toContain('secret');
+		expect(unauthorized).not.toHaveBeenCalled();
+		window.removeEventListener('auth:unauthorized', unauthorized);
+	});
+
+	it('hands protection_required from any request to the gate, once, without logging or signing out', async () => {
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const unauthorized = vi.fn();
+		window.addEventListener('auth:unauthorized', unauthorized);
+		answer(403, { error: 'security.errors.protection_required' });
+		await expect(apiClient.post('/api/anything', {})).rejects.toThrow('security.errors.protection_required');
+		const first = useProtectionStore.getState().refusedAt;
+		expect(first).not.toBeNull();
+		await expect(apiClient.post('/api/other', {})).rejects.toBeInstanceOf(APIError);
+		expect(useProtectionStore.getState().refusedAt).toBe(first);
+		expect(log).not.toHaveBeenCalled();
 		expect(unauthorized).not.toHaveBeenCalled();
 		window.removeEventListener('auth:unauthorized', unauthorized);
 	});

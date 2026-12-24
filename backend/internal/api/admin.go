@@ -58,6 +58,8 @@ type ConfigSettingResponse struct {
 // AdminConfigResponse lists every editable setting.
 type AdminConfigResponse struct {
 	Settings []ConfigSettingResponse `json:"settings"`
+	// PasskeysAvailable is false when server.frontend_origin has no address passkeys can be tied to (HTTPS).
+	PasskeysAvailable bool `json:"passkeys_available"`
 }
 
 // UpdateConfigRequest edits one or more settings. `password` is only needed
@@ -94,6 +96,9 @@ type ConfigChanges struct {
 	UpdateGitHubFallback   *bool   `json:"update.github_fallback,omitempty"`
 	UpdateNotifyAdmins     *bool   `json:"update.notify_admins,omitempty"`
 	SecurityTokenExpire    *int    `json:"security.token_expire_hours,omitempty"`
+	SecurityPasskeys       *bool   `json:"security.passkeys,omitempty"`
+	SecurityRequire        *string `json:"security.require_protection,omitempty" enums:"nobody,team,everyone"`
+	SecurityProtectionDays *int    `json:"security.protection_days,omitempty" enums:"0,3,7,14,30"`
 	RetentionMessagesDays  *int    `json:"retention.messages_days,omitempty"`
 
 	EmojiEnabledStyles    *[]string `json:"emoji.enabled_styles,omitempty" enums:"native,noto,twemoji,blobmoji,fluent,fxemoji"`
@@ -116,7 +121,7 @@ type ConfigChanges struct {
 	MapsAreaRadiusKM  *int    `json:"maps.area_radius_km,omitempty"`
 	MapsAreaMaxZoom   *int    `json:"maps.area_max_zoom,omitempty"`
 
-	SafetySOSEnabled     *bool   `json:"safety.sos_enabled,omitempty"`
+	SafetySOSEnabled    *bool   `json:"safety.sos_enabled,omitempty"`
 	SafetyHelpChannelID *string `json:"safety.help_channel_id,omitempty"`
 
 	BotsEnabled                       *bool   `json:"bots.enabled,omitempty"`
@@ -361,7 +366,8 @@ func (h *Handler) AdminGetConfig(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "admin.errors.config_unreadable")
 		return
 	}
-	out := AdminConfigResponse{Settings: []ConfigSettingResponse{}}
+	_, hasRP := h.relyingParty()
+	out := AdminConfigResponse{Settings: []ConfigSettingResponse{}, PasskeysAvailable: hasRP}
 	for _, s := range config.Schema() {
 		out.Settings = append(out.Settings, ConfigSettingResponse{Setting: s, Value: s.Value(cfg)})
 	}
@@ -418,7 +424,7 @@ func (h *Handler) AdminUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for _, c := range changes {
-		if strings.HasPrefix(c.Setting.Key, "bots.") && !models.CanInstallBots(actor.ServerRole) {
+		if (strings.HasPrefix(c.Setting.Key, "bots.") || strings.HasPrefix(c.Setting.Key, "security.")) && !models.IsServerAdmin(actor.ServerRole) {
 			writeError(w, http.StatusForbidden, "admin.errors.admin_only_setting")
 			return
 		}
@@ -495,6 +501,13 @@ func (h *Handler) applyLiveSettings() {
 		return
 	}
 	h.Settings.SetRegistrationMode(cfg.Registration.Mode)
+	capsChanged, rulesChanged := h.Settings.SetSignIn(cfg.Security.Passkeys, cfg.Security.RequireProtection, cfg.Security.ProtectionDays)
+	if rulesChanged {
+		h.clearStaleAsked()
+	}
+	if capsChanged && h.Hub != nil {
+		h.Hub.BroadcastCapabilities()
+	}
 	h.Settings.SetLimits(cfg.Server.MaxFileSizeMB, cfg.Server.MaxVideoSizeMB, cfg.Server.MaxVideoDurationSec)
 	h.Settings.SetCaptcha(cfg.Captcha.Enabled, cfg.Captcha.Difficulty)
 	if h.GeoManager != nil {
@@ -886,6 +899,7 @@ func (h *Handler) setServerRole(w http.ResponseWriter, r *http.Request, action s
 		writeError(w, http.StatusInternalServerError, "admin.errors.internal")
 		return
 	}
+	h.roleChanged(target.ID)
 	if role == models.ServerRoleNone {
 		h.audit(actor, action, target.Username+" ("+old+")")
 	} else {

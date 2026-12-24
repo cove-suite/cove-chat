@@ -594,6 +594,18 @@ definitions:
           $ref: '#/definitions/internal_api.SkippedMember'
         type: array
     type: object
+  internal_api.AddPasskeyRequest:
+    properties:
+      credential:
+        description: Credential is the browser's PublicKeyCredential in its standard
+          JSON form.
+        type: object
+      name:
+        example: Windows PC
+        type: string
+      state:
+        type: string
+    type: object
   internal_api.AdminAccountResponse:
     properties:
       id:
@@ -605,6 +617,10 @@ definitions:
     type: object
   internal_api.AdminConfigResponse:
     properties:
+      passkeys_available:
+        description: PasskeysAvailable is false when server.frontend_origin has no
+          address passkeys can be tied to (HTTPS).
+        type: boolean
       settings:
         items:
           $ref: '#/definitions/internal_api.ConfigSettingResponse'
@@ -694,6 +710,18 @@ definitions:
         type: array
       version:
         example: 9a8b7c6d5e4f
+        type: string
+    type: object
+  internal_api.AppSignInRequest:
+    properties:
+      code:
+        type: string
+      verifier:
+        type: string
+    type: object
+  internal_api.AppSignInTarget:
+    properties:
+      challenge:
         type: string
     type: object
   internal_api.AttributionEntry:
@@ -1754,6 +1782,22 @@ definitions:
         type: string
       safety.sos_enabled:
         type: boolean
+      security.passkeys:
+        type: boolean
+      security.protection_days:
+        enum:
+        - 0
+        - 3
+        - 7
+        - 14
+        - 30
+        type: integer
+      security.require_protection:
+        enum:
+        - nobody
+        - team
+        - everyone
+        type: string
       security.token_expire_hours:
         type: integer
       server.dev:
@@ -2807,6 +2851,44 @@ definitions:
         description: Version changes whenever the pack's contents change.
         type: string
     type: object
+  internal_api.PasskeyResponse:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      last_used_at:
+        type: string
+      name:
+        example: Windows PC
+        type: string
+    type: object
+  internal_api.PasskeySignInRequest:
+    properties:
+      app:
+        allOf:
+        - $ref: '#/definitions/internal_api.AppSignInTarget'
+        description: App asks for a one-time code for an app (see /api/login/app)
+          instead of a session here.
+      credential:
+        type: object
+      state:
+        type: string
+    type: object
+  internal_api.PasskeySignInStartRequest:
+    properties:
+      challenge:
+        type: string
+    type: object
+  internal_api.PasskeyStartResponse:
+    properties:
+      options:
+        description: 'Options is the standard WebAuthn JSON, {"publicKey": {...}},
+          with base64url values.'
+        type: object
+      state:
+        type: string
+    type: object
   internal_api.PasswordConfirmRequest:
     properties:
       password:
@@ -2883,6 +2965,16 @@ definitions:
           when registering.
         example: 2026-01
         type: string
+    type: object
+  internal_api.ProtectionStatus:
+    properties:
+      due_at:
+        description: DueAt is when requests start to be refused (security.errors.protection_required).
+        type: string
+      required:
+        description: Required is true when the rules cover the person and the account
+          is not protected yet.
+        type: boolean
     type: object
   internal_api.PushInfo:
     properties:
@@ -3336,11 +3428,26 @@ definitions:
         type: object
       error:
         type: string
+      methods:
+        description: 'Methods says what finishes the sign-in: "code" (/api/login/second-step),
+          "passkey" (/api/login/passkey/*).'
+        example:
+        - code
+        - passkey
+        items:
+          type: string
+        type: array
     type: object
   internal_api.SecurityResponse:
     properties:
+      passkeys:
+        items:
+          $ref: '#/definitions/internal_api.PasskeyResponse'
+        type: array
       password_changed_at:
         type: string
+      protection:
+        $ref: '#/definitions/internal_api.ProtectionStatus'
       two_factor:
         $ref: '#/definitions/internal_api.TwoFactorStatus'
     type: object
@@ -3963,6 +4070,11 @@ definitions:
           only on breaking changes.
         example: 2
         type: integer
+      app_sign_in_url:
+        description: AppSignInURL is the page desktop and Android apps open in the
+          browser to sign in; only with `passkeys`.
+        example: https://chat.example.com/app-sign-in
+        type: string
       capabilities:
         description: Capabilities names the optional features this server supports;
           clients gate UI on these, not on versions.
@@ -6183,7 +6295,8 @@ paths:
       consumes:
       - application/json
       description: |-
-        Removes two-step sign-in from an account, for someone who lost their authenticator and recovery codes.
+        Removes two-step sign-in and passkeys from an account, for someone who lost their authenticator,
+        recovery codes or passkeys.
         An admin cannot reset the owner or another admin; the owner can reset anyone. Audited.
         **Access:** Server Admin.
       parameters:
@@ -9820,8 +9933,8 @@ paths:
       - application/json
       description: |-
         Sets the httpOnly `cove_session` and `cove_csrf` cookies for browsers and also returns the token for Bearer clients.
-        An account with two-step sign-in answers 403 `auth.errors.second_step_required` with a `challenge` and
-        creates no session; finish at /api/login/second-step.
+        An account that needs a second step answers 403 `auth.errors.second_step_required` with a `challenge`
+        and `methods`, and creates no session; finish at /api/login/second-step or /api/login/passkey/*.
         **Access:** Public.
       parameters:
       - description: Login credentials
@@ -9863,6 +9976,137 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.ErrorResponse'
       summary: Log in and obtain a session token
+      tags:
+      - auth
+  /api/login/app:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Trades the one-time code the browser handed to the app, with the app's verifier, for a session.
+        A code lasts 2 minutes and works once; a wrong verifier uses it up too.
+        **Access:** Public.
+      parameters:
+      - description: Code and verifier
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AppSignInRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: auth.errors.app_code_invalid
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      summary: Finish an app sign-in
+      tags:
+      - auth
+  /api/login/passkey/finish:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs no password and no code. Answers like /api/login, or with `app` returns a one-time code and no
+        session or cookies. Every refusal is 401 auth.errors.passkey_failed.
+        **Access:** Public.
+      parameters:
+      - description: State and credential
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasskeySignInRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: or AppCodeResponse when app was sent
+          schema:
+            $ref: '#/definitions/internal_api.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: auth.errors.passkey_failed
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: security.errors.passkeys_off
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      summary: Finish a passkey sign-in
+      tags:
+      - auth
+  /api/login/passkey/start:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        With an empty body any passkey of this server may answer. With the `challenge` of a password sign-in
+        (403 auth.errors.second_step_required) only that account's passkeys may.
+        **Access:** Public.
+      parameters:
+      - description: Empty, or the challenge
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasskeySignInStartRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.PasskeyStartResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: auth.errors.challenge_expired or auth.errors.passkey_failed
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: security.errors.passkeys_off
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      summary: Start a passkey sign-in
       tags:
       - auth
   /api/login/second-step:
@@ -10275,6 +10519,147 @@ paths:
       summary: List the caller's drafts
       tags:
       - messages
+  /api/me/passkeys:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Takes the state from /api/me/passkeys/start and the browser's answer. The name is 1 to 40 characters.
+        **Access:** Authenticated.
+      parameters:
+      - description: State, credential and name
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AddPasskeyRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.PasskeyResponse'
+        "400":
+          description: security.errors.passkey_invalid
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: security.errors.passkeys_off
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: security.errors.passkey_limit
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Add a passkey
+      tags:
+      - security
+  /api/me/passkeys/{id}/remove:
+    post:
+      consumes:
+      - application/json
+      description: '**Access:** Authenticated.'
+      parameters:
+      - description: Passkey ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Your password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasswordConfirmRequest'
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: wrong password (admin.errors.password_invalid) or security.errors.passkeys_off
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: security.errors.passkey_not_found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove a passkey
+      tags:
+      - security
+  /api/me/passkeys/start:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Returns the WebAuthn options and a state that lasts 5 minutes and works once.
+        **Access:** Authenticated.
+      parameters:
+      - description: Your password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasswordConfirmRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.PasskeyStartResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: wrong password (admin.errors.password_invalid) or security.errors.passkeys_off
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: security.errors.passkey_limit
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Start adding a passkey
+      tags:
+      - security
   /api/me/saved:
     post:
       description: |-

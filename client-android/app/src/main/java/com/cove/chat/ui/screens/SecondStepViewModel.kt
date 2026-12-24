@@ -24,6 +24,12 @@ class SecondStepViewModel : ViewModel() {
         private set
     var code by mutableStateOf("")
         private set
+    var methods by mutableStateOf(listOf("code"))
+        private set
+
+    /** False when the account can only use a passkey here: then there are no boxes. */
+    val takesCode: Boolean get() = "code" in methods || "passkey" !in methods
+    val takesPasskey: Boolean get() = "passkey" in methods
     var recovery by mutableStateOf(false)
         private set
     var busy by mutableStateOf(false)
@@ -36,8 +42,9 @@ class SecondStepViewModel : ViewModel() {
     var signedIn by mutableStateOf(false)
         private set
 
-    fun start(challenge: String) {
+    fun start(challenge: String, methods: List<String> = listOf("code")) {
         cancel()
+        this.methods = methods
         this.challenge = challenge
     }
 

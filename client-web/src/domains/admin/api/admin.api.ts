@@ -47,7 +47,7 @@ export const adminPeerAction = (
 export const adminOverview = () => request<AdminOverview>(apiClient.get('/api/admin/overview'));
 
 export const adminGetConfig = () =>
-	request<{ settings: ConfigSetting[] }>(apiClient.get('/api/admin/config'));
+	request<{ settings: ConfigSetting[]; passkeys_available?: boolean }>(apiClient.get('/api/admin/config'));
 
 /** `password` is only needed when a change touches an owner-only setting. */
 export const adminUpdateConfig = (changes: Record<string, ConfigValue>, password?: string) =>

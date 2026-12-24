@@ -4,18 +4,19 @@ package api
 import (
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"cove/backend/internal/bots"
 
 	"cove/backend/internal/auth"
+	"cove/backend/internal/botrt"
 	"cove/backend/internal/captcha"
 	"cove/backend/internal/cluster"
 	"cove/backend/internal/config"
 	"cove/backend/internal/federation"
 	"cove/backend/internal/geoip"
 	"cove/backend/internal/gifs"
-	"cove/backend/internal/botrt"
 	"cove/backend/internal/marketplace"
 	"cove/backend/internal/middleware"
 	"cove/backend/internal/models"
@@ -118,7 +119,11 @@ type Handler struct {
 
 	secondStep loginGuard // per-account throttle on wrong two-step codes; a right password does not reset it
 
-	// Now is the clock of two-step sign-in (codes, challenges, setup expiry). Nil means time.Now; tests set it.
+	gateCache gateCache // what the sign-in rules said about each person, for a few seconds
+
+	oneUseSwept atomic.Int64 // unix time of the last removal of expired one-use records
+
+	// Now is the clock of sign-in (codes, challenges, setup expiry, protection rules). Nil means time.Now; tests set it.
 	Now func() time.Time
 
 	// globalLimiter is the per-IP limiter NewRouter builds for the API; WrapWS reuses it so the WebSocket upgrade
@@ -172,11 +177,20 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	h.secondStep.max = secondStepMaxFailures
 	h.shareLimiter(authLimiter, "auth", authRPS, int(authRPS)*2)
 	h.shareLimiter(globalLimiter, "global", globalRPS, int(globalRPS)*2)
+	// signedIn is the one way into a route that needs a session: it also applies the sign-in rules.
+	signedIn := func(handler http.HandlerFunc) http.Handler {
+		return h.Sessions.Require(h.protectionGate(handler))
+	}
+	if hub, ok := h.Hub.(interface {
+		SetGate(func(string) (bool, error))
+	}); ok {
+		hub.SetGate(h.ProtectionBlocked)
+	}
 	protect := func(handler http.HandlerFunc) http.Handler {
-		return globalLimiter.Limit(h.Sessions.Require(handler))
+		return globalLimiter.Limit(signedIn(handler))
 	}
 	protectMember := func(handler http.HandlerFunc) http.Handler {
-		return globalLimiter.Limit(h.Sessions.Require(h.RequireMember(handler)))
+		return globalLimiter.Limit(signedIn(h.RequireMember(handler)))
 	}
 
 	// Bot access tier: only `Authorization: Bot <token>` is accepted (see bots_auth.go). A route is reachable by a
@@ -191,14 +205,14 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	// Admin panel. The role is checked against the database on every request;
 	// the catch-all keeps unregistered /api/admin/ paths behind the same guard.
 	protectAdmin := func(handler http.HandlerFunc) http.Handler {
-		return globalLimiter.Limit(h.Sessions.Require(h.requireAdmin(levelStaff, handler)))
+		return globalLimiter.Limit(signedIn(h.requireAdmin(levelStaff, handler)))
 	}
 	// protectInstaller: admin or owner. Moderators are refused (installing, changing and removing bots, role changes).
 	protectInstaller := func(handler http.HandlerFunc) http.Handler {
-		return globalLimiter.Limit(h.Sessions.Require(h.requireAdmin(levelAdmin, handler)))
+		return globalLimiter.Limit(signedIn(h.requireAdmin(levelAdmin, handler)))
 	}
 	protectOwner := func(handler http.HandlerFunc) http.Handler {
-		return globalLimiter.Limit(h.Sessions.Require(h.requireAdmin(levelOwner, handler)))
+		return globalLimiter.Limit(signedIn(h.requireAdmin(levelOwner, handler)))
 	}
 	mux.Handle("GET /api/admin/overview", protectAdmin(h.AdminOverview))
 	mux.Handle("GET /api/admin/config", protectAdmin(h.AdminGetConfig))
@@ -269,6 +283,9 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/register", authLimiter.Limit(http.HandlerFunc(h.Register)))
 	mux.Handle("POST /api/login", authLimiter.Limit(http.HandlerFunc(h.Login)))
 	mux.Handle("POST /api/login/second-step", authLimiter.Limit(http.HandlerFunc(h.SecondStep)))
+	mux.Handle("POST /api/login/passkey/start", authLimiter.Limit(http.HandlerFunc(h.StartPasskeySignIn)))
+	mux.Handle("POST /api/login/passkey/finish", authLimiter.Limit(http.HandlerFunc(h.FinishPasskeySignIn)))
+	mux.Handle("POST /api/login/app", authLimiter.Limit(http.HandlerFunc(h.AppSignIn)))
 	// Deliberately not behind authLimiter: a challenge is cheap to issue and worthless without a sign-up, which
 	// has its own limit, and the strict sign-in limit would turn a retry or a shared address into a failed check.
 	// It still gets the general per-IP limit so the endpoint (which signs a fresh challenge per call) cannot be
@@ -285,6 +302,9 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/me/two-factor/enable", protect(h.EnableTwoFactor))
 	mux.Handle("POST /api/me/two-factor/disable", protect(h.DisableTwoFactor))
 	mux.Handle("POST /api/me/two-factor/recovery-codes", protect(h.RegenerateRecoveryCodes))
+	mux.Handle("POST /api/me/passkeys/start", protect(h.StartPasskey))
+	mux.Handle("POST /api/me/passkeys", protect(h.AddPasskey))
+	mux.Handle("POST /api/me/passkeys/{id}/remove", protect(h.RemovePasskey))
 	mux.Handle("POST /api/me/saved", protect(h.GetOrCreateSavedChannel))
 	mux.Handle("GET /api/sessions", protect(h.ListSessions))
 	mux.Handle("POST /api/sessions/terminate-others", protect(h.TerminateOtherSessions))

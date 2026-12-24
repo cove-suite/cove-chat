@@ -16,6 +16,8 @@ import { useLockStore } from './domains/security/store/lock.store';
 import { ThemePreviewBar } from './domains/themes/components/theme-preview-bar';
 import { getThemeEngine } from './domains/themes/utils/theme-engine';
 import { definitionFor } from './domains/themes/utils/theme-settings';
+import { ProtectionGate } from './domains/sign-in/components/protection-gate';
+import { lazySignIn } from './domains/sign-in/lazy';
 
 /** Redirect to /login when unauthenticated */
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -156,14 +158,14 @@ function AppContent() {
         {/* Support legacy /join/ paths which AppPage handles internally */}
         <Route path="/join/*" element={
           <RequireAuth>
-            <AppPage />
+            <ProtectionGate><AppPage /></ProtectionGate>
           </RequireAuth>
         } />
 
         {/* Main app shell */}
         <Route path="/" element={
           <RequireAuth>
-            <AppPage />
+            <ProtectionGate><AppPage /></ProtectionGate>
           </RequireAuth>
         } />
 
@@ -174,8 +176,18 @@ function AppContent() {
   );
 }
 
+const AppSignInPage = lazySignIn(() => import('./domains/sign-in/components/app-sign-in-page'));
+
 /** Root component; the desktop shell adds its own title bar above the routed app. */
 export default function App() {
+  // Outside the app on purpose: this page must not start, use or change the browser's own session.
+  if (!isWails() && /^\/app-sign-in\/?$/.test(window.location.pathname)) {
+    return (
+      <React.Suspense fallback={<LoadingScreen />}>
+        <AppSignInPage />
+      </React.Suspense>
+    );
+  }
   return (
     <>
       {isWails() && <DesktopTitleBar />}

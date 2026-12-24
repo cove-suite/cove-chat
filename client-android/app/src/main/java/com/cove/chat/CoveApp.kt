@@ -71,6 +71,7 @@ class CoveApp : Application() {
         com.cove.chat.push.PushRegistration.forget(this)
         whisperManager.reset()
         serverFeatures.reset()
+        com.cove.chat.data.remote.ProtectionState.end()
         preferencesManager.clearAuth()
         LocalData.wipe(this)
         BackgroundConnection.sync(this)

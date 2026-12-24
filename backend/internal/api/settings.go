@@ -30,6 +30,11 @@ type SettingsInit struct {
 	Safety config.SafetyConfig
 	// SafetySet says Safety was given; without it the defaults apply.
 	SafetySet bool
+	// PasskeysDisabled, RequireProtection and ProtectionDays are the live sign-in rules. The zero value is passkeys
+	// on and nobody required; ProtectionDays counts only when RequireProtection is given.
+	PasskeysDisabled  bool
+	RequireProtection string
+	ProtectionDays    int
 	// WhisperDisabled switches Whisper off (the zero value keeps it on, so older callers are unaffected).
 	WhisperDisabled bool
 }
@@ -54,10 +59,34 @@ func NewSettings(init SettingsInit) *Settings {
 	if init.Maps.TileURL == "" {
 		init.Maps = config.DefaultMaps()
 	}
+	if init.RequireProtection == "" {
+		init.RequireProtection, init.ProtectionDays = config.ProtectNobody, config.DefaultProtectionDays
+	}
 	if !init.SafetySet {
 		init.Safety = config.DefaultSafety()
 	}
 	return &Settings{init: init}
+}
+
+// SignIn returns whether passkeys are switched on, who must protect their account and in how many days.
+func (s *Settings) SignIn() (passkeys bool, require string, days int) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return !s.init.PasskeysDisabled, s.init.RequireProtection, s.init.ProtectionDays
+}
+
+// SetSignIn replaces the sign-in rules. It reports whether passkeys were switched, and whether what counts as
+// covered or protected changed.
+func (s *Settings) SetSignIn(passkeys bool, require string, days int) (passkeysChanged, rulesChanged bool) {
+	if require == "" {
+		require = config.ProtectNobody
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	passkeysChanged = s.init.PasskeysDisabled == passkeys
+	rulesChanged = passkeysChanged || s.init.RequireProtection != require
+	s.init.PasskeysDisabled, s.init.RequireProtection, s.init.ProtectionDays = !passkeys, require, days
+	return passkeysChanged, rulesChanged
 }
 
 // Maps returns the live maps proxy configuration.

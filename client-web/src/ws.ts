@@ -5,8 +5,9 @@ import type { MentionMeta } from '@/domains/messages/utils/mention-meta';
 import { isWails } from '@/utils/wails';
 import { logger } from '@/utils/logger';
 import { getDesktopToken } from './lib/desktop-session';
-import { createSocketManager } from '@/ws/socketManager';
+import { createSocketManager, isProtectionClose } from '@/ws/socketManager';
 import { createSharedWorker, takeEarlyConnection } from '@/ws/early';
+import { protectionRefused } from '@/domains/sign-in/store/protection.store';
 
 import { BASE_URL } from '@/api/client';
 
@@ -334,8 +335,8 @@ function setupDirectConnection() {
 				console.warn('[ws-direct] unparseable message', e);
 			}
 		},
-		onClose: (code) => {
-			handleWorkerMessage({ type: 'WS_CLOSE', code });
+		onClose: (code, reason) => {
+			handleWorkerMessage({ type: 'WS_CLOSE', code, reason });
 			if (code === 1000 || code === 1001) {
 				console.info('[ws-direct] closed normally');
 			} else {
@@ -366,12 +367,14 @@ function setupDirectConnection() {
 }
 
 function handleWorkerMessage(data: any) {
-	const { type, payload, code } = data;
+	const { type, payload, code, reason } = data;
 	if (type === 'WS_OPEN') {
 		emit('open', null);
 	} else if (type === 'WS_CLOSE') {
-		// 1008 = the server ended this session (terminated from another device, password change, reset).
-		if (code === 1008 && typeof window !== 'undefined') window.dispatchEvent(new Event('auth:unauthorized'));
+		// 1008 = the server ended this session (terminated from another device, password change, reset), unless the
+		// reason says the account must be protected first: then the gate takes over and the session stays.
+		if (isProtectionClose(code, reason)) protectionRefused();
+		else if (code === 1008 && typeof window !== 'undefined') window.dispatchEvent(new Event('auth:unauthorized'));
 		emit('close', code);
 	} else if (type === 'WS_MESSAGE') {
 		handleInbound(payload as { type: string; payload: unknown });

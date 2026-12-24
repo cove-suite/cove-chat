@@ -25,9 +25,9 @@ const socketManager = createSocketManager({
 			console.warn('[SharedWorker] unparseable message', e);
 		}
 	},
-	onClose: (code) => {
+	onClose: (code, reason) => {
 		replayCache.clear();
-		broadcast({ type: 'WS_CLOSE', code });
+		broadcast({ type: 'WS_CLOSE', code, reason });
 		if (code === 1000 || code === 1001) {
 			console.info('[SharedWorker] closed normally');
 		} else {

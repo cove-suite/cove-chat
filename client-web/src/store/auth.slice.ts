@@ -10,6 +10,7 @@ import { isWails } from '@/utils/wails';
 import { connectWS, disconnectWS } from './ws.manager';
 import { useChannelStore } from './channels.slice';
 import { useWhisperStore } from './whisperStore';
+import { resetProtectionState } from '@/domains/sign-in/store/protection.store';
 import { clearDesktopSession, loadDesktopSession, saveDesktopSession } from '@/lib/desktop-session';
 import { wipeLocalData } from '@/lib/wipe';
 import { dropLocalSubscription } from '@/domains/push/lib/push-client';
@@ -43,6 +44,8 @@ export interface AuthSlice {
 	/** Rejects with a second-step challenge (see `secondStepChallenge`) when the account also needs a code. */
 	login: (u: string, p: string) => Promise<void>;
 	completeSecondStep: (challenge: string, code: string) => Promise<void>;
+	/** Takes the answer of any other way of signing in (passkey, app sign-in). */
+	completeSignIn: (user: AuthUser) => void;
 	register: (u: string, p: string, inviteCode?: string, captcha?: string, privacyNoticeVersion?: string) => Promise<void>;
 	logout: () => Promise<void>;
 	fetchRelationships: () => Promise<void>;
@@ -72,6 +75,7 @@ export const useAuthStore = create<AuthSlice>()(
 	persist(
 		(set, get) => {
 		const signedIn = (user: AuthUser) => {
+			resetProtectionState();
 			set({ user });
 
 			// Desktop only: the token is otherwise carried by the httpOnly
@@ -167,6 +171,8 @@ export const useAuthStore = create<AuthSlice>()(
 			login: async (u, p) => {
 				signedIn(await apiLogin(u, p));
 			},
+
+			completeSignIn: signedIn,
 
 			completeSecondStep: async (challenge, code) => {
 				signedIn(await apiSecondStep(challenge, code));

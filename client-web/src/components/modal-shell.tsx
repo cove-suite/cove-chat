@@ -113,15 +113,18 @@ export const ModalShell: React.FC<ModalShellProps> = ({
 						<DialogDescription className="sr-only">{title}</DialogDescription>
 					)}
 				</DialogHeader>
-				<div
-					className={cn(
-						'max-h-[70vh] overflow-y-auto',
-						!bare && 'px-6 py-4',
-						bodyClassName,
-					)}
-				>
-					{children}
-				</div>
+				{/* A dialog that is only a question has no body, and no empty strip where it would be. */}
+				{children !== null && children !== undefined && children !== false && (
+					<div
+						className={cn(
+							'max-h-[70vh] overflow-y-auto',
+							!bare && 'px-6 py-4',
+							bodyClassName,
+						)}
+					>
+						{children}
+					</div>
+				)}
 				{footer && (
 					<DialogFooter className="border-t border-border bg-muted px-6 py-3">
 						{footer}

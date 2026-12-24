@@ -160,6 +160,9 @@ const (
 	CapBotCode    = "bot_code"
 	// CapTwoFactor means accounts can turn on two-step sign-in (/api/me/two-factor/*, /api/login/second-step).
 	CapTwoFactor = "two_factor"
+	// CapPasskeys means people can sign in with passkeys (/api/login/passkey/*, /api/me/passkeys). Absent while the
+	// admin has them off or the server has no web address with HTTPS.
+	CapPasskeys = "passkeys"
 )
 
 // CodeForStatus maps an HTTP status to the generic error code used when a handler did not pick a specific one.

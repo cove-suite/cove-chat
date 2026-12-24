@@ -78,7 +78,7 @@ describe('createSocketManager', () => {
 		expect(onMessage).toHaveBeenCalledWith('{"type":"ping"}');
 
 		sock.close(1000);
-		expect(onClose).toHaveBeenCalledWith(1000);
+		expect(onClose).toHaveBeenCalledWith(1000, undefined);
 	});
 
 	it('reports transport errors via onError — this is the fix: the direct-connection path used to have no onerror handler at all', () => {

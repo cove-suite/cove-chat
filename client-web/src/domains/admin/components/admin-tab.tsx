@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@cove-suite/ui';
@@ -15,6 +16,10 @@ import { OverviewPanel } from './overview-panel';
 import { RegistrationPanel } from './registration-panel';
 import { TeamPanel } from './team-panel';
 import { AdminReportsPanel } from '@/domains/reports/components/admin-reports-panel';
+import { lazySignIn } from '@/domains/sign-in/lazy';
+import { useAdminConfig } from '../api/use-admin';
+
+const AdminSignInPanel = lazySignIn(() => import('@/domains/sign-in/components/admin-sign-in-panel'));
 
 /**
  * The admin panel shown in Settings. Rendering is gated by the staff roles (owner, admin, moderator), but
@@ -22,10 +27,15 @@ import { AdminReportsPanel } from '@/domains/reports/components/admin-reports-pa
  * request, so a tampered client still gets 403.
  */
 export function AdminTab() {
-	const { t } = useTranslation();
 	const role = useAuthStore((s) => s.user?.server_role);
+	return isStaff(role) ? <AdminPanels role={role} /> : null;
+}
+
+function AdminPanels({ role }: { role: string | undefined }) {
+	const { t } = useTranslation();
 	const { supports } = useServerCapabilities();
-	if (!isStaff(role)) return null;
+	// Older servers have no sign-in rules, so no tab for them.
+	const signInRules = useAdminConfig().data?.settings.some((s) => s.key === 'security.require_protection');
 	const owner = isOwnerRole(role);
 
 	return (
@@ -35,6 +45,7 @@ export function AdminTab() {
 				<TabsList className="flex h-auto flex-wrap justify-start">
 					<TabsTrigger value="overview">{t('admin.tabs.overview')}</TabsTrigger>
 					<TabsTrigger value="registration">{t('admin.tabs.registration')}</TabsTrigger>
+					{signInRules && <TabsTrigger value="signin">{t('settings.signin')}</TabsTrigger>}
 					<TabsTrigger value="config">{t('admin.tabs.config')}</TabsTrigger>
 					<TabsTrigger value="emoji">{t('admin.tabs.emoji')}</TabsTrigger>
 					<TabsTrigger value="federation">{t('admin.tabs.federation')}</TabsTrigger>
@@ -51,6 +62,13 @@ export function AdminTab() {
 				<TabsContent value="registration" className="mt-6">
 					<RegistrationPanel />
 				</TabsContent>
+				{signInRules && (
+					<TabsContent value="signin" className="mt-6">
+						<Suspense fallback={null}>
+							<AdminSignInPanel />
+						</Suspense>
+					</TabsContent>
+				)}
 				<TabsContent value="config" className="mt-6">
 					<ConfigPanel />
 				</TabsContent>

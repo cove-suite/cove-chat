@@ -24,7 +24,7 @@ const (
 const (
 	noticeTwoStepOn    = "Two-step sign-in is now on for your account."
 	noticeTwoStepOff   = "Two-step sign-in is now off for your account.\n\nIf this wasn't you, change your password and turn it on again."
-	noticeTwoStepReset = "A server admin removed two-step sign-in from your account.\n\nTurn it on again in Settings, Sign-in."
+	noticeTwoStepReset = "A server admin removed two-step sign-in and passkeys from your account.\n\nSet them up again in Settings, Sign-in."
 	noticeRecoveryUsed = "A recovery code was used to sign in to your account.\n\nIf this wasn't you, change your password now."
 )
 
@@ -40,6 +40,8 @@ type SecondStepRequiredResponse struct {
 	apistd.Envelope
 	// Challenge goes back with the code to /api/login/second-step. It lasts 5 minutes.
 	Challenge string `json:"challenge"`
+	// Methods says what finishes the sign-in: "code" (/api/login/second-step), "passkey" (/api/login/passkey/*).
+	Methods []string `json:"methods" example:"code,passkey"`
 }
 
 // SecondStepRequest finishes a sign-in: code is 6 digits or a recovery code.
@@ -57,8 +59,10 @@ type TwoFactorStatus struct {
 
 // SecurityResponse is the caller's sign-in protection. It never carries a secret or a code.
 type SecurityResponse struct {
-	TwoFactor         TwoFactorStatus `json:"two_factor"`
-	PasswordChangedAt *time.Time      `json:"password_changed_at,omitempty"`
+	TwoFactor         TwoFactorStatus   `json:"two_factor"`
+	PasswordChangedAt *time.Time        `json:"password_changed_at,omitempty"`
+	Passkeys          []PasskeyResponse `json:"passkeys"`
+	Protection        ProtectionStatus  `json:"protection"`
 }
 
 // PasswordConfirmRequest is the caller's own password.
@@ -94,7 +98,7 @@ func canUseTwoStep(u *models.User) bool {
 	return !u.IsBot() && !u.IsSystem && !u.IsRemote() && u.Status != "deleted" && len(u.PwdHash) > 0
 }
 
-// secondStepNeeded runs after a right password. For an account with two-step sign-in it answers with a challenge and
+// secondStepNeeded runs after a right password. When the account needs a second step it answers with a challenge and
 // returns true; a failed read answers 500, so the second step is never skipped by accident.
 func (h *Handler) secondStepNeeded(w http.ResponseWriter, u *models.User) bool {
 	sec, err := h.Store.UserSecurity(u.ID)
@@ -102,7 +106,17 @@ func (h *Handler) secondStepNeeded(w http.ResponseWriter, u *models.User) bool {
 		writeInternal(w, "login: read sign-in protection", err, "auth.errors.session_failed")
 		return true
 	}
-	if !sec.TwoStep() {
+	passkey := len(sec.Passkeys) > 0 && h.PasskeysAvailable()
+	var methods []string
+	switch {
+	case sec.TwoStep() && passkey:
+		methods = []string{"code", "passkey"}
+	case sec.TwoStep():
+		methods = []string{"code"}
+	case passkey && covered(h.signIn().require, u):
+		// The rules ask this person to protect the account and a passkey is what they have.
+		methods = []string{"passkey"}
+	default:
 		return false
 	}
 	challenge, err := twofactor.NewChallenge(h.KEK, u.ID, u.PwdHash, h.now())
@@ -114,6 +128,7 @@ func (h *Handler) secondStepNeeded(w http.ResponseWriter, u *models.User) bool {
 	writeJSON(w, http.StatusForbidden, SecondStepRequiredResponse{
 		Envelope:  apistd.Envelope{Error: "auth.errors.second_step_required", Code: apistd.CodeForStatus(http.StatusForbidden)},
 		Challenge: challenge,
+		Methods:   methods,
 	})
 	return true
 }
@@ -287,7 +302,12 @@ func (h *Handler) GetMySecurity(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, "get sign-in protection", err, "security.errors.internal")
 		return
 	}
-	res := SecurityResponse{PasswordChangedAt: sec.PasswordChangedAt}
+	protection, err := h.askProtection(u, sec)
+	if err != nil {
+		writeInternal(w, "get sign-in protection: rules", err, "security.errors.internal")
+		return
+	}
+	res := SecurityResponse{PasswordChangedAt: sec.PasswordChangedAt, Passkeys: passkeyList(sec), Protection: protection}
 	if sec.TwoStep() {
 		res.TwoFactor = TwoFactorStatus{Enabled: true, EnabledAt: sec.EnabledAt, RecoveryLeft: len(sec.Recovery)}
 	}
@@ -391,7 +411,7 @@ func (h *Handler) EnableTwoFactor(w http.ResponseWriter, r *http.Request) {
 		}
 		at := now.UTC()
 		sec.Secret, sec.EnabledAt, sec.LastStep, sec.Recovery = sec.PendingSecret, &at, step, hashes
-		sec.PendingSecret, sec.PendingUntil = nil, nil
+		sec.PendingSecret, sec.PendingUntil, sec.AskedAt = nil, nil, nil
 		return nil
 	})
 	switch {
@@ -405,6 +425,7 @@ func (h *Handler) EnableTwoFactor(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, "two-step enable", err, "security.errors.internal")
 		return
 	}
+	h.protectionChanged(u.ID)
 	h.securityNotice(u.ID, noticeTwoStepOn)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, RecoveryCodesResponse{RecoveryCodes: codes})
@@ -417,6 +438,7 @@ func (h *Handler) turnOffTwoStep(userID string) (wasOn bool, err error) {
 		sec.TurnOffTwoStep()
 		return nil
 	})
+	h.protectionChanged(userID)
 	return wasOn, err
 }
 
@@ -496,7 +518,8 @@ func (h *Handler) RegenerateRecoveryCodes(w http.ResponseWriter, r *http.Request
 // AdminResetProtection godoc
 //
 //	@Summary     Reset someone's sign-in protection
-//	@Description Removes two-step sign-in from an account, for someone who lost their authenticator and recovery codes.
+//	@Description Removes two-step sign-in and passkeys from an account, for someone who lost their authenticator,
+//	@Description recovery codes or passkeys.
 //	@Description An admin cannot reset the owner or another admin; the owner can reset anyone. Audited.
 //	@Description **Access:** Server Admin.
 //	@Tags        admin
@@ -533,7 +556,7 @@ func (h *Handler) AdminResetProtection(w http.ResponseWriter, r *http.Request) {
 	if !h.confirmPassword(w, actor, body.Password) {
 		return
 	}
-	wasOn, err := h.turnOffTwoStep(target.ID)
+	wasOn, err := h.resetProtection(target)
 	if err != nil {
 		writeInternal(w, "reset protection", err, "admin.errors.internal")
 		return

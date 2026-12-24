@@ -10,12 +10,20 @@ export function AppendExport(arg1, arg2) {
   return window['go']['main']['App']['AppendExport'](arg1, arg2);
 }
 
+export function AppSignIn(arg1, arg2) {
+  return window['go']['main']['App']['AppSignIn'](arg1, arg2);
+}
+
 export function AppVersion() {
   return window['go']['main']['App']['AppVersion']();
 }
 
 export function BeginExport(arg1) {
   return window['go']['main']['App']['BeginExport'](arg1);
+}
+
+export function CancelAppSignIn() {
+  return window['go']['main']['App']['CancelAppSignIn']();
 }
 
 export function CheckForUpdate() {

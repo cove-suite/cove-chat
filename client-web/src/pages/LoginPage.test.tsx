@@ -1,12 +1,17 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '@/i18n';
 
-const h = vi.hoisted(() => ({ login: vi.fn(), completeSecondStep: vi.fn() }));
+const h = vi.hoisted(() => ({ login: vi.fn(), completeSecondStep: vi.fn(), completeSignIn: vi.fn(), capabilities: [] as string[], start: vi.fn(), finish: vi.fn(), get: vi.fn() }));
+vi.mock('@/domains/system/api/use-server-capabilities', () => ({
+	useServerCapabilities: () => ({ supports: (name: string) => h.capabilities.includes(name) }),
+}));
+vi.mock('@/domains/sign-in/api/sign-in.api', () => ({ apiPasskeyStart: h.start, apiPasskeyFinish: h.finish, apiAppSignIn: vi.fn() }));
+vi.mock('@/domains/sign-in/utils/webauthn', () => ({ getPasskey: h.get, isPromptClosed: (e: { name?: string }) => e?.name === 'NotAllowedError' }));
 vi.mock('@/store/store', () => ({
-	useAuthStore: (select: (s: unknown) => unknown) => select({ login: h.login, completeSecondStep: h.completeSecondStep }),
+	useAuthStore: (select: (s: unknown) => unknown) => select({ login: h.login, completeSecondStep: h.completeSecondStep, completeSignIn: h.completeSignIn }),
 }));
 
 import { APIError, AuthError } from '@/api/client';
@@ -95,5 +100,67 @@ describe('LoginPage second step', () => {
 		await signIn();
 		await waitFor(() => expect(screen.getByText('The username or password you entered is incorrect')).toBeInTheDocument());
 		expect(screen.queryByText('Enter your code')).not.toBeInTheDocument();
+	});
+});
+
+describe('LoginPage passkeys', () => {
+	beforeAll(() => import('@/domains/sign-in/components/passkey-login'), 30_000);
+	beforeEach(() => {
+		h.capabilities = ['passkeys'];
+		vi.stubGlobal('PublicKeyCredential', class {});
+		h.start.mockReset().mockResolvedValue({ options: {}, state: 'st' });
+		h.finish.mockReset().mockResolvedValue({ id: 'u' });
+		h.get.mockReset().mockResolvedValue({ id: 'cred' });
+		h.completeSignIn.mockReset();
+	});
+	afterEach(() => {
+		h.capabilities = [];
+		vi.unstubAllGlobals();
+	});
+
+	const open = () =>
+		render(
+			<MemoryRouter>
+				<LoginPage />
+			</MemoryRouter>,
+		);
+
+	it('is not offered without the capability', () => {
+		h.capabilities = [];
+		open();
+		expect(screen.queryByRole('button', { name: 'Sign in with a passkey' })).not.toBeInTheDocument();
+	});
+
+	it('signs in without a username, stays quiet on a closed prompt and shows one line on failure', async () => {
+		open();
+		const button = await screen.findByRole('button', { name: 'Sign in with a passkey' });
+		h.get.mockRejectedValueOnce(new DOMException('x', 'NotAllowedError'));
+		await act(async () => void fireEvent.click(button));
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		h.finish.mockRejectedValueOnce(new AuthError('auth.errors.passkey_failed'));
+		await act(async () => void fireEvent.click(button));
+		expect(screen.getByRole('alert')).toHaveTextContent("Passkey sign-in didn't work. Try again.");
+		await act(async () => void fireEvent.click(button));
+		expect(h.start).toHaveBeenLastCalledWith(undefined);
+		expect(h.completeSignIn).toHaveBeenCalledWith({ id: 'u' });
+	});
+
+	it('takes a passkey as the only second step, with no code boxes', async () => {
+		h.login.mockReset().mockRejectedValue(new APIError(403, 'auth.errors.second_step_required', { error: 'auth.errors.second_step_required', challenge: 'ch-2', methods: ['passkey'] }));
+		await signIn();
+		expect(await screen.findByText('Use your passkey')).toBeInTheDocument();
+		expect(screen.queryByLabelText('6-digit code')).not.toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Use a recovery code' })).not.toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+		await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Sign in with a passkey' })));
+		expect(h.start).toHaveBeenCalledWith('ch-2');
+		expect(h.completeSignIn).toHaveBeenCalled();
+	});
+
+	it('offers a passkey next to the code', async () => {
+		h.login.mockReset().mockRejectedValue(new APIError(403, 'auth.errors.second_step_required', { error: 'auth.errors.second_step_required', challenge: 'ch-3', methods: ['code', 'passkey'] }));
+		await signIn();
+		expect(await screen.findByLabelText('6-digit code')).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Use a passkey' })).toBeInTheDocument();
 	});
 });

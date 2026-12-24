@@ -45,6 +45,14 @@ enforce_min_client = false
 master_password = ""
 # Number of hours before the authentication token and session expire.
 token_expire_hours = 24
+# Sign-in with passkeys. They also need frontend_origin to be an https:// address with a host name (not an IP); with
+# [server] dev = true, http://localhost works too. Passkeys are tied to that host name: changing it stops them working.
+passkeys = true
+# Who must protect their account with two-step sign-in or a passkey: "nobody", "team" (owner, admins and moderators)
+# or "everyone".
+require_protection = "nobody"
+# Days they have to set it up, counted from the first time the server asks each person: 0, 3, 7, 14 or 30.
+protection_days = 7
 
 [database]
 # Which database stores accounts, messages and settings.

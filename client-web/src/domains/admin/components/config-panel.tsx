@@ -117,6 +117,9 @@ function DomainsInput({
 
 const isBotSetting = (key: string) => key.startsWith(BOT_SETTINGS_PREFIX);
 
+/** Shown in the Sign-in tab instead. */
+const SIGN_IN_KEYS = ['security.passkeys', 'security.require_protection', 'security.protection_days'];
+
 /**
  * Schema-driven editor for config.toml. The server decides which keys exist
  * and which need the owner; this panel never invents a setting.
@@ -129,8 +132,8 @@ export function ConfigPanel() {
 	const [draft, setDraft] = useState<Draft>({});
 	const [askPassword, setAskPassword] = useState(false);
 
-	// Registration and emoji/stickers live in their own tabs (the emoji group has a list setting this form cannot edit).
-	const settings = (config.data?.settings ?? []).filter((s) => s.key !== 'registration.mode' && s.group !== 'emoji');
+	// Registration, sign-in rules and emoji/stickers live in their own tabs (the emoji group has a list setting this form cannot edit).
+	const settings = (config.data?.settings ?? []).filter((s) => s.key !== 'registration.mode' && s.group !== 'emoji' && !SIGN_IN_KEYS.includes(s.key));
 	const dirty = settings.filter((s) => s.key in draft && !sameValue(draft[s.key], s.value));
 	const needsOwner = dirty.some((s) => s.owner_only);
 	const valueOf = (key: string) => (key in draft ? draft[key] : settings.find((s) => s.key === key)?.value);
