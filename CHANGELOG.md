@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.13.8](https://github.com/cove-suite/cove-chat/compare/v0.13.7...v0.13.8) (2026-12-24)
+
+
+### Features
+
+* **android:** folders, reminders and sign-in pages level with the web app ([cf4ccfe](https://github.com/cove-suite/cove-chat/commit/cf4ccfedb37b7625e65efd01e917e70edf1b6881))
+* **calls:** switches for noise suppression, echo cancellation and automatic volume, and no sending while silent ([#297](https://github.com/cove-suite/cove-chat/issues/297)) ([c7d3390](https://github.com/cove-suite/cove-chat/commit/c7d339027c6f801f57cb069b0ee1dd25daa13964))
+* chat folders, unread filter and mark as unread ([#294](https://github.com/cove-suite/cove-chat/issues/294)) ([659d0b4](https://github.com/cove-suite/cove-chat/commit/659d0b4a591e735690edfbb108efb4261049c781))
+* message reminders, installable web app, and Android level with the web designs ([#296](https://github.com/cove-suite/cove-chat/issues/296)) ([cf4ccfe](https://github.com/cove-suite/cove-chat/commit/cf4ccfedb37b7625e65efd01e917e70edf1b6881))
+* passkeys, sign-in rules for admins and two-step setup on Android ([#293](https://github.com/cove-suite/cove-chat/issues/293)) ([aba0610](https://github.com/cove-suite/cove-chat/commit/aba06100c544e0dabd7e832cd94f32b31aaaf11e))
+* single sign-on ([#295](https://github.com/cove-suite/cove-chat/issues/295)) ([8b04574](https://github.com/cove-suite/cove-chat/commit/8b045745fda3871e789b116cfa3023ec8701b0d4))
+* two-step sign-in with an authenticator app and recovery codes ([#292](https://github.com/cove-suite/cove-chat/issues/292)) ([1500929](https://github.com/cove-suite/cove-chat/commit/150092939012153b69960d799ad978af40721ce6))
+* **web:** install the web app, and open it without a connection ([cf4ccfe](https://github.com/cove-suite/cove-chat/commit/cf4ccfedb37b7625e65efd01e917e70edf1b6881))
+* **web:** new pinned messages bar and list ([#289](https://github.com/cove-suite/cove-chat/issues/289)) ([00f576c](https://github.com/cove-suite/cove-chat/commit/00f576c112073a2067fd6195d3bcfb31e2d641b5))
+
+
+### Bug Fixes
+
+* **android:** links to groups on other servers, search kept from another chat, and overlapping jumps ([cf4ccfe](https://github.com/cove-suite/cove-chat/commit/cf4ccfedb37b7625e65efd01e917e70edf1b6881))
+* **calls:** keep network details that arrive together with the call offer ([cf4ccfe](https://github.com/cove-suite/cove-chat/commit/cf4ccfedb37b7625e65efd01e917e70edf1b6881))
+
 ## [0.13.7](https://github.com/cove-suite/cove-chat/compare/v0.13.6...v0.13.7) (2026-12-24)
 
 
