@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { IconBot, IconLoader, IconPlus } from '@cove-suite/icons';
+import { IconLoader, IconPlus } from '@cove-suite/icons';
 import { useTranslation } from 'react-i18next';
 
 import { Avatar } from '@/components/Avatar';
-import { Button, Switch, ListRow } from '@cove-suite/ui';
+import { Button, Switch, ListRow, EmptyState } from '@cove-suite/ui';
 import { SettingRow } from '@/components/setting-row';
 import { useAuthStore } from '@/store/store';
 import { isStaff } from '@/domains/admin/lib/roles';
@@ -14,6 +14,7 @@ import { groupBots } from '../utils/sub-bots';
 import { BotSecretDialog } from './bot-secret-dialog';
 import { CreateBotDialog } from './create-bot-dialog';
 import { ManageBotDialog } from './manage-bot-dialog';
+import { NoBotsArt } from '@/components/doodles';
 
 // Loose on purpose: i18next 27's TFunction has strict overloads, so both `t` and test stubs must fit.
 type Translate = (...args: any[]) => any;
@@ -101,10 +102,7 @@ export function BotsTab() {
 
 			{isLoading && <IconLoader className="animate-spin text-link" />}
 			{data && data.items.length === 0 && (
-				<div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border p-8 text-muted-foreground">
-					<IconBot size={28} />
-					<p className="text-sm">{t('bots.list.empty')}</p>
-				</div>
+				<EmptyState illustration={NoBotsArt} title={t('bots.list.empty')} />
 			)}
 			<div className="space-y-3" data-testid="bots-list">
 				{groupBots(data?.items ?? []).map(({ bot, subs }) => (

@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconLoader, IconSearch } from '@cove-suite/icons';
+import { IconLoader } from '@cove-suite/icons';
 
 import { Avatar } from '@/components/Avatar';
-import { Button } from '@cove-suite/ui';
+import { Button, EmptyState } from '@cove-suite/ui';
 import { useChatSearchDates } from '@/hooks/useChatSearchDates';
 import { snippetAround } from '@/lib/search-snippet';
 import type { IndexedMessage } from '@/lib/history-index';
 import { cn } from '@/lib/utils';
 import type { Channel } from '@/types/api';
+import { NoMatchArt, SearchStartArt } from '@/components/doodles';
 
 const PAGE = 100;
 const NO_NAMES: Record<string, string> = {};
@@ -45,9 +46,9 @@ export function ChatSearchPanel({ channel, results, query, active, scanning, com
 	return (
 		<div className="absolute inset-0 z-30 flex min-h-0 flex-col bg-background" data-testid="chat-search-panel">
 			<div className="min-h-0 flex-1 overflow-y-auto">
-				{!active && <EmptyNote title={t('chat_search.hint')} />}
+				{!active && <EmptyState illustration={SearchStartArt} title={t('chat_search.start')} description={t('chat_search.hint')} className="min-h-full" />}
 				{active && scanning && results.length === 0 && <SkeletonRows label={t('chat_search.scanning')} />}
-				{active && !scanning && results.length === 0 && <EmptyNote title={t('chat_search.no_results')} />}
+				{active && !scanning && results.length === 0 && <EmptyState illustration={NoMatchArt} title={t('chat_search.no_results')} description={t('chat_search.no_results_hint')} className="min-h-full" />}
 				{results.length > 0 && (
 					<ul className="flex flex-col gap-0.5 p-2">
 						{results.slice(0, limit).map((m) => {
@@ -108,15 +109,6 @@ export function ChatSearchPanel({ channel, results, query, active, scanning, com
 					</Button>
 				)}
 			</div>
-		</div>
-	);
-}
-
-function EmptyNote({ title }: { title: string }) {
-	return (
-		<div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground">
-			<IconSearch className="h-8 w-8 opacity-40" aria-hidden />
-			<p>{title}</p>
 		</div>
 	);
 }

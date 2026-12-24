@@ -10,6 +10,8 @@ import { useGifSearch } from '../hooks/use-gif-search';
 import { useGifPreview } from '../utils/gif-media';
 import { useStillFrame } from '../utils/gif-still';
 import { gifColumns } from '../utils/gif-grid';
+import { EmptyState } from '@cove-suite/ui';
+import { NoMatchArt } from '@/components/doodles';
 
 interface GifPanelProps {
 	/** Called when the user picks a GIF (click, Enter or Space). */
@@ -197,9 +199,9 @@ export function GifPanel({ onSend }: GifPanelProps) {
 					</div>
 				)}
 				{empty && (
-					<p role="status" className="px-6 py-10 text-center text-sm text-muted-foreground">
-						{t('gifs.empty')}
-					</p>
+					<div role="status">
+						<EmptyState illustration={NoMatchArt} surface="popover" title={t('gifs.empty')} />
+					</div>
 				)}
 				{isFetchingNextPage && (
 					<div role="status" aria-label={t('gifs.loading_more')} className="flex justify-center py-3 text-muted-foreground">

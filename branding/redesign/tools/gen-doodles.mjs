@@ -36,6 +36,13 @@ const DOODLES = {
 	'no-chat-open': ['NoChatOpenDoodle', []],
 	// Two walkie-talkies with signal arcs between them and a heart above (the heart is the accent). Start of a direct message.
 	'dm-start': ['DmStartDoodle', []],
+	// Small empty screens (shown at 96px, see small-doodles.tsx). The gate is drawn by build-gate.mjs.
+	'search-start': ['SearchStartDoodle', []],
+	'no-requests': ['NoRequestsDoodle', []],
+	'no-blocked': ['NoBlockedDoodle', []],
+	'no-bots': ['NoBotsDoodle', []],
+	'no-stickers': ['NoStickersDoodle', []],
+	'no-scheduled': ['NoScheduledDoodle', []],
 };
 
 const blocks = [];

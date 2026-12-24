@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { IconLoader, IconPlus, IconSticker } from '@cove-suite/icons';
 
 import { ModalShell } from '@/components/modal-shell';
-import { Button, Input } from '@cove-suite/ui';
+import { Button, Input, EmptyState } from '@cove-suite/ui';
 import { useAuthStore } from '@/store/store';
 import { useCreatePack, usePacks, useUninstallPack } from '../hooks/use-packs';
 import type { Pack } from '../types/stickers.types';
@@ -14,6 +14,7 @@ import { canCreatePack } from '../utils/sticker-upload';
 import { PackDetailDialog } from './pack-detail-dialog';
 import { PackEditor } from './pack-editor';
 import { StickerImage } from './sticker-image';
+import { NoStickersArt } from '@/components/doodles';
 
 /** Formats a byte count as megabytes for the storage line. */
 const megabytes = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -107,7 +108,7 @@ export function MyStickers() {
 					<div className="space-y-2">
 						<h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('stickers.manager.mine')}</h4>
 						{groups.mine.length === 0 ? (
-							<p className="text-sm text-muted-foreground">{t('stickers.manager.none_mine')}</p>
+							<EmptyState illustration={NoStickersArt} title={t('stickers.manager.none_mine')} className="py-6" />
 						) : (
 							<ul className="space-y-2">
 								{groups.mine.map((p) =>

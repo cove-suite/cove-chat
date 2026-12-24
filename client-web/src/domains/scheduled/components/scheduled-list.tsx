@@ -4,11 +4,12 @@ import { IconCalendarClock, IconEdit, IconSend, IconTrash } from '@cove-suite/ic
 
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { ModalShell } from '@/components/modal-shell';
-import { Button } from '@cove-suite/ui';
+import { Button, EmptyState } from '@cove-suite/ui';
 import { formatMediumDateTime } from '@/lib/calendar';
 import { decryptScheduled, useChannelScheduled, useScheduledActions } from '../hooks/use-scheduled';
 import type { ScheduledItem } from '../utils/scheduled';
 import { ScheduleDialog } from './schedule-dialog';
+import { NoScheduledArt } from '@/components/doodles';
 
 interface ScheduledListProps {
 	channelId: string;
@@ -64,11 +65,7 @@ export function ScheduledList({ channelId, open, onOpenChange }: ScheduledListPr
 				bodyClassName="px-0 py-0"
 			>
 				{items.length === 0 ? (
-					<div className="flex flex-col items-center gap-2 px-6 py-10 text-center text-muted-foreground">
-						<IconCalendarClock className="size-8" aria-hidden="true" />
-						<p className="text-sm font-medium text-foreground">{t('scheduled.empty')}</p>
-						<p className="text-sm">{t('scheduled.empty_hint')}</p>
-					</div>
+					<EmptyState illustration={NoScheduledArt} surface="card" title={t('scheduled.empty')} description={t('scheduled.empty_hint')} />
 				) : (
 					<ul className="divide-y divide-border">
 						{items.map((item) => {

@@ -12,6 +12,8 @@ import type { PackItem } from '../types/stickers.types';
 import { groupPacks, initialStickerTab, orderedPacks } from '../utils/pack-groups';
 import { pruneRecentStickers } from '../utils/recent-stickers';
 import { StickerImage } from './sticker-image';
+import { EmptyState } from '@cove-suite/ui';
+import { NoStickersArt } from '@/components/doodles';
 
 interface StickerPanelProps {
 	/** Called when the user taps a sticker. */
@@ -74,7 +76,7 @@ export function StickerPanel({ onSend }: StickerPanelProps) {
 		);
 	}
 	if (packs.length === 0) {
-		return <p className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">{t('stickers.panel.empty')}</p>;
+		return <EmptyState illustration={NoStickersArt} surface="popover" title={t('stickers.panel.empty')} className="h-full" />;
 	}
 
 	const tabButton = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground';
