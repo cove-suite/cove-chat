@@ -578,17 +578,18 @@ func TestSSO_AppSignIn(t *testing.T) {
 	e := newSSOEnv(t)
 	p := e.add(t, nil)
 	verifier := strings.Repeat("v", 43)
+	confirm := ""
 	app := func(port string) (string, *browser) {
 		b := e.browser()
 		address := b.start(t, startURL(p.ID, url.Values{
-			"to": {"app"}, "challenge": {s256(verifier)}, "state": {"app-state_1"}, "port": {port},
+			"to": {"app"}, "challenge": {s256(verifier)}, "state": {"app-state_1"}, "port": {port}, "confirm": {confirm},
 		}.Encode()))
 		if !strings.HasPrefix(address, idpIssuer) {
 			return address, b
 		}
 		return b.finish(t, e.idp.authorize(t, address, ana)), b
 	}
-	for port, prefix := range map[string]string{"51000": "http://127.0.0.1:51000/done?", "android": "cove://sign-in?"} {
+	for port, prefix := range map[string]string{"51000": "http://127.0.0.1:51000/done?", "android": "intent://sign-in?"} {
 		end, b := app(port)
 		if !strings.HasPrefix(end, prefix) || mustQuery(t, end, "state") != "app-state_1" || b.cookies["cove_session"] != "" {
 			t.Fatalf("app sign-in to %s ended at %q", port, end)
@@ -598,9 +599,17 @@ func TestSSO_AppSignIn(t *testing.T) {
 			t.Fatalf("trade = %d %s", status, raw)
 		}
 		token := decode[api.LoginResponse](t, raw).Token
-		// The session is fresh: an account without a password can change things for five minutes.
-		if status, raw, _ := e.post(t, "/api/me/two-factor/setup", token, pw("")); status != 200 {
+		// Only signing in proves nothing about who is at the screen now: the provider may not have asked.
+		if status, raw, _ := e.post(t, "/api/me/two-factor/setup", token, pw("")); status != 403 {
 			t.Errorf("setup on a fresh app session = %d %s", status, raw)
+		}
+		confirm = "1"
+		end, _ = app(port)
+		confirm = ""
+		_, raw, _ = e.trade(t, mustQuery(t, end, "code"), verifier)
+		token = decode[api.LoginResponse](t, raw).Token
+		if status, raw, _ := e.post(t, "/api/me/two-factor/setup", token, pw("")); status != 200 {
+			t.Errorf("setup after confirming = %d %s", status, raw)
 		}
 		e.advance(6 * time.Minute)
 		if status, raw, _ := e.post(t, "/api/me/two-factor/setup", token, pw("")); status != 403 || !strings.Contains(raw, "confirm_required") {
@@ -692,17 +701,36 @@ func TestSSO_AccountWithoutPassword(t *testing.T) {
 			t.Errorf("%s %s unconfirmed = %d %s", method, path, status, raw)
 		}
 	}
-	e.advance(6 * time.Minute)
 	refuse("POST", "/api/me/two-factor/setup", pw(""))
 	refuse("POST", "/api/me/passkeys/start", pw(testPassword))
 	refuse("POST", "/api/me/sso/"+p.ID+"/unlink", pw(""))
 	refuse("DELETE", "/api/users/me", pw(""))
 	refuse("PATCH", "/api/users/me", map[string]string{"password": "a-new-password-1"})
 
-	// Signing in again in a browser that already has the session confirms that session.
 	b := e.browser()
 	b.cookies["cove_session"] = token
-	if end := b.finish(t, e.idp.authorize(t, b.start(t, startURL(p.ID, "to=web")), ana)); end != testOrigin+"/" || b.cookies["cove_session"] != token {
+	again := func(query string, u idpUser, signedInAgo time.Duration) string {
+		t.Helper()
+		e.idp.mu.Lock()
+		e.idp.claims = map[string]any{"auth_time": time.Now().Add(-signedInAgo).Unix()}
+		e.idp.mu.Unlock()
+		address := b.start(t, startURL(p.ID, query))
+		if asks := mustQuery(t, address, "max_age") == "300"; asks != strings.Contains(query, "confirm=1") {
+			t.Errorf("%s: max_age in %q", query, address)
+		}
+		return b.finish(t, e.idp.authorize(t, address, u))
+	}
+	// A sign-in nobody was asked for confirms nothing, and neither does an old one or another account.
+	again("to=web", ana, 0)
+	refuse("POST", "/api/me/two-factor/setup", pw(""))
+	wantSSOError(t, again("to=web&confirm=1", ana, time.Hour), "sso_expired")
+	refuse("POST", "/api/me/two-factor/setup", pw(""))
+	e.sso(t, p.ID, idpUser{sub: "sub-other", preferred: "other"})
+	wantSSOError(t, again("to=web&confirm=1", idpUser{sub: "sub-other"}, 0), "sso_other_account")
+	wantSSOError(t, again("to=web&confirm=1", idpUser{sub: "sub-unknown"}, 0), "sso_no_account")
+	refuse("POST", "/api/me/two-factor/setup", pw(""))
+	// Asked again in the browser that has the session, that session is confirmed.
+	if end := again("to=web&confirm=1", ana, time.Minute); end != testOrigin+"/" || b.cookies["cove_session"] != token {
 		t.Fatalf("sign in again ended at %q", end)
 	}
 	// The only way in cannot be removed.

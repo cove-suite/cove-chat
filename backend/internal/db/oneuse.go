@@ -30,6 +30,8 @@ type AppCode struct {
 	Expires   time.Time `json:"x"`
 	// Provider is set when a sign-in provider vouched for the person.
 	Provider string `json:"p,omitempty"`
+	// Confirm is set when the person was asked to prove who they are, so the new session counts as confirmed.
+	Confirm bool `json:"k,omitempty"`
 }
 
 // ClaimOnce marks id as used and reports whether this caller was the first. Concurrent callers see exactly one true.

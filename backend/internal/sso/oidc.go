@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -46,6 +48,8 @@ type Identity struct {
 	Subject           string
 	PreferredUsername string
 	Email             string
+	// AuthTime is when the person last signed in at the provider; zero when it does not say.
+	AuthTime time.Time
 }
 
 // Discover reads the provider's configuration from its issuer address.
@@ -94,9 +98,14 @@ func Discover(ctx context.Context, n *Net, cfg Config) (*Provider, error) {
 	}, nil
 }
 
-// AuthURL is where the browser goes to sign in: code flow with PKCE, state and nonce.
-func (p *Provider) AuthURL(state, nonce, verifier string) string {
-	return p.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier))
+// AuthURL is where the browser goes to sign in: code flow with PKCE, state and nonce. With maxAge the provider must
+// ask again when the person signed in there longer ago.
+func (p *Provider) AuthURL(state, nonce, verifier string, maxAge time.Duration) string {
+	opts := []oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)}
+	if maxAge > 0 {
+		opts = append(opts, oauth2.SetAuthURLParam("max_age", strconv.Itoa(int(maxAge/time.Second))))
+	}
+	return p.oauth.AuthCodeURL(state, opts...)
 }
 
 // Exchange trades the code for an ID token and checks it: issuer, audience, expiry and signature by the library,
@@ -129,11 +138,16 @@ func (p *Provider) Exchange(ctx context.Context, code, nonce, verifier string) (
 	var claims struct {
 		PreferredUsername any `json:"preferred_username"`
 		Email             any `json:"email"`
+		AuthTime          any `json:"auth_time"`
 	}
 	if err := id.Claims(&claims); err != nil {
 		return Identity{}, ErrIDToken
 	}
 	preferred, _ := claims.PreferredUsername.(string)
 	email, _ := claims.Email.(string)
-	return Identity{Subject: id.Subject, PreferredUsername: preferred, Email: email}, nil
+	identity := Identity{Subject: id.Subject, PreferredUsername: preferred, Email: email}
+	if at, ok := claims.AuthTime.(float64); ok && at > 0 {
+		identity.AuthTime = time.Unix(int64(at), 0)
+	}
+	return identity, nil
 }

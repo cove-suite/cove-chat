@@ -31,7 +31,7 @@ describe('app sign-in address', () => {
 
 	it('builds only the two targets', () => {
 		expect(appSignInTarget(parseAppSignIn(link('4000'))!, 'a&b')).toBe(`http://127.0.0.1:4000/done?code=a%26b&state=${state}`);
-		expect(appSignInTarget(parseAppSignIn(link('android'))!, 'k')).toBe(`cove://sign-in?code=k&state=${state}`);
+		expect(appSignInTarget(parseAppSignIn(link('android'))!, 'k')).toBe(`intent://sign-in?code=k&state=${state}#Intent;scheme=cove;package=com.cove.chat;end`);
 	});
 });
 

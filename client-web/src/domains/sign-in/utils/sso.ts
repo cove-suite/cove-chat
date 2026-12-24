@@ -13,6 +13,7 @@ const ERRORS = [
 	'sso_unavailable',
 	'sso_refused',
 	'sso_already_linked',
+	'sso_other_account',
 	'privacy_notice_required',
 	'demo_full',
 	'demo_signup_limit',
@@ -25,10 +26,11 @@ export const serverAddress = (url: string): string => new URL(url, BASE_URL || w
 
 export const goTo = (url: string) => window.location.assign(url);
 
-/** `noticeVersion` is the privacy notice a new account accepts. */
-export function ssoStartUrl(id: string, to: 'web' | 'app', noticeVersion?: string): string {
+/** `noticeVersion` is the privacy notice a new account accepts; `confirm` asks a signed-in person to prove who they are. */
+export function ssoStartUrl(id: string, to: 'web' | 'app', noticeVersion?: string, confirm = false): string {
 	const query = new URLSearchParams({ to });
 	if (noticeVersion) query.set('privacy_notice_version', noticeVersion);
+	if (confirm) query.set('confirm', '1');
 	return `${BASE_URL}/api/sso/${encodeURIComponent(id)}/start?${query}`;
 }
 
@@ -40,10 +42,10 @@ export function ssoStartUrl(id: string, to: 'web' | 'app', noticeVersion?: strin
 export async function signInWithSso(id: string, doneLine: string, noticeVersion?: string): Promise<void> {
 	const current = useAuthStore.getState().user?.id;
 	if (!isWails()) {
-		goTo(ssoStartUrl(id, 'web', noticeVersion));
+		goTo(ssoStartUrl(id, 'web', noticeVersion, Boolean(current)));
 		return;
 	}
-	const { code, verifier } = await AppSignIn(serverAddress(ssoStartUrl(id, 'app', noticeVersion)), doneLine);
+	const { code, verifier } = await AppSignIn(serverAddress(ssoStartUrl(id, 'app', noticeVersion, Boolean(current))), doneLine);
 	const user = await apiAppSignIn(code, verifier);
 	if (current && user.id !== current) throw new Error('auth.errors.sso_other_account');
 	useAuthStore.getState().completeSignIn(user);

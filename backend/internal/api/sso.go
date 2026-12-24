@@ -40,6 +40,7 @@ const (
 	ssoErrRefused       = "auth.errors.sso_refused"
 	ssoErrAlreadyLinked = "auth.errors.sso_already_linked"
 	ssoErrPrivacy       = "auth.errors.privacy_notice_required"
+	ssoErrOtherAccount  = "auth.errors.sso_other_account"
 )
 
 const (
@@ -121,7 +122,12 @@ func (h *Handler) beginSSO(ctx context.Context, w http.ResponseWriter, p *models
 		return "", err
 	}
 	h.setSSOCookie(w, browser, int(sso.StateTTL/time.Second))
-	return provider.AuthURL(sealed, state.Nonce, state.Verifier), nil
+	// A provider that still knows the person would answer without asking, which proves nothing about who is there now.
+	var maxAge time.Duration
+	if state.Confirm {
+		maxAge = confirmTTL
+	}
+	return provider.AuthURL(sealed, state.Nonce, state.Verifier, maxAge), nil
 }
 
 // StartSSO godoc
@@ -162,7 +168,7 @@ func (h *Handler) StartSSO(w http.ResponseWriter, r *http.Request) {
 		h.startSSOTest(w, r, id, q.Get("ticket"))
 		return
 	}
-	state := sso.State{For: q.Get("to"), Privacy: q.Get("privacy_notice_version")}
+	state := sso.State{For: q.Get("to"), Privacy: q.Get("privacy_notice_version"), Confirm: q.Get("confirm") == "1"}
 	if len(state.Privacy) > 64 {
 		state.Privacy = ""
 	}
@@ -289,7 +295,13 @@ func (h *Handler) FinishSSO(w http.ResponseWriter, r *http.Request) {
 		h.finishLink(w, r, p, identity, linker)
 		return
 	}
-	u, key := h.ssoAccount(r, p, identity, state.Privacy)
+	// The address with max_age passed through the browser, so the answer is checked too. A few providers never say
+	// when the person signed in (docs/sso.md).
+	if state.Confirm && !identity.AuthTime.IsZero() && time.Since(identity.AuthTime) > confirmTTL+time.Minute {
+		h.ssoFail(w, r, ssoErrExpired)
+		return
+	}
+	u, key := h.ssoAccount(r, p, identity, state)
 	if key != "" {
 		h.ssoFail(w, r, key)
 		return
@@ -298,14 +310,16 @@ func (h *Handler) FinishSSO(w http.ResponseWriter, r *http.Request) {
 		h.finishSSOForApp(w, r, u, p, state)
 		return
 	}
-	// A browser already signed in to this account is proving who it is: it keeps its session.
-	if s := h.browserSession(r); s != nil && s.UserID == u.ID {
+	s := h.browserSession(r)
+	same := s != nil && s.UserID == u.ID
+	switch {
+	case state.Confirm && !same:
+		h.ssoFail(w, r, ssoErrOtherAccount)
+		return
+	case state.Confirm:
 		err = h.markConfirmed(s.ID, u.ID)
-	} else {
-		var session auth.Session
-		if session, _, err = h.newSession(w, r, u); err == nil {
-			err = h.markConfirmed(session.ID, u.ID)
-		}
+	case !same:
+		_, _, err = h.newSession(w, r, u)
 	}
 	if err != nil {
 		logger.Errorf("sso: sign in user %s: %v", u.ID, err)
@@ -341,7 +355,7 @@ func (h *Handler) exchange(ctx context.Context, p *models.SSOProvider, code stri
 
 // ssoAccount finds the account of a provider account, by provider and `sub` alone, or makes one. The second value is
 // the sso_error key when there is none to sign in to.
-func (h *Handler) ssoAccount(r *http.Request, p *models.SSOProvider, identity sso.Identity, privacy string) (*models.User, string) {
+func (h *Handler) ssoAccount(r *http.Request, p *models.SSOProvider, identity sso.Identity, state sso.State) (*models.User, string) {
 	broken := func(op string, err error) (*models.User, string) {
 		logger.Errorf("sso: %s: %v", op, err)
 		return nil, ssoErrFailed
@@ -367,10 +381,10 @@ func (h *Handler) ssoAccount(r *http.Request, p *models.SSOProvider, identity ss
 	if !errors.Is(err, db.ErrNotFound) {
 		return broken("find account", err)
 	}
-	if !p.CreateAccounts {
+	if !p.CreateAccounts || state.Confirm {
 		return nil, ssoErrNoAccount
 	}
-	if h.PrivacyNoticeVersion != "" && privacy != h.PrivacyNoticeVersion {
+	if h.PrivacyNoticeVersion != "" && state.Privacy != h.PrivacyNoticeVersion {
 		return nil, ssoErrPrivacy
 	}
 	if h.Demo.Enabled {
@@ -430,14 +444,15 @@ func (h *Handler) finishLink(w http.ResponseWriter, r *http.Request, p *models.S
 }
 
 func (h *Handler) finishSSOForApp(w http.ResponseWriter, r *http.Request, u *models.User, p *models.SSOProvider, state sso.State) {
-	code, err := h.makeAppCode(u, state.Challenge, p.ID)
+	code, err := h.makeAppCode(u, state.Challenge, p.ID, state.Confirm)
 	if err != nil {
 		logger.Errorf("sso: make app code: %v", err)
 		h.ssoFail(w, r, ssoErrFailed)
 		return
 	}
 	query := "?" + url.Values{"code": {code}, "state": {state.AppState}}.Encode()
-	target := "cove://sign-in" + query
+	// Any app can register for cove:// addresses; this form names ours, so no other app is offered the code.
+	target := "intent://sign-in" + query + "#Intent;scheme=cove;package=com.cove.chat;end"
 	if state.Port != "android" {
 		target = "http://127.0.0.1:" + state.Port + "/done" + query
 	}

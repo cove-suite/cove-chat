@@ -48,7 +48,7 @@ func hashAppCode(code string) string {
 
 // giveAppCode answers a finished sign-in of u with a code instead of a session.
 func (h *Handler) giveAppCode(w http.ResponseWriter, u *models.User, challenge string) {
-	code, err := h.makeAppCode(u, challenge, "")
+	code, err := h.makeAppCode(u, challenge, "", false)
 	if err != nil {
 		writeInternal(w, "app sign-in: make code", err, "auth.errors.session_failed")
 		return
@@ -57,8 +57,9 @@ func (h *Handler) giveAppCode(w http.ResponseWriter, u *models.User, challenge s
 	writeJSON(w, http.StatusOK, AppCodeResponse{Code: code})
 }
 
-// makeAppCode stores a one-time code for u. providerID is set when a sign-in provider vouched for the person.
-func (h *Handler) makeAppCode(u *models.User, challenge, providerID string) (string, error) {
+// makeAppCode stores a one-time code for u. providerID is set when a sign-in provider vouched for the person,
+// and confirm when they were asked to prove who they are.
+func (h *Handler) makeAppCode(u *models.User, challenge, providerID string, confirm bool) (string, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
@@ -66,7 +67,7 @@ func (h *Handler) makeAppCode(u *models.User, challenge, providerID string) (str
 	code := base64.RawURLEncoding.EncodeToString(raw)
 	h.sweepOneUse()
 	return code, h.Store.PutAppCode(hashAppCode(code), db.AppCode{
-		UserID: u.ID, Challenge: challenge, Password: passkey.PasswordMark(u.PwdHash), Provider: providerID,
+		UserID: u.ID, Challenge: challenge, Password: passkey.PasswordMark(u.PwdHash), Provider: providerID, Confirm: confirm,
 		Expires: h.now().Add(appCodeTTL).UTC(),
 	})
 }
@@ -134,7 +135,7 @@ func (h *Handler) AppSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	session, token, err := h.newSession(w, r, u)
-	if err == nil {
+	if err == nil && code.Confirm {
 		err = h.markConfirmed(session.ID, u.ID)
 	}
 	if err != nil {

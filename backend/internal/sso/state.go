@@ -47,6 +47,8 @@ type State struct {
 	// UserID and SessionID bind a link to who asked for it; UserID is the admin for a test.
 	UserID    string `json:"u,omitempty"`
 	SessionID string `json:"d,omitempty"`
+	// Confirm is a signed-in person proving who they are, not a sign-in.
+	Confirm bool `json:"m,omitempty"`
 	// Privacy is the privacy notice version the person accepted.
 	Privacy string `json:"y,omitempty"`
 	Expires int64  `json:"e"`

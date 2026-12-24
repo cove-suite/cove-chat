@@ -78,6 +78,9 @@ identifier for a person, so after moving to a new app registration people have t
 - **No password?** An account made through a provider has none. Where Cove asks for your password to confirm a change,
   use a passkey or sign in with the provider again; that counts for 5 minutes. You can set a password on the Sign-in
   page the same way.
+  Cove asks the provider to check the person again when they signed in there more than 5 minutes ago (`max_age`). Most
+  providers do, and Cove checks their answer. Google does not say when somebody signed in, so there a browser that is
+  still signed in to Google is enough to confirm.
 - Cove does not ask for its own two-step code after a provider sign-in: that is the provider's job.
 
 ## Switching password sign-in off
