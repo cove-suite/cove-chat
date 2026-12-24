@@ -33,6 +33,7 @@ import { useChannelStore } from './channels.slice';
 import { useWindowVisibilityStore } from '@/domains/desktop/store/window-visibility.store';
 import { shouldNotifyForChannel } from '@/domains/channels/utils/chat-prefs';
 import { isDirectMessage } from '@/utils/channel';
+import { findDirectChannel } from '@/domains/channels/utils/direct-message';
 
 export interface WhisperMessageFile {
 	name: string;
@@ -308,11 +309,8 @@ export const useWhisperStore = create<WhisperState>((set, get) => {
 					}, secrets.wrappedSessionKey);
 				}
 
-				// Find and select the DM channel for this peer if not already active
-				const channels = useChannelStore.getState().channels;
-				const dmChannel = channels.find((c) =>
-					c.members?.includes(invite.initiatorId) && c.members?.length === 2,
-				);
+				// Open the DM with this peer. A named group of two is not it: a reply typed there would go out in the open.
+				const dmChannel = findDirectChannel(useChannelStore.getState().channels, invite.initiatorId);
 				if (dmChannel) {
 					useChannelStore.getState().setActiveChannel(dmChannel);
 				}
