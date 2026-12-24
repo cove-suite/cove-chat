@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.13.5](https://github.com/cove-suite/cove-chat/compare/v0.13.4...v0.13.5) (2026-12-24)
+
+
+### Features
+
+* **web:** new rising tide animation on the connecting screen ([#279](https://github.com/cove-suite/cove-chat/issues/279)) ([05be5ee](https://github.com/cove-suite/cove-chat/commit/05be5ee5afe693f190c3b107fae27b7b8fca192f))
+* **web:** react to a message with one click ([#270](https://github.com/cove-suite/cove-chat/issues/270)) ([08d725c](https://github.com/cove-suite/cove-chat/commit/08d725c64324cbaf00e51372e5764818bbd15d3a))
+* **web:** red dot on the browser tab for unread messages ([#239](https://github.com/cove-suite/cove-chat/issues/239)) ([2a22d65](https://github.com/cove-suite/cove-chat/commit/2a22d651f165cab25d9da79dbb9377981a7684e4))
+* **web:** show a member's bio when hovering their avatar ([#249](https://github.com/cove-suite/cove-chat/issues/249)) ([cfceb0b](https://github.com/cove-suite/cove-chat/commit/cfceb0b15836c2f629e0fe8b8d28cf19b551744c))
+
+
+### Bug Fixes
+
+* **web:** accepting a Whisper invite opens the direct message ([#278](https://github.com/cove-suite/cove-chat/issues/278)) ([2e44dca](https://github.com/cove-suite/cove-chat/commit/2e44dcabda4c8492cfb67ce8757468d7915a366c))
+
 ## [0.13.4](https://github.com/cove-suite/cove-chat/compare/v0.13.3...v0.13.4) (2026-12-20)
 
 
