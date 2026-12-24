@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.11](https://github.com/cove-suite/cove-chat/compare/v0.13.10...v0.13.11) (2026-12-24)
+
+
+### Bug Fixes
+
+* build the web client image without files from other folders ([#302](https://github.com/cove-suite/cove-chat/issues/302)) ([fb67af5](https://github.com/cove-suite/cove-chat/commit/fb67af512f7709d9e5252c03425cc1582a50f960))
+
 ## [0.13.10](https://github.com/cove-suite/cove-chat/compare/v0.13.9...v0.13.10) (2026-12-24)
 
 
