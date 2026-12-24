@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.7](https://github.com/cove-suite/cove-chat/compare/v0.13.6...v0.13.7) (2026-12-24)
+
+
+### Features
+
+* **web:** empty screen illustrations, tighter message bubbles and reactions ([#288](https://github.com/cove-suite/cove-chat/issues/288)) ([fb75641](https://github.com/cove-suite/cove-chat/commit/fb75641acc425e2ce1e270e15fc1c0b6c52841db))
+* **web:** new group invite card, chat search and message box buttons ([#286](https://github.com/cove-suite/cove-chat/issues/286)) ([dd0f78b](https://github.com/cove-suite/cove-chat/commit/dd0f78b3fa42272b14f22301e2a41c9523aebaa8))
+
 ## [0.13.6](https://github.com/cove-suite/cove-chat/compare/v0.13.5...v0.13.6) (2026-12-24)
 
 
