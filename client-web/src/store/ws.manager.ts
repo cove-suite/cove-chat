@@ -178,6 +178,8 @@ export function initWebSocket() {
 
 	onWS('channel_key', (payload: any) => {
 		const { channel_id } = payload;
+		// Pins read before the key came say "[encrypted]": read them again.
+		void (window as any).queryClient?.invalidateQueries({ queryKey: pinsKey(channel_id) });
 		const hasKey = useChannelStore.getState().channels.some(c => c.id === channel_id);
 		
 		// Only play sound if we didn't have the channel AND we are already connected for a while (avoiding login burst)
