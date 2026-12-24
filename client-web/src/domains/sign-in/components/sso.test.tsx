@@ -80,6 +80,14 @@ describe('confirmation', () => {
 		expect(screen.queryByLabelText(/Your password/)).not.toBeInTheDocument();
 	});
 
+	it('does not ask again after confirming at the provider', async () => {
+		api.apiGetSecurity.mockResolvedValue({ ...passwordless, confirmed: true });
+		show(dialog(vi.fn()));
+		expect(await screen.findByText("Confirmed it's you")).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: /Continue with/ })).not.toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Go' })).toBeEnabled();
+	});
+
 	it('offers the connected provider, and says so when it was not confirmed', async () => {
 		api.apiGetSecurity.mockResolvedValue(passwordless);
 		sso.signIn.mockResolvedValue(undefined);

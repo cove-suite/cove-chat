@@ -65,6 +65,8 @@ type SecurityResponse struct {
 	Protection        ProtectionStatus  `json:"protection"`
 	// HasPassword is false for an account made by a sign-in provider that never set one.
 	HasPassword bool `json:"has_password"`
+	// Confirmed is true while this session can make changes without a password, for an account that has none.
+	Confirmed bool `json:"confirmed"`
 	// SSO is the enabled sign-in providers and any other one this account is connected to.
 	SSO []SSOAccountResponse `json:"sso"`
 }
@@ -323,7 +325,7 @@ func (h *Handler) GetMySecurity(w http.ResponseWriter, r *http.Request) {
 	}
 	res := SecurityResponse{
 		PasswordChangedAt: sec.PasswordChangedAt, Passkeys: passkeyList(sec), Protection: protection,
-		HasPassword: len(u.PwdHash) > 0, SSO: providers,
+		HasPassword: len(u.PwdHash) > 0, SSO: providers, Confirmed: len(u.PwdHash) == 0 && h.confirmed(r, u),
 	}
 	if sec.TwoStep() {
 		res.TwoFactor = TwoFactorStatus{Enabled: true, EnabledAt: sec.EnabledAt, RecoveryLeft: len(sec.Recovery)}

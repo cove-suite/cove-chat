@@ -11,6 +11,8 @@ export interface SecurityInfo {
 	protection?: { required: boolean; due_at?: string };
 	/** False for accounts made by single sign-on; absent on servers without it. */
 	has_password?: boolean;
+	/** This session proved who it is a few minutes ago (accounts without a password). */
+	confirmed?: boolean;
 	sso?: (SsoProvider & { connected: boolean })[];
 }
 

@@ -28,7 +28,8 @@ vi.mock('@/api/client', () => ({
 }));
 
 const refreshChannels = vi.fn().mockResolvedValue(undefined);
-const channelState = { channels: [] as unknown[], refreshChannels };
+const resetChannels = vi.fn();
+const channelState = { channels: [] as unknown[], refreshChannels, resetChannels };
 vi.mock('./channels.slice', () => ({
 	useChannelStore: Object.assign(() => channelState, {
 		getState: () => channelState,
@@ -39,6 +40,7 @@ vi.mock('./ws.manager', () => ({ connectWS: vi.fn(), disconnectWS: vi.fn() }));
 const loadChannelCache = vi.fn();
 vi.mock('@/lib/channel-cache', () => ({ loadChannelCache: (...a: unknown[]) => loadChannelCache(...a), saveChannelCache: vi.fn() }));
 
+import { wipeLocalData } from '@/lib/wipe';
 import { useAuthStore } from './auth.slice';
 
 const saved = { id: 'u1', username: 'me', token: 't' };
@@ -76,5 +78,36 @@ describe('initAuth cold start', () => {
 		await useAuthStore.getState().initAuth();
 		expect(useAuthStore.getState().isAuthLoading).toBe(false);
 		expect(apiMe).not.toHaveBeenCalled();
+	});
+});
+
+describe('coming back from a sign-in provider', () => {
+	const come = async (before: unknown, me: unknown) => {
+		window.history.replaceState(null, '', '/?sso=done');
+		useAuthStore.setState({ user: before as never, isAuthLoading: true });
+		resetChannels.mockClear();
+		vi.mocked(wipeLocalData).mockClear();
+		apiMe.mockImplementationOnce(() => (me ? Promise.resolve(me) : Promise.reject({ status: 401 })));
+		await useAuthStore.getState().initAuth();
+		expect(window.location.search).toBe('');
+		expect(useAuthStore.getState().isAuthLoading).toBe(false);
+	};
+
+	it('signs in a person this browser does not know', async () => {
+		await come(null, saved);
+		expect(useAuthStore.getState().user?.id).toBe('u1');
+		expect(wipeLocalData).not.toHaveBeenCalled();
+	});
+
+	it('removes what belonged to another person first', async () => {
+		await come({ ...saved, id: 'u0' }, saved);
+		expect(useAuthStore.getState().user?.id).toBe('u1');
+		expect(wipeLocalData).toHaveBeenCalled();
+		expect(resetChannels).toHaveBeenCalled();
+	});
+
+	it('stays signed out when there is no session', async () => {
+		await come(null, null);
+		expect(useAuthStore.getState().user).toBeNull();
 	});
 });

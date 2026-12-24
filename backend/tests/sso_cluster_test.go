@@ -35,7 +35,7 @@ func TestCluster_SSOStateIsSharedAndUsedOnce(t *testing.T) {
 	callback := idp.authorize(t, b.start(t, startURL(p.ID, "to=web")), ana)
 	cookie := b.cookies["cove_sso"]
 	b.base = c.b.srv.URL
-	if end := b.finish(t, callback); end != testOrigin+"/" {
+	if end := b.finish(t, callback); end != testOrigin+"/?sso=done" {
 		t.Fatalf("finish on the other node = %q", end)
 	}
 	b.base, b.cookies["cove_sso"] = c.a.srv.URL, cookie

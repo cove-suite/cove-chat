@@ -15,7 +15,8 @@ const getWsUrl = () => {
 	// Derive WS URL from the current API BASE_URL
 	// e.g. http://127.0.0.1:4000 -> ws://127.0.0.1:4000
 	//      https://chat.example.com -> wss://chat.example.com
-	const url = new URL(BASE_URL);
+	// An empty base (the server and the web client on one address) means the page's own origin.
+	const url = new URL(BASE_URL || window.location.origin);
 	const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
 	return `${protocol}//${url.host}`;
 };

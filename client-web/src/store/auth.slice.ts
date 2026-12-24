@@ -71,6 +71,15 @@ export interface AuthSlice {
 	deleteAccount: (password: string) => Promise<void>;
 }
 
+/** True once after a sign-in provider sent the browser back with a new session, which this page knows nothing about. */
+function takeSsoReturn(): boolean {
+	const answer = isWails() ? null : new URLSearchParams(window.location.search).get('sso');
+	if (!answer) return false;
+	window.history.replaceState(window.history.state, '', window.location.pathname);
+	if (answer === 'confirmed') void import('@/domains/sign-in/utils/toast-sso-error').then((m) => m.toastConfirmed());
+	return answer === 'done';
+}
+
 export const useAuthStore = create<AuthSlice>()(
 	persist(
 		(set, get) => {
@@ -97,6 +106,21 @@ export const useAuthStore = create<AuthSlice>()(
 			initAuth: async () => {
 				try {
 					let saved = get().user;
+					if (takeSsoReturn()) {
+						const me = await apiMe().catch(() => null);
+						if (me) {
+							// Somebody else was signed in on this device: nothing of theirs may show or stay.
+							if (saved && saved.id !== me.id) {
+								useChannelStore.getState().resetChannels();
+								useWhisperStore.getState().resetWhisper();
+								queryClient.clear();
+								await wipeLocalData();
+								set({ relationships: [], incomingRequests: [] });
+							}
+							signedIn(me);
+							return;
+						}
+					}
 					const hasShellSession = await loadDesktopSession();
 					if (!saved && hasShellSession) {
 						// Web storage was wiped but the shell still holds a session: rebuild the user from it.

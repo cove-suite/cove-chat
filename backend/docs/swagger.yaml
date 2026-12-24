@@ -482,7 +482,6 @@ definitions:
     type: object
   cove_backend_internal_models.MessageType:
     enum:
-    - bot
     - text
     - file
     - voice
@@ -493,9 +492,9 @@ definitions:
     - location
     - contact
     - sos
+    - bot
     type: string
     x-enum-varnames:
-    - MessageTypeBot
     - MessageTypeText
     - MessageTypeFile
     - MessageTypeVoice
@@ -506,6 +505,7 @@ definitions:
     - MessageTypeLocation
     - MessageTypeContact
     - MessageTypeSOS
+    - MessageTypeBot
   cove_backend_internal_models.PollSettings:
     properties:
       anonymous:
@@ -3618,6 +3618,10 @@ definitions:
     type: object
   internal_api.SecurityResponse:
     properties:
+      confirmed:
+        description: Confirmed is true while this session can make changes without
+          a password, for an account that has none.
+        type: boolean
       has_password:
         description: HasPassword is false for an account made by a sign-in provider
           that never set one.
@@ -13457,6 +13461,11 @@ paths:
       - description: Accepted privacy notice
         in: query
         name: privacy_notice_version
+        type: string
+      - description: '1 when a signed-in person proves who they are: the provider
+          must have asked them in the last 5 minutes'
+        in: query
+        name: confirm
         type: string
       responses:
         "302":

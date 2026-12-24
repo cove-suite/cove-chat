@@ -146,6 +146,7 @@ func (h *Handler) beginSSO(ctx context.Context, w http.ResponseWriter, p *models
 //	@Param       state                  query string false "App state"
 //	@Param       port                   query string false "Port, or android"
 //	@Param       privacy_notice_version query string false "Accepted privacy notice"
+//	@Param       confirm                query string false "1 when a signed-in person proves who they are: the provider must have asked them in the last 5 minutes"
 //	@Success     302
 //	@Failure     429 {object} ErrorResponse
 //	@Router      /api/sso/{id}/start [get]
@@ -310,6 +311,7 @@ func (h *Handler) FinishSSO(w http.ResponseWriter, r *http.Request) {
 		h.finishSSOForApp(w, r, u, p, state)
 		return
 	}
+	done := "/"
 	s := h.browserSession(r)
 	same := s != nil && s.UserID == u.ID
 	switch {
@@ -317,8 +319,11 @@ func (h *Handler) FinishSSO(w http.ResponseWriter, r *http.Request) {
 		h.ssoFail(w, r, ssoErrOtherAccount)
 		return
 	case state.Confirm:
+		done = "/?sso=confirmed"
 		err = h.markConfirmed(s.ID, u.ID)
 	case !same:
+		// The web client looks for a session it does not know of only when told.
+		done = "/?sso=done"
 		_, _, err = h.newSession(w, r, u)
 	}
 	if err != nil {
@@ -327,7 +332,7 @@ func (h *Handler) FinishSSO(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	origin, _ := h.ssoOrigin()
-	http.Redirect(w, r, origin+"/", http.StatusFound)
+	http.Redirect(w, r, origin+done, http.StatusFound)
 }
 
 // browserSession is the live session of the request's cookie, or nil.

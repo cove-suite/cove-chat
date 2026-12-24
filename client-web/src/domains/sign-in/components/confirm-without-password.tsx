@@ -23,7 +23,7 @@ interface Props {
 export default function ConfirmWithoutPassword({ onPasswordless, onConfirmed }: Props) {
 	const { t } = useTranslation();
 	const supported = useTwoFactorSupported();
-	const security = useQuery({ queryKey: securityKey, queryFn: apiGetSecurity, enabled: supported });
+	const security = useQuery({ queryKey: securityKey, queryFn: apiGetSecurity, enabled: supported, refetchOnMount: 'always' });
 	const passwordless = security.data?.has_password === false;
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState('');
@@ -58,7 +58,7 @@ export default function ConfirmWithoutPassword({ onPasswordless, onConfirmed }: 
 		}
 	};
 
-	if (confirmed) {
+	if (confirmed || security.data?.confirmed) {
 		return (
 			<p role="status" className="flex items-center gap-2 text-sm text-foreground">
 				<IconCheck size={16} className="shrink-0" />

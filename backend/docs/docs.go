@@ -13242,6 +13242,12 @@ const docTemplate = `{
                         "description": "Accepted privacy notice",
                         "name": "privacy_notice_version",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "1 when a signed-in person proves who they are: the provider must have asked them in the last 5 minutes",
+                        "name": "confirm",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -14646,7 +14652,6 @@ const docTemplate = `{
         "cove_backend_internal_models.MessageType": {
             "type": "string",
             "enum": [
-                "bot",
                 "text",
                 "file",
                 "voice",
@@ -14656,10 +14661,10 @@ const docTemplate = `{
                 "poll",
                 "location",
                 "contact",
-                "sos"
+                "sos",
+                "bot"
             ],
             "x-enum-varnames": [
-                "MessageTypeBot",
                 "MessageTypeText",
                 "MessageTypeFile",
                 "MessageTypeVoice",
@@ -14669,7 +14674,8 @@ const docTemplate = `{
                 "MessageTypePoll",
                 "MessageTypeLocation",
                 "MessageTypeContact",
-                "MessageTypeSOS"
+                "MessageTypeSOS",
+                "MessageTypeBot"
             ]
         },
         "cove_backend_internal_models.PollSettings": {
@@ -19084,6 +19090,10 @@ const docTemplate = `{
         "internal_api.SecurityResponse": {
             "type": "object",
             "properties": {
+                "confirmed": {
+                    "description": "Confirmed is true while this session can make changes without a password, for an account that has none.",
+                    "type": "boolean"
+                },
                 "has_password": {
                     "description": "HasPassword is false for an account made by a sign-in provider that never set one.",
                     "type": "boolean"

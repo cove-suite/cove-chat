@@ -134,7 +134,7 @@ func (e *ssoEnv) signInSSO(t *testing.T, providerID string, u idpUser) (string, 
 func (e *ssoEnv) sso(t *testing.T, providerID string, u idpUser) string {
 	t.Helper()
 	end, b := e.signInSSO(t, providerID, u)
-	if end != testOrigin+"/" || b.cookies["cove_session"] == "" || b.cookies["csrf_token"] == "" && len(b.cookies) < 2 {
+	if end != testOrigin+"/?sso=done" || b.cookies["cove_session"] == "" || b.cookies["csrf_token"] == "" && len(b.cookies) < 2 {
 		t.Fatalf("sso sign-in ended at %q with cookies %v", end, b.cookies)
 	}
 	return b.cookies["cove_session"]
@@ -319,7 +319,7 @@ func TestSSO_StateIsBoundAndUsedOnce(t *testing.T) {
 	stranger.start(t, startURL(p.ID, "to=web"))
 	wantSSOError(t, stranger.finish(t, callback), "sso_expired")
 	cookie := b.cookies["cove_sso"]
-	if end := b.finish(t, callback); end != testOrigin+"/" {
+	if end := b.finish(t, callback); end != testOrigin+"/?sso=done" {
 		t.Fatalf("own callback = %q", end)
 	}
 	b.cookies["cove_sso"] = cookie
@@ -550,7 +550,7 @@ func TestSSO_ParallelFirstSignInsMakeOneAccount(t *testing.T) {
 	}
 	wg.Wait()
 	for i, end := range ends {
-		if end != testOrigin+"/" {
+		if end != testOrigin+"/?sso=done" {
 			t.Errorf("sign-in %d ended at %q", i, end)
 		}
 	}
@@ -730,7 +730,7 @@ func TestSSO_AccountWithoutPassword(t *testing.T) {
 	wantSSOError(t, again("to=web&confirm=1", idpUser{sub: "sub-unknown"}, 0), "sso_no_account")
 	refuse("POST", "/api/me/two-factor/setup", pw(""))
 	// Asked again in the browser that has the session, that session is confirmed.
-	if end := again("to=web&confirm=1", ana, time.Minute); end != testOrigin+"/" || b.cookies["cove_session"] != token {
+	if end := again("to=web&confirm=1", ana, time.Minute); end != testOrigin+"/?sso=confirmed" || !e.status(t, token).Confirmed || b.cookies["cove_session"] != token {
 		t.Fatalf("sign in again ended at %q", end)
 	}
 	// The only way in cannot be removed.
