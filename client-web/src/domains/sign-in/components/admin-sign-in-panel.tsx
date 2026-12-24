@@ -14,6 +14,8 @@ import { adminErrorMessage } from '@/domains/admin/utils/admin-errors';
 import { SERVER_VERSION_KEY } from '@/domains/system/api/use-server-capabilities';
 import { useAuthStore } from '@/store/store';
 import { securityKey } from '../api/sign-in.api';
+import { adminSsoKey } from '../api/sso-admin.api';
+import SsoAdminGroup from './sso-admin-group';
 
 const RULES = ['nobody', 'team', 'everyone'];
 const DAYS = [0, 3, 7, 14, 30];
@@ -31,7 +33,7 @@ function Row({ icon: Icon, title, detail, children }: { icon: CoveIcon; title: s
 	);
 }
 
-/** Admin "Sign-in": the sign-in rules. Each change is saved at once. */
+/** Admin "Sign-in": the sign-in rules and single sign-on. Each change is saved at once. */
 export default function AdminSignInPanel() {
 	const { t } = useTranslation();
 	const qc = useQueryClient();
@@ -48,6 +50,9 @@ export default function AdminSignInPanel() {
 	const passkeys = setting('security.passkeys');
 	const rule = setting('security.require_protection');
 	const days = setting('security.protection_days');
+	// Only servers with single sign-on have it, and only admins and the owner may manage it.
+	const passwords = setting('security.password_sign_in');
+	const manages = role === 'admin' || isOwnerRole(role);
 	const available = (config.data.passkeys_available ?? overview.data?.passkeys_available) !== false;
 	const locked = (s: { owner_only: boolean }) => save.isPending || (s.owner_only && !isOwnerRole(role));
 
@@ -56,6 +61,7 @@ export default function AdminSignInPanel() {
 		toast.success(t('admin.config.saved'));
 		void qc.invalidateQueries({ queryKey: SERVER_VERSION_KEY });
 		void qc.invalidateQueries({ queryKey: securityKey });
+		void qc.invalidateQueries({ queryKey: adminSsoKey });
 	};
 	const change = (s: { key: string; owner_only: boolean }, value: ConfigValue) => {
 		const changes = { [s.key]: value };
@@ -64,7 +70,7 @@ export default function AdminSignInPanel() {
 	};
 
 	return (
-		<>
+		<div className="space-y-6">
 			<SettingsSection label={t('signin.rules')}>
 				{passkeys && (
 					<Row icon={IconKey} title={t('signin.passkeys')} detail={t(available ? 'signin.rules_passkeys_hint' : 'signin.passkeys_need_https')}>
@@ -115,6 +121,20 @@ export default function AdminSignInPanel() {
 				)}
 			</SettingsSection>
 
+			{passwords && manages && (
+				<SsoAdminGroup
+					passwords={passwords}
+					privateNetwork={setting('security.sso_allow_private')}
+					locked={locked}
+					onChange={change}
+					onChanged={() => {
+						void config.refetch();
+						void qc.invalidateQueries({ queryKey: SERVER_VERSION_KEY });
+						void qc.invalidateQueries({ queryKey: securityKey });
+					}}
+				/>
+			)}
+
 			<StepUpDialog
 				open={pending !== null}
 				onOpenChange={(open) => !open && setPending(null)}
@@ -123,6 +143,6 @@ export default function AdminSignInPanel() {
 				confirmLabel={t('common.save')}
 				onSubmit={({ password }) => apply(pending!, password)}
 			/>
-		</>
+		</div>
 	);
 }

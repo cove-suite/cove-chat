@@ -42,6 +42,10 @@ export function FetchLinkPreview(arg1) {
   return window['go']['main']['App']['FetchLinkPreview'](arg1);
 }
 
+export function OpenServerPage(arg1) {
+  return window['go']['main']['App']['OpenServerPage'](arg1);
+}
+
 export function SetWindowBackground(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetWindowBackground'](arg1, arg2, arg3);
 }

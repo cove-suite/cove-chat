@@ -123,7 +123,13 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
     val sosOn by app.serverFeatures.sos.collectAsState()
     val twoFactorOn by app.serverFeatures.twoFactor.collectAsState()
     val passkeysOn by app.serverFeatures.passkeys.collectAsState()
-    LaunchedEffect(Unit) { app.apiClient.getVersion().onSuccess { botsSupported = com.cove.chat.data.remote.ApiStandard.supportsBots(it.capabilities) } }
+    var ssoOn by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        app.apiClient.getVersion().onSuccess {
+            botsSupported = com.cove.chat.data.remote.ApiStandard.supportsBots(it.capabilities)
+            ssoOn = !it.signIn?.sso.isNullOrEmpty()
+        }
+    }
     LaunchedEffect(Unit) { app.apiClient.getMe().onSuccess { serverRole = app.preferencesManager.serverRole } }
 
     BackHandler(enabled = page != null) { page = null }
@@ -162,7 +168,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
             Column(Modifier.padding(horizontal = 12.dp)) {
                 // Quiet entry, only while a newer version exists (never a dialog).
                 UpdateSettingsEntry { page = SettingsPage.Updates }
-                listOf(SettingsPage.Account, SettingsPage.Friends, SettingsPage.Privacy).plus(if (sosOn) listOf(SettingsPage.Safety) else emptyList()).plus(if (twoFactorOn || passkeysOn) listOf(SettingsPage.SignIn) else emptyList()).plus(SettingsPage.Devices).forEach { item ->
+                listOf(SettingsPage.Account, SettingsPage.Friends, SettingsPage.Privacy).plus(if (sosOn) listOf(SettingsPage.Safety) else emptyList()).plus(if (twoFactorOn || passkeysOn || ssoOn) listOf(SettingsPage.SignIn) else emptyList()).plus(SettingsPage.Devices).forEach { item ->
                     CoveListRow(
                         title = item.title,
                         selected = item == SettingsPage.Account,

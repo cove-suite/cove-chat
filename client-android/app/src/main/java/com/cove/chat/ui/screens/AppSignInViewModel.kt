@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.cove.chat.data.model.AuthUser
+import com.cove.chat.data.remote.ApiException
 import com.cove.chat.data.remote.AppCodeRequest
 import com.cove.chat.data.remote.AppSignIn
 
@@ -22,10 +23,14 @@ class AppSignInViewModel : ViewModel() {
     }
 
     /** Opens the browser for a new sign-in; [open] says whether something could show the page. */
-    fun start(server: String, signInUrl: String, open: (String) -> Boolean) {
+    fun start(server: String, signInUrl: String, open: (String) -> Boolean) = browse({ AppSignIn.begin(server, signInUrl) }, open)
+
+    fun startSso(server: String, providerId: String, open: (String) -> Boolean) = browse({ AppSignIn.beginSso(server, providerId) }, open)
+
+    private fun browse(begin: () -> String?, open: (String) -> Boolean) {
         if (busy) return
         error = null
-        val address = AppSignIn.begin(server, signInUrl) ?: return
+        val address = begin() ?: return
         if (!open(address)) {
             AppSignIn.cancel()
             error = "No web browser found."
@@ -41,7 +46,9 @@ class AppSignInViewModel : ViewModel() {
         if (result.isSuccess) signedIn = true
         else {
             busy = false
-            error = signInError(result.exceptionOrNull()?.message)
+            // Only the server's own keys are worth showing; a network failure says nothing useful.
+            val failure = result.exceptionOrNull()
+            error = signInError((failure as? ApiException)?.message)
         }
     }
 }

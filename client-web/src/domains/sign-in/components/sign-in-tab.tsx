@@ -11,7 +11,8 @@ import { StepUpDialog } from '@/domains/admin/components/step-up-dialog';
 import { PasswordForm } from '@/domains/users/components/password-form';
 import { formatDay } from '../utils/days';
 import PasskeySection from './passkey-section';
-import { apiGetSecurity, apiNewRecoveryCodes, apiTwoFactorDisable, apiTwoFactorSetup, securityKey } from '../api/sign-in.api';
+import SsoSection from './sso-section';
+import { apiGetSecurity, apiNewRecoveryCodes, apiSetPassword, apiTwoFactorDisable, apiTwoFactorSetup, securityKey } from '../api/sign-in.api';
 
 // The setup dialog brings the QR package, so it loads when first opened.
 const SetupDialog = lazy(() => import('./setup-dialog'));
@@ -32,7 +33,7 @@ function Row({ icon: Icon, title, detail, children }: { icon: CoveIcon; title: s
 	);
 }
 
-/** Settings "Sign-in": passkeys, two-step sign-in and the password. */
+/** Settings "Sign-in": passkeys, two-step sign-in, single sign-on and the password. */
 export default function SignInTab() {
 	const { t, i18n } = useTranslation();
 	const qc = useQueryClient();
@@ -41,9 +42,11 @@ export default function SignInTab() {
 	const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
 	const [codes, setCodes] = useState<string[] | null>(null);
 	const [changingPassword, setChangingPassword] = useState(false);
+	const [settingPassword, setSettingPassword] = useState(false);
 
 	const refresh = () => void qc.invalidateQueries({ queryKey: securityKey });
 	const data = security.data;
+	const hasPassword = data?.has_password !== false;
 	const changed = formatDay(data?.password_changed_at, i18n.language);
 
 	const confirmed = async (password: string) => {
@@ -103,14 +106,16 @@ export default function SignInTab() {
 						)}
 					</SettingsSection>
 
+					{Boolean(data.sso?.length) && <SsoSection providers={data.sso!} onChanged={refresh} />}
+
 					<SettingsSection label={t('signin.password')}>
 						<Row
 							icon={IconLock}
 							title={t('signin.password')}
 							detail={changed ? t('signin.password_changed', { date: changed }) : undefined}
 						>
-							<Button variant="outline" size="sm" onClick={() => setChangingPassword(true)}>
-								{t('signin.change')}
+							<Button variant="outline" size="sm" onClick={() => (hasPassword ? setChangingPassword(true) : setSettingPassword(true))}>
+								{t(hasPassword ? 'signin.change' : 'signin.set_password')}
 							</Button>
 						</Row>
 					</SettingsSection>
@@ -125,6 +130,20 @@ export default function SignInTab() {
 				confirmLabel={t(confirm === 'off' ? 'signin.turn_off' : 'common.confirm')}
 				destructive={confirm === 'off'}
 				onSubmit={({ password }) => confirmed(password)}
+			/>
+
+			<StepUpDialog
+				open={settingPassword}
+				onOpenChange={setSettingPassword}
+				title={t('signin.set_password')}
+				description={t('signin.set_password_description')}
+				confirmLabel={t('common.save')}
+				needsNewPassword
+				onSubmit={async ({ newPassword }) => {
+					await apiSetPassword(newPassword);
+					toast.success(t('signin.password_set_toast'));
+					refresh();
+				}}
 			/>
 
 			<Suspense fallback={null}>

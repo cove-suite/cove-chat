@@ -55,6 +55,11 @@ import com.cove.chat.data.solveCaptcha
 import com.cove.chat.data.remote.SecondStepRequiredException
 import com.cove.chat.data.remote.AppSignIn
 import com.cove.chat.data.remote.canAppSignIn
+import com.cove.chat.data.remote.SignInMethods
+import com.cove.chat.data.remote.loginLayout
+import com.cove.chat.data.remote.providerName
+import com.cove.chat.ui.components.t
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.cove.chat.ui.components.ButtonVariant
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -111,8 +116,13 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
     val context = LocalContext.current
     val browser = viewModel { AppSignInViewModel() }
     var appSignInUrl by remember { mutableStateOf<String?>(null) }
+    var signIn by remember { mutableStateOf<SignInMethods?>(null) }
+    var formOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        api.getVersion().onSuccess { v -> appSignInUrl = v.appSignInUrl.takeIf { canAppSignIn(v.capabilities, it) } }
+        api.getVersion().onSuccess { v ->
+            appSignInUrl = v.appSignInUrl.takeIf { canAppSignIn(v.capabilities, it) }
+            signIn = v.signIn
+        }
     }
     // Not in the effect's own coroutine: taking the code restarts the effect.
     LaunchedEffect(AppSignIn.code) { browser.viewModelScope.launch { browser.exchange(prefs.serverUrl, api::appLogin) } }
@@ -179,7 +189,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
                         second.start(it.challenge, it.methods)
                         return@fold
                     }
-                    error = adminError(it.message ?: "Authentication failed.")
+                    error = signInError(it.message ?: "Authentication failed.")
                     // A solution is single use, so a rejected sign-up needs a fresh one.
                     if (isRegister && needsCaptcha) captchaAttempt++
                 }
@@ -208,6 +218,24 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
                 MarkdownDocument(notice.text.take(70_000), color = c.textPrimary, linkColor = CoveTheme.extendedColors.link, fontSize = CoveType.label.fontSize)
             }
         }
+    }
+
+    val layout = loginLayout(signIn, prefs.serverUrl)
+    val providers = if (isRegister) emptyList() else layout.providers
+    // Something already typed keeps the form in place when the server's answer arrives late.
+    val showForm = providers.isEmpty() || formOpen || username.isNotEmpty() || password.isNotEmpty()
+
+    @Composable
+    fun passkeyButton(action: () -> Unit) {
+        CoveButton(
+            text = "Sign in with a passkey",
+            onClick = action,
+            modifier = Modifier.fillMaxWidth(),
+            variant = ButtonVariant.Outline,
+            size = ButtonSize.Lg,
+            loading = browser.busy,
+            enabled = !loading
+        )
     }
 
     BoxWithConstraints(
@@ -246,142 +274,176 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
                 ErrorBanner(it, Modifier.padding(bottom = 16.dp))
             }
 
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FieldLabel("Username", required = true)
-                CoveTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    enabled = !loading,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Text, imeAction = ImeAction.Next, autoCorrectEnabled = false
-                    ),
-                    keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) })
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FieldLabel("Password", required = true)
-                CoveTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    enabled = !loading,
-                    password = true,
-                    revealed = showPassword,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password, imeAction = if (needsInvite) ImeAction.Next else ImeAction.Go, autoCorrectEnabled = false
-                    ),
-                    keyboardActions = KeyboardActions(onGo = { submit() }, onNext = { focus.moveFocus(FocusDirection.Down) }),
-                    trailing = {
-                        Icon(
-                            imageVector = if (showPassword) CoveStyledIcons.EyeOff else CoveStyledIcons.Eye,
-                            contentDescription = if (showPassword) "Hide password" else "Show password",
-                            tint = c.textMuted,
-                            modifier = Modifier.clickable { showPassword = !showPassword }
+            if (providers.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    providers.forEach { provider ->
+                        CoveButton(
+                            text = t("Continue with {name}").replace("{name}", providerName(provider.name)),
+                            onClick = {
+                                error = null
+                                browser.startSso(prefs.serverUrl, provider.id) { openInBrowser(context, it) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            size = ButtonSize.Lg,
+                            enabled = !loading && !browser.busy,
+                            singleLine = true
                         )
                     }
-                )
-            }
-
-            if (needsInvite) {
+                    usePasskey?.let { passkeyButton(it) }
+                }
                 Spacer(Modifier.height(16.dp))
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FieldLabel(adm("auth.invite_code"), required = true)
-                    CoveTextField(
-                        value = inviteCode,
-                        onValueChange = { inviteCode = it },
-                        enabled = !loading,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Go, autoCorrectEnabled = false),
-                        keyboardActions = KeyboardActions(onGo = { submit() })
+                if (showForm) {
+                    OrDivider()
+                    Spacer(Modifier.height(16.dp))
+                } else {
+                    Text(
+                        if (layout.passwordsOff) "Server owner" else "Use a username and password",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = CoveType.label.fontSize,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.clickable { formOpen = true }.padding(vertical = 4.dp)
                     )
                 }
             }
 
-            if (needsCaptcha) {
-                Spacer(Modifier.height(16.dp))
-                CaptchaStatus(solved = captchaPayload != null, failed = captchaFailed, onRetry = { captchaAttempt++ })
-            }
-
-            if (notice != null) {
-                Spacer(Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = noticeAccepted, onCheckedChange = { noticeAccepted = it }, enabled = !loading, colors = androidx.compose.material3.CheckboxDefaults.colors(uncheckedColor = CoveTheme.extendedColors.input))
-                    Text("I have read and accept the privacy notice", color = c.textPrimary, fontSize = CoveType.label.fontSize, modifier = Modifier.weight(1f))
+            if (showForm) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FieldLabel("Username", required = true)
+                    CoveTextField(
+                        value = username,
+                        onValueChange = { username = it },
+                        enabled = !loading,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text, imeAction = ImeAction.Next, autoCorrectEnabled = false
+                        ),
+                        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) })
+                    )
                 }
-                Text(
-                    "Read the privacy notice",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = CoveType.label.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(start = 12.dp).clickable { noticeOpen = true }
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-            CoveButton(
-                text = if (isRegister) "Continue" else "Log In",
-                onClick = { submit() },
-                modifier = Modifier.fillMaxWidth(),
-                size = ButtonSize.Lg,
-                loading = loading,
-                enabled = !registrationClosed && (!needsInvite || inviteCode.isNotBlank()) && (!needsCaptcha || captchaPayload != null) && (notice == null || noticeAccepted)
-            )
-
-            if (!isRegister && usePasskey != null) {
                 Spacer(Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).height(1.dp).background(c.border))
-                    Text("or", color = c.textMuted, fontSize = CoveType.label.fontSize, modifier = Modifier.padding(horizontal = 12.dp))
-                    Box(Modifier.weight(1f).height(1.dp).background(c.border))
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FieldLabel("Password", required = true)
+                    CoveTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        enabled = !loading,
+                        password = true,
+                        revealed = showPassword,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password, imeAction = if (needsInvite) ImeAction.Next else ImeAction.Go, autoCorrectEnabled = false
+                        ),
+                        keyboardActions = KeyboardActions(onGo = { submit() }, onNext = { focus.moveFocus(FocusDirection.Down) }),
+                        trailing = {
+                            Icon(
+                                imageVector = if (showPassword) CoveStyledIcons.EyeOff else CoveStyledIcons.Eye,
+                                contentDescription = if (showPassword) "Hide password" else "Show password",
+                                tint = c.textMuted,
+                                modifier = Modifier.clickable { showPassword = !showPassword }
+                            )
+                        }
+                    )
                 }
+
+                if (needsInvite) {
+                    Spacer(Modifier.height(16.dp))
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FieldLabel(adm("auth.invite_code"), required = true)
+                        CoveTextField(
+                            value = inviteCode,
+                            onValueChange = { inviteCode = it },
+                            enabled = !loading,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Go, autoCorrectEnabled = false),
+                            keyboardActions = KeyboardActions(onGo = { submit() })
+                        )
+                    }
+                }
+
+                if (needsCaptcha) {
+                    Spacer(Modifier.height(16.dp))
+                    CaptchaStatus(solved = captchaPayload != null, failed = captchaFailed, onRetry = { captchaAttempt++ })
+                }
+
+                if (notice != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = noticeAccepted, onCheckedChange = { noticeAccepted = it }, enabled = !loading, colors = androidx.compose.material3.CheckboxDefaults.colors(uncheckedColor = CoveTheme.extendedColors.input))
+                        Text("I have read and accept the privacy notice", color = c.textPrimary, fontSize = CoveType.label.fontSize, modifier = Modifier.weight(1f))
+                    }
+                    Text(
+                        "Read the privacy notice",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = CoveType.label.fontSize,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(start = 12.dp).clickable { noticeOpen = true }
+                    )
+                }
+
                 Spacer(Modifier.height(16.dp))
                 CoveButton(
-                    text = "Sign in with a passkey",
-                    onClick = usePasskey,
+                    text = if (isRegister) "Continue" else "Log In",
+                    onClick = { submit() },
                     modifier = Modifier.fillMaxWidth(),
-                    variant = ButtonVariant.Outline,
                     size = ButtonSize.Lg,
-                    loading = browser.busy,
-                    enabled = !loading
+                    loading = loading,
+                    enabled = !registrationClosed && (!needsInvite || inviteCode.isNotBlank()) && (!needsCaptcha || captchaPayload != null) && (notice == null || noticeAccepted)
                 )
-            }
 
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                if (!isRegister) Text("Need an account? ", color = c.textMuted, fontSize = CoveType.label.fontSize)
-                Text(
-                    text = if (isRegister) "Already have an account?" else "Register",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = CoveType.label.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clickable(enabled = !loading) {
-                        isRegister = !isRegister
-                        error = null
-                    }
-                )
-            }
+                // With providers the passkey button is above, next to theirs.
+                if (!isRegister && providers.isEmpty() && usePasskey != null) {
+                    Spacer(Modifier.height(16.dp))
+                    OrDivider()
+                    Spacer(Modifier.height(16.dp))
+                    passkeyButton(usePasskey)
+                }
 
-            Spacer(Modifier.height(24.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Connecting to: ${prefs.serverUrl}",
-                    color = c.textMuted.copy(alpha = 0.6f),
-                    fontSize = CoveType.caption.fontSize,
-                    fontStyle = FontStyle.Italic,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    "Change",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = CoveType.caption.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clickable { AppSignIn.cancel(); onChangeServer() }.padding(start = 8.dp)
-                )
+                Spacer(Modifier.height(16.dp))
+                if (isRegister || !layout.passwordsOff) Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    if (!isRegister) Text("Need an account? ", color = c.textMuted, fontSize = CoveType.label.fontSize)
+                    Text(
+                        text = if (isRegister) "Already have an account?" else "Register",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = CoveType.label.fontSize,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clickable(enabled = !loading) {
+                            isRegister = !isRegister
+                            error = null
+                        }
+                    )
+                }
+                }
+
+                Spacer(Modifier.height(24.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Connecting to: ${prefs.serverUrl}",
+                        color = c.textMuted.copy(alpha = 0.6f),
+                        fontSize = CoveType.caption.fontSize,
+                        fontStyle = FontStyle.Italic,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "Change",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = CoveType.caption.fontSize,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clickable { AppSignIn.cancel(); onChangeServer() }.padding(start = 8.dp)
+                    )
             }
         }
         if (!imeVisible) OpenSourceFooter(Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun OrDivider() {
+    val c = CoveTheme.extendedColors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).height(1.dp).background(c.border))
+        Text("or", color = c.textMuted, fontSize = CoveType.label.fontSize, modifier = Modifier.padding(horizontal = 12.dp))
+        Box(Modifier.weight(1f).height(1.dp).background(c.border))
     }
 }

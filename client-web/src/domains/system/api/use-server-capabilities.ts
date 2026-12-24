@@ -20,6 +20,7 @@ export function useServerCapabilities() {
 		udpPort: query.data?.udp_port,
 		minClientVersion: query.data?.min_client_version,
 		appSignInUrl: query.data?.app_sign_in_url,
+		signIn: query.data?.sign_in,
 		isLoaded: query.isSuccess,
 		supports: (name: Capability) => hasCapability(capabilities, name),
 	};

@@ -142,3 +142,53 @@ func TestAppSignInOnlyOpensHTTPSOrLocalhost(t *testing.T) {
 		}
 	}
 }
+
+func TestSingleSignOnOnlyUsesTheServerInUse(t *testing.T) {
+	a := &App{config: Config{ServerURL: "https://chat.example.org"}}
+	opened := make(chan string, 1)
+	a.signIn.openURL = func(address string) { opened <- address }
+
+	for _, address := range []string{
+		"https://evil.example.org/api/sso/x/start?to=app",
+		"https://chat.example.org.evil.example/api/sso/x/start?to=app",
+		"http://chat.example.org/api/sso/x/start?to=app",
+		"file:///etc/passwd",
+	} {
+		if _, err := a.AppSignIn(address, "done"); err == nil {
+			t.Errorf("%q was accepted by AppSignIn", address)
+		}
+		if a.OpenServerPage(address) == nil {
+			t.Errorf("%q was accepted by OpenServerPage", address)
+		}
+	}
+	if len(opened) != 0 {
+		t.Fatal("an address was opened")
+	}
+
+	if err := a.OpenServerPage("https://chat.example.org/api/sso/link/abc"); err != nil || <-opened != "https://chat.example.org/api/sso/link/abc" {
+		t.Fatalf("the server's own page was not opened: %v", err)
+	}
+
+	result := make(chan signInResult, 1)
+	go func() {
+		values, err := a.AppSignIn("https://chat.example.org/api/sso/x/start?to=app", "done")
+		result <- signInResult{values, err}
+	}()
+	select {
+	case address := <-opened:
+		u, err := url.Parse(address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := u.Query()
+		if q.Get("to") != "app" || q.Get("port") == "" || q.Get("challenge") == "" || q.Get("state") == "" {
+			t.Fatal("the start address is missing a parameter")
+		}
+		fetch(t, http.MethodGet, "http://127.0.0.1:"+q.Get("port")+"/done?code=abc&state="+q.Get("state"))
+	case <-time.After(5 * time.Second):
+		t.Fatal("no address was opened")
+	}
+	if r := wait(t, result); r.err != nil || r.values["code"] != "abc" {
+		t.Fatalf("result: %v", r.err)
+	}
+}

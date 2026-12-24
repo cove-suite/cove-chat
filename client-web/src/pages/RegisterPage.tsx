@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useServerCapabilities } from '@/domains/system/api/use-server-capabilities';
 import { postAuthTarget } from '@/lib/post-auth-target';
 import { useTranslation } from 'react-i18next';
 import { IconEye, IconEyeOff } from '@cove-suite/icons';
@@ -32,6 +33,7 @@ export default function RegisterPage() {
 	// The first account on a fresh server is always allowed (it becomes the
 	// owner), so `needs_owner` overrides the closed / invite-only policy.
 	const { data: info } = useGetServerInfo();
+	const { signIn } = useServerCapabilities();
 	const open = !info || info.needs_owner || info.registration_mode === 'open';
 	const closed = !open && info?.registration_mode === 'closed';
 	const needsInvite = !open && info?.registration_mode === 'invite_only';
@@ -86,6 +88,9 @@ export default function RegisterPage() {
 			setLoading(false);
 		}
 	};
+
+	// With passwords off, accounts come from single sign-on. A fresh server still makes its owner here.
+	if (signIn?.password === false && info && !info.needs_owner) return <Navigate to="/login" replace state={location.state} />;
 
 	return (
 		<div className="flex h-screen w-full flex-col items-center justify-center bg-background relative overflow-hidden">

@@ -6,19 +6,21 @@ import { Button } from '@cove-suite/ui';
 import { usePasskeySignIn } from '../hooks/use-passkey-sign-in';
 import { BrowserWaiting } from './browser-waiting';
 
-/** "or / Sign in with a passkey" under the password form. */
-export default function PasskeyLogin() {
+/** "or / Sign in with a passkey" under the password form; `bare` leaves out the "or" (under the provider buttons). */
+export default function PasskeyLogin({ bare }: { bare?: boolean }) {
 	const { t } = useTranslation();
 	const [error, setError] = useState('');
 	const passkey = usePasskeySignIn({ onError: setError });
 
 	return (
-		<div className="mt-4 space-y-4">
-			<div className="flex items-center gap-3 text-sm text-muted-foreground">
-				<span className="h-px flex-1 bg-border" />
-				{t('signin.or')}
-				<span className="h-px flex-1 bg-border" />
-			</div>
+		<div className={bare ? 'space-y-3' : 'mt-4 space-y-4'}>
+			{!bare && (
+				<div className="flex items-center gap-3 text-sm text-muted-foreground">
+					<span className="h-px flex-1 bg-border" />
+					{t('signin.or')}
+					<span className="h-px flex-1 bg-border" />
+				</div>
+			)}
 			{passkey.waiting ? (
 				<BrowserWaiting onCancel={passkey.cancel} />
 			) : (

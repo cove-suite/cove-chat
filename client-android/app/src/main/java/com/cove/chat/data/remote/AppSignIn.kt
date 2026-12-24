@@ -34,6 +34,12 @@ private fun webAddress(url: String): URI? {
 /** The web client's address (where passkeys are added), from `app_sign_in_url`. */
 fun webOrigin(signInUrl: String): String? = webAddress(signInUrl)?.let { "${it.scheme}://${it.rawAuthority}" }
 
+/** The provider's start address on [server]; null when the app may not open it. */
+fun ssoStartUrl(server: String, providerId: String): String? {
+    if (!TOKEN.matches(providerId) || webAddress(server) == null) return null
+    return "${server.trimEnd('/')}/api/sso/$providerId/start"
+}
+
 fun canAppSignIn(capabilities: List<String>?, signInUrl: String): Boolean =
     ApiStandard.hasCapability(capabilities, "passkeys") && webAddress(signInUrl) != null
 
@@ -63,10 +69,21 @@ object AppSignIn {
     /** Starts a sign-in to [server] and returns the address to open, or null when [signInUrl] is not allowed. */
     fun begin(server: String, signInUrl: String, random: (Int) -> ByteArray = ::randomBytes): String? {
         if (webAddress(signInUrl) == null) return null
-        cancel()
-        val next = Pending(base64Url(random(32)), base64Url(random(16)), server)
-        pending = next
+        val next = waitFor(server, random)
         return "$signInUrl?challenge=${signInChallenge(next.verifier)}&state=${next.state}&to=android"
+    }
+
+    /** The same sign-in, through one of the server's single sign-on providers. */
+    fun beginSso(server: String, providerId: String, random: (Int) -> ByteArray = ::randomBytes): String? {
+        val start = ssoStartUrl(server, providerId) ?: return null
+        val next = waitFor(server, random)
+        return "$start?to=app&challenge=${signInChallenge(next.verifier)}&state=${next.state}&port=android"
+    }
+
+    /** New secrets for one sign-in; an earlier one stops waiting. */
+    private fun waitFor(server: String, random: (Int) -> ByteArray): Pending {
+        cancel()
+        return Pending(base64Url(random(32)), base64Url(random(16)), server).also { pending = it }
     }
 
     /** Takes a link the system handed to the app. One without the waiting state changes nothing. */

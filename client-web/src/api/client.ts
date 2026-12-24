@@ -692,6 +692,8 @@ export interface VersionInfo {
 	capabilities?: string[];
 	/** Where the apps send the browser to sign in; present with the `passkeys` capability. */
 	app_sign_in_url?: string;
+	/** How people can sign in; missing means password only. */
+	sign_in?: { password: boolean; sso: { id: string; name: string }[] };
 	/** The credit line to draw on every map; present while the server's `maps` capability is. */
 	maps_attribution?: string;
 	/** True while the server keeps the area around shared places cached (`[maps] area_cache`), with its radius (km) and deepest zoom. */

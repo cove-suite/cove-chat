@@ -103,7 +103,8 @@ data class ServerVersion(
     @SerialName("maps_area_radius_km") val mapsAreaRadiusKm: Int = 0,
     @SerialName("maps_area_max_zoom") val mapsAreaMaxZoom: Int = 0,
     /** The page where the apps sign in through the browser; only with the `passkeys` capability. */
-    @SerialName("app_sign_in_url") val appSignInUrl: String = ""
+    @SerialName("app_sign_in_url") val appSignInUrl: String = "",
+    @SerialName("sign_in") val signIn: com.cove.chat.data.remote.SignInMethods? = null
 )
 
 /** Mirrors `ChannelResponse`. A DM is a channel with 2 members and an empty name. */

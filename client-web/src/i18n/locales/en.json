@@ -1409,6 +1409,7 @@
 			"generic": "Something went wrong",
 			"forbidden": "You do not have access to this.",
 			"password_invalid": "Wrong password.",
+			"owner_needs_password": "That account has no password. They need to set one first.",
 			"too_many_attempts": "Too many wrong passwords. Try again in a few minutes.",
 			"invalid_json": "Invalid request.",
 			"invalid_setting": "Invalid setting",

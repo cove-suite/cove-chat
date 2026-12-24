@@ -1409,6 +1409,7 @@
 			"generic": "Bir şeyler ters gitti",
 			"forbidden": "Buna erişiminiz yok.",
 			"password_invalid": "Yanlış şifre.",
+			"owner_needs_password": "Bu hesabın parolası yok. Önce bir parola belirlemeli.",
 			"too_many_attempts": "Çok fazla yanlış şifre. Birkaç dakika sonra tekrar deneyin.",
 			"invalid_json": "Geçersiz istek.",
 			"invalid_setting": "Geçersiz ayar",

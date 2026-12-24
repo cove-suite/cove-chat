@@ -19,6 +19,8 @@ export function CheckForUpdate():Promise<void>;
 
 export function ClearSession():Promise<void>;
 
+export function OpenServerPage(arg1:string):Promise<void>;
+
 export function SetWindowBackground(arg1:number,arg2:number,arg3:number):Promise<void>;
 
 export function CloseWindow():Promise<void>;

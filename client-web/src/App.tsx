@@ -38,7 +38,12 @@ function RequireGuest({ children }: { children: React.ReactNode }) {
 
   if (isAuthLoading) return <LoadingScreen />;
   // An invite link opened while signed out comes back after sign-in or sign-up.
-  if (user) return <Navigate to={postAuthTarget(location.state)} replace />;
+  if (user) {
+    // Connecting a provider that failed comes back here while signed in.
+    const ssoError = new URLSearchParams(location.search).get('sso_error');
+    if (ssoError) void import('./domains/sign-in/utils/toast-sso-error').then((m) => m.toastSsoError(ssoError));
+    return <Navigate to={postAuthTarget(location.state)} replace />;
+  }
   return <>{children}</>;
 }
 
