@@ -2,15 +2,14 @@ package com.cove.chat.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -18,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -25,9 +25,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalTextToolbar
+import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -69,9 +75,41 @@ private val Format.label: String
         Format.Quote -> "Quote"
     }
 
+private val BAR_HEIGHT = 48.dp
+private val BAR_GAP = 4.dp
+
+/** Where the box under the formatting bar begins, for [KeepFormatBarFree]. */
+internal class BoxTop { var px = Float.MAX_VALUE }
+
+internal fun Modifier.boxTop(top: BoxTop): Modifier = onGloballyPositioned { top.px = it.positionInRoot().y }
+
+/** The area Android keeps its Cut and Copy bubble off: the selection, and with a selection also the bar above the box. */
+internal fun bubbleArea(selection: Rect, boxTop: Float, bar: Float, selected: Boolean): Rect =
+    if (selected) selection.copy(top = minOf(selection.top, boxTop - bar)) else selection
+
+/** Android's Cut and Copy bubble opens right above a selection, where the formatting bar is: it would take its taps. */
+@Composable
+internal fun KeepFormatBarFree(top: BoxTop, content: @Composable () -> Unit) {
+    val android = LocalTextToolbar.current
+    val bar = with(LocalDensity.current) { (BAR_HEIGHT + BAR_GAP).toPx() }
+    val raised = remember(android, bar) {
+        object : TextToolbar by android {
+            override fun showMenu(rect: Rect, onCopyRequested: (() -> Unit)?, onPasteRequested: (() -> Unit)?, onCutRequested: (() -> Unit)?, onSelectAllRequested: (() -> Unit)?) =
+                android.showMenu(bubbleArea(rect, top.px, bar, onCopyRequested != null), onCopyRequested, onPasteRequested, onCutRequested, onSelectAllRequested)
+
+            override fun showMenu(
+                rect: Rect, onCopyRequested: (() -> Unit)?, onPasteRequested: (() -> Unit)?, onCutRequested: (() -> Unit)?, onSelectAllRequested: (() -> Unit)?,
+                onAutofillRequested: (() -> Unit)?
+            ) = android.showMenu(
+                bubbleArea(rect, top.px, bar, onCopyRequested != null), onCopyRequested, onPasteRequested, onCutRequested, onSelectAllRequested, onAutofillRequested
+            )
+        }
+    }
+    CompositionLocalProvider(LocalTextToolbar provides raised, content = content)
+}
+
 /**
- * The row of formatting buttons shown while text is selected: it scrolls sideways when it does not fit. The buttons take
- * no focus, so the keyboard and the selection stay. While a link is added, its address field takes the row's place.
+ * The row of formatting buttons shown while text is selected; they share the width. The buttons take no focus, so the keyboard and the selection stay. While a link is added, its address field takes the row's place.
  */
 @Composable
 internal fun FormatToolbar(
@@ -84,7 +122,7 @@ internal fun FormatToolbar(
     onLinkCancel: () -> Unit
 ) {
     val shape = RoundedCornerShape(Radius.md)
-    val frame = Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(shape).background(palette.card).border(1.dp, palette.border, shape)
+    val frame = Modifier.fillMaxWidth().padding(bottom = BAR_GAP).clip(shape).background(palette.card).border(1.dp, palette.border, shape)
     if (link != null) {
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
@@ -104,20 +142,20 @@ internal fun FormatToolbar(
         }
         return
     }
-    Row(frame.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+    Row(frame, verticalAlignment = Alignment.CenterVertically) {
         for (f in Format.entries) {
             if (f == Format.Hidden) Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(24.dp).background(palette.border))
-            FormatButton(f, isOn(marked, f), palette) { onFormat(f) }
+            FormatButton(f, isOn(marked, f), palette, Modifier.weight(1f, fill = false)) { onFormat(f) }
         }
     }
 }
 
 @Composable
-private fun FormatButton(f: Format, on: Boolean, palette: ComposerPalette, onClick: () -> Unit) {
+private fun FormatButton(f: Format, on: Boolean, palette: ComposerPalette, modifier: Modifier, onClick: () -> Unit) {
     val tint: Color = if (on) palette.accent else palette.muted
     val label = t(f.label)
     Box(
-        Modifier.size(48.dp).clip(RoundedCornerShape(Radius.md))
+        modifier.widthIn(max = 48.dp).fillMaxWidth().height(BAR_HEIGHT).clip(RoundedCornerShape(Radius.md))
             .background(if (on) palette.accent.copy(alpha = 0.16f) else Color.Transparent)
             .toggleable(value = on, role = Role.Checkbox) { onClick() }
             .semantics { contentDescription = label },

@@ -185,7 +185,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
                             contentAlignment = Alignment.Center
                         ) { Icon(CoveStyledIcons.Close, "Close", tint = c.textPrimary, modifier = Modifier.size(20.dp)) }
                     }
-                    Column(Modifier.padding(horizontal = 12.dp)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 12.dp)) {
                         // Quiet entry, only while a newer version exists (never a dialog).
                         UpdateSettingsEntry { page = SettingsPage.Updates }
                         listOf(SettingsPage.Account, SettingsPage.Friends, SettingsPage.Privacy).plus(if (sosOn) listOf(SettingsPage.Safety) else emptyList()).plus(if (twoFactorOn || passkeysOn || ssoOn) listOf(SettingsPage.SignIn) else emptyList()).plus(SettingsPage.Devices).forEach { item ->

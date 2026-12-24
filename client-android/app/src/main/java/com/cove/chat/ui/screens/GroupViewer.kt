@@ -14,6 +14,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -63,8 +64,7 @@ fun GroupViewer(
         }
     }
     CoveDialog(onDismiss, title = if (items.size > 1) ltr("${pager.currentPage + 1} / ${items.size}") else null, size = DialogSize.Media) {
-        val height = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.62f).dp
-        HorizontalPager(pager, Modifier.fillMaxWidth().height(height), key = { items[it].id }) { page ->
+        HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), key = { items[it].id }) { page ->
             val m = items[page]
             val fm = remember(m.id, m.ciphertext, keyVersion) { m.fileMeta()?.let { it.copy(mime = resolveMime(it.mime, it.name)) } }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -77,9 +77,9 @@ fun GroupViewer(
             }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
-            if (meta != null) CoveIconButton(CoveStyledIcons.FileDownload, "Save", { saving = meta; save.launch(meta.name) })
-            if (canForward(current)) CoveIconButton(CoveStyledIcons.Forward, "Forward", { onForward(current) }, mirrorInRtl = true)
-            if (canDelete(current)) CoveIconButton(CoveStyledIcons.Trash, "Delete", { confirmDelete = current })
+            if (meta != null) CoveIconButton(CoveStyledIcons.FileDownload, "Save", { saving = meta; save.launch(meta.name) }, tint = Color.White)
+            if (canForward(current)) CoveIconButton(CoveStyledIcons.Forward, "Forward", { onForward(current) }, tint = Color.White, mirrorInRtl = true)
+            if (canDelete(current)) CoveIconButton(CoveStyledIcons.Trash, "Delete", { confirmDelete = current }, tint = Color.White)
         }
     }
     confirmDelete?.let { victim ->

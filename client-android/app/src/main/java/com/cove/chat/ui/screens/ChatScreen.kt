@@ -1536,6 +1536,11 @@ private fun ChatSync(
         }
     }
 
+    // The list keeps its place by message, so newer ones from the server would load out of sight below the last saved one.
+    // Called right before they are put in; the unread divider and a jump to a message place the list themselves.
+    fun stayAtNewest() {
+        if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 48 && highlightId == null) listState.requestScrollToItem(0)
+    }
     LaunchedEffect(channelId) {
         api.getChannels().onSuccess { list -> channel = list.firstOrNull { it.id == channelId } }
         // Before the read receipt below moves the marker: the divider is placed from how things stood on opening.
@@ -1547,6 +1552,7 @@ private fun ChatSync(
         }
         mentionsSeeded = true
         api.getMessages(channelId, pageSize).onSuccess {
+            stayAtNewest()
             messages = it.items
             com.cove.chat.data.local.ClientCache.writeMessages(channelId, it.items)
             olderCursor = it.nextCursor
@@ -1569,6 +1575,7 @@ private fun ChatSync(
                         olderCursor = page.nextCursor
                         hasMore = page.hasMore
                     }
+                    stayAtNewest()
                     messages = merged ?: page.items
                     historyFresh = true
                     com.cove.chat.data.local.ClientCache.writeMessages(channelId, page.items)

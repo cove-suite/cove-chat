@@ -351,9 +351,10 @@ fun ChatInputBar(
                 onLinkCancel = ::closeLink
             )
         }
+        val boxTop = remember { BoxTop() }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Column(
-                Modifier.weight(1f).clip(FieldShape).background(palette.card).border(1.dp, borderColor, FieldShape).animateContentSize(tween(150))
+                Modifier.weight(1f).boxTop(boxTop).clip(FieldShape).background(palette.card).border(1.dp, borderColor, FieldShape).animateContentSize(tween(150))
             ) {
                 // Keep the last context while the strip animates out, otherwise its text would vanish before it collapses.
                 var lastContext by remember { mutableStateOf(context) }
@@ -390,7 +391,7 @@ fun ChatInputBar(
                             val press = remember { MutableInteractionSource() }
                             // Tapping the field while the emoji panel is open hands the space back to the keyboard.
                             LaunchedEffect(press) { press.interactions.collect { if (it is PressInteraction.Press) emojiOpen = false } }
-                            BasicTextField(
+                            KeepFormatBarFree(boxTop) { BasicTextField(
                                 value = field,
                                 onValueChange = { field = it; if (it.text != synced[0]) { synced[0] = it.text; onInputChange(it.text) } },
                                 textStyle = composerTextStyle.copy(color = palette.text),
@@ -404,7 +405,7 @@ fun ChatInputBar(
                                         if (f == null || field.selection.collapsed) false else { format(f); true }
                                     }
                                     .onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
-                            )
+                            ) }
                         }
                         if (scheduledCount > 0) Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = t("Scheduled messages")) { onOpenScheduled() }, contentAlignment = Alignment.Center) {
                             Icon(CoveStyledIcons.Clock, t("Scheduled messages"), tint = palette.accent, modifier = Modifier.size(24.dp))

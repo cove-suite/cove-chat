@@ -110,6 +110,9 @@ class CoveApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // The newer Cut and Copy bubble cannot be kept off the formatting bar (KeepFormatBarFree).
+        @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+        run { androidx.compose.foundation.ComposeFoundationFlags.isNewContextMenuEnabled = false }
 
         preferencesManager = PreferencesManager(this)
         apiClient = ApiClient(preferencesManager)

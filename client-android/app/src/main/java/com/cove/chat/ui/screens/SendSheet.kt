@@ -284,6 +284,7 @@ private fun CaptionField(field: TextFieldValue, onChange: (TextFieldValue) -> Un
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var emoji by remember { mutableStateOf(false) }
     var linkDraft by remember { mutableStateOf<String?>(null) }
+    val top = remember { BoxTop() }
     val marked = Marked(field.text, field.selection.min, field.selection.max)
     fun apply(next: Marked) = onChange(TextFieldValue(next.text, TextRange(next.start, next.end)))
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -295,7 +296,7 @@ private fun CaptionField(field: TextFieldValue, onChange: (TextFieldValue) -> Un
             onLinkCancel = { linkDraft = null }
         )
         Row(
-            Modifier.fillMaxWidth().border(1.dp, FieldStyle.rest(c), RoundedCornerShape(12.dp)),
+            Modifier.fillMaxWidth().boxTop(top).border(1.dp, FieldStyle.rest(c), RoundedCornerShape(12.dp)),
             verticalAlignment = Alignment.Bottom
         ) {
             CoveIconButton(
@@ -305,13 +306,13 @@ private fun CaptionField(field: TextFieldValue, onChange: (TextFieldValue) -> Un
             val hint = t("Add a caption")
             Box(Modifier.weight(1f).heightIn(min = 48.dp, max = 120.dp).padding(vertical = 12.dp).padding(end = 12.dp), contentAlignment = Alignment.CenterStart) {
                 if (field.text.isEmpty()) Text("Add a caption", color = c.textMuted, fontSize = 16.sp, maxLines = 1)
-                BasicTextField(
+                KeepFormatBarFree(top) { BasicTextField(
                     field, onChange, maxLines = 4,
                     textStyle = TextStyle(color = c.textPrimary, fontSize = 16.sp, textDirection = TextDirection.Content),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint }
-                )
+                ) }
             }
         }
         if (emoji) Box(Modifier.padding(top = 6.dp)) {

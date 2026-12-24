@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -71,10 +72,17 @@ fun CoveDialog(
         securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
     )
     if (size == DialogSize.Media) {
-        Dialog(onDismissRequest = onDismiss, properties = props) {
+        // The black reaches under the system bars; what is on it stays clear of them.
+        val edge = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, securePolicy = props.securePolicy)
+        Dialog(onDismissRequest = onDismiss, properties = edge) {
             DialogMotion()
-            Box(modifier.fillMaxSize().background(c.mediaBackground)) {
+            Box(modifier.fillMaxSize().background(c.mediaBackground).systemBarsPadding()) {
                 Column(Modifier.fillMaxSize(), content = content)
+                if (title != null) Text(
+                    title, style = CoveType.title, color = Color.White,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(Spacing.lg).clip(CoveShapes.md)
+                        .background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = Spacing.sm, vertical = Spacing.xs)
+                )
                 if (showClose) {
                     CoveIconButton(
                         CoveStyledIcons.Close, "Close", onDismiss,
