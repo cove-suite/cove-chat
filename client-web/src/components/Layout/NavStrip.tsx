@@ -1,14 +1,15 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconChat, IconHash, IconList } from '@cove-suite/icons';
 import { MacLightsSpacer } from '@/domains/desktop/components/mac-drag-region';
 import { isMacDesktop } from '@/domains/desktop/utils/is-mac-desktop';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@cove-suite/ui';
+import { useServerCapabilities } from '@/domains/system/api/use-server-capabilities';
+import { Folders } from '@/domains/folders/lazy';
+import type { SidebarTab } from '@/store/app.slice';
 
 /** Space above the first rail button on macOS: just clears the traffic lights (they end about 30px down). */
 const MAC_RAIL_TOP = 38;
-
-export type SidebarTab = 'all' | 'dms' | 'channels';
 
 interface NavStripProps {
 	activeTab: SidebarTab;
@@ -22,7 +23,15 @@ const TABS: { id: SidebarTab; icon: React.ElementType; label: string }[] = [
 	{ id: 'channels', icon: IconHash, label: 'search.section_channels' },
 ];
 
-export function NavStrip({ activeTab, onChange, orientation = 'vertical' }: NavStripProps) {
+/** The tab rail. A server with chat folders gets the folder rail (or tab row); the plain one shows while it loads. */
+export function NavStrip(props: NavStripProps) {
+	const { supports } = useServerCapabilities();
+	const plain = <PlainStrip {...props} />;
+	if (!supports('chat_folders')) return plain;
+	return <Suspense fallback={plain}><Folders part={props.orientation === 'horizontal' ? 'tabs' : 'rail'} /></Suspense>;
+}
+
+function PlainStrip({ activeTab, onChange, orientation = 'vertical' }: NavStripProps) {
 	const isHorizontal = orientation === 'horizontal';
 	// The TABS entries carry i18n keys; they only become words here.
 	const { t } = useTranslation();

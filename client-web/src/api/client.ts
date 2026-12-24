@@ -461,7 +461,7 @@ export async function apiClearHistory(id: string) {
 /** Mutes, pins or archives a chat for yourself; send only the fields that change (`muted_until: null` unmutes). */
 export async function apiUpdateChannelPrefs(
 	id: string,
-	body: { muted_until?: string | null; pinned?: boolean; pin_order?: number; archived?: boolean },
+	body: { muted_until?: string | null; pinned?: boolean; pin_order?: number; archived?: boolean; marked_unread?: boolean },
 ) {
 	return request<ChannelPrefs>(apiClient.patch(`/api/channels/${id}/me`, body));
 }

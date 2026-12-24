@@ -149,6 +149,10 @@ class WebSocketManager(private val prefs: PreferencesManager) {
     private val _serverRoleFlow = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val serverRoleFlow: SharedFlow<String> = _serverRoleFlow.asSharedFlow()
 
+    /** `folders_update`: your chat folders changed on another device. */
+    private val _foldersFlow = MutableSharedFlow<com.cove.chat.data.model.FoldersState>(extraBufferCapacity = 8)
+    val foldersFlow: SharedFlow<com.cove.chat.data.model.FoldersState> = _foldersFlow.asSharedFlow()
+
     /** `channel_prefs`: your mute / pin / archive prefs of a chat changed (on this or another device). */
     private val _channelPrefsFlow = MutableSharedFlow<com.cove.chat.data.model.ChannelPrefs>(extraBufferCapacity = 32)
     val channelPrefsFlow: SharedFlow<com.cove.chat.data.model.ChannelPrefs> = _channelPrefsFlow.asSharedFlow()
@@ -388,6 +392,7 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                         _serverRoleFlow.emit(role)
                     }
                 }
+                "folders_update" -> _foldersFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.FoldersState>(payload))
                 "channel_prefs" -> _channelPrefsFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ChannelPrefs>(payload))
                 "invite_refused" -> {
                     parseInviteRefused(root)?.let { _inviteRefusedFlow.emit(it) }

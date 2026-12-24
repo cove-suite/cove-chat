@@ -336,6 +336,38 @@ definitions:
       type:
         type: string
     type: object
+  cove_backend_internal_models.Folder:
+    properties:
+      channel_ids:
+        items:
+          type: string
+        type: array
+      icon:
+        enum:
+        - folder
+        - home
+        - laptop
+        - star
+        - users
+        - bot
+        - music
+        - plane
+        - dumbbell
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+  cove_backend_internal_models.FolderState:
+    properties:
+      folders:
+        items:
+          $ref: '#/definitions/cove_backend_internal_models.Folder'
+        type: array
+      version:
+        type: integer
+    type: object
   cove_backend_internal_models.LiveState:
     properties:
       acc:
@@ -1416,6 +1448,10 @@ definitions:
         description: Archived moves the chat out of (or back into) the main list.
           Archiving a pinned chat unpins it.
         type: boolean
+      marked_unread:
+        description: MarkedUnread marks the chat as unread or takes the mark off.
+          A read receipt takes it off too.
+        type: boolean
       muted_until:
         description: MutedUntil is when the mute ends (RFC 3339, in the future); null
           unmutes. 9999-12-31T23:59:59Z mutes always.
@@ -1436,6 +1472,10 @@ definitions:
         type: boolean
       channel_id:
         type: string
+      marked_unread:
+        description: MarkedUnread is true while the member has the chat marked as
+          unread.
+        type: boolean
       muted_until:
         type: string
       pin_order:
@@ -1504,6 +1544,10 @@ definitions:
           LastReadAt is when the caller last read the chat (their own read marker). Clients use it to place the "New
           messages" divider above the first unread message when the chat is opened.
         type: string
+      marked_unread:
+        description: MarkedUnread is true while the caller has the chat marked as
+          unread.
+        type: boolean
       member_avatars:
         additionalProperties:
           type: string
@@ -2223,6 +2267,23 @@ definitions:
       domain:
         example: chat.example.org
         type: string
+    type: object
+  internal_api.FoldersConflictResponse:
+    properties:
+      code:
+        type: string
+      details:
+        additionalProperties:
+          type: string
+        type: object
+      error:
+        type: string
+      folders:
+        items:
+          $ref: '#/definitions/cove_backend_internal_models.Folder'
+        type: array
+      version:
+        type: integer
     type: object
   internal_api.GifInfo:
     properties:
@@ -3052,6 +3113,16 @@ definitions:
         type: boolean
       item:
         $ref: '#/definitions/internal_api.DraftResponse'
+    type: object
+  internal_api.PutFoldersRequest:
+    properties:
+      folders:
+        items:
+          $ref: '#/definitions/cove_backend_internal_models.Folder'
+        type: array
+      version:
+        description: Version is the one the change was made from, as last read.
+        type: integer
     type: object
   internal_api.RecoveryCodesResponse:
     properties:
@@ -8459,7 +8530,7 @@ paths:
       - application/json
       description: |-
         Changes the caller's own organisation of one chat: `muted_until` (null unmutes, 9999-12-31T23:59:59Z
-        mutes always), `pinned` (at most 10, 409 beyond that), `pin_order` and `archived`. All of it is private
+        mutes always), `pinned` (at most 10, 409 beyond that), `pin_order`, `archived` and `marked_unread`. All of it is private
         to the account and works the same on a mirrored (federated) channel; it is never sent to another
         server. Archiving unpins the chat, and a new message brings an archived chat back unless it is muted.
         The answer carries the new state, and the account's other devices get a `channel_prefs` WebSocket event.
@@ -8509,7 +8580,7 @@ paths:
             $ref: '#/definitions/internal_api.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Mute, pin or archive a chat for yourself
+      summary: Mute, pin, archive or mark a chat as unread for yourself
       tags:
       - channels
   /api/channels/{id}/members:
@@ -10519,6 +10590,86 @@ paths:
       summary: List the caller's drafts
       tags:
       - messages
+  /api/me/folders:
+    get:
+      description: |-
+        The caller's folders in order, and the version a change has to name (0 before the first save). Chats the
+        caller is no longer a member of are left out. **Access:** Authenticated.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cove_backend_internal_models.FolderState'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Your chat folders
+      tags:
+      - channels
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces the whole ordered list: at most 20 folders of 200 chats each, a name of 1 to 24 characters after
+        trimming, and an icon from the fixed list. A folder without an id gets one. Chat ids the caller is not a
+        member of are ignored. A stale `version` answers 409 with the current `version` and `folders`; merge the
+        change again and retry. The caller's connections get `folders_update`. **Access:** Authenticated.
+      parameters:
+      - description: Version and folders
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PutFoldersRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cove_backend_internal_models.FolderState'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/internal_api.FoldersConflictResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Replace your chat folders
+      tags:
+      - channels
   /api/me/passkeys:
     post:
       consumes:

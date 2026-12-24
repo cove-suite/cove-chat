@@ -37,6 +37,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -142,8 +147,32 @@ fun ChannelListScreen(
             scope = scope, api = api, channels = { latestChannels },
             update = { f -> channels = f(channels); com.cove.chat.data.local.ClientCache.writeChannels(channels) },
             refresh = { refreshTick++ },
-            toast = { msg -> com.cove.chat.ui.components.I18nToast.make(appContext, msg, android.widget.Toast.LENGTH_SHORT).show() }
+            toast = { msg -> com.cove.chat.ui.components.I18nToast.make(appContext, msg, android.widget.Toast.LENGTH_SHORT).show() },
+            sendRead = { id -> app.notificationHelper.clear(id); ws.sendReadReceipt(id) }
         )
+    }
+
+    // Folders, the Unread filter and "mark as unread" exist only on servers that say so.
+    val foldersOn by app.serverFeatures.chatFolders.collectAsState()
+    val foldersState by app.folderStore.state.collectAsState()
+    val folders = if (foldersOn) foldersState?.folders.orEmpty() else emptyList()
+    val foldersReady = foldersOn && foldersState != null
+    var folderTab by rememberSaveable { mutableStateOf(FolderLogic.ALL) }
+    var unreadOnly by rememberSaveable { mutableStateOf(false) }
+    val tabKey = if (folderTab in FolderLogic.tabKeys(folders)) folderTab else FolderLogic.ALL
+    val folderUi = rememberFolderUi()
+    ctl.canMarkUnread = foldersOn
+    ctl.onAddToFolder = if (foldersReady) folderUi::pickFor else null
+    LaunchedEffect(foldersOn) { if (foldersOn) app.folderStore.refresh() }
+    val listStates = rememberSaveableStateHolder()
+
+    /** Opening a chat clears its mark at once; the read receipt clears it on the server. */
+    fun openChat(id: String, name: String) {
+        if (channels.any { it.id == id && it.markedUnread }) {
+            channels = channels.map { if (it.id == id) it.copy(markedUnread = false) else it }
+            com.cove.chat.data.local.ClientCache.writeChannels(channels)
+        }
+        onChannelSelected(id, name)
     }
     // Prefs changed here or on another device (also a server-side un-archive after a new message).
     LaunchedEffect(Unit) { ws.channelPrefsFlow.collect { ctl.apply(it) } }
@@ -168,15 +197,17 @@ fun ChannelListScreen(
     LaunchedEffect(archivedCount) { if (archivedCount == 0) showArchived = false }
     val pinnedIds = remember(channels) { ChatListLogic.pinnedIds(channels) }
 
-    val visible = remember(channels, tab) {
-        ChatListLogic.mainList(channels).filter {
-            when (tab) {
-                ListTab.All -> true
-                ListTab.Direct -> it.isDirectMessage
-                ListTab.Channels -> !it.isDirectMessage
-            }
-        }
+    val shownTab = if (foldersOn) tabKey else when (tab) {
+        ListTab.All -> FolderLogic.ALL
+        ListTab.Direct -> FolderLogic.DIRECT
+        ListTab.Channels -> FolderLogic.GROUPS
     }
+    val tabChats = remember(channels, shownTab, folders) { FolderLogic.tabChats(channels, shownTab, folders) }
+    val filtering = foldersOn && unreadOnly
+    val openId = com.cove.chat.notify.ActiveChat.channelId
+    val visible = remember(tabChats, filtering, openId) { FolderLogic.filtered(tabChats, filtering, openId) }
+    val inFolder = folders.any { it.id == shownTab }
+    val archivedShown = if (inFolder || filtering) 0 else archivedCount
 
     Column(
         Modifier
@@ -206,19 +237,23 @@ fun ChannelListScreen(
         SectionDivider()
 
         // Filter tabs
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
-            ListTab.entries.forEach { t ->
-                val active = t == tab
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(36.dp)
-                        .clip(CoveShapes.inset)
-                        .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else androidx.compose.ui.graphics.Color.Transparent)
-                        .clickable { tab = t },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(t.icon, contentDescription = t.name, tint = if (active) MaterialTheme.colorScheme.primary else c.textMuted, modifier = Modifier.size(20.dp))
+        if (foldersOn) {
+            FolderTabs(folderUi, channels, folders, shownTab, now, ready = foldersReady) { folderTab = it }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+                ListTab.entries.forEach { t ->
+                    val active = t == tab
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                            .clip(CoveShapes.inset)
+                            .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { tab = t },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(t.icon, contentDescription = t.name, tint = if (active) MaterialTheme.colorScheme.primary else c.textMuted, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
@@ -256,38 +291,52 @@ fun ChannelListScreen(
         // One-time, dismissible note when a newer version exists; never blocks the list.
         UpdateChatCard(onOpen = onOpenSettings)
 
+        if (foldersOn) UnreadFilterRow(unreadOnly, FolderLogic.unreadTotal(tabChats)) { unreadOnly = it }
+
         // List
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        Box(
+            Modifier.weight(1f).fillMaxWidth()
+                .then(if (foldersOn && !showArchived) Modifier.swipeTabs(FolderLogic.tabKeys(folders), shownTab, rtl) { folderTab = it } else Modifier)
+        ) {
             if (showArchived) {
                 // keyVersion read here so previews re-compute once a channel key arrives
                 ArchivedListView(
                     archived = archivedChats, me = me, now = now,
                     previewOf = { ch -> keyVersion.let { deletedCards.size; previewFor(ch, me) } },
-                    ctl = ctl, onOpen = onChannelSelected, onBack = { showArchived = false }
+                    ctl = ctl, onOpen = ::openChat, onBack = { showArchived = false }
                 )
             } else {
-                if (visible.isEmpty() && archivedCount == 0 && loaded) {
-                    com.cove.chat.ui.components.EmptyState(
-                        title = "No conversations yet", message = "Start one and it'll show up here.",
-                        doodle = com.cove.chat.ui.doodles.Doodle.EmptyConversations, paper = c.popover,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
-                }
-                LazyColumn(Modifier.fillMaxSize()) {
-                    if (archivedCount > 0) {
-                        item(key = "archived-row") {
-                            ArchivedRow(archivedCount, ChatListLogic.archivedUnread(channels, now)) { showArchived = true }
-                        }
+                if (visible.isEmpty() && archivedShown == 0 && loaded) {
+                    when {
+                        filtering -> EmptyListNote("No unread chats")
+                        inFolder -> EmptyListNote("No chats in this folder")
+                        else -> com.cove.chat.ui.components.EmptyState(
+                            title = "No conversations yet", message = "Start one and it'll show up here.",
+                            doodle = com.cove.chat.ui.doodles.Doodle.EmptyConversations, paper = c.popover,
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
                     }
-                    items(visible, key = { it.id }) { ch ->
-                        // keyVersion in the key re-computes previews once a channel key arrives
-                        val chatPreview = remember(ch, keyVersion, deletedCards) { previewFor(ch, me) }
-                        val someoneTyping = TypingLogic.active(typingState, ch.id, typingNow).any { it != me }
-                        val preview = if (someoneTyping) "typing…" else chatPreview
-                        ChatListItem(ch, me, preview, now, pinnedIds, ctl, onChannelSelected, typing = someoneTyping)
+                }
+                // Each tab keeps its own scroll position.
+                listStates.SaveableStateProvider("$shownTab/$filtering") {
+                    LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState()) {
+                        if (archivedShown > 0) {
+                            item(key = "archived-row") {
+                                ArchivedRow(archivedCount, ChatListLogic.archivedUnread(channels, now)) { showArchived = true }
+                            }
+                        }
+                        items(visible, key = { it.id }) { ch ->
+                            // keyVersion in the key re-computes previews once a channel key arrives
+                            val chatPreview = remember(ch, keyVersion, deletedCards) { previewFor(ch, me) }
+                            val someoneTyping = TypingLogic.active(typingState, ch.id, typingNow).any { it != me }
+                            val preview = if (someoneTyping) "typing…" else chatPreview
+                            ChatListItem(ch, me, preview, now, pinnedIds, ctl, ::openChat, typing = someoneTyping)
+                        }
                     }
                 }
             }
+            FolderSnackbar(folderUi, Modifier.align(Alignment.BottomCenter))
         }
 
         // Signed-in user footer
@@ -316,6 +365,8 @@ fun ChannelListScreen(
             }
         }
     }
+
+    if (foldersReady) FolderDialogs(folderUi, channels, folders, me)
 
     if (showMyProfile && me != null) {
         MemberProfileDialog(

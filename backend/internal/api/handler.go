@@ -305,6 +305,8 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/me/passkeys/start", protect(h.StartPasskey))
 	mux.Handle("POST /api/me/passkeys", protect(h.AddPasskey))
 	mux.Handle("POST /api/me/passkeys/{id}/remove", protect(h.RemovePasskey))
+	mux.Handle("GET /api/me/folders", protect(h.GetFolders))
+	mux.Handle("PUT /api/me/folders", protect(h.PutFolders))
 	mux.Handle("POST /api/me/saved", protect(h.GetOrCreateSavedChannel))
 	mux.Handle("GET /api/sessions", protect(h.ListSessions))
 	mux.Handle("POST /api/sessions/terminate-others", protect(h.TerminateOtherSessions))

@@ -219,6 +219,10 @@ func (s *Store) DeleteUser(userID string) error {
 		logger.Warnf("store: DeleteUser(%s): failed to remove drafts: %v", userID, err)
 	}
 
+	if err := s.db.DeleteUserFolders(userID); err != nil {
+		return fmt.Errorf("store: DeleteUser(%s): failed to remove chat folders: %w", userID, err)
+	}
+
 	// 1d. Their private contact details (phone and email)
 	if err := s.DeleteContactDetails(userID); err != nil {
 		logger.Warnf("store: DeleteUser(%s): failed to remove contact details: %v", userID, err)
@@ -560,6 +564,7 @@ func (s *Store) ClearChannelForUser(userID, channelID string, clearedAt time.Tim
 	uc.ClearedAt = clearedAt
 	uc.LastReadAt = clearedAt
 	uc.UnreadMentions = 0
+	uc.MarkedUnread = false
 	uc.KeepListed = false
 	return s.db.SetUserChannel(uc)
 }
@@ -573,6 +578,7 @@ func (s *Store) ClearHistoryForUser(userID, channelID string, clearedAt time.Tim
 	uc.ClearedAt = clearedAt
 	uc.LastReadAt = clearedAt
 	uc.UnreadMentions = 0
+	uc.MarkedUnread = false
 	uc.KeepListed = true
 	return s.db.SetUserChannel(uc)
 }
@@ -591,7 +597,7 @@ func (s *Store) RelistChannel(userID, channelID string) error {
 }
 
 // UpdateChannelRead sets the LastReadAt timestamp to now for this user/channel.
-// It also resets the member's unread mention counter and, when that changed it, tells their devices.
+// It also resets the member's unread mention counter and unread mark and, when that changed one, tells their devices.
 func (s *Store) UpdateChannelRead(userID, channelID string) error {
 	_, err := s.MarkChannelRead(userID, channelID)
 	return err
@@ -600,13 +606,13 @@ func (s *Store) UpdateChannelRead(userID, channelID string) error {
 // MarkChannelRead is UpdateChannelRead that also returns the new LastReadAt.
 func (s *Store) MarkChannelRead(userID, channelID string) (time.Time, error) {
 	at := time.Now().UTC()
-	// The reset count comes from the same transaction as the reset: a mention counted between a separate read and
+	// What was reset comes from the same transaction as the reset: a mention counted between a separate read and
 	// the reset would otherwise be wiped without the other devices ever hearing the badge went to zero.
-	reset, err := s.db.MarkUserChannelRead(userID, channelID, at)
+	changed, err := s.db.MarkUserChannelRead(userID, channelID, at)
 	if err != nil {
 		return time.Time{}, err
 	}
-	if reset > 0 {
+	if changed {
 		if notify := s.prefsNotifier.Load(); notify != nil {
 			if uc, err := s.db.GetUserChannel(userID, channelID); err == nil {
 				(*notify)(uc)
@@ -683,6 +689,7 @@ func (s *Store) RemoveMemberFromChannel(channelID, userID, status string) error 
 		return err
 	}
 	uc.Status = status
+	uc.MarkedUnread = false // not kept for a later rejoin
 	if err := s.db.SetUserChannel(uc); err != nil {
 		return err
 	}

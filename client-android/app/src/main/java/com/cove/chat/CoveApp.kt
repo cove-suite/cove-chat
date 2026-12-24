@@ -49,6 +49,10 @@ class CoveApp : Application() {
     lateinit var draftSync: com.cove.chat.data.DraftSync
         private set
 
+    /** Chat folders, shared by the chat list screens and kept current by `folders_update`. */
+    lateinit var folderStore: com.cove.chat.data.FolderStore
+        private set
+
     private val _sessionEnded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** Emits when the server ended this device's session; the navigation graph then returns to the login screen. */
@@ -68,6 +72,7 @@ class CoveApp : Application() {
         com.cove.chat.sos.SosManager.reset(this)
         webSocketManager.disconnect()
         draftSync.reset()
+        folderStore.reset()
         com.cove.chat.push.PushRegistration.forget(this)
         whisperManager.reset()
         serverFeatures.reset()
@@ -99,6 +104,13 @@ class CoveApp : Application() {
         webRTCManager = com.cove.chat.rtc.CallRouter(this, webSocketManager, preferencesManager, apiClient, WebRTCManager(this, webSocketManager))
 
         notificationHelper = NotificationHelper(this)
+        folderStore = com.cove.chat.data.FolderStore(
+            object : com.cove.chat.data.FoldersTransport {
+                override suspend fun get() = apiClient.getFolders()
+                override suspend fun put(state: com.cove.chat.data.model.FoldersState) = apiClient.putFolders(state)
+            },
+            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        )
         updateManager = com.cove.chat.data.update.UpdateManager(this, preferencesManager)
         // A quiet, rate-limited look for a newer APK shortly after start; it never downloads unless the user opted in.
         appScope.launch {
@@ -126,6 +138,8 @@ class CoveApp : Application() {
         appScope.launch {
             webSocketManager.capabilitiesFlow.collect { caps ->
                 serverFeatures.update(caps)
+                // Every hello (also after a reconnect) may follow changes this phone missed.
+                if (serverFeatures.chatFolders.value) withContext(Dispatchers.Main) { folderStore.refresh() }
                 if (serverFeatures.sos.value && !preferencesManager.authToken.isNullOrBlank()) com.cove.chat.sos.SosManager.refresh(this@CoveApp)
                 if (!serverFeatures.whisper.value) withContext(Dispatchers.Main) { whisperManager.dropPendingInvites() }
             }
@@ -152,6 +166,7 @@ class CoveApp : Application() {
                 }
             }
         }
+        appScope.launch { webSocketManager.foldersFlow.collect { withContext(Dispatchers.Main) { folderStore.onServerState(it) } } }
         // SOS: my own SOS changing (another device, the server's sweep), alerts to clear, and emergency-contact changes.
         appScope.launch { webSocketManager.sosUpdateFlow.collect { com.cove.chat.sos.SosManager.onUpdate(this@CoveApp, it) } }
         appScope.launch { webSocketManager.safetyContactFlow.collect { com.cove.chat.sos.SosManager.onContact() } }

@@ -24,9 +24,11 @@ type ChannelPrefsRequest struct {
 	PinOrder *int `json:"pin_order,omitempty"`
 	// Archived moves the chat out of (or back into) the main list. Archiving a pinned chat unpins it.
 	Archived *bool `json:"archived,omitempty"`
+	// MarkedUnread marks the chat as unread or takes the mark off. A read receipt takes it off too.
+	MarkedUnread *bool `json:"marked_unread,omitempty"`
 }
 
-// ChannelPrefsResponse is the caller's mute / pin / archive state of one chat.
+// ChannelPrefsResponse is the caller's mute / pin / archive / unread mark state of one chat.
 type ChannelPrefsResponse = models.ChannelPrefs
 
 // PinOrderRequest lists the pinned chats in the order they should be shown.
@@ -41,9 +43,9 @@ type PinOrderResponse struct {
 
 // UpdateChannelPrefs godoc
 //
-//	@Summary     Mute, pin or archive a chat for yourself
+//	@Summary     Mute, pin, archive or mark a chat as unread for yourself
 //	@Description Changes the caller's own organisation of one chat: `muted_until` (null unmutes, 9999-12-31T23:59:59Z
-//	@Description mutes always), `pinned` (at most 10, 409 beyond that), `pin_order` and `archived`. All of it is private
+//	@Description mutes always), `pinned` (at most 10, 409 beyond that), `pin_order`, `archived` and `marked_unread`. All of it is private
 //	@Description to the account and works the same on a mirrored (federated) channel; it is never sent to another
 //	@Description server. Archiving unpins the chat, and a new message brings an archived chat back unless it is muted.
 //	@Description The answer carries the new state, and the account's other devices get a `channel_prefs` WebSocket event.
@@ -130,7 +132,7 @@ func (h *Handler) ReorderPinnedChats(w http.ResponseWriter, r *http.Request) {
 // that is not a future time (or not a time at all), a pin together with an archive, or a position below 1.
 func (b *ChannelPrefsRequest) toPatch(now time.Time) (store.ChannelPrefsPatch, bool) {
 	var p store.ChannelPrefsPatch
-	if len(bytes.TrimSpace(b.MutedUntil)) == 0 && b.Pinned == nil && b.PinOrder == nil && b.Archived == nil {
+	if len(bytes.TrimSpace(b.MutedUntil)) == 0 && b.Pinned == nil && b.PinOrder == nil && b.Archived == nil && b.MarkedUnread == nil {
 		return p, false
 	}
 	if raw := bytes.TrimSpace(b.MutedUntil); len(raw) > 0 {
@@ -153,7 +155,7 @@ func (b *ChannelPrefsRequest) toPatch(now time.Time) (store.ChannelPrefsPatch, b
 	if b.PinOrder != nil && *b.PinOrder < 1 {
 		return p, false
 	}
-	p.Pinned, p.PinOrder, p.Archived = b.Pinned, b.PinOrder, b.Archived
+	p.Pinned, p.PinOrder, p.Archived, p.MarkedUnread = b.Pinned, b.PinOrder, b.Archived, b.MarkedUnread
 	return p, true
 }
 

@@ -38,6 +38,8 @@ func dialUser(t *testing.T, url, token string) *websocket.Conn {
 		t.Fatalf("user ws dial: %v", err)
 	}
 	t.Cleanup(func() { _ = c.CloseNow() })
+	// The dial returns before the hub has registered the connection; hello is sent after that.
+	userRead(t, c, "hello")
 	return c
 }
 

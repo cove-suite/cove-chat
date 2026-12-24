@@ -1,4 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useServerCapabilities } from '@/domains/system/api/use-server-capabilities';
+import { Folders } from '@/domains/folders/lazy';
+import { useFoldersStore } from '@/domains/folders/store/folders.store';
 import { useSosSupported } from '@/domains/sos/hooks/use-safety';
 import { openSosDialog } from '@/domains/sos/store/sos-ui';
 import { IconArchive, IconChevronLeft } from '@cove-suite/icons';
@@ -75,6 +78,11 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 	// The "Archived" view replaces the main list until the user goes back (or the last archived chat leaves it).
 	const archivedCount = useMemo(() => archivedChats(channels).length, [channels]);
 	const { showArchived, setShowArchived } = useArchivedView(archivedCount);
+	const foldersOn = useServerCapabilities().supports('chat_folders');
+	const folderIds = useFoldersStore((s) => s.folders.find((f) => activeTab === `folder:${f.id}`)?.channel_ids);
+	const only = foldersOn ? folderIds : undefined;
+	const unreadOnly = useFoldersStore((s) => s.unreadOnly) && foldersOn;
+	const rootRef = useRef<HTMLDivElement>(null);
 	const {
 		search,
 		isLoading,
@@ -83,7 +91,11 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 		isExploring,
 		isJoining,
 		joinChannel,
-	} = useSidebarChannels(activeTab, showArchived ? 'archived' : 'main');
+	} = useSidebarChannels(
+		activeTab === 'dms' || activeTab === 'channels' ? activeTab : 'all',
+		showArchived && !only ? 'archived' : 'main',
+		{ only, unreadOnly, keepId: unreadOnly ? activeChannelId : undefined },
+	);
 	const archivedUnreadCount = useMemo(() => archivedUnread(channels), [channels]);
 	const pinnedIds = useMemo(() => pinnedChats(channels).map((c) => c.id), [channels]);
 
@@ -125,7 +137,7 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 	}, []);
 
 	return (
-		<div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-popover">
+		<div ref={rootRef} className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-popover">
 			<SidebarHeader
 				isCollapsed={isCollapsed}
 				canCollapse={!isMobile}
@@ -145,6 +157,12 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 				onJoinWithLink={() => setShowJoinLink(true)}
 			/>
 
+			{foldersOn && !isCollapsed && (
+				<Suspense fallback={null}>
+					<Folders part="filter" />
+				</Suspense>
+			)}
+
 			<ScrollArea className="min-h-0 w-full flex-1">
 				{isLoading ? (
 					<div className="flex justify-center py-4">
@@ -158,7 +176,7 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 								isCollapsed ? 'items-center px-1' : 'px-2',
 							)}
 						>
-							{showArchived && !isCollapsed && (
+							{showArchived && !only && !isCollapsed && (
 								<button
 									type="button"
 									onClick={() => setShowArchived(false)}
@@ -168,7 +186,7 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 									<span>{t('sidebar.archived')}</span>
 								</button>
 							)}
-							{!showArchived && !search && archivedCount > 0 && (
+							{!showArchived && !only && !unreadOnly && !search && archivedCount > 0 && (
 								<button
 									type="button"
 									onClick={() => setShowArchived(true)}
@@ -219,6 +237,7 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 											onSelect={handleSelectChannel}
 											onDeleteDM={handleDeleteDM}
 											onViewProfile={handleViewProfile}
+											folders={foldersOn}
 											canMoveUp={pinnedIds.indexOf(ch.id) > 0}
 											canMoveDown={
 												pinnedIds.indexOf(ch.id) >= 0 && pinnedIds.indexOf(ch.id) < pinnedIds.length - 1
@@ -236,8 +255,8 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 								<EmptyState
 									illustration={EmptyConversationsDoodle}
 									surface="popover"
-									title={t('sidebar.empty_title')}
-									description={t('sidebar.empty_hint')}
+									title={unreadOnly ? t('folders.empty_unread') : only ? t('folders.empty_folder') : t('sidebar.empty_title')}
+									description={unreadOnly || only ? undefined : t('sidebar.empty_hint')}
 									className="mt-2"
 								/>
 							)
@@ -285,6 +304,11 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 				}
 			/>
 
+			{foldersOn && (
+				<Suspense fallback={null}>
+					<Folders part="host" swipeArea={isMobile ? rootRef : undefined} />
+				</Suspense>
+			)}
 			<Suspense fallback={null}>
 				<JoinWithLinkDialog open={showJoinLink} onOpenChange={setShowJoinLink} />
 				{showNewChannel && <NewChannelModal onClose={() => setShowNewChannel(false)} />}

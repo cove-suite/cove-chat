@@ -110,6 +110,7 @@ export interface ChannelPrefs {
 	pinned: boolean;
 	pin_order: number;
 	archived: boolean;
+	marked_unread?: boolean;
 	/** Unread mention count; present on events from a server that supports mentions. */
 	unread_mentions?: number;
 }
@@ -118,7 +119,7 @@ export interface ChannelPrefs {
 export function applyChannelPrefs(channels: Channel[], p: ChannelPrefs): Channel[] {
 	return channels.map((c) =>
 		c.id === p.channel_id
-			? { ...c, muted_until: p.muted_until, pinned: p.pinned, pin_order: p.pin_order, archived: p.archived, ...(p.unread_mentions !== undefined ? { unread_mentions: p.unread_mentions } : {}) }
+			? { ...c, muted_until: p.muted_until, pinned: p.pinned, pin_order: p.pin_order, archived: p.archived, ...(p.marked_unread !== undefined ? { marked_unread: p.marked_unread } : {}), ...(p.unread_mentions !== undefined ? { unread_mentions: p.unread_mentions } : {}) }
 			: c,
 	);
 }

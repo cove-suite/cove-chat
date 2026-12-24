@@ -22,6 +22,7 @@ const VOLATILE_KEYS: ReadonlySet<string> = new Set([
 	'pinned',
 	'pin_order',
 	'archived',
+	'marked_unread',
 	'member_statuses',
 ]);
 

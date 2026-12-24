@@ -48,6 +48,8 @@ type PrefsPatch struct {
 	Pinned     *bool
 	PinOrder   *int
 	Archived   *bool
+	// MarkedUnread sets or clears the mark; the read marker stays where it is.
+	MarkedUnread *bool
 }
 
 // pinnedRows returns the user's active pinned memberships other than skipChannel, in the order they are shown.
@@ -92,6 +94,9 @@ func (d *DB) ApplyChannelPrefs(userID, channelID string, p PrefsPatch) (*models.
 		}
 		if p.SetMute {
 			out.MutedUntil = p.MutedUntil
+		}
+		if p.MarkedUnread != nil {
+			out.MarkedUnread = *p.MarkedUnread
 		}
 		if p.Archived != nil {
 			out.Archived = *p.Archived

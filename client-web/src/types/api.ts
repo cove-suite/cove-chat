@@ -90,6 +90,8 @@ export interface Channel {
 	/** Position among your pinned chats (1 = top); 0 when not pinned. */
 	pin_order?: number;
 	archived?: boolean;
+	/** Marked as unread by you; any read of yours clears it. */
+	marked_unread?: boolean;
 	last_message_at?: string;
 	// Still-encrypted preview of the channel's most recent message, from the
 	// backend's ListChannels response — decrypted client-side into

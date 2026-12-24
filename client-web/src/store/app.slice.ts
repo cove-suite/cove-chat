@@ -13,7 +13,7 @@ import {
 	normalizeThemeSettings,
 } from '@/domains/themes/utils/theme-settings';
 
-export type SidebarTab = 'all' | 'dms' | 'channels';
+export type SidebarTab = 'all' | 'dms' | 'channels' | `folder:${string}`;
 export type MessageLayout = 'bubbles' | 'rows';
 /** Icon set: Lucide-style strokes (default) or the hand-drawn Cove doodles. */
 export type IconStyle = 'standard' | 'doodle';

@@ -305,6 +305,7 @@ private fun colorSchemeFor(r: ResolvedTheme): androidx.compose.material3.ColorSc
         surface = c("card"), onSurface = c("card-foreground"),
         surfaceVariant = c("popover"), onSurfaceVariant = c("muted-foreground"),
         outline = c("border"), outlineVariant = c("border"),
+        surfaceContainer = c("secondary"), // popup menus
         error = c("destructive"), onError = c("destructive-foreground"),
     )
 }
