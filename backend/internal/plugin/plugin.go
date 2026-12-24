@@ -535,7 +535,11 @@ func readOuter(data []byte) (map[string][]byte, error) {
 		}
 		// The Unix file type, whatever system the header says made it: links and devices are refused.
 		kind := f.ExternalAttrs >> 16 & 0o170000
-		if kind != 0 && !(kind == 0o100000 && !isDir) && !(kind == 0o040000 && isDir) || !isDir && !f.Mode().IsRegular() || f.Flags&1 != 0 {
+		want := uint32(0o100000)
+		if isDir {
+			want = 0o040000
+		}
+		if kind != 0 && kind != want || !isDir && !f.Mode().IsRegular() || f.Flags&1 != 0 {
 			return nil, fail(CodeUnsafePath, "%q is not a plain file", name)
 		}
 		fold := strings.ToLower(strings.TrimSuffix(name, "/"))

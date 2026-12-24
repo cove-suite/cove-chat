@@ -167,9 +167,9 @@ type notYet struct {
 // unreadKey covers the choices and, per chat, what reading, clearing, joining and muting change.
 func unreadKey(r *models.EmailRecord, memberships []*models.UserChannel, now time.Time) (key [sha256.Size]byte) {
 	h := sha256.New()
-	fmt.Fprint(h, r.Nonce, " ", r.WaitMinutes, " ", r.OnlyDirect)
+	_, _ = fmt.Fprint(h, r.Nonce, " ", r.WaitMinutes, " ", r.OnlyDirect)
 	for _, uc := range memberships {
-		fmt.Fprint(h, "|", uc.ChannelID, " ", uc.LastReadAt.UnixNano(), " ", uc.ClearedAt.UnixNano(), " ",
+		_, _ = fmt.Fprint(h, "|", uc.ChannelID, " ", uc.LastReadAt.UnixNano(), " ", uc.ClearedAt.UnixNano(), " ",
 			uc.JoinedAt.UnixNano(), " ", uc.IsMuted(now))
 	}
 	h.Sum(key[:0])

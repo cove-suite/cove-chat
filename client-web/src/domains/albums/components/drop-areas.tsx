@@ -102,7 +102,7 @@ function Area({ zone, hot, icon, title, hint }: { zone: DropZone; hot: boolean; 
 					{FAN.map((turn, i) => (
 						<span
 							key={turn}
-							className="absolute left-[34px] top-2 flex h-[58px] w-[52px] origin-[50%_120%] items-center justify-center rounded-lg border-[1.5px] border-input bg-secondary text-link transition-transform motion-reduce:!transform-none"
+							className="absolute start-[34px] top-2 flex h-[58px] w-[52px] origin-[50%_120%] items-center justify-center rounded-lg border-[1.5px] border-input bg-secondary text-link transition-transform motion-reduce:!transform-none"
 							style={{ transform: hot ? turn : 'none', transitionDuration: hot ? '320ms' : `${MOTION.fast}ms`, transitionTimingFunction: hot ? MOTION.pop : MOTION.out }}
 						>
 							{i === 2 && icon}

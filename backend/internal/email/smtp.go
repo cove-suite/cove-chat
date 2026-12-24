@@ -67,7 +67,7 @@ func (n *Net) dial(ctx context.Context, c config.EmailConfig) (net.Conn, error) 
 	}
 	for _, ip := range ips {
 		ip = ip.Unmap()
-		if federation.BlockedAddress(ip, c.AllowPrivate) && !(c.AllowPrivate && ip.IsLoopback()) {
+		if federation.BlockedAddress(ip, c.AllowPrivate) && (!c.AllowPrivate || !ip.IsLoopback()) {
 			continue
 		}
 		if c.Security == config.EmailPlain && !ip.IsLoopback() {
@@ -136,7 +136,7 @@ func (n *Net) deliver(ctx context.Context, c config.EmailConfig, password, from,
 	if err != nil {
 		return ErrConnect
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	if err := client.Hello("localhost"); err != nil {
 		return ErrConnect
 	}
