@@ -84,7 +84,7 @@ func (h *Handler) LinkSSO(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !(body.Password == "" && h.confirmed(r, u)) && !h.confirmPassword(w, u, body.Password) {
+	if (body.Password != "" || !h.confirmed(r, u)) && !h.confirmPassword(w, u, body.Password) {
 		return
 	}
 	p, err := h.enabledProvider(r.PathValue("id"))
