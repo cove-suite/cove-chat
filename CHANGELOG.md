@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.6](https://github.com/cove-suite/cove-chat/compare/v0.13.5...v0.13.6) (2026-12-24)
+
+
+### Bug Fixes
+
+* **web:** the chat stays where you are reading when a message arrives ([#283](https://github.com/cove-suite/cove-chat/issues/283)) ([cb1d7a2](https://github.com/cove-suite/cove-chat/commit/cb1d7a2548dfc09789cc6f1ce14fbdaefd58f84a))
+
 ## [0.13.5](https://github.com/cove-suite/cove-chat/compare/v0.13.4...v0.13.5) (2026-12-24)
 
 
