@@ -376,6 +376,16 @@ phases:
         title: "Install the web app"
         note: "Add Cove to your computer or phone from the browser, with its own window and icon. It also opens without a connection."
         date: "2026-12-24"
+      - id: voice-dsp
+        area: calls
+        title: "Noise suppression and volume controls"
+        note: "Switches for noise suppression, echo cancellation and automatic volume, on every app. On web and desktop they also work during a call."
+        date: "2026-12-24"
+      - id: opus-vad
+        area: calls
+        title: "Opus and quiet when you are silent"
+        note: "Every call uses Opus, and your microphone sends almost nothing while you are not talking. That saves data."
+        date: "2026-12-24"
 
   - id: now
     title: In progress
@@ -428,14 +438,6 @@ phases:
         area: chat
         title: "Quiz polls and welcome messages"
         note: "Polls with a right answer, and a greeting for new group members."
-      - id: voice-dsp
-        area: calls
-        title: "Noise suppression and AGC controls"
-        note: "Android has a noise suppression switch and calls turn on echo cancellation, noise suppression and gain control by default. Web and desktop leave these to the system for now; proper controls are still to come."
-      - id: opus-vad
-        area: calls
-        title: "Opus and voice activity detection"
-        note: "Opus already carries Android UDP calls on closed networks. Voice activity detection and Opus on every call path are still to come."
 
   - id: later
     title: Later

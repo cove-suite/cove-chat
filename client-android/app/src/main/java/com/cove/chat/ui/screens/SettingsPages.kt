@@ -486,6 +486,9 @@ fun VoiceSettings() {
     val context = LocalContext.current
     var noise by remember { mutableStateOf(prefs.noiseSuppression) }
     var echo by remember { mutableStateOf(prefs.echoCancellation) }
+    var gain by remember { mutableStateOf(prefs.automaticGain) }
+    val calls = CoveApp.instance.webRTCManager
+    val inCall by calls.isInCall.collectAsState()
     var muted by remember { mutableStateOf(prefs.joinCallsMuted) }
     var micOk by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     var camOk by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
@@ -495,6 +498,11 @@ fun VoiceSettings() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CoveSwitchRow("Noise suppression", noise, caption = "Filter background noise from your microphone.") { noise = it; prefs.noiseSuppression = it }
         CoveSwitchRow("Echo cancellation", echo, caption = "Prevent your speakers from feeding back into the call.") { echo = it; prefs.echoCancellation = it }
+        CoveSwitchRow("Automatic volume", gain, caption = "Keeps your voice level steady.") { gain = it; prefs.automaticGain = it }
+        // A running WebRTC call keeps the microphone it started with.
+        if (inCall && (calls as? com.cove.chat.rtc.CallRouter)?.usesUdp != true) {
+            Text("Changes apply to your next call.", color = c.textMuted, fontSize = CoveType.caption.fontSize)
+        }
         CoveSwitchRow("Join calls muted", muted, caption = "Start every call with your microphone off.") { muted = it; prefs.joinCallsMuted = it }
         Spacer(Modifier.height(8.dp))
         FieldLabel("Permissions")

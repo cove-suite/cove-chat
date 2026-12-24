@@ -38,7 +38,7 @@ internal val CoreTr: Map<String, String> = mapOf(
     "Delete this channel for everyone? This can't be undone." to "Bu kanal herkes için silinsin mi? Bu geri alınamaz.",
     "Delete" to "Sil", "Description" to "Açıklama", "Disappear after 1 hour" to "1 saat sonra kaybolur",
     "Disappear after 24 hours" to "24 saat sonra kaybolur", "Disappear after 5 minutes" to "5 dakika sonra kaybolur",
-    "Do Not Disturb" to "Rahatsız etmeyin", "Echo cancellation" to "Yankı engelleme", "Edit" to "Düzenle",
+    "Do Not Disturb" to "Rahatsız etmeyin", "Echo cancellation" to "Yankı engelleme", "Automatic volume" to "Otomatik ses düzeyi", "Keeps your voice level steady." to "Sesinizin düzeyini sabit tutar.", "Changes apply to your next call." to "Değişiklikler bir sonraki aramada uygulanır.", "Edit" to "Düzenle",
     "Editing message" to "Mesaj düzenleniyor", "End" to "Bitir",
     "End-to-end encrypted · not stored" to "Uçtan uca şifreli · saklanmaz", "English" to "English",
     "Everyone" to "Herkes", "Explore" to "Keşfet",

@@ -38,7 +38,7 @@ internal val CoreRu: Map<String, String> = mapOf(
     "Delete this channel for everyone? This can't be undone." to "Удалить этот канал для всех? Это действие нельзя отменить.",
     "Delete" to "Удалить", "Description" to "Описание", "Disappear after 1 hour" to "Исчезают через 1 час",
     "Disappear after 24 hours" to "Исчезают через 24 часа", "Disappear after 5 minutes" to "Исчезают через 5 минут",
-    "Do Not Disturb" to "Не беспокоить", "Echo cancellation" to "Эхоподавление", "Edit" to "Изменить",
+    "Do Not Disturb" to "Не беспокоить", "Echo cancellation" to "Эхоподавление", "Automatic volume" to "Автогромкость", "Keeps your voice level steady." to "Поддерживает ровный уровень голоса.", "Changes apply to your next call." to "Изменения применятся со следующего звонка.", "Edit" to "Изменить",
     "Editing message" to "Изменение сообщения", "End" to "Завершить",
     "End-to-end encrypted · not stored" to "Сквозное шифрование · не сохраняется", "English" to "English",
     "Everyone" to "Все", "Explore" to "Обзор",

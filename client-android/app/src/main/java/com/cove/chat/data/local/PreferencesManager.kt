@@ -176,6 +176,11 @@ class PreferencesManager(context: Context) {
         get() = prefs.getBoolean("echo_cancellation", true)
         set(value) = prefs.edit().putBoolean("echo_cancellation", value).apply()
 
+    /** Automatic volume (gain control). */
+    var automaticGain: Boolean
+        get() = prefs.getBoolean("auto_gain", true)
+        set(value) = prefs.edit().putBoolean("auto_gain", value).apply()
+
     var joinCallsMuted: Boolean
         get() = prefs.getBoolean("join_calls_muted", false)
         set(value) = prefs.edit().putBoolean("join_calls_muted", value).apply()

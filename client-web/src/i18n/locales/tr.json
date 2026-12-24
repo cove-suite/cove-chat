@@ -661,8 +661,6 @@
 		"test_mic": "Mikrofonu test et",
 		"stop_test": "Testi durdur",
 		"mic_help": "Uygulamanın hangi mikrofonu kullanacağını seçin.",
-		"wip_title": "Yapım aşamasında",
-		"wip_description": "Bu ayarlar gelecek bir güncellemede eklenecektir.",
 		"storage": "Veri ve depolama",
 		"storage_description": "Bu cihazda yerel olarak önbelleğe alınan medya, ses dosyaları ve mesajları yönetin.",
 		"cached_items": "öğe önbelleğe alındı",
@@ -2812,7 +2810,12 @@
 	"voice_settings": {
 		"silent": "Sessiz",
 		"loud": "Yüksek",
-		"processing_note": "Yankı engelleme, gürültü bastırma ve otomatik kazanç kontrolü ayarları şu anda işletim sisteminiz tarafından yönetilmektedir. Gelişmiş kontroller bir sonraki sürümde sunulacaktır."
+		"noise": "Gürültü bastırma",
+		"noise_hint": "Arka plan gürültüsünü azaltır",
+		"echo": "Yankı engelleme",
+		"echo_hint": "Hoparlör sesi mikrofona karışmaz",
+		"gain": "Otomatik ses düzeyi",
+		"gain_hint": "Sesinizin düzeyini sabit tutar"
 	},
 	"whisper_toast": {
 		"incoming": "Gelen Whisper isteği",

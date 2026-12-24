@@ -25,11 +25,11 @@ import {
 	type CallErrorPayload,
 } from '@/ws';
 import { useVoiceStore, type ScreenShareSettings } from '@/store/voiceStore';
-import { useAppStore } from '@/store/app.slice';
 import { useAuthStore } from '@/store/store';
 import { toast } from 'sonner';
 import i18n from '@/i18n';
 import { isPageHidden } from '@/lib/page-activity';
+import { withOpusDtx } from './sdp';
 
 /** How long to wait for the server's call_joined before giving up. */
 const CONNECT_TIMEOUT_MS = 12_000;
@@ -40,21 +40,24 @@ export interface WebRTCOptions {
 
 export class WebRTCManager {
 	private channelId: string | null = null;
-	private publishPC: RTCPeerConnection | null = null;
+	// Members without `private` below are also used by ./live-microphone (loaded on demand).
+	publishPC: RTCPeerConnection | null = null;
 	private subscribePC: RTCPeerConnection | null = null;
 
-	private localAudioTrack: MediaStreamTrack | null = null;
+	localAudioTrack: MediaStreamTrack | null = null;
 	private localVideoTrack: MediaStreamTrack | null = null;
 	private localScreenTrack: MediaStreamTrack | null = null;
 	private localScreenAudioTrack: MediaStreamTrack | null = null;
 
-	private localAudioSender: RTCRtpSender | null = null;
+	localAudioSender: RTCRtpSender | null = null;
 	private localVideoSender: RTCRtpSender | null = null;
 	private localScreenSender: RTCRtpSender | null = null;
 	private localScreenAudioSender: RTCRtpSender | null = null;
+	/** Ends the live switching of the microphone. */
+	private stopMicFollow: (() => void) | null = null;
 
 	private audioContext: AudioContext | null = null;
-	private localAnalyser: AnalyserNode | null = null;
+	localAnalyser: AnalyserNode | null = null;
 	private remoteAudioNodes: Map<string, { gainNode: GainNode; audio: HTMLAudioElement }> = new Map();
 	private remoteScreenAudioNodes: Map<string, { gainNode: GainNode; audio: HTMLAudioElement }> = new Map();
 	private remoteAnalysers: Map<string, AnalyserNode> = new Map();
@@ -249,35 +252,13 @@ export class WebRTCManager {
 	 */
 	private async acquireMicrophone(muted: boolean): Promise<boolean> {
 		if (!this.publishPC) return false;
-		const preferredMic = useAppStore.getState().preferredMicId;
-		const base: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-		try {
-			let stream: MediaStream;
-			try {
-				stream = await navigator.mediaDevices.getUserMedia({
-					audio: preferredMic && preferredMic !== 'default' ? { ...base, deviceId: { exact: preferredMic } } : base,
-				});
-			} catch (err) {
-				// A remembered device that is unplugged must not block the default microphone.
-				if (err instanceof DOMException && err.name === 'OverconstrainedError') {
-					stream = await navigator.mediaDevices.getUserMedia({ audio: base });
-				} else {
-					throw err;
-				}
-			}
-			const track = stream.getAudioTracks()[0];
-			if (!track) return false;
-			this.localAudioTrack = track;
-			track.enabled = !muted;
-			this.localAudioSender = this.publishPC.addTrack(track, this.createLocalStream());
-			this.setupLocalAnalyser(track);
-			useVoiceStore.getState()._setInternalState({ localStream: this.createLocalStream() });
-			return true;
-		} catch (err) {
-			useVoiceStore.getState().addLog(`[RTC] Failed to acquire microphone: ${err}`);
-			toast.error(i18n.t('call.micError'));
-			return false;
-		}
+		const stop = await import('./live-microphone')
+			.then((m) => m.startRtcMicrophone(this, muted))
+			.catch(() => void toast.error(i18n.t('call.micError')));
+		if (!stop) return false;
+		this.stopMicFollow?.();
+		this.stopMicFollow = stop;
+		return true;
 	}
 
 	/**
@@ -637,7 +618,7 @@ export class WebRTCManager {
 				const payload = rawPayload as CallSDPPayload;
 				if (payload.channel_id !== this.channelId || !this.publishPC) return;
 				try {
-					await this.publishPC.setRemoteDescription(payload.sdp);
+					await this.publishPC.setRemoteDescription({ type: payload.sdp.type, sdp: withOpusDtx(payload.sdp.sdp ?? '') });
 					this.flushPendingCandidates(this.publishPC, this.pendingPublishCandidates);
 				} catch (err) {
 					useVoiceStore.getState().addLog(`[RTC] setRemoteDescription error on publishPC: ${err}`);
@@ -917,7 +898,7 @@ export class WebRTCManager {
 	 * the request is remembered and replayed from the `call_publish_answer` handler, otherwise two quick toggles
 	 * (camera then screen) race and the second setLocalDescription clobbers the first.
 	 */
-	private async renegotiatePublish(): Promise<void> {
+	async renegotiatePublish(): Promise<void> {
 		if (!this.publishPC || !this.channelId) return;
 		if (this.publishPC.signalingState !== 'stable') {
 			this.renegotiationPending = true;
@@ -953,7 +934,7 @@ export class WebRTCManager {
 		}
 	}
 
-	private createLocalStream(): MediaStream {
+	createLocalStream(): MediaStream {
 		const tracks: MediaStreamTrack[] = [];
 		if (this.localAudioTrack) tracks.push(this.localAudioTrack);
 		if (this.localVideoTrack) tracks.push(this.localVideoTrack);
@@ -1011,6 +992,8 @@ export class WebRTCManager {
 	}
 
 	private stopLocalTracks(): void {
+		this.stopMicFollow?.();
+		this.stopMicFollow = null;
 		if (this.localAudioSender && this.publishPC) {
 			try {
 				this.publishPC.removeTrack(this.localAudioSender);
@@ -1050,7 +1033,7 @@ export class WebRTCManager {
 		this.localAnalyser = null;
 	}
 
-	private setupLocalAnalyser(track: MediaStreamTrack): void {
+	setupLocalAnalyser(track: MediaStreamTrack): void {
 		try {
 			const ctx = this.initAudioContext();
 			if (!ctx) return;

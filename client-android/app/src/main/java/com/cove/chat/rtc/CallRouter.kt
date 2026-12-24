@@ -45,6 +45,8 @@ class CallRouter(
     }
 
     private val active = MutableStateFlow(web)
+    /** True while the current call runs over encrypted UDP, where the audio switches apply at once. */
+    val usesUdp: Boolean get() = active.value !== web
     private val picking = MutableStateFlow(false)
     private var pickJob: Job? = null
 

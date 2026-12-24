@@ -3,19 +3,26 @@ import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconMic, IconPlay, IconSquare } from '@cove-suite/icons';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@cove-suite/ui';
+import { SwitchRow } from '@/components/setting-row';
+import { micSettings, openMicrophone } from '@/rtc/live-microphone';
 import { useAppStore } from '@/store/store';
 
 export const VoiceTab = () => {
 	const { t } = useTranslation();
-	const { preferredMicId: selectedId, setPreferredMicId } = useAppStore();
+	const { preferredMicId: selectedId, setPreferredMicId, echoCancellation, noiseSuppression, autoGainControl, setAudioProcessing } = useAppStore();
 	const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
 	const [isTesting, setIsTesting] = useState(false);
 	const [volume, setVolume] = useState(0);
 	const audioContextRef = useRef<AudioContext | null>(null);
 	const streamRef = useRef<MediaStream | null>(null);
 	const animationRef = useRef<number | null>(null);
+	/** Bumped on every start and stop: a device that opens late for an older run is closed again. */
+	const testRunRef = useRef(0);
+	const testWantedRef = useRef(false);
 
 	const stopTest = () => {
+		testRunRef.current++;
+		testWantedRef.current = false;
 		if (animationRef.current) cancelAnimationFrame(animationRef.current);
 		if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop());
 		if (audioContextRef.current) {
@@ -55,19 +62,25 @@ export const VoiceTab = () => {
 		};
 	}, []);
 
-	const handleDeviceChange = (id: string) => {
-		setPreferredMicId(id);
-		if (isTesting) {
-			stopTest();
-			startTest(id);
-		}
+	/** Applies a setting; a running mic test closes its device first and reopens with the new settings. */
+	const changeSetting = (apply: () => void) => {
+		const testing = testWantedRef.current;
+		if (testing) stopTest();
+		apply();
+		if (testing) void startTest();
 	};
 
-	const startTest = async (deviceId: string) => {
+	const startTest = async () => {
+		const run = ++testRunRef.current;
+		testWantedRef.current = true;
 		try {
-			const stream = await navigator.mediaDevices.getUserMedia({
-				audio: deviceId === 'default' ? true : { deviceId: { exact: deviceId } }
-			});
+			const track = await openMicrophone(micSettings());
+			if (!track) return;
+			if (run !== testRunRef.current) {
+				track.stop();
+				return;
+			}
+			const stream = new MediaStream([track]);
 			streamRef.current = stream;
 			
 			const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
@@ -111,9 +124,9 @@ export const VoiceTab = () => {
 					<h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
 						{t('settings.input_device')}
 					</h3>
-					<Select value={selectedId || 'default'} onValueChange={handleDeviceChange}>
+					<Select value={selectedId || 'default'} onValueChange={(id) => changeSetting(() => setPreferredMicId(id))}>
 						<SelectTrigger id="mic-select" aria-label={t('settings.input_device')}>
-							<span className="flex min-w-0 items-center gap-2">
+							<span className="!flex min-w-0 items-center gap-2">
 								<IconMic size={16} className="shrink-0 text-muted-foreground" />
 								<SelectValue />
 							</span>
@@ -142,7 +155,7 @@ export const VoiceTab = () => {
 							{t('settings.input_volume')}
 						</h3>
 						<button
-							onClick={isTesting ? stopTest : () => startTest(selectedId)}
+							onClick={isTesting ? stopTest : () => void startTest()}
 							className={`flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-md transition-all ${
 								isTesting 
 									? 'bg-destructive/10 text-destructive hover:bg-destructive/20' 
@@ -186,21 +199,25 @@ export const VoiceTab = () => {
 					</div>
 				</section>
 
-				{/* Additional Info */}
-				<section className="bg-primary/5 rounded-xl p-4">
-					<div className="flex gap-3">
-						<div className="mt-0.5">
-							<IconMic className="text-link" size={20} />
-						</div>
-						<div className="space-y-1">
-							<h4 className="text-sm font-bold text-foreground">
-								{t('settings.wip_title')}
-							</h4>
-							<p className="text-xs text-muted-foreground leading-relaxed">
-								{t('voice_settings.processing_note')}
-							</p>
-						</div>
-					</div>
+				<section className="divide-y divide-border/60 overflow-hidden rounded-xl bg-card px-4">
+					<SwitchRow
+						title={t('voice_settings.noise')}
+						description={t('voice_settings.noise_hint')}
+						checked={noiseSuppression}
+						onCheckedChange={(on) => changeSetting(() => setAudioProcessing({ noiseSuppression: on }))}
+					/>
+					<SwitchRow
+						title={t('voice_settings.echo')}
+						description={t('voice_settings.echo_hint')}
+						checked={echoCancellation}
+						onCheckedChange={(on) => changeSetting(() => setAudioProcessing({ echoCancellation: on }))}
+					/>
+					<SwitchRow
+						title={t('voice_settings.gain')}
+						description={t('voice_settings.gain_hint')}
+						checked={autoGainControl}
+						onCheckedChange={(on) => changeSetting(() => setAudioProcessing({ autoGainControl: on }))}
+					/>
 				</section>
 			</div>
 		</div>
