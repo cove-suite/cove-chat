@@ -232,6 +232,11 @@ func (s *Store) DeleteUser(userID string) error {
 		logger.Warnf("store: DeleteUser(%s): failed to remove safety settings: %v", userID, err)
 	}
 
+	// 1f. Their two-step sign-in
+	if err := s.db.DeleteUserSecurity(userID); err != nil {
+		return fmt.Errorf("store: DeleteUser(%s): failed to remove sign-in protection: %w", userID, err)
+	}
+
 	// 2. Clear presence
 	if err := s.db.DeletePresence(userID); err != nil {
 		logger.Warnf("store: DeleteUser(%s): failed to clear presence: %v", userID, err)

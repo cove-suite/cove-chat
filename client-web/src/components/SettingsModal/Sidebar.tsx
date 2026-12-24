@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { IconBell, IconBot, IconHardDrive, IconLifeBuoy, IconLogout, IconMic, IconPalette, IconServerCog, IconShield, IconSmile, IconType, IconUser, IconUsers } from '@cove-suite/icons';
+import { IconBell, IconBot, IconHardDrive, IconKey, IconLifeBuoy, IconLogout, IconMic, IconPalette, IconServerCog, IconShield, IconSmile, IconType, IconUser, IconUsers } from '@cove-suite/icons';
 import { useAuthStore } from '@/store/store';
 import { isStaff } from '@/domains/admin/lib/roles';
 import { TabButton } from './TabButton';
@@ -14,6 +14,7 @@ interface SidebarProps {
 import { useState } from 'react';
 import { ConfirmModal } from '../ConfirmModal';
 import { useBotsSupported } from '@/domains/bots/hooks/use-bots';
+import { useTwoFactorSupported } from '@/domains/sign-in/hooks/use-two-factor-supported';
 import { usePendingSafetyRequests, useSosSupported } from '@/domains/sos/hooks/use-safety';
 
 export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => {
@@ -22,6 +23,7 @@ export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => 
 	const incomingRequests = useAuthStore((state) => state.incomingRequests);
 	const serverRole = useAuthStore((state) => state.user?.server_role);
 	const botsSupported = useBotsSupported();
+	const signInSupported = useTwoFactorSupported();
 	const sosSupported = useSosSupported();
 	const pendingSafety = usePendingSafetyRequests();
 	const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -56,6 +58,15 @@ export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => 
 							activeTab={activeTab}
 							setActiveTab={setActiveTab}
 						/>
+						{signInSupported && (
+							<TabButton
+								id="signin"
+								label={t('settings.signin')}
+								icon={IconKey}
+								activeTab={activeTab}
+								setActiveTab={setActiveTab}
+							/>
+						)}
 						{sosSupported && (
 							<TabButton
 								id="safety"

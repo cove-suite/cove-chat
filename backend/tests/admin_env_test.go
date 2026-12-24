@@ -13,6 +13,7 @@ import (
 	"cove/backend/internal/api"
 	"cove/backend/internal/auth"
 	"cove/backend/internal/crypto"
+	"cove/backend/internal/db"
 	"cove/backend/internal/db/dbtest"
 	"cove/backend/internal/storage"
 	"cove/backend/internal/store"
@@ -25,6 +26,7 @@ const testPassword = "correct-horse-battery"
 type adminEnv struct {
 	srv        *httptest.Server
 	store      *store.Store
+	db         *db.DB
 	handler    *api.Handler
 	settings   *api.Settings
 	configPath string
@@ -49,6 +51,7 @@ func newAdminEnv(t *testing.T, mode string) *adminEnv {
 
 	env := &adminEnv{stopped: make(chan struct{}), configPath: cfgPath, dataDir: dir}
 	env.store = store.New(database)
+	env.db = database
 	env.settings = api.NewSettings(api.SettingsInit{
 		RegistrationMode:    mode,
 		MaxFileSizeMB:       10,

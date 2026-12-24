@@ -157,6 +157,8 @@ internal val AdminRu: Map<String, String> = mapOf(
     "The upload could not be read." to "Не удалось прочитать загруженный файл.",
     "Wrong passphrase, or this is not a valid backup file." to "Неверная парольная фраза или это не файл резервной копии.",
     "The restore failed." to "Восстановление не удалось.",
+    "The username or password you entered is incorrect" to "Неверное имя пользователя или пароль",
+    "Too many failed attempts for this account. Try again in a few minutes." to "Слишком много неудачных попыток для этого аккаунта. Повторите через несколько минут.",
     "Registration is closed on this server." to "Регистрация на этом сервере закрыта.",
     "This server is invite-only. Enter an invitation code." to "Регистрация на этом сервере только по приглашениям. Введите код приглашения.",
     "That invitation code is not valid." to "Этот код приглашения недействителен.",

@@ -64,7 +64,9 @@ data class ErrorBody(
     val error: String = "",
     /** Stable machine code (docs/api-standard.md); empty on servers that predate it. */
     val code: String = "",
-    val details: kotlinx.serialization.json.JsonObject? = null
+    val details: kotlinx.serialization.json.JsonObject? = null,
+    /** Sent with `auth.errors.second_step_required`; goes back with the code. Never store or log it. */
+    val challenge: String = ""
 )
 
 @Serializable

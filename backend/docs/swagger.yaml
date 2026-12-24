@@ -2807,6 +2807,11 @@ definitions:
         description: Version changes whenever the pack's contents change.
         type: string
     type: object
+  internal_api.PasswordConfirmRequest:
+    properties:
+      password:
+        type: string
+    type: object
   internal_api.PasswordRequest:
     properties:
       password:
@@ -2955,6 +2960,13 @@ definitions:
         type: boolean
       item:
         $ref: '#/definitions/internal_api.DraftResponse'
+    type: object
+  internal_api.RecoveryCodesResponse:
+    properties:
+      recovery_codes:
+        items:
+          type: string
+        type: array
     type: object
   internal_api.RegisterRequest:
     properties:
@@ -3302,6 +3314,36 @@ definitions:
       status:
         type: string
     type: object
+  internal_api.SecondStepRequest:
+    properties:
+      challenge:
+        type: string
+      code:
+        example: "123456"
+        type: string
+    type: object
+  internal_api.SecondStepRequiredResponse:
+    properties:
+      challenge:
+        description: Challenge goes back with the code to /api/login/second-step.
+          It lasts 5 minutes.
+        type: string
+      code:
+        type: string
+      details:
+        additionalProperties:
+          type: string
+        type: object
+      error:
+        type: string
+    type: object
+  internal_api.SecurityResponse:
+    properties:
+      password_changed_at:
+        type: string
+      two_factor:
+        $ref: '#/definitions/internal_api.TwoFactorStatus'
+    type: object
   internal_api.ServerInfoResponse:
     properties:
       bot_uploads:
@@ -3477,6 +3519,29 @@ definitions:
       username:
         example: alice
         type: string
+    type: object
+  internal_api.TwoFactorCodeRequest:
+    properties:
+      code:
+        example: "123456"
+        type: string
+    type: object
+  internal_api.TwoFactorSetupResponse:
+    properties:
+      secret:
+        type: string
+      uri:
+        example: otpauth://totp/Cove:alice?secret=JBSWY3DP&issuer=Cove
+        type: string
+    type: object
+  internal_api.TwoFactorStatus:
+    properties:
+      enabled:
+        type: boolean
+      enabled_at:
+        type: string
+      recovery_left:
+        type: integer
     type: object
   internal_api.UpdateBotRequest:
     properties:
@@ -6111,6 +6176,54 @@ paths:
       security:
       - BearerAuth: []
       summary: Upload a server release manually
+      tags:
+      - admin
+  /api/admin/users/{id}/reset-protection:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Removes two-step sign-in from an account, for someone who lost their authenticator and recovery codes.
+        An admin cannot reset the owner or another admin; the owner can reset anyone. Audited.
+        **Access:** Server Admin.
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Your own password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasswordConfirmRequest'
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Reset someone's sign-in protection
       tags:
       - admin
   /api/bots:
@@ -9707,6 +9820,8 @@ paths:
       - application/json
       description: |-
         Sets the httpOnly `cove_session` and `cove_csrf` cookies for browsers and also returns the token for Bearer clients.
+        An account with two-step sign-in answers 403 `auth.errors.second_step_required` with a `challenge` and
+        creates no session; finish at /api/login/second-step.
         **Access:** Public.
       parameters:
       - description: Login credentials
@@ -9730,6 +9845,10 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: the password is right and a two-step code is needed
+          schema:
+            $ref: '#/definitions/internal_api.SecondStepRequiredResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -9744,6 +9863,51 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.ErrorResponse'
       summary: Log in and obtain a session token
+      tags:
+      - auth
+  /api/login/second-step:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Takes the challenge from /api/login and a code from the authenticator app, or an unused recovery code.
+        Answers like /api/login. Each code works once. 10 wrong codes in 15 minutes lock the step.
+        **Access:** Public.
+      parameters:
+      - description: Challenge and code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.SecondStepRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: auth.errors.invalid_code or auth.errors.challenge_expired
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: too many requests or wrong codes (auth.errors.too_many_attempts)
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      summary: Finish a two-step sign-in
       tags:
       - auth
   /api/logout:
@@ -10323,6 +10487,205 @@ paths:
       summary: Send a scheduled message now
       tags:
       - messages
+  /api/me/security:
+    get:
+      description: '**Access:** Authenticated.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.SecurityResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get your sign-in protection
+      tags:
+      - security
+  /api/me/two-factor/disable:
+    post:
+      consumes:
+      - application/json
+      description: '**Access:** Authenticated.'
+      parameters:
+      - description: Your password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasswordConfirmRequest'
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: wrong password (admin.errors.password_invalid)
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Turn off two-step sign-in
+      tags:
+      - security
+  /api/me/two-factor/enable:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Confirms the setup with a code from the authenticator app and returns the recovery codes, once.
+        **Access:** Authenticated.
+      parameters:
+      - description: Code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.TwoFactorCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.RecoveryCodesResponse'
+        "400":
+          description: auth.errors.invalid_code
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: security.errors.setup_expired
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Turn on two-step sign-in
+      tags:
+      - security
+  /api/me/two-factor/recovery-codes:
+    post:
+      consumes:
+      - application/json
+      description: The old codes stop working. **Access:** Authenticated.
+      parameters:
+      - description: Your password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasswordConfirmRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.RecoveryCodesResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: wrong password (admin.errors.password_invalid)
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: security.errors.not_on
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Make new recovery codes
+      tags:
+      - security
+  /api/me/two-factor/setup:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Returns a new authenticator secret. It waits 15 minutes for /api/me/two-factor/enable.
+        **Access:** Authenticated.
+      parameters:
+      - description: Your password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PasswordConfirmRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.TwoFactorSetupResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: wrong password (admin.errors.password_invalid)
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: security.errors.already_on
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Start turning on two-step sign-in
+      tags:
+      - security
   /api/packs:
     get:
       description: |-

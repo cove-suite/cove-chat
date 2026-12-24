@@ -50,6 +50,8 @@ export interface ModalShellProps extends VariantProps<typeof modalContentVariant
 	bodyClassName?: string;
 	/** Hides the corner close button (Escape and a click outside still close); for dialogs that bring their own control. */
 	hideClose?: boolean;
+	/** Gets the focus when the dialog opens. Default: the first control. */
+	initialFocus?: React.RefObject<HTMLElement | null>;
 	children: React.ReactNode;
 }
 
@@ -75,6 +77,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
 	chromeless,
 	bodyClassName,
 	hideClose,
+	initialFocus,
 	children,
 }) => {
 	const bare = chromeless || size === 'media';
@@ -83,6 +86,11 @@ export const ModalShell: React.FC<ModalShellProps> = ({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
 				className={cn(modalContentVariants({ size }), className)}
+				onOpenAutoFocus={(e) => {
+					if (!initialFocus?.current) return;
+					e.preventDefault();
+					initialFocus.current.focus();
+				}}
 				// Chromeless dialogs put a banner under the close button: give it its own surface so it reads on any colour.
 				closeClassName={
 					hideClose

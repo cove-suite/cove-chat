@@ -35,6 +35,13 @@ export function canManageRole(viewer: MaybeRole, target: MaybeRole, next?: Serve
 	return false;
 }
 
+/** May the viewer remove the two-step sign-in of a person with `target`'s role? The owner anyone, an admin no owner or admin. */
+export function canResetProtection(viewer: MaybeRole, target: MaybeRole): boolean {
+	if (viewer === 'owner') return true;
+	const t = knownRole(target);
+	return viewer === 'admin' && t !== 'owner' && t !== 'admin';
+}
+
 /** The roles the viewer may give (besides removing the role). */
 export function assignableRoles(viewer: MaybeRole): ServerRole[] {
 	if (viewer === 'owner') return ['admin', 'moderator'];

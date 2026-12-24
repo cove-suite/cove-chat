@@ -116,6 +116,11 @@ type Handler struct {
 
 	logins loginGuard // per-account throttle on wrong passwords at sign-in
 
+	secondStep loginGuard // per-account throttle on wrong two-step codes; a right password does not reset it
+
+	// Now is the clock of two-step sign-in (codes, challenges, setup expiry). Nil means time.Now; tests set it.
+	Now func() time.Time
+
 	// globalLimiter is the per-IP limiter NewRouter builds for the API; WrapWS reuses it so the WebSocket upgrade
 	// shares the same bucket. Ephemeral by design, like every rate limiter.
 	globalLimiter *middleware.RateLimiter
@@ -164,6 +169,7 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	authLimiter := middleware.NewRateLimiter(authRPS, int(authRPS)*2)
 	globalLimiter := middleware.NewRateLimiter(globalRPS, int(globalRPS)*2)
 	h.globalLimiter = globalLimiter
+	h.secondStep.max = secondStepMaxFailures
 	h.shareLimiter(authLimiter, "auth", authRPS, int(authRPS)*2)
 	h.shareLimiter(globalLimiter, "global", globalRPS, int(globalRPS)*2)
 	protect := func(handler http.HandlerFunc) http.Handler {
@@ -225,6 +231,7 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/admin/marketplace/installed/{id}/update", protectInstaller(h.MarketplaceUpdate))
 	mux.Handle("DELETE /api/admin/marketplace/installed/{id}", protectInstaller(h.MarketplaceUninstall))
 	// The verified badge of a bot is the admin's call (docs/verified-bots.md).
+	mux.Handle("POST /api/admin/users/{id}/reset-protection", protectInstaller(h.AdminResetProtection))
 	mux.Handle("PUT /api/admin/bots/{id}/verified", protectInstaller(h.AdminSetBotVerified))
 	mux.Handle("PUT /api/admin/bots/{id}/listed", protectInstaller(h.AdminSetBotListed))
 
@@ -261,6 +268,7 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("GET /api/server-info", http.HandlerFunc(h.GetServerInfo))
 	mux.Handle("POST /api/register", authLimiter.Limit(http.HandlerFunc(h.Register)))
 	mux.Handle("POST /api/login", authLimiter.Limit(http.HandlerFunc(h.Login)))
+	mux.Handle("POST /api/login/second-step", authLimiter.Limit(http.HandlerFunc(h.SecondStep)))
 	// Deliberately not behind authLimiter: a challenge is cheap to issue and worthless without a sign-up, which
 	// has its own limit, and the strict sign-in limit would turn a retry or a shared address into a failed check.
 	// It still gets the general per-IP limit so the endpoint (which signs a fresh challenge per call) cannot be
@@ -272,6 +280,11 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("GET /api/me", protect(h.Me))
 	mux.Handle("GET /api/me/contact-details", protect(h.GetContactDetails))
 	mux.Handle("PUT /api/me/contact-details", protect(h.PutContactDetails))
+	mux.Handle("GET /api/me/security", protect(h.GetMySecurity))
+	mux.Handle("POST /api/me/two-factor/setup", protect(h.SetupTwoFactor))
+	mux.Handle("POST /api/me/two-factor/enable", protect(h.EnableTwoFactor))
+	mux.Handle("POST /api/me/two-factor/disable", protect(h.DisableTwoFactor))
+	mux.Handle("POST /api/me/two-factor/recovery-codes", protect(h.RegenerateRecoveryCodes))
 	mux.Handle("POST /api/me/saved", protect(h.GetOrCreateSavedChannel))
 	mux.Handle("GET /api/sessions", protect(h.ListSessions))
 	mux.Handle("POST /api/sessions/terminate-others", protect(h.TerminateOtherSessions))

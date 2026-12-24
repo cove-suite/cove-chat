@@ -12,9 +12,10 @@ import { logger } from '@/utils/logger';
 import { useServerCapabilities } from '@/domains/system/api/use-server-capabilities';
 import { lazyContacts } from '@/domains/contacts/lazy';
 import { useAvatarGallery } from '../hooks/use-avatar-gallery';
-import { usePasswordChange } from '../hooks/use-password-change';
 import { useProfileForm } from '../hooks/use-profile-form';
 import { BannerColorPicker } from './banner-color-picker';
+import { INLINE_INPUT } from './inline-input';
+import { PasswordForm } from './password-form';
 import { ProfileAvatar, PhotoStrip } from './profile-photos';
 import { StatusPicker } from './status-picker';
 
@@ -27,13 +28,9 @@ const MAX_BIO_LENGTH = 190;
 /** The bio box starts at three lines and grows with its text up to this height, then scrolls. */
 const BIO_MAX_HEIGHT = 240;
 
-/** Borderless input that sits inside a settings row: the row is the only box. */
-const INLINE_INPUT =
-	'min-w-0 flex-1 bg-transparent py-2 text-end text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none';
-
 /**
  * Settings "My account" page. One flat column (no card around the page): profile header (banner, avatar with the
- * name beside it, photos), grouped lists for the username, presence and bio, then password and account removal.
+ * name beside it, photos), grouped lists for the username, presence and bio, then account removal (and the password on servers without a Sign-in page).
  */
 export const AccountTab = () => {
 	const { t } = useTranslation();
@@ -42,8 +39,9 @@ export const AccountTab = () => {
 
 	const profile = useProfileForm();
 	const photos = useAvatarGallery();
-	const password = usePasswordChange();
-	const supportsContacts = useServerCapabilities().supports('contacts');
+	const { supports } = useServerCapabilities();
+	const supportsContacts = supports('contacts');
+	const supportsSignIn = supports('two_factor');
 
 	const [showColorPicker, setShowColorPicker] = useState(false);
 	const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -232,53 +230,12 @@ export const AccountTab = () => {
 				</Suspense>
 			)}
 
-			{/* Password */}
-			<SettingsSection label={t('settings.password_change')}>
-				<SettingsRow>
-					<label htmlFor="account-old-password" className="shrink-0 text-sm font-medium text-foreground">
-						{t('account.current_password')}
-					</label>
-					<input
-						id="account-old-password"
-						type="password"
-						value={password.oldPassword}
-						onChange={(e) => password.setOldPassword(e.target.value)}
-						placeholder={t('account.enter_current_password')}
-						className={INLINE_INPUT}
-						autoComplete="current-password"
-					/>
-				</SettingsRow>
-				<SettingsRow>
-					<label htmlFor="account-new-password" className="shrink-0 text-sm font-medium text-foreground">
-						{t('settings.new_password')}
-					</label>
-					<input
-						id="account-new-password"
-						type="password"
-						value={password.newPassword}
-						onChange={(e) => password.setNewPassword(e.target.value)}
-						placeholder={t('account.enter_new_password')}
-						className={INLINE_INPUT}
-						aria-invalid={Boolean(password.error)}
-						aria-describedby={password.error ? 'account-password-error' : undefined}
-						autoComplete="new-password"
-					/>
-				</SettingsRow>
-				{password.error && (
-					<p id="account-password-error" role="alert" className="px-4 py-2 text-xs text-destructive">
-						{password.error}
-					</p>
-				)}
-				<SettingsRow className="justify-end">
-					<Button
-						onClick={password.submit}
-						disabled={password.isUpdating || !password.newPassword || !password.oldPassword}
-						className="h-9 px-4 text-xs font-bold"
-					>
-						{password.isUpdating ? <IconLoader size={16} className="animate-spin" /> : t('settings.update_password')}
-					</Button>
-				</SettingsRow>
-			</SettingsSection>
+			{/* With two-step support the password lives on the Sign-in page. */}
+			{!supportsSignIn && (
+				<SettingsSection label={t('settings.password_change')}>
+					<PasswordForm />
+				</SettingsSection>
+			)}
 
 			{/* Account removal */}
 			<SettingsSection label={t('settings.account_removal')} destructive>

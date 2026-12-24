@@ -684,10 +684,18 @@ func (d *DB) Restore(r io.Reader) error {
 // ResetKeepUser deletes every key and then re-creates only the given account
 // and the owner marker, so the owner can sign straight back in.
 func (d *DB) ResetKeepUser(u *models.User) error {
+	// The account that stays keeps its two-step sign-in.
+	sec, err := d.GetUserSecurity(u.ID)
+	if err != nil {
+		return err
+	}
 	if err := d.eng.DropAll(); err != nil {
 		return fmt.Errorf("db: drop all: %w", err)
 	}
 	if err := d.SetUser(u); err != nil {
+		return err
+	}
+	if err := d.UpdateUserSecurity(u.ID, func(s *models.UserSecurity) error { *s = *sec; return nil }); err != nil {
 		return err
 	}
 	return d.SetOwnerID(u.ID)

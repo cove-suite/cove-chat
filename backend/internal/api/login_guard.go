@@ -25,6 +25,38 @@ type loginGuard struct {
 	failures map[string][]time.Time
 	// shared, when set, counts failures across servers; the local count still applies.
 	shared *sharedFailures
+	// max replaces loginMaxFailures when set.
+	max int
+}
+
+func (g *loginGuard) limit() int {
+	if g.max > 0 {
+		return g.max
+	}
+	return loginMaxFailures
+}
+
+// attempt counts a try as a failure before it is checked and reports whether it may go ahead, so guesses sent at
+// the same moment cannot all pass the limit. The caller resets the guard when the try succeeds.
+func (g *loginGuard) attempt(name string, now time.Time) bool {
+	if g.locked(name, now) {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	key := loginKey(name)
+	kept := g.recent(key, now)
+	if len(kept) >= g.limit() {
+		return false
+	}
+	if n, ok := g.shared.fail(key); ok && n > int64(g.limit()) {
+		return false
+	}
+	if g.failures == nil {
+		g.failures = map[string][]time.Time{}
+	}
+	g.failures[key] = append(kept, now)
+	return true
 }
 
 func loginKey(username string) string { return strings.ToLower(strings.TrimSpace(username)) }
@@ -46,12 +78,12 @@ func (g *loginGuard) recent(key string, now time.Time) []time.Time {
 }
 
 func (g *loginGuard) locked(username string, now time.Time) bool {
-	if g.shared.count(loginKey(username)) >= loginMaxFailures {
+	if g.shared.count(loginKey(username)) >= int64(g.limit()) {
 		return true
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return len(g.recent(loginKey(username), now)) >= loginMaxFailures
+	return len(g.recent(loginKey(username), now)) >= g.limit()
 }
 
 func (g *loginGuard) fail(username string, now time.Time) {

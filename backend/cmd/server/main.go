@@ -29,6 +29,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"net"
@@ -126,9 +127,9 @@ func main() {
 
 	// ── 2b. Cluster (several servers behind one address) ──────────────────
 	// Without cluster.redis_url there is no Redis connection and this server is on its own. The one-off restore
-	// command works on a stopped cluster and does not join it.
+	// and remove-two-step commands do not join it.
 	var node *cluster.Node
-	if restoring := len(os.Args) >= 2 && os.Args[1] == "restore"; cfg.Cluster.Enabled() && !restoring {
+	if oneOff := len(os.Args) >= 2 && (os.Args[1] == "restore" || os.Args[1] == "remove-two-step"); cfg.Cluster.Enabled() && !oneOff {
 		node = connectCluster(cfg, kek)
 		defer func() { _ = node.Close() }()
 	}
@@ -163,6 +164,11 @@ func main() {
 	// it never lands in shell history or the process list.
 	if len(os.Args) >= 3 && os.Args[1] == "restore" {
 		os.Exit(runRestore(dataStore, os.Args[2], len(os.Args) > 3 && os.Args[3] == "--force"))
+	}
+	// "cove-server remove-two-step <username>" is the way back for someone, the owner included, who lost both
+	// their authenticator and their recovery codes. Whoever can run it already controls the server.
+	if len(os.Args) >= 2 && os.Args[1] == "remove-two-step" {
+		os.Exit(runRemoveTwoStep(dataStore, kek, os.Args[2:]))
 	}
 	tokenTTL := time.Duration(cfg.Security.TokenExpireHours) * time.Hour
 	// One-off writes made at start-up. Nodes of a cluster that start together take turns.
@@ -832,6 +838,29 @@ func runRestore(dataStore *store.Store, path string, force bool) int {
 		return 1
 	}
 	logger.Info("restore complete - start the server normally")
+	return 0
+}
+
+// runRemoveTwoStep implements "cove-server remove-two-step <username>" and returns the exit code.
+func runRemoveTwoStep(dataStore *store.Store, kek []byte, args []string) int {
+	if len(args) != 1 {
+		logger.Error("usage: cove-server remove-two-step <username>")
+		return 2
+	}
+	wasOn, err := dataStore.RemoveTwoStep(args[0], kek)
+	if errors.Is(err, db.ErrNotFound) {
+		logger.Errorf("remove-two-step: there is no account named %q", args[0])
+		return 1
+	}
+	if err != nil {
+		logger.Errorf("remove-two-step failed: %v", err)
+		return 1
+	}
+	if !wasOn {
+		logger.Infof("remove-two-step: two-step sign-in was not on for %q, nothing was changed", args[0])
+		return 0
+	}
+	logger.Infof("remove-two-step: two-step sign-in was removed from %q; they can sign in with their password", args[0])
 	return 0
 }
 

@@ -1,0 +1,71 @@
+{
+	"signin": {
+		"title": "Sign-in",
+		"two_step": "Two-step sign-in",
+		"password": "Password",
+		"load_failed": "Could not load your sign-in settings.",
+		"retry": "Try again",
+		"app_title": "Authenticator app",
+		"app_on": "On. Asks for a code after your password.",
+		"app_off": "Off. Adds a code after your password.",
+		"set_up": "Set up",
+		"turn_off": "Turn off",
+		"turn_on": "Turn on",
+		"recovery_title": "Recovery codes",
+		"recovery_left": "{{count}} of 10 left. Use one if you lose your phone.",
+		"new_codes": "New codes",
+		"password_changed": "Changed {{date}}",
+		"change": "Change",
+		"password_updated": "Password changed",
+		"confirm_setup_title": "Set up two-step sign-in",
+		"confirm_setup_description": "Enter your password to continue.",
+		"confirm_off_title": "Turn off two-step sign-in?",
+		"confirm_off_description": "Signing in will only need your password.",
+		"confirm_codes_title": "Make new recovery codes?",
+		"confirm_codes_description": "Your old codes will stop working.",
+		"setup_title": "Set up two-step sign-in",
+		"setup_scan": "1. Scan this with an authenticator app.",
+		"setup_apps": "Any app works, for example Aegis or Google Authenticator.",
+		"copy_key": "Can't scan? Copy the key",
+		"key_copied": "Key copied",
+		"key_label": "Setup key",
+		"setup_type": "2. Type the 6-digit code it shows.",
+		"qr_label": "QR code for your authenticator app",
+		"setup_expired_toast": "Setup took too long. Start again.",
+		"turned_off": "Two-step sign-in is off",
+		"codes_title": "Save your recovery codes",
+		"codes_description": "Each code works once. Keep them somewhere safe.",
+		"copy": "Copy",
+		"copied": "Copied",
+		"copy_failed": "Could not copy. Select the text and copy it yourself.",
+		"download": "Download",
+		"saved_to": "Saved to {{path}}",
+		"done": "Done",
+		"back": "Back",
+		"enter_title": "Enter your code",
+		"enter_description": "Open your authenticator app and type the 6-digit code.",
+		"code_label": "6-digit code",
+		"use_recovery": "Use a recovery code",
+		"recovery_description": "Type one of the recovery codes you saved.",
+		"recovery_label": "Recovery code",
+		"use_app": "Use your authenticator app",
+		"continue": "Continue",
+		"reset_item": "Reset sign-in protection",
+		"reset_title": "Reset sign-in protection for {{username}}?",
+		"reset_description": "This turns off their two-step sign-in. Their password stays the same, and the change is written to the audit log.",
+		"reset_confirm": "Reset",
+		"reset_done": "Sign-in protection for {{username}} was reset"
+	},
+	"security": {
+		"errors": {
+			"already_on": "Two-step sign-in is already on.",
+			"setup_expired": "Setup took too long. Start again."
+		}
+	},
+	"auth": {
+		"errors": {
+			"invalid_code": "That code isn't right. Try again.",
+			"challenge_expired": "You took too long. Sign in again."
+		}
+	}
+}

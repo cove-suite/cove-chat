@@ -6,6 +6,7 @@ export type SettingsTab =
 	| 'formatting'
 	| 'bots'
 	| 'privacy'
+	| 'signin'
 	| 'safety'
 	| 'notifications'
 	| 'voice'

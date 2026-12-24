@@ -35,6 +35,11 @@ class ServerFeatures {
     /** True while the server has SOS and emergency contacts on (an admin can switch it off; older servers do not know it). */
     val sos: StateFlow<Boolean> = _sos.asStateFlow()
 
+    private val _twoFactor = MutableStateFlow(false)
+
+    /** True while the server has two-step sign-in (set up on the web or desktop; older servers do not know it). */
+    val twoFactor: StateFlow<Boolean> = _twoFactor.asStateFlow()
+
     private val _maps = MutableStateFlow(false)
 
     /** True while the server's map proxy is on; without it locations show as coordinates and there is no map picker. */
@@ -88,6 +93,7 @@ class ServerFeatures {
         _contacts.value = ApiStandard.hasCapability(capabilities, "contacts")
         _sos.value = ApiStandard.hasCapability(capabilities, "sos")
         _maps.value = ApiStandard.hasCapability(capabilities, "maps")
+        _twoFactor.value = ApiStandard.hasCapability(capabilities, "two_factor")
         val on = ApiStandard.supportsWhisper(capabilities)
         val changed = _whisper.value != on
         _whisper.value = on
@@ -101,6 +107,7 @@ class ServerFeatures {
         _contacts.value = false
         _sos.value = false
         _maps.value = false
+        _twoFactor.value = false
         _mapsArea.value = MapsArea()
         _whisper.value = true
     }
