@@ -69,7 +69,7 @@ fun AnnotatedString.Builder.appendInlines(
 ) {
     val underline = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
     fun link(href: String): LinkAnnotation {
-        val invite = if (onInvite != null) InviteLinks.code(href) else null
+        val invite = if (onInvite != null) InviteLinks.ownCode(href) else null
         // A channel invite opens in the app (join card) instead of the browser; the default handler opens everything else.
         return if (invite != null) LinkAnnotation.Url(href, underline) { onInvite?.invoke(invite) } else LinkAnnotation.Url(href, underline)
     }

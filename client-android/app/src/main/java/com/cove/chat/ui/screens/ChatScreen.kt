@@ -268,17 +268,19 @@ fun ChatScreen(
     var placed by remember(channelId) { mutableStateOf(false) }
     // The message whose "seen by" list is open.
     var seenOpenId by remember(channelId) { mutableStateOf<String?>(null) }
-    var searching by remember { mutableStateOf(false) }
+    var searching by remember(channelId) { mutableStateOf(false) }
     // In-chat search: the text, the filters (sender, dates, has link/file/media/voice) and whether their fields are shown.
-    var filters by remember { mutableStateOf(com.cove.chat.data.model.SearchFilters()) }
-    var filtersOpen by remember { mutableStateOf(false) }
+    var filters by remember(channelId) { mutableStateOf(com.cove.chat.data.model.SearchFilters()) }
+    var filtersOpen by remember(channelId) { mutableStateOf(false) }
     // Which hit is current (0 = the newest), whether it was stepped to or picked, and whether the list covers the chat.
-    var resultPos by remember { mutableStateOf(0) }
-    var searchVisited by remember { mutableStateOf(false) }
-    var showSearchList by remember { mutableStateOf(true) }
-    var searchRun by remember { mutableStateOf(0) }
+    var resultPos by remember(channelId) { mutableStateOf(0) }
+    var searchVisited by remember(channelId) { mutableStateOf(false) }
+    var showSearchList by remember(channelId) { mutableStateOf(true) }
+    var searchRun by remember(channelId) { mutableStateOf(0) }
     // A message to scroll to once the search results (or settings dialog) it was picked from are gone.
-    var pendingJump by remember { mutableStateOf<String?>(null) }
+    var pendingJump by remember(channelId) { mutableStateOf<String?>(null) }
+    // Only the latest jump may scroll the list; leaving the chat ends the one that is running.
+    val jumps = remember { com.cove.chat.data.model.LatestRequest() }
     var showMembers by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
@@ -478,6 +480,7 @@ fun ChatScreen(
         ActiveChat.channelId = channelId
         app.notificationHelper.clear(channelId)
         onDispose {
+            jumps.begin()
             if (ActiveChat.channelId == channelId) ActiveChat.channelId = null
             if (PendingMessageJump.target.value?.channelId == channelId) PendingMessageJump.target.value = null
         }
@@ -525,6 +528,7 @@ fun ChatScreen(
                         hasMore = page.hasMore
                     }
                     messages = merged ?: page.items
+                    historyFresh = true
                     com.cove.chat.data.local.ClientCache.writeMessages(channelId, page.items)
                 }
             }
@@ -795,23 +799,31 @@ fun ChatScreen(
 
     /** Scrolls to a message and flashes it, loading older pages first when it is further back than what is shown. */
     fun jumpTo(id: String, onResult: ((found: Boolean) -> Unit)? = null) {
+        val jump = jumps.begin()
         scope.launch {
             var attempts = 0
             var failed = false
-            while (messages.none { it.id == id } && hasMore && !failed && attempts < 200) {
+            while (jumps.isLatest(jump) && messages.none { it.id == id } && hasMore && !failed && attempts < 200) {
                 attempts++
                 if (loadingMore) { delay(80); continue }
                 loadingMore = true
-                api.getMessages(channelId, pageSize, cursor = olderCursor).fold(
-                    onSuccess = { older ->
-                        messages = messages + older.items.filter { o -> messages.none { it.id == o.id } }
-                        olderCursor = older.nextCursor
-                        hasMore = older.hasMore
-                    },
-                    onFailure = { failed = true }
-                )
-                loadingMore = false
+                try {
+                    api.getMessages(channelId, pageSize, cursor = olderCursor).fold(
+                        onSuccess = { older ->
+                            // A replaced jump may belong to a chat that is no longer open: its page is dropped.
+                            if (jumps.isLatest(jump)) {
+                                messages = messages + older.items.filter { o -> messages.none { it.id == o.id } }
+                                olderCursor = older.nextCursor
+                                hasMore = older.hasMore
+                            }
+                        },
+                        onFailure = { failed = true }
+                    )
+                } finally {
+                    loadingMore = false
+                }
             }
+            if (!jumps.isLatest(jump)) return@launch
             val index = messages.indexOfFirst { it.id == id }
             if (index < 0) { onResult?.invoke(false); toast("Original message isn't loaded."); return@launch }
             if (index > 40) listState.scrollToItem(index) else listState.animateScrollToItem(index)
@@ -890,12 +902,15 @@ fun ChatScreen(
         if (!fu.settled) {
             if (!loadingMore && hasMore) {
                 loadingMore = true
-                api.getMessages(channelId, pageSize, cursor = olderCursor).onSuccess { older ->
-                    messages = messages + older.items.filter { o -> messages.none { it.id == o.id } }
-                    olderCursor = older.nextCursor
-                    hasMore = older.hasMore
-                }.onFailure { hasMore = false }
-                loadingMore = false
+                // Not in this effect: loadingMore restarts it, which would cancel the request and end the history here.
+                scope.launch {
+                    api.getMessages(channelId, pageSize, cursor = olderCursor).onSuccess { older ->
+                        messages = messages + older.items.filter { o -> messages.none { it.id == o.id } }
+                        olderCursor = older.nextCursor
+                        hasMore = older.hasMore
+                    }.onFailure { hasMore = false }
+                    loadingMore = false
+                }
             }
             return@LaunchedEffect
         }
@@ -1932,7 +1947,11 @@ private fun MessageRow(
         com.cove.chat.data.remote.ApiStandard.isKnownMessageType(m.type) &&
         emojiClass is com.cove.chat.emoji.EmojiMessageClass.Normal
     // A join link in a typed message becomes an invite card under the text, or the whole bubble when it is all there is.
-    val invite = remember(text) { if (m.type == "text" && fileMeta == null && com.cove.chat.emoji.StickerLogic.parseShare(text) == null) InviteLinks.find(text) else null }
+    val ownHosts = rememberOwnHosts()
+    val foundInvite = remember(text, fileMeta, ownHosts) { if (m.type == "text" && fileMeta == null && com.cove.chat.emoji.StickerLogic.parseShare(text) == null) InviteLinks.find(text, ownHosts) else null }
+    // When the app knows no separate web address, a dead invite shows the whole text again, link included.
+    var inviteDead by androidx.compose.runtime.saveable.rememberSaveable(m.id, text) { mutableStateOf(false) }
+    val invite = if (inviteDead && ownHosts.isEmpty()) foundInvite?.copy(text = text) else foundInvite
     val cardOnly = invite != null && invite.text.isEmpty()
     val previewShown = m.type == "text" && m.preview != null &&
         (invite == null || !InviteLinks.isInviteUrl(com.cove.chat.data.model.extractLinks(text).firstOrNull()?.url, invite.code))
@@ -2070,7 +2089,8 @@ private fun MessageRow(
         val card: @Composable () -> Unit = {
             InviteCard(
                 invite.code, onOpenChat, Modifier.padding(top = if (bubbles) 0.dp else 6.dp), underText = !cardOnly,
-                showTime = cardHasTime, bleedBottom = cardHasTime || textHasTime, onLongPress = onLongPress
+                showTime = cardHasTime, bleedBottom = cardHasTime || textHasTime,
+                onDead = { inviteDead = true }, onLongPress = onLongPress
             )
         }
         when {

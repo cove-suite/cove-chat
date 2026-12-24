@@ -156,7 +156,7 @@ class NotificationHelper(private val app: Application) {
      * Shows (or updates) the notification for [channelId]. [sender] is the author's display name (null for the
      * user's own lines); DMs read as a plain chat, groups get a conversation title.
      */
-    fun showMessage(channelId: String, title: String, isGroup: Boolean, sender: String, text: String, silent: Boolean = false, avatar: android.graphics.Bitmap? = null, mentionHeadline: String? = null, openMessageId: String? = null) {
+    @Synchronized fun showMessage(channelId: String, title: String, isGroup: Boolean, sender: String, text: String, silent: Boolean = false, avatar: android.graphics.Bitmap? = null, mentionHeadline: String? = null, openMessageId: String? = null) {
         val prefs = (app as CoveApp).preferencesManager
         if (!prefs.notificationsEnabled || !canNotify()) return
         val convo = conversations.getOrPut(channelId) { Conversation(title, isGroup) }
@@ -170,7 +170,7 @@ class NotificationHelper(private val app: Application) {
     }
 
     /** Appends the user's own inline reply to the visible notification without alerting again. */
-    fun onReplySent(channelId: String, text: String) {
+    @Synchronized fun onReplySent(channelId: String, text: String) {
         val convo = conversations[channelId] ?: return
         convo.lines.add(Line(null, text, System.currentTimeMillis()))
         while (convo.lines.size > MAX_LINES) convo.lines.removeAt(0)
@@ -266,14 +266,14 @@ class NotificationHelper(private val app: Application) {
     }
 
     /** Clears the notification (and its in-memory history) once the chat is read or opened. */
-    fun clear(channelId: String) {
+    @Synchronized fun clear(channelId: String) {
         conversations.remove(channelId)
         manager.cancel(channelId.hashCode())
         postSummary()
     }
 
     /** Called when the user swipes a conversation notification away. */
-    fun dismissed(channelId: String) {
+    @Synchronized fun dismissed(channelId: String) {
         conversations.remove(channelId)
         postSummary()
     }

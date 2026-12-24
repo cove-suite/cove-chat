@@ -106,7 +106,7 @@ fun linkifiedText(
         }
         is MessageToken.Link -> {
             val style = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
-            val invite = if (onInvite != null) com.cove.chat.ui.screens.InviteLinks.code(t.href) else null
+            val invite = if (onInvite != null) com.cove.chat.ui.screens.InviteLinks.ownCode(t.href) else null
             // A channel invite opens in the app (join card) instead of the browser.
             val link = if (invite != null) LinkAnnotation.Url(t.href, style) { onInvite?.invoke(invite) } else LinkAnnotation.Url(t.href, style)
             withLink(link) { append(t.value) }

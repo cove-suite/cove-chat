@@ -101,6 +101,14 @@ class ServerFeatures {
     /** True while the server has message reminders (capability "reminders"). */
     val reminders: StateFlow<Boolean> = _reminders.asStateFlow()
 
+    private val _webAddress = MutableStateFlow("")
+
+    /** A page of the server's web client (`app_sign_in_url`), so its links are known as this server's; empty when it names none. */
+    val webAddress: StateFlow<String> = _webAddress.asStateFlow()
+
+    /** Remembers the web client's address from `GET /api/version`. */
+    fun setWebAddress(url: String) { _webAddress.value = url }
+
     /** Applies a capability list; null or empty (unknown) changes nothing visible. Returns true when Whisper changed. */
     fun update(capabilities: List<String>?): Boolean {
         _botUploads.value = ApiStandard.hasCapability(capabilities, "bot_uploads")
@@ -129,6 +137,7 @@ class ServerFeatures {
         _passkeys.value = false
         _chatFolders.value = false
         _reminders.value = false
+        _webAddress.value = ""
         _mapsArea.value = MapsArea()
         _whisper.value = true
     }

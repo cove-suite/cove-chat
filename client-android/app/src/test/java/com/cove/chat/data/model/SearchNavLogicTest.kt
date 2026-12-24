@@ -5,6 +5,15 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SearchNavLogicTest {
+    @Test fun onlyTheNewestRequestIsTheLatest() {
+        val jumps = LatestRequest()
+        val first = jumps.begin()
+        assertEquals(true, jumps.isLatest(first))
+        val second = jumps.begin()
+        assertEquals(false, jumps.isLatest(first))
+        assertEquals(true, jumps.isLatest(second))
+    }
+
     @Test fun theFirstStepLandsOnTheCurrentHit() {
         assertEquals(0, SearchNavLogic.step(0, false, 1, 12))
         assertEquals(1, SearchNavLogic.step(0, true, 1, 12))

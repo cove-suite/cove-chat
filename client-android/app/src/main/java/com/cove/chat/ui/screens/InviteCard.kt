@@ -52,6 +52,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -88,12 +89,45 @@ import com.cove.chat.ui.theme.Spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Finds channel invite links (`.../join/<code>`) in message text, same rule as the web `MessageItem`. */
+/** The host names of this server (see [InviteLinks.ownHosts]), following what the server says about its web address. */
+@Composable
+internal fun rememberOwnHosts(): Set<String> {
+    val app = CoveApp.instance
+    val web by app.serverFeatures.webAddress.collectAsState()
+    return remember(web) { InviteLinks.ownHosts(app.preferencesManager.serverUrl, web) }
+}
+
+/** Finds this server's channel invite links (`.../join/<code>`) in message text. */
 object InviteLinks {
     private val pattern = Regex("/join/([a-zA-Z0-9-]+)")
 
     /** The invite code of the first `/join/<code>` link in [text], or null. */
     fun code(text: String): String? = pattern.find(text)?.groupValues?.get(1)
+
+    /** The host of an address with or without a scheme, lower case and without the port; "" when there is none. */
+    private fun host(address: String): String =
+        address.substringAfter("://").takeWhile { it !in "/?#\\" }.substringAfterLast('@')
+            .replace(Regex(":\\d*$"), "").trim('[', ']').lowercase()
+
+    /**
+     * The hosts whose invite links are this server's: its own address and its web client's. Empty when the server does
+     * not name its web address: it may be a different one, so no link can be told to be foreign.
+     */
+    fun ownHosts(server: String, web: String): Set<String> =
+        if (host(web).isEmpty()) emptySet() else setOf(host(server), host(web)).filter { it.isNotEmpty() }.toSet()
+
+    /** The code of the first invite link in [text] that is on one of [hosts] (empty: any), or a bare `/join/<code>` path; else null. */
+    fun codeOn(text: String, hosts: Set<String>): String? = pattern.findAll(text).firstOrNull { m ->
+        val before = text.substring(0, m.range.first).takeLastWhile { !it.isWhitespace() && it !in "<>()" }
+        val address = if ("://" in before) before else before.trimStart { !it.isLetterOrDigit() }
+        hosts.isEmpty() || address.isEmpty() || host(address) in hosts
+    }?.groupValues?.get(1)
+
+    /** The code when the link [href] is an invite of the server this app is signed in to. */
+    fun ownCode(href: String): String? {
+        val app = CoveApp.instance
+        return codeOn(href, ownHosts(app.preferencesManager.serverUrl, app.serverFeatures.webAddress.value))
+    }
 
     /**
      * An invite link inside a typed message: its code, and the text to show next to the invite card. The link is left
@@ -102,9 +136,9 @@ object InviteLinks {
      */
     data class InText(val code: String, val text: String)
 
-    /** The first invite link of a message, or null (same rule as the web `findInvite`). */
-    fun find(text: String): InText? {
-        val code = code(text) ?: return null
+    /** The first invite link of a message that is on one of [hosts] (empty: any), or null: a link to anywhere else stays plain text. */
+    fun find(text: String, hosts: Set<String>): InText? {
+        val code = codeOn(text, hosts) ?: return null
         // A whole link (with a scheme, a host, or a bare /join/ path) standing on its own between spaces, with any
         // punctuation left hanging on it.
         val link = """(?:(?:https?://|www\.)[^\s<>()]*?|[\w-]+(?:\.[\w-]+)+(?::\d+)?)?/join/$code/?(?:[?#]\S*?)?[\\.,;:!?]*"""
@@ -140,6 +174,7 @@ object InviteLinks {
  *
  * @param underText The message text sits above: a hairline separates them.
  * @param showTime The card carries the bubble's time and ticks, at the end of the name.
+ * @param onDead The server does not know the code (it expired, or was never one of its own).
  * @param bleedBottom Nothing follows the card in the bubble, so the action reaches the bottom edge.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -151,6 +186,7 @@ fun InviteCard(
     underText: Boolean = false,
     showTime: Boolean = false,
     bleedBottom: Boolean = false,
+    onDead: () -> Unit = {},
     onLongPress: (() -> Unit)? = null
 ) {
     val bubble = LocalBubble.current
@@ -172,7 +208,7 @@ fun InviteCard(
 
     LaunchedEffect(code, attempt) {
         loadError = null
-        api.previewInvite(code).fold(onSuccess = { preview = it }, onFailure = { loadError = it })
+        api.previewInvite(code).fold(onSuccess = { preview = it }, onFailure = { loadError = it; if (isDeadInvite(it)) onDead() })
     }
 
     // The bubble's own padding, which the hairline and the action reach across.
@@ -278,8 +314,7 @@ fun InviteCard(
                 )
             }
             error != null -> {
-                // These answers mean the code itself is no good; anything else may work on a second try.
-                val dead = (error as? ApiException)?.status in listOf(400, 404, 410)
+                val dead = isDeadInvite(error)
                 Line(
                     avatar = {
                         Box(
@@ -310,6 +345,9 @@ fun InviteCard(
         }
     }
 }
+
+/** These answers mean the code itself is no good; anything else may work on a second try. */
+private fun isDeadInvite(e: Throwable): Boolean = (e as? ApiException)?.status in listOf(400, 404, 410)
 
 /** Draws past the bubble's padding: [horizontal] on both sides and [bottom] below, without making the bubble larger. */
 private fun Modifier.bleed(horizontal: Dp, bottom: Dp = 0.dp): Modifier = layout { measurable, constraints ->

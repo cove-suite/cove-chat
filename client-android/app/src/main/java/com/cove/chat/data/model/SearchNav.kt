@@ -1,5 +1,15 @@
 package com.cove.chat.data.model
 
+/** Tells the newest of several overlapping requests from the ones it replaced. */
+class LatestRequest {
+    private var current = 0
+
+    /** Starts a request, which replaces every earlier one. */
+    fun begin(): Int = ++current
+
+    fun isLatest(id: Int): Boolean = id == current
+}
+
 /**
  * The position in the in-chat search results, as the search header shows it ("3 of 12"). Results are newest first, so
  * index 0 is the newest hit: the up arrow goes to an older hit (a higher index), the down arrow to a newer one.

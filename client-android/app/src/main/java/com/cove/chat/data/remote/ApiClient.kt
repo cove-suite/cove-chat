@@ -172,6 +172,7 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
     suspend fun getVersion(): Result<ServerVersion> = runCatching<ServerVersion> {
         client.get(url("/api/version")).ok().body()
     }.onSuccess { v ->
+        runCatching { com.cove.chat.CoveApp.instance.serverFeatures.setWebAddress(v.appSignInUrl) }
         // The map credit line travels with the version; screens that draw maps read it from ServerFeatures.
         runCatching { com.cove.chat.CoveApp.instance.serverFeatures.setMapsAttribution(v.mapsAttribution) }
         runCatching { com.cove.chat.CoveApp.instance.serverFeatures.setMapsArea(v.mapsAreaCache, v.mapsAreaRadiusKm, v.mapsAreaMaxZoom) }
