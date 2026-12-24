@@ -1,15 +1,23 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@cove-suite/ui';
 import { IconDownload } from '@cove-suite/icons';
 
 import { ModalShell } from '@/components/modal-shell';
-import { askInstall, installWay, usePwaStore } from '../lib/pwa';
+import { kept } from '../lib/install-prompt';
+import { askInstall, installWay } from '../lib/pwa';
+
+const follow = (changed: () => void) => {
+	kept.changed = changed;
+	return () => {
+		kept.changed = undefined;
+	};
+};
 
 /** "Install app" in the settings menu, only where the browser can do it and the app is not installed yet. */
 export function InstallEntry() {
 	const { t } = useTranslation();
-	const way = installWay(usePwaStore((s) => s.prompt));
+	const way = installWay(useSyncExternalStore(follow, () => kept.prompt));
 	const [steps, setSteps] = useState(false);
 	if (!way) return null;
 	return (

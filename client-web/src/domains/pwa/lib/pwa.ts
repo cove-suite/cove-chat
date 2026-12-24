@@ -1,17 +1,9 @@
-import { create } from 'zustand';
-
 import { PUSH_WORKER_URL } from '@/domains/push/lib/push-client';
 import { isWails } from '@/utils/wails';
-
-/** Chromium's install question. Other browsers never send it. */
-interface InstallPrompt extends Event {
-	prompt: () => Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
+import { kept, setPrompt, type InstallPrompt } from './install-prompt';
 
 /** How this browser can install the app: ask it, explain the Share menu (iPhone, iPad), or not at all. */
 export type InstallWay = 'ask' | 'share' | null;
-
-export const usePwaStore = create<{ prompt: InstallPrompt | null }>(() => ({ prompt: null }));
 
 /** Whether the page already runs as an installed app. */
 export function isInstalled(): boolean {
@@ -32,8 +24,8 @@ export function installWay(prompt: InstallPrompt | null): InstallWay {
 
 /** Shows the browser's own install question. It can be used once; the browser sends a new one if it was declined. */
 export async function askInstall(): Promise<void> {
-	const { prompt } = usePwaStore.getState();
-	usePwaStore.setState({ prompt: null });
+	const { prompt } = kept;
+	setPrompt(null);
 	await prompt?.prompt();
 }
 
@@ -44,8 +36,9 @@ function loadedFiles(): string[] {
 	return [...new Set(urls)].filter((u) => u.startsWith(`${window.location.origin}/`));
 }
 
-/** Registers the service worker once the page is quiet and has it keep the running version. */
-async function keepOfflineCopy(): Promise<void> {
+/** Registers the service worker and has it keep the running version. The dev server's files change all the time. */
+export async function keepOfflineCopy(): Promise<void> {
+	if (isWails() || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
 	try {
 		await navigator.serviceWorker.register(PUSH_WORKER_URL);
 		const { active } = await navigator.serviceWorker.ready;
@@ -53,18 +46,4 @@ async function keepOfflineCopy(): Promise<void> {
 	} catch {
 		// Private windows and plain http: the app simply needs a connection to open.
 	}
-}
-
-/** Browser only; the desktop app is already installed and the dev server's files change all the time. */
-export function startPwa(): void {
-	if (isWails()) return;
-	window.addEventListener('beforeinstallprompt', (e) => {
-		e.preventDefault(); // Offered in Settings instead of a bar over the chat.
-		usePwaStore.setState({ prompt: e as InstallPrompt });
-	});
-	window.addEventListener('appinstalled', () => usePwaStore.setState({ prompt: null }));
-	if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-	const start = () => setTimeout(() => void keepOfflineCopy(), 4000);
-	if (document.readyState === 'complete') start();
-	else window.addEventListener('load', start, { once: true });
 }

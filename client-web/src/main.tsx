@@ -25,10 +25,12 @@ import { DemoBanner } from './domains/demo/components/demo-banner';
 import { VersionGate } from './domains/system/components/version-gate';
 import { syncTrayLabels } from './domains/desktop/utils/tray-labels';
 import { installPageActivity } from './lib/page-activity';
-import { startPwa } from './domains/pwa/lib/pwa';
+import { catchInstallPrompt } from './domains/pwa/lib/install-prompt';
 
 installPageActivity();
-startPwa();
+catchInstallPrompt();
+// Once the page is quiet: the copy that opens without a connection.
+window.addEventListener('load', () => setTimeout(() => void import('./domains/pwa/lib/pwa').then((m) => m.keepOfflineCopy()).catch(() => {}), 4000), { once: true });
 
 
 if (typeof window !== 'undefined') {
