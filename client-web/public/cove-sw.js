@@ -34,8 +34,8 @@
 	var SHELL_URL = '/index.html';
 	// How long the start page may take before the kept copy is shown instead.
 	var SLOW_START_MS = 4000;
-	// Pages of the server itself, which the app's start page must never stand in for.
-	var SERVER_PATH = /^\/(api|ws|fed|\.well-known)(\/|$)/;
+	// The app's own pages (App.tsx). Anything else on this address is not ours to answer for.
+	var APP_PAGE = /^\/((login|register|connect)\/?|join\/.*|app-sign-in.*)?$/;
 	// Built files, icons, and the font and logo that live next to the start page.
 	var ASSET_PATH = /^\/((assets|icons)\/[\w./-]+|[\w-]+\.(ttf|woff2|svg))$/;
 
@@ -43,14 +43,18 @@
 		return scope.caches.open(APP_CACHE);
 	}
 
-	function keptShell() {
+	function keptFile(url) {
 		return openApp()
 			.then(function (cache) {
-				return cache.match(SHELL_URL);
+				return cache.match(url);
 			})
 			.catch(function () {
 				return undefined;
 			});
+	}
+
+	function keptShell() {
+		return keptFile(SHELL_URL);
 	}
 
 	/** The start page: from the network, or the kept copy when that fails, is too slow or the server is down. */
@@ -83,7 +87,12 @@
 	function appFile(request) {
 		return scope.fetch(request).then(
 			function (res) {
-				if (res.status !== 200) return res;
+				if (res.status !== 200) {
+					// The server is down, or was updated and dropped this file while its page is still open.
+					return keptFile(request.url).then(function (kept) {
+						return kept || res;
+					});
+				}
 				var copy = res.clone();
 				openApp()
 					.then(function (cache) {
@@ -95,14 +104,10 @@
 				return res;
 			},
 			function (err) {
-				return openApp()
-					.then(function (cache) {
-						return cache.match(request.url);
-					})
-					.then(function (kept) {
-						if (kept) return kept;
-						throw err;
-					});
+				return keptFile(request.url).then(function (kept) {
+					if (kept) return kept;
+					throw err;
+				});
 			},
 		);
 	}
@@ -113,8 +118,7 @@
 		var url = new URL(request.url);
 		if (url.origin !== new URL(scope.registration.scope).origin) return;
 		if (request.mode === 'navigate') {
-			if (SERVER_PATH.test(url.pathname) || /\.\w+$/.test(url.pathname)) return;
-			event.respondWith(startPage(request));
+			if (APP_PAGE.test(url.pathname)) event.respondWith(startPage(request));
 		} else if (ASSET_PATH.test(url.pathname)) {
 			event.respondWith(appFile(request));
 		}
@@ -140,12 +144,17 @@
 				})
 				.then(function (r) {
 					var entry = /\/assets\/main-[\w-]+\.js/.exec(r[0]);
-					// The server was updated after this page loaded: its files do not belong to the new start page.
-					if (!entry || urls.indexOf(origin + entry[0]) < 0) return undefined;
+					if (!entry) return undefined;
+					// The server was updated after this page loaded. The kept page is old now: drop it, or a slow connection
+					// would keep opening it. The new version is kept once it runs.
+					if (urls.indexOf(origin + entry[0]) < 0) return cache.delete(SHELL_URL);
 					return Promise.all(
 						urls.map(function (u) {
 							return cache.match(u).then(function (had) {
-								return had ? undefined : cache.add(u);
+								if (had) return undefined;
+								var kept = cache.add(u);
+								// Only the files the start page itself names are needed to open at all.
+								return r[0].indexOf(new URL(u).pathname) >= 0 ? kept : kept.catch(function () {});
 							});
 						}),
 					)

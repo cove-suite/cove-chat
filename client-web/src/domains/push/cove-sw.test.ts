@@ -89,11 +89,11 @@ describe('cove-sw.js', () => {
 			const sw = setup();
 			const kept = new Map<string, Response>();
 			const key = (k: string | Request) => new URL(typeof k === 'string' ? k : k.url, O).href;
-			const server = { up: true, version: 'one', status: 200 };
+			const server = { up: true, version: 'one', status: 200, files: 200 };
 			const fetched = vi.fn(async (input: string | { url: string }) => {
 				const url = new URL(typeof input === 'string' ? input : input.url, O);
 				if (!server.up) throw new TypeError('offline');
-				if (url.pathname.startsWith('/assets/')) return new Response(`file ${url.pathname}`);
+				if (url.pathname.startsWith('/assets/')) return new Response(`file ${url.pathname}`, { status: server.files });
 				return new Response(page(server.version), { status: server.status });
 			});
 			const cache = {
@@ -101,7 +101,7 @@ describe('cove-sw.js', () => {
 				put: async (k: string, r: Response) => void kept.set(key(k), r),
 				add: async (k: string) => void kept.set(key(k), await fetched(k)),
 				keys: async () => [...kept.keys()].map((url) => ({ url })),
-				delete: async (k: { url: string }) => kept.delete(k.url),
+				delete: async (k: string | { url: string }) => kept.delete(key(typeof k === 'string' ? k : k.url)),
 			};
 			Object.assign(sw.self, { fetch: fetched, caches: { open: async () => cache } });
 			const get = (path: string, extra: Record<string, unknown> = {}) => {
@@ -134,14 +134,16 @@ describe('cove-sw.js', () => {
 			await a.keep('/assets/main-one.js');
 			a.server.status = 502;
 			expect((await a.open())!.status).toBe(200);
+			a.server.files = 502;
+			expect(await (await a.get('/assets/main-one.js'))!.text()).toBe('file /assets/main-one.js');
 		});
 
 		it('drops the old version only once the new one is complete', async () => {
 			const a = app();
 			await a.keep('/assets/main-one.js');
 			a.server.version = 'two';
-			await a.keep('/assets/main-one.js'); // an old page that is still open changes nothing
-			expect([...a.kept.keys()]).toEqual([`${O}/assets/main-one.js`, `${O}/index.html`]);
+			await a.keep('/assets/main-one.js'); // the old page is still open: its files stay, but it is not opened again
+			expect([...a.kept.keys()]).toEqual([`${O}/assets/main-one.js`]);
 			await a.keep('/assets/main-two.js');
 			expect([...a.kept.keys()].sort()).toEqual([`${O}/assets/main-two.js`, `${O}/index.html`]);
 		});
@@ -150,6 +152,8 @@ describe('cove-sw.js', () => {
 			const a = app();
 			expect(a.open('/api/auth/sso/start')).toBeUndefined();
 			expect(a.open('/file.pdf')).toBeUndefined();
+			expect(a.open('/healthz')).toBeUndefined();
+			expect(a.open('/grafana/')).toBeUndefined();
 			expect(a.get('/api/channels')).toBeUndefined();
 			expect(a.get('/uploads/x.png')).toBeUndefined();
 			expect(a.get('https://elsewhere.example/assets/a.js')).toBeUndefined();
