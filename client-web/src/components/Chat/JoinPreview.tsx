@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import React, { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconLoader, IconUsers } from '@cove-suite/icons';
 
@@ -55,6 +55,8 @@ interface JoinPreviewProps {
 	onDone?: (channel: Channel | undefined) => void;
 	/** In a bubble, the message text sits above the card: a hairline separates them and the text carries the time. */
 	underText?: boolean;
+	/** Called when this server does not know the code: the link may be for another server, so its text should be shown. */
+	onDead?: () => void;
 	/** The message was edited; said beside the time when the card carries it. */
 	edited?: boolean;
 }
@@ -67,7 +69,7 @@ interface JoinPreviewProps {
  * @param inviteCode - The code from a `/join/<code>` link.
  * @param onDone - Notified once the user has joined or chosen to open the channel.
  */
-export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, underText = false, edited = false }) => {
+export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, onDead, underText = false, edited = false }) => {
 	const { t } = useTranslation();
 	const bubble = useBubble();
 	const ownsTime = !!bubble && !underText;
@@ -76,6 +78,11 @@ export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, un
 	const setActiveChannel = useChannelStore((state) => state.setActiveChannel);
 	const preview = useGetInvitePreview(inviteCode);
 	const join = useJoinInvite();
+	const dead = !preview.data && preview.error instanceof APIError && DEAD_INVITE.includes(preview.error.status);
+	useEffect(() => {
+		if (dead) onDead?.();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [dead]);
 
 	const openChannel = async (id: string) => {
 		await refreshChannels();
@@ -130,7 +137,6 @@ export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, un
 
 	const data = preview.data;
 	if (!data) {
-		const dead = preview.error instanceof APIError && DEAD_INVITE.includes(preview.error.status);
 		const reason = preview.error instanceof NetworkError ? t('channel.invite.preview.offline') : preview.error?.message;
 		return frame(
 			<>

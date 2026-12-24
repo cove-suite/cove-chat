@@ -181,7 +181,12 @@ export const MessageItem = memo(
 			return () => window.removeEventListener('edit-message', handler);
 		}, [msg.id, msg.text]);
 
-		const invite = useMemo(() => (msg.type === 'text' ? findInvite(msg.text) : null), [msg.type, msg.text]);
+		// The code this server does not know: the link may lead to another one, so the message is shown as it was written.
+		const [deadInvite, setDeadInvite] = useState<string | null>(null);
+		const invite = useMemo(() => {
+			const found = msg.type === 'text' ? findInvite(msg.text) : null;
+			return found && found.code === deadInvite ? { ...found, text: msg.text ?? '' } : found;
+		}, [msg.type, msg.text, deadInvite]);
 
 		const isMentioned = useMemo(() => {
 			if (!user) return false;
@@ -527,7 +532,7 @@ export const MessageItem = memo(
 						</div>
 						{invite && !isEditing && (
 							<div data-no-quick-bar className={`${cardFollowed ? 'mb-2.5' : ''} ${msg.pending ? 'opacity-60' : ''}`}>
-								<JoinPreview inviteCode={invite.code} underText={!cardOnly} edited={!!msg.edited_at} />
+								<JoinPreview inviteCode={invite.code} onDead={() => setDeadInvite(invite.code)} underText={!cardOnly} edited={!!msg.edited_at} />
 							</div>
 						)}
 						{msg.pending === 'failed' && (

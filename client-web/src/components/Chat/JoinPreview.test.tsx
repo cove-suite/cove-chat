@@ -25,7 +25,7 @@ import { JoinPreview } from './JoinPreview';
 const data = { id: 'g1', name: 'Tide Watchers', description: 'Weekly meetup', is_private: false, member_count: 3, already_member: false };
 const claim = vi.fn();
 
-const show = (props: { underText?: boolean; onDone?: () => void } = {}) =>
+const show = (props: { underText?: boolean; onDone?: () => void; onDead?: () => void } = {}) =>
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<BubbleContext.Provider value={{ time: <span>11:48</span>, claim, hasHeader: false, own: false }}>
@@ -88,6 +88,13 @@ describe('JoinPreview', () => {
 		expect(await screen.findByText('channel.invite.preview.expired')).toBeTruthy();
 		expect(screen.queryByRole('button')).toBeNull();
 		expect(screen.getByText('11:48')).toBeTruthy();
+	});
+
+	it('tells the message when the code is unknown, so a link to another server stays readable', async () => {
+		api.preview.mockRejectedValue(new APIError(404, 'channel not found'));
+		const onDead = vi.fn();
+		show({ onDead });
+		await waitFor(() => expect(onDead).toHaveBeenCalledTimes(1));
 	});
 
 	it('does not call a network failure expired, and retries', async () => {
