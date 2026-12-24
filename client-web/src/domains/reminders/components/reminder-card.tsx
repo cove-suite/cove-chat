@@ -14,7 +14,7 @@ import { goToMessage } from './go-to-message';
 import { TimeMenu } from './time-menu';
 
 const ACTION =
-	'flex min-h-10 flex-1 cursor-pointer items-center justify-center px-2 py-1.5 text-[14px] font-medium text-link outline-none hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+	'flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-lg bg-[color-mix(in_srgb,currentColor_14%,transparent)] px-2 py-1.5 text-center text-[14px] font-semibold leading-tight text-link outline-none transition-colors hover:bg-[color-mix(in_srgb,currentColor_24%,transparent)] focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[color-mix(in_srgb,currentColor_24%,transparent)]';
 
 interface ReminderCardProps {
 	msg: Message & { text?: string };
@@ -62,12 +62,7 @@ function Card({ target, snooze }: { target: ReminderTarget | null; snooze: boole
 			)}
 
 			{target && 'channel' in quoted && (
-				<div
-					className={cn(
-						'mt-2.5 flex divide-x divide-[color:color-mix(in_srgb,currentColor_16%,transparent)] border-t border-[color:color-mix(in_srgb,currentColor_16%,transparent)] rtl:divide-x-reverse',
-						bubble ? '-mx-[var(--bubble-px,14px)] -mb-[var(--bubble-py,10px)]' : '-mx-3 -mb-3',
-					)}
-				>
+				<div className="mt-3 flex gap-2">
 					<button type="button" className={ACTION} onClick={() => goToMessage(quoted.channel, target.message_id)}>
 						{t('reminders.go')}
 					</button>

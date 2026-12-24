@@ -3,6 +3,7 @@ package com.cove.chat.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -35,8 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -234,10 +237,14 @@ internal fun ReminderCard(
         }
         val state = quoted?.lookup
         if (state is ReminderLookup.Found) {
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((label, action) in listOf("Go to message" to onGoTo, "Snooze" to onSnooze)) {
-                    Box(Modifier.weight(1f).heightIn(min = 40.dp).clickable { action(target) }, contentAlignment = Alignment.Center) {
-                        Text(label, color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = 0.14f))
+                            .clickable(role = Role.Button) { action(target) }.padding(horizontal = 6.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     }
                 }
             }
