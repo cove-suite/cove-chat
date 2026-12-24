@@ -20,6 +20,10 @@ describe('findFirstUnread', () => {
 		expect(findFirstUnread(list, at(15), 'alice', true)).toEqual({ id: 'm2', settled: true });
 	});
 
+	it('counts a reminder, which is posted in the own name', () => {
+		expect(findFirstUnread([{ ...msg('m3', 'alice', 30), type: 'reminder' }, msg('m2', 'alice', 20)], at(15), 'alice', false)).toEqual({ id: 'm3', settled: true });
+	});
+
 	it('never counts the own messages, even when they are the only newer ones', () => {
 		const mine = [msg('m3', 'alice', 30), msg('m2', 'bob', 20)];
 		expect(findFirstUnread(mine, at(25), 'alice', false)).toEqual({ id: null, settled: true });

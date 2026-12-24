@@ -130,7 +130,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 	);
 
 
-	const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchedAfterMount, isError } = useMessages(channel.id);
+	const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchedAfterMount, isFetching, isError } = useMessages(channel.id);
 
 	const messages = useMemo(() => {
 		if (!data) return [];
@@ -406,6 +406,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 					isFetchingNextPage={isFetchingNextPage}
 					historyLoaded={!!data || isError}
 					historyFresh={isFetchedAfterMount}
+					isFetching={isFetching}
 				/>
 				<NextMentionButton channelId={channel.id} onJump={requestJump} />
 				{searchPanelOpen && (

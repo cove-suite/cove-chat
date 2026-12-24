@@ -127,6 +127,17 @@ describe('ChatMessageFeed jump to a message', () => {
 		expect(done).toHaveBeenCalledWith(true);
 	});
 
+	it('waits for the server while only the kept copy is shown', () => {
+		const done = vi.fn();
+		const feed = (busy: boolean) => (
+			<ChatMessageFeed messages={[]} channel={group} historyLoaded historyFresh isFetching={busy} jumpTo={{ id: 'm1', n: 1 }} onJumpDone={done} />
+		);
+		const { rerender } = render(feed(true));
+		expect(done).not.toHaveBeenCalled();
+		rerender(feed(false));
+		expect(done).toHaveBeenCalledWith(false);
+	});
+
 	it('says so when a loaded chat does not have it', () => {
 		const done = vi.fn();
 		render(<ChatMessageFeed messages={[]} channel={group} historyLoaded historyFresh jumpTo={{ id: 'm1', n: 1 }} onJumpDone={done} />);

@@ -191,7 +191,12 @@ func (d *DB) FailReminder(userID, id string, now time.Time, maxAttempts int) (dr
 		return false, err
 	}
 	if r.Attempts+1 >= maxAttempts {
-		_, err = d.DeleteReminder(userID, id)
+		_, err = d.changeReminder(userID, id, true, func(_ engine.Txn, r *models.Reminder) error {
+			if r.DueAt().After(now) { // moved by its owner meanwhile: that one still has to arrive
+				return ErrNotFound
+			}
+			return nil
+		})
 		return err == nil, err
 	}
 	_, err = d.changeReminder(userID, id, false, func(_ engine.Txn, r *models.Reminder) error {

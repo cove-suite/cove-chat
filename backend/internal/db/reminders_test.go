@@ -142,7 +142,11 @@ func TestReminders_FailuresBackOffThenDropAndUserDelete(t *testing.T) {
 	if due, _ := d.DueReminders(now.Add(2*time.Minute), 10); len(due) != 2 {
 		t.Fatalf("not tried again: %v", due)
 	}
-	if dropped, err := d.FailReminder("u1", "r1", now, 2); err != nil || !dropped {
+	// Moved by its owner while the last try was failing: it must still arrive.
+	if dropped, err := d.FailReminder("u1", "r1", now, 2); !errors.Is(err, db.ErrNotFound) || dropped {
+		t.Fatalf("failure of a reminder that is not due = %v %v", dropped, err)
+	}
+	if dropped, err := d.FailReminder("u1", "r1", now.Add(2*time.Minute), 2); err != nil || !dropped {
 		t.Fatalf("last failure = %v %v", dropped, err)
 	}
 	if err := d.DeleteUserReminders("u2"); err != nil {

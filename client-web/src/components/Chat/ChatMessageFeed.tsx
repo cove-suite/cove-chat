@@ -40,6 +40,8 @@ interface ChatMessageFeedProps {
 	historyLoaded?: boolean;
 	/** The history has been fetched from the server since the chat opened (not only read from the on-device cache). */
 	historyFresh?: boolean;
+	/** A page of this chat is being asked for right now. */
+	isFetching?: boolean;
 	/** Scroll to this message (loading older pages until it is there); `n` lets the same message be asked for twice. */
 	jumpTo?: { id: string; n: number } | null;
 	/** The in-chat search match the user is on; stays highlighted while the search is open. */
@@ -65,6 +67,7 @@ export const ChatMessageFeed = memo(
 		isFetchingNextPage,
 		historyLoaded,
 		historyFresh,
+		isFetching,
 		jumpTo,
 		searchHighlightId,
 		searchTerm = '',
@@ -257,7 +260,8 @@ export const ChatMessageFeed = memo(
 				return;
 			}
 			// A chat that was just opened has no answer from the server yet: too early to say the message is gone.
-			if (isFetchingNextPage || historyFresh === false) return;
+			// The kept copy counts as loaded, so a first page still on its way is waited for as well.
+			if (isFetchingNextPage || historyFresh === false || (isFetching && !hasNextPage)) return;
 			if (hasNextPage && jumpAttempts.current < 200) {
 				jumpAttempts.current += 1;
 				fetchNextPage?.();
@@ -265,7 +269,7 @@ export const ChatMessageFeed = memo(
 			}
 			onJumpDone?.(false);
 			// eslint-disable-next-line react-hooks/exhaustive-deps
-		}, [jumpTo, renderedItems, hasNextPage, isFetchingNextPage, historyFresh]);
+		}, [jumpTo, renderedItems, hasNextPage, isFetchingNextPage, historyFresh, isFetching]);
 		useEffect(() => {
 			if (!highlightId) return;
 			const timer = window.setTimeout(() => setHighlightId(null), 1800);

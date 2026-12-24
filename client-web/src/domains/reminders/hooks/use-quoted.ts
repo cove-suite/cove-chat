@@ -78,13 +78,13 @@ export function useQuoted(target: ReminderTarget | null): QuotedState {
 		const offUpdate = onWS('message_update', (payload: unknown) => {
 			if ((payload as { id?: string } | null)?.id === messageId) void refetch();
 		});
-		const offOpen = onWS('open', () => void refetch());
+		const offOpen = onWS('open', () => void (useCryptoStore.getState().channelKeys.has(channelId) && refetch()));
 		return () => {
 			offDelete();
 			offUpdate();
 			offOpen();
 		};
-	}, [client, messageId, refetch]);
+	}, [client, channelId, messageId, refetch]);
 
 	if (!target || (listLoaded && !channel) || query.data === null) return { state: 'gone' };
 	// Shown at once from the app's own copy; the server's answer then confirms it, or says it is gone.
