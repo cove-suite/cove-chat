@@ -278,7 +278,7 @@ export default function AppPage() {
 					/>
 					<ResizablePanelGroup
 						direction="horizontal"
-						className="flex-1 w-full bg-background overflow-hidden"
+						className="flex-1 w-full bg-background overflow-hidden" style={{ overflow: 'clip' }}
 					>
 						<ResizablePanel
 							panelRef={leftPanelRef}

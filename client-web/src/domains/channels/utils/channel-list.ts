@@ -28,6 +28,11 @@ interface SelectVisibleChannelsArgs {
 	 * list also matches archived chats so they can still be found.
 	 */
 	view?: 'main' | 'archived';
+	/** A folder's chats: only these are listed, archived ones included. */
+	only?: readonly string[];
+	unreadOnly?: boolean;
+	/** The open chat: stays in the unread list after it has been read, until another one is opened. */
+	keepId?: string;
 }
 
 /** Pinned chats first in their chosen order, then everything else by recency. */
@@ -49,10 +54,15 @@ export function selectVisibleChannels({
 	query,
 	displayName,
 	view = 'main',
+	only,
+	unreadOnly,
+	keepId,
 }: SelectVisibleChannelsArgs): Channel[] {
 	const needle = foldForSearch(query);
+	const ids = only && new Set(only);
 	return channels
-		.filter((ch) => (view === 'archived' ? !!ch.archived : needle !== '' || !ch.archived))
+		.filter((ch) => (ids ? ids.has(ch.id) : view === 'archived' ? !!ch.archived : needle !== '' || !ch.archived))
+		.filter((ch) => !unreadOnly || !!ch.unread_count || !!ch.marked_unread || ch.id === keepId)
 		.filter((ch) => foldForSearch(displayName(ch)).includes(needle))
 		.filter((ch) => (tab === 'all' ? true : tab === 'dms' ? isDirectMessage(ch) : !isDirectMessage(ch)))
 		.sort(comparePinnedThenRecent);

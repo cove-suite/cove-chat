@@ -73,7 +73,7 @@ class TurkishTranslationsTest {
             "Missing value for \"x\".", "\"x\" has an invalid value.", "Unexpected value \"x\".", "\"x\" must be one of its listed choices.", "Messages are deleted after 30 days", "12.5 KB/s", "30 ms",
             "On another server: b.fed.test", "Look this person up on b.fed.test", "Delivered to b.fed.test",
             "Waiting to be delivered to b.fed.test", "Not delivered to b.fed.test.",
-            "Shared with 2 servers", "Shared with other servers: b.fed.test", "Archived (3)", "and 3 more",
+            "Shared with 2 servers", "Shared with other servers: b.fed.test", "Archived (3)", "2 chosen", "and 3 more",
             "bob is typing", "bob and amy are typing", "5 people are typing", "Pinned 2/5", "3 of 12", "bob pinned a message", "Link preview: Example",
             "3 new messages", "3 new", "Seen by 5 people", "Seen by bob", "Seen today at 14:32", "Seen yesterday at 14:32", "Seen Mon, Jan 12 at 14:32",
             "Slow mode: 30s", "Slow mode: 30s · you are exempt as an admin", "Slow mode is on: wait 30 seconds before sending again", "5 members · Private", "5 stickers",

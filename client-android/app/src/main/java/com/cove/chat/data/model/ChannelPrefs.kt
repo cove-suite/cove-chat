@@ -17,6 +17,7 @@ data class ChannelPrefs(
     val pinned: Boolean = false,
     @SerialName("pin_order") val pinOrder: Int = 0,
     val archived: Boolean = false,
+    @SerialName("marked_unread") val markedUnread: Boolean = false,
     /** Only the `channel_prefs` event carries it; null leaves the chat's current count alone. */
     @SerialName("unread_mentions") val unreadMentions: Int? = null
 )
@@ -35,6 +36,7 @@ data class PinOrderResponse(val items: List<ChannelPrefs> = emptyList())
 fun Channel.withPrefs(p: ChannelPrefs): Channel =
     copy(
         mutedUntil = p.mutedUntil, pinned = p.pinned, pinOrder = p.pinOrder, archived = p.archived,
+        markedUnread = p.markedUnread,
         unreadMentions = p.unreadMentions ?: unreadMentions
     )
 
@@ -47,12 +49,14 @@ fun prefsPatchBody(
     clearMute: Boolean = false,
     pinned: Boolean? = null,
     pinOrder: Int? = null,
-    archived: Boolean? = null
+    archived: Boolean? = null,
+    markedUnread: Boolean? = null
 ): JsonObject {
     val m = linkedMapOf<String, kotlinx.serialization.json.JsonElement>()
     if (clearMute) m["muted_until"] = JsonNull else if (mutedUntil != null) m["muted_until"] = JsonPrimitive(mutedUntil)
     if (pinned != null) m["pinned"] = JsonPrimitive(pinned)
     if (pinOrder != null) m["pin_order"] = JsonPrimitive(pinOrder)
     if (archived != null) m["archived"] = JsonPrimitive(archived)
+    if (markedUnread != null) m["marked_unread"] = JsonPrimitive(markedUnread)
     return JsonObject(m)
 }

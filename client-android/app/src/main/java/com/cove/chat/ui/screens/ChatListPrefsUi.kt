@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cove.chat.CoveApp
@@ -55,8 +57,37 @@ class ChatPrefsController(
     private val channels: () -> List<Channel>,
     private val update: ((List<Channel>) -> List<Channel>) -> Unit,
     private val refresh: () -> Unit,
-    private val toast: (String) -> Unit
+    private val toast: (String) -> Unit,
+    private val sendRead: suspend (String) -> Boolean
 ) {
+    /** Opens the folder picker of a chat; null while the server or the loaded state has no folders. */
+    var onAddToFolder: ((Channel) -> Unit)? = null
+
+    /** True while the server knows "mark as unread". */
+    var canMarkUnread: Boolean = false
+
+    private fun change(id: String, f: (Channel) -> Channel) = update { list -> list.map { if (it.id == id) f(it) else it } }
+
+    fun markUnread(ch: Channel) {
+        change(ch.id) { it.copy(markedUnread = true) }
+        scope.launch {
+            api.updateChannelPrefs(ch.id, prefsPatchBody(markedUnread = true))
+                .onSuccess { apply(it) }
+                .onFailure { e -> change(ch.id) { it.copy(markedUnread = ch.markedUnread) }; fail(e) }
+        }
+    }
+
+    /** Sends the normal read receipt, which also clears the mark on the server. */
+    fun markRead(ch: Channel) {
+        change(ch.id) { it.copy(unreadCount = 0, unreadMentions = 0, markedUnread = false) }
+        scope.launch {
+            if (!sendRead(ch.id)) {
+                change(ch.id) { it.copy(unreadCount = ch.unreadCount, unreadMentions = ch.unreadMentions, markedUnread = ch.markedUnread) }
+                toast("Couldn't save.")
+            }
+        }
+    }
+
     /** Applies a prefs answer or `channel_prefs` event to the local list. */
     fun apply(p: ChannelPrefs) = update { list -> list.map { if (it.id == p.channelId) it.withPrefs(p) else it } }
 
@@ -116,6 +147,11 @@ fun ChatItemMenu(expanded: Boolean, onDismiss: () -> Unit, ch: Channel, now: Lon
                 leadingIcon = { Icon(icon, null, modifier = Modifier.size(18.dp)) },
                 onClick = { onDismiss(); action() }
             )
+        if (ctl.canMarkUnread) {
+            if (FolderLogic.offersMarkRead(ch)) item("Mark as read", CoveStyledIcons.CheckCheck) { ctl.markRead(ch) }
+            else item("Mark as unread", CoveStyledIcons.Chat) { ctl.markUnread(ch) }
+        }
+        ctl.onAddToFolder?.let { add -> item("Add to folder", CoveStyledIcons.Folder) { add(ch) } }
         if (muted) item("Unmute", CoveStyledIcons.Bell) { ctl.unmute(ch) }
         // The lengths open as a bottom sheet (MuteSheet) instead of four more rows in this small menu.
         if (!muted) item("Mute…", CoveStyledIcons.BellOff) { onMute() }
@@ -156,7 +192,7 @@ fun ChatListItem(
             subtitle = draft ?: preview,
             subtitlePrefix = if (draft != null) com.cove.chat.ui.components.t("Draft:") else null,
             subtitlePrefixColor = MaterialTheme.colorScheme.error,
-            titleColor = if (ch.unreadCount > 0) CoveTheme.extendedColors.textPrimary else CoveTheme.extendedColors.textMuted,
+            titleColor = if (ch.unreadCount > 0 || FolderLogic.showsDot(ch)) CoveTheme.extendedColors.textPrimary else CoveTheme.extendedColors.textMuted,
             onClick = { onOpen(ch.id, name) },
             onLongClick = { menu = true },
             titleBadge = when {
@@ -178,16 +214,21 @@ fun ChatListItem(
                     com.cove.chat.ui.components.ChannelAvatar(ch.id, name, ch.avatarId, size = 40.dp, saved = ch.isSaved)
                 }
             },
-            trailing = if (ch.unreadCount > 0 || ch.unreadMentions > 0 || ch.pinned) ({
+            trailing = if (ch.unreadCount > 0 || ch.unreadMentions > 0 || ch.pinned || FolderLogic.showsDot(ch)) ({
                 if (ch.pinned) {
                     Icon(CoveStyledIcons.Pin, "Pinned", tint = CoveTheme.extendedColors.textMuted, modifier = Modifier.size(14.dp))
-                    if (ch.unreadCount > 0 || ch.unreadMentions > 0) Spacer(Modifier.width(6.dp))
+                    if (ch.unreadCount > 0 || ch.unreadMentions > 0 || FolderLogic.showsDot(ch)) Spacer(Modifier.width(6.dp))
                 }
                 if (ch.unreadMentions > 0) {
                     com.cove.chat.ui.components.CoveMentionBadge()
-                    if (ch.unreadCount > 0) Spacer(Modifier.width(4.dp))
+                    if (ch.unreadCount > 0 || FolderLogic.showsDot(ch)) Spacer(Modifier.width(4.dp))
                 }
                 if (ch.unreadCount > 0) CoveBadge(ch.unreadCount, muted = muted)
+                if (FolderLogic.showsDot(ch)) {
+                    val dot = if (muted) CoveTheme.extendedColors.textMuted else CoveTheme.extendedColors.accentBrand
+                    val label = com.cove.chat.ui.components.t("Unread")
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(dot).semantics { contentDescription = label })
+                }
             }) else null
         )
         ChatItemMenu(menu, { menu = false }, ch, now, pinnedIds, ctl, onMute = { muteSheet = true })

@@ -91,7 +91,8 @@ export type Capability =
 	| 'contacts'
 	| 'sos'
 	| 'two_factor'
-	| 'passkeys';
+	| 'passkeys'
+	| 'chat_folders';
 
 /** Payload of {@link CLIENT_OUTDATED_EVENT}. */
 export interface ClientOutdatedDetail {

@@ -64,6 +64,7 @@ export type WSEventType =
 	| 'scheduled_update'
 	| 'report_update'
 	| 'draft_update'
+	| 'folders_update'
 	| 'presence'
 	| 'typing'
 	| 'typing_stop'
@@ -434,6 +435,7 @@ function handleInbound(msg: { type: string; payload: unknown }) {
 		case 'scheduled_update':
 		case 'report_update':
 		case 'draft_update':
+		case 'folders_update':
 			emit(msg.type as WSEventType, msg.payload);
 			break;
 		case 'presence':
@@ -607,8 +609,8 @@ export function wsSendTypingStop(channelId: string): boolean {
 	return wsSend({ type: 'typing_stop', payload: { channel_id: channelId } });
 }
 
-export function wsSendReadReceipt(channelId: string) {
-	wsSend({
+export function wsSendReadReceipt(channelId: string): boolean {
+	return wsSend({
 		type: 'read_receipt',
 		payload: { channel_id: channelId },
 	});

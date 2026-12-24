@@ -62,8 +62,8 @@ func TestMentions_CountAfterReadSkipsReadMessages(t *testing.T) {
 
 	sent := time.Now().UTC()
 	readAt := sent.Add(time.Millisecond)
-	if reset, err := d.MarkUserChannelRead("u1", "c1", readAt); err != nil || reset != 0 {
-		t.Fatalf("read: reset=%d err=%v", reset, err)
+	if changed, err := d.MarkUserChannelRead("u1", "c1", readAt); err != nil || changed {
+		t.Fatalf("read: changed=%v err=%v", changed, err)
 	}
 	rows, err := d.AddUnreadMentions("c1", []string{"u1"}, sent)
 	if err != nil || len(rows) != 0 {
@@ -75,8 +75,8 @@ func TestMentions_CountAfterReadSkipsReadMessages(t *testing.T) {
 	if rows, err = d.AddUnreadMentions("c1", []string{"u1"}, readAt.Add(time.Millisecond)); err != nil || len(rows) != 1 {
 		t.Fatalf("a newer message was not counted: rows=%v err=%v", rows, err)
 	}
-	if reset, err := d.MarkUserChannelRead("u1", "c1", readAt.Add(time.Second)); err != nil || reset != 1 {
-		t.Fatalf("second read: reset=%d err=%v", reset, err)
+	if changed, err := d.MarkUserChannelRead("u1", "c1", readAt.Add(time.Second)); err != nil || !changed {
+		t.Fatalf("second read: changed=%v err=%v", changed, err)
 	}
 }
 

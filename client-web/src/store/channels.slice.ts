@@ -143,7 +143,7 @@ export const useChannelStore = create<ChannelSlice>((set, get) => ({
 			if (reopened) {
 				// If clicking already active channel, only update unread count if it's > 0
 				const target = state.channels.find(c => c.id === ch?.id);
-				if (!target || (target.unread_count || 0) === 0) return state;
+				if (!target || (!target.unread_count && !target.marked_unread)) return state;
 			}
 
 			// Read before the counters are reset below: the divider is placed from how things stood on opening.
@@ -156,7 +156,7 @@ export const useChannelStore = create<ChannelSlice>((set, get) => ({
 				activeChannel: ch,
 				unreadAnchor: anchor,
 				channels: ch 
-					? state.channels.map((c) => (c.id === ch.id ? { ...c, unread_count: 0, ...(readNow ? { last_read_at: readNow } : {}) } : c))
+					? state.channels.map((c) => (c.id === ch.id ? { ...c, unread_count: 0, marked_unread: false, ...(readNow ? { last_read_at: readNow } : {}) } : c))
 					: state.channels,
 			};
 		});
@@ -164,7 +164,7 @@ export const useChannelStore = create<ChannelSlice>((set, get) => ({
 
 	markChannelRead: (id, at) => {
 		set((state) => ({
-			channels: state.channels.map((c) => (c.id === id ? { ...c, last_read_at: laterIso(c.last_read_at, at) ?? c.last_read_at } : c)),
+			channels: state.channels.map((c) => (c.id === id ? { ...c, marked_unread: false, last_read_at: laterIso(c.last_read_at, at) ?? c.last_read_at } : c)),
 		}));
 	},
 

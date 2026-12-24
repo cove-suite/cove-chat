@@ -359,6 +359,25 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
         }.ok().body()
     }
 
+    suspend fun getFolders(): Result<com.cove.chat.data.model.FoldersState> = runCatching {
+        client.get(url("/api/me/folders")) { bearer() }.ok().body()
+    }
+
+    /** Replaces all folders. A stale version is a 409 that carries the current state. */
+    suspend fun putFolders(state: com.cove.chat.data.model.FoldersState): Result<com.cove.chat.data.FoldersPut> = runCatching {
+        val resp = client.put(url("/api/me/folders")) {
+            contentType(ContentType.Application.Json)
+            bearer()
+            setBody(state)
+        }
+        if (resp.status.value == 409) {
+            val current = runCatching { json.decodeFromString<com.cove.chat.data.model.FoldersState>(resp.bodyAsText()) }.getOrNull()
+            com.cove.chat.data.FoldersPut.Conflict(current)
+        } else {
+            com.cove.chat.data.FoldersPut.Saved(resp.ok().body())
+        }
+    }
+
     /** Sets the order of your pinned chats (top first); answers with the chats whose position changed. */
     suspend fun reorderPins(channelIds: List<String>): Result<List<com.cove.chat.data.model.ChannelPrefs>> = runCatching {
         client.put(url("/api/channels/pins/order")) {

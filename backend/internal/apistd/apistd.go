@@ -163,6 +163,8 @@ const (
 	// CapPasskeys means people can sign in with passkeys (/api/login/passkey/*, /api/me/passkeys). Absent while the
 	// admin has them off or the server has no web address with HTTPS.
 	CapPasskeys = "passkeys"
+	// CapChatFolders means chat folders are synced (/api/me/folders, `folders_update`).
+	CapChatFolders = "chat_folders"
 )
 
 // CodeForStatus maps an HTTP status to the generic error code used when a handler did not pick a specific one.
@@ -198,7 +200,7 @@ func CodeForStatus(status int) string {
 // Capabilities lists what this server supports. webrtc reports whether the in-process SFU is running; otherwise
 // calls fall back to the audio-only UDP router.
 func Capabilities(webrtc bool) []string {
-	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts, CapTwoFactor}
+	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts, CapTwoFactor, CapChatFolders}
 	if webrtc {
 		caps = append(caps, CapWebRTCSFU)
 	} else {

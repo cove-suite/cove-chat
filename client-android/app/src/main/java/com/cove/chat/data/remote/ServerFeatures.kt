@@ -45,6 +45,11 @@ class ServerFeatures {
     /** True while passkeys are on and the server has a web address they can work on. */
     val passkeys: StateFlow<Boolean> = _passkeys.asStateFlow()
 
+    private val _chatFolders = MutableStateFlow(false)
+
+    /** True while the server has chat folders and "mark as unread" (older servers do not). */
+    val chatFolders: StateFlow<Boolean> = _chatFolders.asStateFlow()
+
     private val _maps = MutableStateFlow(false)
 
     /** True while the server's map proxy is on; without it locations show as coordinates and there is no map picker. */
@@ -100,6 +105,7 @@ class ServerFeatures {
         _maps.value = ApiStandard.hasCapability(capabilities, "maps")
         _twoFactor.value = ApiStandard.hasCapability(capabilities, "two_factor")
         _passkeys.value = ApiStandard.hasCapability(capabilities, "passkeys")
+        _chatFolders.value = ApiStandard.hasCapability(capabilities, "chat_folders")
         val on = ApiStandard.supportsWhisper(capabilities)
         val changed = _whisper.value != on
         _whisper.value = on
@@ -115,6 +121,7 @@ class ServerFeatures {
         _maps.value = false
         _twoFactor.value = false
         _passkeys.value = false
+        _chatFolders.value = false
         _mapsArea.value = MapsArea()
         _whisper.value = true
     }

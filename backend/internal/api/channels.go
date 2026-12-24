@@ -1362,5 +1362,6 @@ func (h *Handler) toChannelResponseWith(ch *models.Channel, userID string, uc *m
 		Pinned:                 prefs.Pinned,
 		PinOrder:               prefs.PinOrder,
 		Archived:               prefs.Archived,
+		MarkedUnread:           prefs.MarkedUnread,
 	}
 }

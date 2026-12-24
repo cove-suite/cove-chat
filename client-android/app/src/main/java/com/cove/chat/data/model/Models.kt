@@ -161,6 +161,8 @@ data class Channel(
     /** Position among your pinned chats, 1 = top; 0 when not pinned. */
     @SerialName("pin_order") val pinOrder: Int = 0,
     val archived: Boolean = false,
+    /** Your own "mark as unread"; cleared by your next read receipt. */
+    @SerialName("marked_unread") val markedUnread: Boolean = false,
     @SerialName("last_message_at") val lastMessageAt: String = "",
     @SerialName("last_message_ciphertext") val lastMessageCiphertext: String? = null,
     @SerialName("last_message_nonce") val lastMessageNonce: String? = null,

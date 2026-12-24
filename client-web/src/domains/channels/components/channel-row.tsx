@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, Suspense } from 'react';
 import { EmojiText } from '@/domains/emoji/components/emoji';
 import { useTranslation } from 'react-i18next';
 import { IconArchive, IconArrowDown, IconArrowUp, IconBell, IconBellOff, IconLock, IconMessageSquare, IconTrash, IconUnarchive, IconUser, IconVolume } from '@cove-suite/icons';
@@ -23,6 +23,8 @@ import { useChatPrefsActions } from '../hooks/use-chat-prefs-actions';
 import { useComposerDrafts } from '@/domains/messages/store/composer-drafts.store';
 import { rowDraftPreview } from '@/domains/drafts/utils/drafts';
 import { isMuted, MUTE_DURATIONS } from '../utils/chat-prefs';
+import { Folders } from '@/domains/folders/lazy';
+import { CHAT_DRAG_TYPE } from '@/domains/folders/utils/drag';
 import type { AuthUser, Channel } from '@/types/api';
 
 interface ChannelRowProps {
@@ -39,6 +41,8 @@ interface ChannelRowProps {
 	/** A pinned chat can move one step up / down among the pinned ones. */
 	canMoveUp?: boolean;
 	canMoveDown?: boolean;
+	/** The server has chat folders: the row can be dragged onto one, and its menu has the folder entries. */
+	folders?: boolean;
 }
 
 interface RowBadgesProps {
@@ -90,6 +94,7 @@ export const ChannelRow = memo(
 		onViewProfile,
 		canMoveUp,
 		canMoveDown,
+		folders,
 	}: ChannelRowProps) => {
 		const { t } = useTranslation();
 		const prefs = useChatPrefsActions();
@@ -105,6 +110,11 @@ export const ChannelRow = memo(
 		const unreadCount = !isActive ? (ch.unread_count ?? 0) : 0;
 		// The "@" badge shows even in a muted chat: a mention of you is worth seeing.
 		const mentionCount = !isActive ? (ch.unread_mentions ?? 0) : 0;
+		// Marked as unread with nothing new: a dot without a number, on the open chat too.
+		const dot = folders && ch.marked_unread && !unreadCount && !mentionCount;
+		const drag = folders
+			? { draggable: true, onDragStart: (e: React.DragEvent) => e.dataTransfer.setData(CHAT_DRAG_TYPE, ch.id) }
+			: undefined;
 		// Whisper messages only badge the tab, so mark the peer's DM row with an icon while they are unread.
 		const whisperPeerId = useWhisperStore((s) => (s.unreadCount > 0 ? s.activeSession?.peerId : null));
 		const hasUnreadWhisper = isDirectMessage(ch) && whisperPeerId === otherMemberId;
@@ -156,6 +166,7 @@ export const ChannelRow = memo(
 					</>
 				)}
 				<RowBadges hasVoice={hasVoice} isCollapsed={isCollapsed} unreadCount={unreadCount} muted={muted} mentioned={mentionCount > 0} />
+				{dot && isCollapsed && <span className="absolute -end-0.5 -top-0.5 z-10 h-3 w-3 rounded-full border-2 border-secondary bg-primary" />}
 				{hasUnreadWhisper && (
 					<span
 						aria-hidden="true"
@@ -182,7 +193,7 @@ export const ChannelRow = memo(
 			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<div onClick={() => onSelect(ch)} className={rowClassName}>
+						<div {...drag} onClick={() => onSelect(ch)} className={rowClassName}>
 							{avatarNode}
 						</div>
 					</TooltipTrigger>
@@ -200,7 +211,7 @@ export const ChannelRow = memo(
 				</Tooltip>
 			</TooltipProvider>
 		) : (
-			<div onClick={() => onSelect(ch)} className={rowClassName}>
+			<div {...drag} onClick={() => onSelect(ch)} className={rowClassName}>
 				{avatarNode}
 				<div className={cn('pointer-events-none select-none', ROW_TEXT_CLASS)}>
 					<div className="flex items-center gap-2">
@@ -243,7 +254,7 @@ export const ChannelRow = memo(
 					</span>
 				</div>
 
-				{ch.pinned && unreadCount === 0 && (
+				{ch.pinned && unreadCount === 0 && !dot && (
 					<IconPin className="pointer-events-none h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-label={t('sidebar.pinned')} />
 				)}
 				{mentionCount > 0 && (
@@ -259,6 +270,9 @@ export const ChannelRow = memo(
 						className="pointer-events-none"
 					/>
 				)}
+				{dot && (
+					<span data-testid="marked-unread-dot" className={cn('pointer-events-none h-2.5 w-2.5 shrink-0 rounded-full', muted ? 'bg-muted-foreground' : 'bg-primary')} />
+				)}
 			</div>
 		);
 
@@ -270,7 +284,13 @@ export const ChannelRow = memo(
 						<IconMessageSquare className="h-4 w-4" />
 						<span>{isGroup ? t('sidebar.open_channel') : t('sidebar.open_chat')}</span>
 					</ContextMenuItem>
-					<ContextMenuSeparator className="bg-border" />
+					{folders ? (
+						<Suspense fallback={null}>
+							<Folders part="menu" ch={ch} />
+						</Suspense>
+					) : (
+						<ContextMenuSeparator className="bg-border" />
+					)}
 					{!ch.archived && (
 						<ContextMenuItem
 							onClick={() => void prefs.pin(ch.id, !ch.pinned)}

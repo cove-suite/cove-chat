@@ -295,6 +295,9 @@ type UserChannel struct {
 	// UnreadMentions counts the messages that mention this member (by name, or through @everyone / @here) since they
 	// last read the chat. It is raised when such a message arrives and reset to 0 by a read receipt.
 	UnreadMentions int `json:"unread_mentions,omitempty"`
+	// MarkedUnread is the member's own "mark as unread". It moves no read marker and changes no count; the next read
+	// receipt clears it.
+	MarkedUnread bool `json:"marked_unread,omitempty"`
 }
 
 // MaxPinnedChats is how many chats one user can pin.
@@ -315,13 +318,15 @@ type ChannelPrefs struct {
 	Pinned     bool       `json:"pinned"`
 	PinOrder   int        `json:"pin_order"`
 	Archived   bool       `json:"archived"`
+	// MarkedUnread is true while the member has the chat marked as unread.
+	MarkedUnread bool `json:"marked_unread"`
 	// UnreadMentions is the member's unread mention count for the chat; the event also carries it when it changes.
 	UnreadMentions int `json:"unread_mentions"`
 }
 
 // Prefs returns the preferences of the membership at the given time; a mute that has run out reads as not muted.
 func (uc *UserChannel) Prefs(now time.Time) ChannelPrefs {
-	p := ChannelPrefs{ChannelID: uc.ChannelID, Pinned: uc.Pinned, PinOrder: uc.PinOrder, Archived: uc.Archived, UnreadMentions: uc.UnreadMentions}
+	p := ChannelPrefs{ChannelID: uc.ChannelID, Pinned: uc.Pinned, PinOrder: uc.PinOrder, Archived: uc.Archived, MarkedUnread: uc.MarkedUnread, UnreadMentions: uc.UnreadMentions}
 	if uc.IsMuted(now) {
 		t := uc.MutedUntil.UTC()
 		p.MutedUntil = &t

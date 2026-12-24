@@ -118,6 +118,8 @@ type ChannelResponse struct {
 	Pinned     bool       `json:"pinned"`
 	PinOrder   int        `json:"pin_order"`
 	Archived   bool       `json:"archived"`
+	// MarkedUnread is true while the caller has the chat marked as unread.
+	MarkedUnread bool `json:"marked_unread"`
 }
 
 // InvitePreviewResponse is what an invite link resolves to before the caller decides to join.

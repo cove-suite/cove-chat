@@ -119,30 +119,39 @@ func (d *DB) DeleteUserChannel(userID, channelID string) error {
 	})
 }
 
-// UpdateUserChannelReadTime updates the last read timestamp for a user in a channel. It only ever touches an
-// existing ACTIVE membership: creating one here would let any authenticated user join any channel just by
-// sending a read receipt, so a missing or inactive membership is ErrNotFound.
+// UpdateUserChannelReadTime moves the read marker of a user in a channel. It only ever touches an existing ACTIVE
+// membership: creating one here would let any authenticated user join any channel just by sending a read receipt, so a
+// missing or inactive membership is ErrNotFound. It leaves a "marked as unread" alone: the user did not read anything.
 func (d *DB) UpdateUserChannelReadTime(userID, channelID string, t time.Time) error {
-	_, err := d.MarkUserChannelRead(userID, channelID, t)
+	_, err := d.setReadTime(userID, channelID, t, false)
 	return err
 }
 
-// MarkUserChannelRead is UpdateUserChannelReadTime that also returns how many unread mentions the same transaction
-// reset, so the caller knows (without racing a concurrent mention count) whether the member's devices need telling.
-func (d *DB) MarkUserChannelRead(userID, channelID string, t time.Time) (resetMentions int, err error) {
+// MarkUserChannelRead is a read receipt: UpdateUserChannelReadTime that also clears "marked as unread". changed reports
+// whether the same transaction reset unread mentions or the mark, so the caller knows (without racing a concurrent
+// mention count) whether the member's devices need telling.
+func (d *DB) MarkUserChannelRead(userID, channelID string, t time.Time) (changed bool, err error) {
+	return d.setReadTime(userID, channelID, t, true)
+}
+
+func (d *DB) setReadTime(userID, channelID string, t time.Time, receipt bool) (changed bool, err error) {
 	// One transaction, so a kick or a leave that lands in between is not undone by writing the old row back. Only
-	// LastReadAt changes, which the members index does not carry.
+	// the member's own read state changes, which the members index does not carry.
 	var uc models.UserChannel
 	err = d.update(ucKey(userID, channelID), &uc, func() error {
 		if uc.Status != models.StatusActive {
 			return ErrNotFound
 		}
-		resetMentions = uc.UnreadMentions
+		changed = uc.UnreadMentions > 0
 		uc.LastReadAt = t
 		uc.UnreadMentions = 0 // reading the chat reads its mentions too
+		if receipt {
+			changed = changed || uc.MarkedUnread
+			uc.MarkedUnread = false
+		}
 		return nil
 	})
-	return resetMentions, err
+	return changed, err
 }
 
 // CountUnreadMessages counts how many messages in a channel are strictly newer than the user's LastReadAt.

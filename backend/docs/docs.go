@@ -6469,7 +6469,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Changes the caller's own organisation of one chat: ` + "`" + `muted_until` + "`" + ` (null unmutes, 9999-12-31T23:59:59Z\nmutes always), ` + "`" + `pinned` + "`" + ` (at most 10, 409 beyond that), ` + "`" + `pin_order` + "`" + ` and ` + "`" + `archived` + "`" + `. All of it is private\nto the account and works the same on a mirrored (federated) channel; it is never sent to another\nserver. Archiving unpins the chat, and a new message brings an archived chat back unless it is muted.\nThe answer carries the new state, and the account's other devices get a ` + "`" + `channel_prefs` + "`" + ` WebSocket event.\n**Access:** Channel Member (own preferences only).",
+                "description": "Changes the caller's own organisation of one chat: ` + "`" + `muted_until` + "`" + ` (null unmutes, 9999-12-31T23:59:59Z\nmutes always), ` + "`" + `pinned` + "`" + ` (at most 10, 409 beyond that), ` + "`" + `pin_order` + "`" + `, ` + "`" + `archived` + "`" + ` and ` + "`" + `marked_unread` + "`" + `. All of it is private\nto the account and works the same on a mirrored (federated) channel; it is never sent to another\nserver. Archiving unpins the chat, and a new message brings an archived chat back unless it is muted.\nThe answer carries the new state, and the account's other devices get a ` + "`" + `channel_prefs` + "`" + ` WebSocket event.\n**Access:** Channel Member (own preferences only).",
                 "consumes": [
                     "application/json"
                 ],
@@ -6479,7 +6479,7 @@ const docTemplate = `{
                 "tags": [
                     "channels"
                 ],
-                "summary": "Mute, pin or archive a chat for yourself",
+                "summary": "Mute, pin, archive or mark a chat as unread for yourself",
                 "parameters": [
                     {
                         "type": "string",
@@ -9245,6 +9245,122 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/folders": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller's folders in order, and the version a change has to name (0 before the first save). Chats the\ncaller is no longer a member of are left out. **Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "channels"
+                ],
+                "summary": "Your chat folders",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/cove_backend_internal_models.FolderState"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces the whole ordered list: at most 20 folders of 200 chats each, a name of 1 to 24 characters after\ntrimming, and an icon from the fixed list. A folder without an id gets one. Chat ids the caller is not a\nmember of are ignored. A stale ` + "`" + `version` + "`" + ` answers 409 with the current ` + "`" + `version` + "`" + ` and ` + "`" + `folders` + "`" + `; merge the\nchange again and retry. The caller's connections get ` + "`" + `folders_update` + "`" + `. **Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "channels"
+                ],
+                "summary": "Replace your chat folders",
+                "parameters": [
+                    {
+                        "description": "Version and folders",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PutFoldersRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/cove_backend_internal_models.FolderState"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.FoldersConflictResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -13738,6 +13854,51 @@ const docTemplate = `{
                 }
             }
         },
+        "cove_backend_internal_models.Folder": {
+            "type": "object",
+            "properties": {
+                "channel_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "icon": {
+                    "type": "string",
+                    "enum": [
+                        "folder",
+                        "home",
+                        "laptop",
+                        "star",
+                        "users",
+                        "bot",
+                        "music",
+                        "plane",
+                        "dumbbell"
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "cove_backend_internal_models.FolderState": {
+            "type": "object",
+            "properties": {
+                "folders": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/cove_backend_internal_models.Folder"
+                    }
+                },
+                "version": {
+                    "type": "integer"
+                }
+            }
+        },
         "cove_backend_internal_models.LiveState": {
             "type": "object",
             "properties": {
@@ -15255,6 +15416,10 @@ const docTemplate = `{
                     "description": "Archived moves the chat out of (or back into) the main list. Archiving a pinned chat unpins it.",
                     "type": "boolean"
                 },
+                "marked_unread": {
+                    "description": "MarkedUnread marks the chat as unread or takes the mark off. A read receipt takes it off too.",
+                    "type": "boolean"
+                },
                 "muted_until": {
                     "description": "MutedUntil is when the mute ends (RFC 3339, in the future); null unmutes. 9999-12-31T23:59:59Z mutes always.",
                     "type": "string",
@@ -15278,6 +15443,10 @@ const docTemplate = `{
                 },
                 "channel_id": {
                     "type": "string"
+                },
+                "marked_unread": {
+                    "description": "MarkedUnread is true while the member has the chat marked as unread.",
+                    "type": "boolean"
                 },
                 "muted_until": {
                     "type": "string"
@@ -15368,6 +15537,10 @@ const docTemplate = `{
                 "last_read_at": {
                     "description": "LastReadAt is when the caller last read the chat (their own read marker). Clients use it to place the \"New\nmessages\" divider above the first unread message when the chat is opened.",
                     "type": "string"
+                },
+                "marked_unread": {
+                    "description": "MarkedUnread is true while the caller has the chat marked as unread.",
+                    "type": "boolean"
                 },
                 "member_avatars": {
                     "type": "object",
@@ -16368,6 +16541,32 @@ const docTemplate = `{
                 "domain": {
                     "type": "string",
                     "example": "chat.example.org"
+                }
+            }
+        },
+        "internal_api.FoldersConflictResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "details": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "folders": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/cove_backend_internal_models.Folder"
+                    }
+                },
+                "version": {
+                    "type": "integer"
                 }
             }
         },
@@ -17556,6 +17755,21 @@ const docTemplate = `{
                 },
                 "item": {
                     "$ref": "#/definitions/internal_api.DraftResponse"
+                }
+            }
+        },
+        "internal_api.PutFoldersRequest": {
+            "type": "object",
+            "properties": {
+                "folders": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/cove_backend_internal_models.Folder"
+                    }
+                },
+                "version": {
+                    "description": "Version is the one the change was made from, as last read.",
+                    "type": "integer"
                 }
             }
         },
