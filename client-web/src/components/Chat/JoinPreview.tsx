@@ -47,7 +47,7 @@ const Row = ({ avatar, title, subline, time }: RowProps) => (
 );
 
 /** The flat full-width action under a hairline. */
-const ActionRow = ({ children }: { children: ReactNode }) => <div className={cn('-mx-3.5 -mb-2.5 mt-2.5', HAIRLINE)}>{children}</div>;
+const ActionRow = ({ children }: { children: ReactNode }) => <div className={cn('-mx-[var(--bubble-px,14px)] -mb-[var(--bubble-py,10px)] mt-2.5', HAIRLINE)}>{children}</div>;
 
 interface JoinPreviewProps {
 	inviteCode: string;
@@ -102,7 +102,7 @@ export const JoinPreview: React.FC<JoinPreviewProps> = ({ inviteCode, onDone, un
 
 	const frame = (children: ReactNode) =>
 		bubble ? (
-			<div data-testid="invite-card" className={cn('text-start', underText && cn('-mx-3.5 mt-2.5 px-3.5 pt-[11px]', HAIRLINE))}>
+			<div data-testid="invite-card" className={cn('text-start', underText && cn('-mx-[var(--bubble-px,14px)] mt-2.5 px-[var(--bubble-px,14px)] pt-[11px]', HAIRLINE))}>
 				<div className="flex w-[272px] min-w-full max-w-full flex-col">{children}</div>
 			</div>
 		) : (

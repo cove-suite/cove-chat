@@ -37,7 +37,7 @@ export const ReactionChips = memo(function ReactionChips({ reactions, names, onT
 	// Chips pop when their count changes; the animation stands still while the page is hidden.
 	const visible = usePageVisible();
 	return (
-		<div className="mt-1.5 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('chat.reactions.title')}>
+		<div className="mt-1 flex flex-wrap items-center gap-1" role="group" aria-label={t('chat.reactions.title')}>
 			{reactions.map((r) => (
 				<Chip key={r.emoji} r={r} names={names} onToggle={onToggle} visible={visible} tone={tone} />
 			))}
@@ -81,7 +81,7 @@ function Chip({
 					aria-pressed={r.me}
 					aria-label={t('chat.reactions.chip_label', { emoji: r.emoji, count: r.count })}
 					data-mine={r.me ? 'true' : 'false'}
-					className={`animate-in fade-in zoom-in-90 inline-flex h-7 select-none items-center gap-1.5 rounded-full border ps-2 pe-2.5 text-[13px] font-medium leading-none outline-none transition-[background-color,border-color,color,transform] duration-150 [font-variant-numeric:lining-nums_tabular-nums] focus-visible:ring-2 focus-visible:ring-ring active:scale-95 ${
+					className={`animate-in fade-in zoom-in-90 relative inline-flex h-6 select-none items-center gap-1 rounded-full border ps-1.5 pe-2 text-[12px] font-medium leading-none outline-none transition-[background-color,border-color,color,transform] duration-150 [font-variant-numeric:lining-nums_tabular-nums] focus-visible:ring-2 focus-visible:ring-ring before:absolute before:-inset-y-1 before:inset-x-0 active:scale-95 ${
 						tone === 'own'
 							? r.me
 								? OWN_CHIP.mine

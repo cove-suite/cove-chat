@@ -28,10 +28,10 @@ describe('ReactionChips', () => {
 		render(<ReactionChips reactions={reactions} names={undefined} onToggle={() => {}} />);
 		const [pill] = screen.getAllByRole('button');
 		expect(pill.className).toContain('rounded-full');
-		expect(pill.className).toContain('h-7');
+		expect(pill.className).toContain('h-6');
 		expect(pill.className).toContain('tabular-nums');
 		expect(screen.getByRole('group').className).toContain('flex-wrap');
-		expect(screen.getByRole('group').className).toContain('gap-1.5');
+		expect(screen.getByRole('group').className).toContain('gap-1');
 	});
 
 	it('toggles on click and labels the pill for screen readers', () => {

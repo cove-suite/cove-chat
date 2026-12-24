@@ -71,6 +71,9 @@ import { bubbleCorners } from './bubble-corners';
 import { BubbleContext, type BubbleClaim } from '@/domains/messages/components/bubble-context';
 import type { MessageLayout } from '@/store/app.slice';
 
+/** Padding of a bubble: tight around text, as in Telegram, with more air for cards. Full-width card buttons read the same values to reach the edges. */
+const BUBBLE_PAD = { text: '[--bubble-px:12px] [--bubble-py:7px]', card: '[--bubble-px:14px] [--bubble-py:10px]' };
+
 /** The first line of a saved message: `↪ Saved from #channel · date`, then the saved text. */
 const SAVED_ATTRIBUTION = /^↪ ([^\n]*)(?:\n([\s\S]*))?$/;
 
@@ -704,7 +707,7 @@ export const MessageItem = memo(
 	className={`relative min-w-0 max-w-full ${
 		bareBubble
 			? 'overflow-visible'
-			: `overflow-hidden shadow-bubble ${bubbleCorners(isOwn, grouped && claim !== 'bleed', last && claim !== 'bleed')} ${claim === 'bleed' ? '' : 'px-3.5 py-2.5'} ${isOwn ? 'bg-message-own text-message-own-foreground' : 'bg-message-incoming text-message-incoming-foreground'}`
+			: `overflow-hidden shadow-bubble ${bubbleCorners(isOwn, grouped && claim !== 'bleed', last && claim !== 'bleed')} ${claim === 'bleed' ? '' : `px-[var(--bubble-px)] py-[var(--bubble-py)] ${claim === 'inline' ? BUBBLE_PAD.card : BUBBLE_PAD.text}`} ${isOwn ? 'bg-message-own text-message-own-foreground' : 'bg-message-incoming text-message-incoming-foreground'}`
 	} ${claim === 'bleed' ? 'w-[360px]' : ''} ${isMentioned && !isOwn ? 'ring-1 ring-mention-border' : ''}`}
 >
 											{showName && (

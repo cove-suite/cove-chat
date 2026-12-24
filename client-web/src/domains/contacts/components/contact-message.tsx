@@ -106,7 +106,7 @@ export function ContactMessage({ msg }: ContactMessageProps) {
 			)}
 
 			{!deleted && card.state === 'ready' && !mine && (
-				<div className="-mx-3.5 mt-2.5 -mb-2.5 flex divide-x divide-[color:color-mix(in_srgb,currentColor_16%,transparent)] border-t border-[color:color-mix(in_srgb,currentColor_16%,transparent)] rtl:divide-x-reverse">
+				<div className="-mx-[var(--bubble-px,14px)] mt-2.5 -mb-[var(--bubble-py,10px)] flex divide-x divide-[color:color-mix(in_srgb,currentColor_16%,transparent)] border-t border-[color:color-mix(in_srgb,currentColor_16%,transparent)] rtl:divide-x-reverse">
 					<button type="button" className={ACTION} disabled={busy} onClick={() => void act(() => openDm(body.user_id))}>
 						{t('contacts.card_message')}
 					</button>
