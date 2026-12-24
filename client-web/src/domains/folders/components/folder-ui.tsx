@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type DragEvent, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type Dispatch, type DragEvent, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { IconArrowDown, IconArrowUp, IconChat, IconCheck, IconCheckCircle, IconEdit, IconFolder, IconHash, IconList, IconPlus, IconTrash } from '@cove-suite/icons';
@@ -67,25 +67,46 @@ function useTabs() {
 	return { builtIn, own, tabs, selected, folders };
 }
 
+/** What is being dragged: the folder (none for a chat) and the folder under the pointer. */
+type Drag = { from?: string; over?: string };
+
+const DRAG_LOOK =
+	'data-[dragging]:opacity-40 data-[drop=into]:bg-primary/25 before:pointer-events-none before:absolute before:hidden before:rounded-full before:bg-primary data-[drop=after]:before:block data-[drop=before]:before:block';
+
 /** Dragging folders to reorder them, and chats onto them. The context menu does the same without dragging. */
-function folderDrag(folder: Folder, over: string | null, setOver: (id: string | null) => void) {
+function folderDrag(folder: Folder, drag: Drag, setDrag: Dispatch<SetStateAction<Drag>>) {
+	const drop = () => {
+		if (drag.over !== folder.id) return undefined;
+		if (!drag.from) return 'into';
+		if (drag.from === folder.id) return undefined;
+		const { folders } = useFoldersStore.getState();
+		return folders.findIndex((f) => f.id === drag.from) < folders.findIndex((f) => f.id === folder.id) ? 'after' : 'before';
+	};
 	const accepts = (e: DragEvent) => e.dataTransfer.types.includes(CHAT_DRAG_TYPE) || e.dataTransfer.types.includes(FOLDER_DRAG_TYPE);
+	const hover = (e: DragEvent) => {
+		if (!accepts(e)) return;
+		e.preventDefault();
+		if (drag.over !== folder.id) setDrag((d) => ({ ...d, over: folder.id }));
+	};
 	return {
 		draggable: true,
-		'data-over': over === folder.id || undefined,
+		'data-drop': drop(),
+		'data-dragging': drag.from === folder.id || undefined,
 		onDragStart: (e: DragEvent) => {
 			e.dataTransfer.setData(FOLDER_DRAG_TYPE, folder.id);
 			e.dataTransfer.effectAllowed = 'move' as const;
+			setDrag({ from: folder.id });
 		},
-		onDragOver: (e: DragEvent) => {
-			if (!accepts(e)) return;
-			e.preventDefault();
-			setOver(folder.id);
+		onDragEnter: hover,
+		onDragOver: hover,
+		onDragEnd: () => setDrag({}),
+		onDragLeave: (e: DragEvent) => {
+			// Moving between the icon and the label is not leaving.
+			if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag((d) => (d.over === folder.id ? { from: d.from } : d));
 		},
-		onDragLeave: () => setOver(null),
 		onDrop: (e: DragEvent) => {
 			e.preventDefault();
-			setOver(null);
+			setDrag({});
 			const chatId = e.dataTransfer.getData(CHAT_DRAG_TYPE);
 			if (chatId) {
 				addChat(folder, chatId);
@@ -141,7 +162,7 @@ function FolderActions({ folder, horizontal, children }: { folder: Folder; horiz
 export function FolderRail() {
 	const { t } = useTranslation();
 	const { builtIn, own, selected } = useTabs();
-	const [over, setOver] = useState<string | null>(null);
+	const [drag, setDrag] = useState<Drag>({});
 
 	const button = (tab: (typeof builtIn)[number]) => {
 		const Icon = tab.icon;
@@ -153,10 +174,12 @@ export function FolderRail() {
 				aria-current={selected === tab.id || undefined}
 				aria-label={tab.count ? `${tab.name}, ${t('folders.unread_n', { count: tab.count })}` : tab.name}
 				title={tab.name}
-				{...(tab.folder ? folderDrag(tab.folder, over, setOver) : {})}
+				{...(tab.folder ? folderDrag(tab.folder, drag, setDrag) : {})}
 				className={cn(
 					'relative flex w-[60px] shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-md px-0.5 py-1.5 transition-colors',
-					'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary data-[over]:bg-primary/25',
+					'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
+					tab.folder && DRAG_LOOK,
+					'before:inset-x-1 before:h-0.5 data-[drop=after]:before:-bottom-[3px] data-[drop=before]:before:-top-[3px]',
 					selected === tab.id ? 'bg-primary/15 text-link' : 'text-muted-foreground hover:bg-hover-card hover:text-foreground',
 				)}
 			>
@@ -208,7 +231,7 @@ const underline = (active: boolean) =>
 /** Narrow screens: one scrollable row of tabs. */
 export function FolderTabs() {
 	const { tabs, selected } = useTabs();
-	const [over, setOver] = useState<string | null>(null);
+	const [drag, setDrag] = useState<Drag>({});
 
 	useEffect(() => {
 		document.querySelector('[data-folder-tab][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -225,8 +248,8 @@ export function FolderTabs() {
 						data-folder-tab
 						aria-selected={selected === tab.id}
 						onClick={() => select(tab.id)}
-						{...(tab.folder ? folderDrag(tab.folder, over, setOver) : {})}
-						className={cn(underline(selected === tab.id), 'px-3 py-2.5 data-[over]:bg-primary/25')}
+						{...(tab.folder ? folderDrag(tab.folder, drag, setDrag) : {})}
+						className={cn(underline(selected === tab.id), 'relative px-3 py-2.5', tab.folder && DRAG_LOOK, 'before:inset-y-1.5 before:w-0.5 data-[drop=after]:before:end-0 data-[drop=before]:before:start-0')}
 					>
 						<span>{tab.name}</span>
 						{tab.count > 0 && <CountBadge count={tab.count} tone="brand" />}
