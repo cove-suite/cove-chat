@@ -157,6 +157,8 @@ internal val AdminTr: Map<String, String> = mapOf(
     "The upload could not be read." to "Yükleme okunamadı.",
     "Wrong passphrase, or this is not a valid backup file." to "Yanlış parola veya bu geçerli bir yedek dosyası değil.",
     "The restore failed." to "Geri yükleme başarısız oldu.",
+    "The username or password you entered is incorrect" to "Girdiğiniz kullanıcı adı veya şifre hatalı",
+    "Too many failed attempts for this account. Try again in a few minutes." to "Bu hesap için çok fazla başarısız deneme. Birkaç dakika sonra tekrar deneyin.",
     "Registration is closed on this server." to "Bu sunucuda kayıtlar kapalı.",
     "This server is invite-only. Enter an invitation code." to "Bu sunucu yalnızca davetiye ile çalışır. Bir davet kodu girin.",
     "That invitation code is not valid." to "Bu davet kodu geçerli değil.",

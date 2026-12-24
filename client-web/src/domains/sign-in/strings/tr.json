@@ -1,0 +1,71 @@
+{
+	"signin": {
+		"title": "Giriş",
+		"two_step": "İki adımlı giriş",
+		"password": "Parola",
+		"load_failed": "Giriş ayarların yüklenemedi.",
+		"retry": "Tekrar dene",
+		"app_title": "Kimlik doğrulama uygulaması",
+		"app_on": "Açık. Paroladan sonra bir kod ister.",
+		"app_off": "Kapalı. Paroladan sonra bir kod ekler.",
+		"set_up": "Kur",
+		"turn_off": "Kapat",
+		"turn_on": "Aç",
+		"recovery_title": "Kurtarma kodları",
+		"recovery_left": "10 koddan {{count}} tanesi kaldı. Telefonunu kaybedersen birini kullan.",
+		"new_codes": "Yeni kodlar",
+		"password_changed": "{{date}} tarihinde değiştirildi",
+		"change": "Değiştir",
+		"password_updated": "Parola değiştirildi",
+		"confirm_setup_title": "İki adımlı girişi kur",
+		"confirm_setup_description": "Devam etmek için parolanı gir.",
+		"confirm_off_title": "İki adımlı giriş kapatılsın mı?",
+		"confirm_off_description": "Giriş için yalnızca parolan yeterli olacak.",
+		"confirm_codes_title": "Yeni kurtarma kodları oluşturulsun mu?",
+		"confirm_codes_description": "Eski kodların artık çalışmayacak.",
+		"setup_title": "İki adımlı girişi kur",
+		"setup_scan": "1. Bunu bir kimlik doğrulama uygulamasıyla tara.",
+		"setup_apps": "Herhangi bir uygulama olur, örneğin Aegis veya Google Authenticator.",
+		"copy_key": "Tarayamıyor musun? Anahtarı kopyala",
+		"key_copied": "Anahtar kopyalandı",
+		"key_label": "Kurulum anahtarı",
+		"setup_type": "2. Uygulamanın gösterdiği 6 haneli kodu yaz.",
+		"qr_label": "Kimlik doğrulama uygulaması için QR kodu",
+		"setup_expired_toast": "Kurulum çok uzun sürdü. Baştan başla.",
+		"turned_off": "İki adımlı giriş kapatıldı",
+		"codes_title": "Kurtarma kodlarını kaydet",
+		"codes_description": "Her kod bir kez çalışır. Onları güvenli bir yerde sakla.",
+		"copy": "Kopyala",
+		"copied": "Kopyalandı",
+		"copy_failed": "Kopyalanamadı. Metni seçip kendin kopyala.",
+		"download": "İndir",
+		"saved_to": "{{path}} konumuna kaydedildi",
+		"done": "Tamam",
+		"back": "Geri",
+		"enter_title": "Kodunu gir",
+		"enter_description": "Kimlik doğrulama uygulamanı aç ve 6 haneli kodu yaz.",
+		"code_label": "6 haneli kod",
+		"use_recovery": "Kurtarma kodu kullan",
+		"recovery_description": "Kaydettiğin kurtarma kodlarından birini yaz.",
+		"recovery_label": "Kurtarma kodu",
+		"use_app": "Kimlik doğrulama uygulamasını kullan",
+		"continue": "Devam",
+		"reset_item": "Giriş korumasını sıfırla",
+		"reset_title": "{{username}} için giriş koruması sıfırlansın mı?",
+		"reset_description": "Bu kişinin iki adımlı girişi kapatılır. Parolası aynı kalır ve işlem denetim kaydına yazılır.",
+		"reset_confirm": "Sıfırla",
+		"reset_done": "{{username}} için giriş koruması sıfırlandı"
+	},
+	"security": {
+		"errors": {
+			"already_on": "İki adımlı giriş zaten açık.",
+			"setup_expired": "Kurulum çok uzun sürdü. Baştan başla."
+		}
+	},
+	"auth": {
+		"errors": {
+			"invalid_code": "Kod doğru değil. Tekrar dene.",
+			"challenge_expired": "Süre doldu. Yeniden giriş yap."
+		}
+	}
+}

@@ -9,6 +9,7 @@ vi.mock('react-i18next', async (importOriginal) => ({
 	useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }),
 }));
 vi.mock('@/domains/bots/hooks/use-bots', () => ({ useBotsSupported: () => true }));
+vi.mock('@/domains/sign-in/hooks/use-two-factor-supported', () => ({ useTwoFactorSupported: () => false }));
 const sos = vi.hoisted(() => ({ supported: false, pending: 0 }));
 vi.mock('@/domains/sos/hooks/use-safety', () => ({ useSosSupported: () => sos.supported, usePendingSafetyRequests: () => sos.pending }));
 

@@ -118,7 +118,8 @@ apiClient.interceptors.response.use(
 	(res) => ((res.config as { keepResponse?: boolean }).keepResponse ? res : res.data),
 	(error: AxiosError) => {
 		if (error.code === 'ECONNABORTED' || !error.response) {
-			logger.error('Network error', { url: error.config?.url, error });
+			// Not the error object: it holds the request body, with any password or code in it.
+			logger.error('Network error', { url: error.config?.url, error: error.message });
 			throw new NetworkError(error.message);
 		}
 
@@ -140,7 +141,8 @@ apiClient.interceptors.response.use(
 
 		if (status === 401) {
 			logger.warn('Unauthorized API error', { url, data });
-			if (typeof window !== 'undefined' && !url.includes('/api/logout')) {
+			// A wrong second-step code is not a lost session.
+			if (typeof window !== 'undefined' && !url.includes('/api/logout') && !url.includes('/api/login/second-step')) {
 				window.dispatchEvent(new Event('auth:unauthorized'));
 			}
 			throw new AuthError(message, data);
@@ -151,7 +153,7 @@ apiClient.interceptors.response.use(
 		if (url.includes('/api/link-preview') && [400, 404, 422, 429, 502].includes(status ?? 0)) {
 			logger.debug('Link preview unavailable', { status, url });
 		} else {
-			logger.error('API error', { status, url, data });
+			logger.error('API error', { status, url, data: data?.challenge ? { error: data.error } : data });
 		}
 		throw new APIError(status, message, data);
 	},
@@ -237,6 +239,19 @@ export async function apiLogin(username: string, password: string) {
 	// The server shows these in the user's Devices list; browsers are identified from their User-Agent instead.
 	const headers = isWails() ? await desktopDeviceHeaders() : undefined;
 	return request<AuthUser>(apiClient.post('/api/login', { username, password }, { headers }));
+}
+
+/** The challenge of a right password that still needs a code, or null for any other error. */
+export function secondStepChallenge(err: unknown): string | null {
+	if (!(err instanceof APIError) || err.status !== 403) return null;
+	const data = err.data as { error?: unknown; challenge?: unknown } | null | undefined;
+	return data?.error === 'auth.errors.second_step_required' && typeof data.challenge === 'string' ? data.challenge : null;
+}
+
+/** `code` is the six digits or a recovery code. Answers like login. */
+export async function apiSecondStep(challenge: string, code: string) {
+	const headers = isWails() ? await desktopDeviceHeaders() : undefined;
+	return request<AuthUser>(apiClient.post('/api/login/second-step', { challenge, code }, { headers }));
 }
 
 export async function apiLogout() {

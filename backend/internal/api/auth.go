@@ -7,6 +7,7 @@ import (
 
 	"cove/backend/internal/auth"
 	"cove/backend/internal/config"
+	"cove/backend/internal/models"
 	"cove/backend/internal/store"
 )
 
@@ -164,6 +165,8 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 //
 //	@Summary     Log in and obtain a session token
 //	@Description Sets the httpOnly `cove_session` and `cove_csrf` cookies for browsers and also returns the token for Bearer clients.
+//	@Description An account with two-step sign-in answers 403 `auth.errors.second_step_required` with a `challenge` and
+//	@Description creates no session; finish at /api/login/second-step.
 //	@Description **Access:** Public.
 //	@Tags        auth
 //	@Accept      json
@@ -172,6 +175,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 //	@Success     200 {object} LoginResponse
 //	@Failure     400 {object} ErrorResponse
 //	@Failure     401 {object} ErrorResponse
+//	@Failure     403 {object} SecondStepRequiredResponse "the password is right and a two-step code is needed"
 //	@Failure     413 {object} ErrorResponse
 //	@Failure     429 {object} ErrorResponse "too many requests, or too many wrong passwords for this account (auth.errors.too_many_attempts)"
 //	@Failure     500 {object} ErrorResponse
@@ -197,6 +201,15 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.logins.reset(body.Username)
+	if h.secondStepNeeded(w, u) {
+		return
+	}
+	h.startSession(w, r, u)
+}
+
+// startSession signs u in: session, cookies, login notice and the login answer. Only call it once every check the
+// account asks for has passed.
+func (h *Handler) startSession(w http.ResponseWriter, r *http.Request, u *models.User) {
 	meta := h.sessionMetaFor(r)
 	token, _, err := h.Sessions.CreateWithMeta(u.ID, u.Username, meta)
 	if err != nil {

@@ -20,11 +20,14 @@ import { StorageTab } from './SettingsModal/StorageTab';
 import { EmojiStickersTab } from './SettingsModal/EmojiStickersTab';
 import { BotsTab } from '@/domains/bots/components/bots-tab';
 import { lazySos } from '@/domains/sos/lazy';
+import { lazySignIn } from '@/domains/sign-in/lazy';
 import type { SettingsTab } from './SettingsModal/types';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 // Settings > Safety has its own chunk and words.
 const SafetyTab = lazySos(() => import('@/domains/sos/components/safety-tab'));
+
+const SignInTab = lazySignIn(() => import('@/domains/sign-in/components/sign-in-tab'));
 
 // Settings > Formatting draws maths, so it loads when opened.
 const FormattingTab = lazy(() => import('./SettingsModal/FormattingTab').then((m) => ({ default: m.FormattingTab })));
@@ -102,6 +105,7 @@ export default function SettingsModal({ onClose, initialTab = 'account' }: Setti
 										{activeTab === 'account' && t('settings.my_account')}
 										{activeTab === 'friends' && t('settings_nav.friends')}
 										{activeTab === 'privacy' && t('settings.privacy')}
+										{activeTab === 'signin' && t('settings.signin')}
 										{activeTab === 'safety' && t('settings.safety')}
 										{activeTab === 'emoji' && t('emoji.settings.tab')}
 										{activeTab === 'bots' && t('settings.bots')}
@@ -128,6 +132,11 @@ export default function SettingsModal({ onClose, initialTab = 'account' }: Setti
 								{activeTab === 'friends' && <FriendsTab onCloseModal={onClose} />}
 								{activeTab === 'appearance' && <AppearanceTab />}
 								{activeTab === 'privacy' && <PrivacyTab />}
+								{activeTab === 'signin' && (
+									<Suspense fallback={null}>
+										<SignInTab />
+									</Suspense>
+								)}
 								{activeTab === 'safety' && (
 									<Suspense fallback={null}>
 										<SafetyTab />

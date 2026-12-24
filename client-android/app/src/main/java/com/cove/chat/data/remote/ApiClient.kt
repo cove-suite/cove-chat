@@ -164,6 +164,7 @@ class ApiClient(private val prefs: PreferencesManager) {
         val code = body?.code?.takeIf { it.isNotBlank() }
         // 426 / client_outdated: tell the root UI to explain it instead of leaving every screen with a vague failure.
         if (ApiStandard.isClientOutdated(status.value, code)) ClientOutdatedState.report(ApiStandard.minClientVersion(body?.details))
+        secondStepChallenge(status.value, body)?.let { throw SecondStepRequiredException(it) }
         throw ApiException(msg, status.value, code, body?.details)
     }
 
@@ -181,6 +182,24 @@ class ApiClient(private val prefs: PreferencesManager) {
             contentType(ContentType.Application.Json)
             setBody(req)
         }.ok().body()
+        signedIn(resp)
+    }
+
+    /** Finishes a sign-in that asked for a code: [code] is the 6-digit code or a recovery code. */
+    suspend fun secondStep(challenge: String, code: String): Result<AuthUser> = runCatching {
+        val resp: AuthUser = client.post(url("/api/login/second-step")) {
+            contentType(ContentType.Application.Json)
+            setBody(SecondStepRequest(challenge, code))
+        }.ok().body()
+        signedIn(resp)
+    }
+
+    /** How this account signs in; only on servers with the `two_factor` capability. */
+    suspend fun getSecurity(): Result<SecurityInfo> = runCatching {
+        client.get(url("/api/me/security")) { bearer() }.ok().body()
+    }
+
+    private fun signedIn(resp: AuthUser): AuthUser {
         resp.token?.let { prefs.authToken = it }
         prefs.userId = resp.id
         prefs.username = resp.username
@@ -188,7 +207,7 @@ class ApiClient(private val prefs: PreferencesManager) {
         prefs.serverRole = resp.serverRole.orEmpty()
         resp.sendTypingIndicators?.let { prefs.sendTypingIndicators = it }
         resp.sendReadReceipts?.let { prefs.sendReadReceipts = it }
-        resp
+        return resp
     }
 
     suspend fun register(req: RegisterRequest): Result<RegisteredUser> = runCatching {

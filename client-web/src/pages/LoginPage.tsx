@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { IconEye, IconEyeOff } from '@cove-suite/icons';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Button, Label } from '@cove-suite/ui';
 import { isWails } from '@/utils/wails';
 import { useAuthStore } from '@/store/store';
-import { BASE_URL } from '@/api/client';
+import { BASE_URL, secondStepChallenge } from '@/api/client';
 import { APP_NAME } from '@/lib/brand';
+import { lazySignIn } from '@/domains/sign-in/lazy';
+
+const SecondStep = lazySignIn(() => import('@/domains/sign-in/components/second-step'));
 
 export default function LoginPage() {
 	const { t } = useTranslation();
@@ -17,6 +20,8 @@ export default function LoginPage() {
 	const [showPassword, setShowPassword] = useState(false);
 	const [error, setError] = useState('');
 	const [loading, setLoading] = useState(false);
+	// Kept in memory only.
+	const [challenge, setChallenge] = useState<string | null>(null);
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -29,7 +34,14 @@ export default function LoginPage() {
 		try {
 			await login(username, password);
 		} catch (err: unknown) {
-			setError(t((err as Error).message) || t('auth.errors.login_failed'));
+			const next = secondStepChallenge(err);
+			if (next) {
+				setChallenge(next);
+				setPassword('');
+				setShowPassword(false);
+			} else {
+				setError(t((err as Error).message) || t('auth.errors.login_failed'));
+			}
 		} finally {
 			setLoading(false);
 		}
@@ -38,98 +50,119 @@ export default function LoginPage() {
 	return (
 		<div className="flex h-screen w-full flex-col items-center justify-center bg-background relative overflow-hidden">
 			<Card className="w-full max-w-[480px] bg-background border-0 sm:border sm:border-border sm:bg-secondary/50 sm:backdrop-blur-md sm:shadow-lg sm:p-4 text-foreground z-10">
-				<CardHeader className="text-center space-y-2 pb-6">
-					<CardTitle className="text-2xl font-bold text-foreground tracking-wide">
-						{t('auth.welcome_back')}
-					</CardTitle>
-					<CardDescription className="text-muted-foreground text-base">
-						{t('auth.welcome_back_subtitle')}
-					</CardDescription>
-				</CardHeader>
-				<CardContent>
-					{error && (
-						<div className="bg-destructive/10 text-destructive text-sm p-3 rounded-md mb-4 border border-destructive/20 text-center">
-							{error}
-						</div>
-					)}
-					<form onSubmit={handleSubmit} className="space-y-4">
-						<div className="space-y-2">
-							<Label
-								htmlFor="login-username"
-								className="text-xs uppercase font-bold text-muted-foreground"
-							>
-								{t('auth.username')}
-								<span className="text-destructive ms-1">*</span>
-							</Label>
-							<Input
-								id="login-username"
-								className="text-[15px]"
-								value={username}
-								onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-									setUsername(e.target.value)
-								}
-								autoComplete="username"
-								autoCorrect="off"
-								autoCapitalize="none"
-								autoFocus
-								required
-							/>
-						</div>
-						<div className="space-y-2">
-							<Label
-								htmlFor="login-password"
-								className="text-xs uppercase font-bold text-muted-foreground"
-							>
-								{t('auth.password')}
-								<span className="text-destructive ms-1">*</span>
-							</Label>
-							<div className="relative">
-								<Input
-									id="login-password"
-									type={showPassword ? 'text' : 'password'}
-									className="text-[15px] pe-10"
-									value={password}
-									onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-										setPassword(e.target.value)
-									}
-									autoComplete="current-password"
-									required
-								/>
-								<button
-									type="button"
-									onClick={() => setShowPassword((prev) => !prev)}
-									className="absolute end-0 top-0 h-full px-3 text-muted-foreground hover:text-foreground focus:outline-none flex items-center justify-center transition-colors"
-									aria-label={showPassword ? t('auth.hide_password') : t('auth.show_password')}
-									tabIndex={-1}
+				{challenge ? (
+					<Suspense
+						fallback={
+							<CardContent className="flex justify-center py-12">
+								<span className="spinner" />
+							</CardContent>
+						}
+					>
+						<SecondStep
+							challenge={challenge}
+							onBack={() => setChallenge(null)}
+							onExpired={() => {
+								setChallenge(null);
+								setError(t('auth.errors.challenge_expired'));
+							}}
+						/>
+					</Suspense>
+				) : (
+					<>
+						<CardHeader className="text-center space-y-2 pb-6">
+							<CardTitle className="text-2xl font-bold text-foreground tracking-wide">
+								{t('auth.welcome_back')}
+							</CardTitle>
+							<CardDescription className="text-muted-foreground text-base">
+								{t('auth.welcome_back_subtitle')}
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							{error && (
+								<div className="bg-destructive/10 text-destructive text-sm p-3 rounded-md mb-4 border border-destructive/20 text-center">
+									{error}
+								</div>
+							)}
+							<form onSubmit={handleSubmit} className="space-y-4">
+								<div className="space-y-2">
+									<Label
+										htmlFor="login-username"
+										className="text-xs uppercase font-bold text-muted-foreground"
+									>
+										{t('auth.username')}
+										<span className="text-destructive ms-1">*</span>
+									</Label>
+									<Input
+										id="login-username"
+										className="text-[15px]"
+										value={username}
+										onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+											setUsername(e.target.value)
+										}
+										autoComplete="username"
+										autoCorrect="off"
+										autoCapitalize="none"
+										autoFocus
+										required
+									/>
+								</div>
+								<div className="space-y-2">
+									<Label
+										htmlFor="login-password"
+										className="text-xs uppercase font-bold text-muted-foreground"
+									>
+										{t('auth.password')}
+										<span className="text-destructive ms-1">*</span>
+									</Label>
+									<div className="relative">
+										<Input
+											id="login-password"
+											type={showPassword ? 'text' : 'password'}
+											className="text-[15px] pe-10"
+											value={password}
+											onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+												setPassword(e.target.value)
+											}
+											autoComplete="current-password"
+											required
+										/>
+										<button
+											type="button"
+											onClick={() => setShowPassword((prev) => !prev)}
+											className="absolute end-0 top-0 h-full px-3 text-muted-foreground hover:text-foreground focus:outline-none flex items-center justify-center transition-colors"
+											aria-label={showPassword ? t('auth.hide_password') : t('auth.show_password')}
+											tabIndex={-1}
+										>
+											{showPassword ? (
+												<IconEyeOff className="h-4 w-4" />
+											) : (
+												<IconEye className="h-4 w-4" />
+											)}
+										</button>
+									</div>
+								</div>
+								<Button
+									type="submit"
+									className="w-full h-11 bg-primary hover:opacity-90 text-primary-foreground font-medium text-base mt-2 transition-colors"
+									disabled={loading}
 								>
-									{showPassword ? (
-										<IconEyeOff className="h-4 w-4" />
-									) : (
-										<IconEye className="h-4 w-4" />
-									)}
-								</button>
-							</div>
-						</div>
-						<Button
-							type="submit"
-							className="w-full h-11 bg-primary hover:opacity-90 text-primary-foreground font-medium text-base mt-2 transition-colors"
-							disabled={loading}
-						>
-							{loading ? <span className="spinner" /> : t('auth.login')}
-						</Button>
-					</form>
+									{loading ? <span className="spinner" /> : t('auth.login')}
+								</Button>
+							</form>
 
-					<div className="text-sm text-muted-foreground mt-4 text-center">
-						{t('auth.need_account')}{' '}
-						<Link
-							to="/register"
-							state={location.state}
-							className="text-link hover:underline font-medium"
-						>
-							{t('auth.register_link')}
-						</Link>
-					</div>
-				</CardContent>
+							<div className="text-sm text-muted-foreground mt-4 text-center">
+								{t('auth.need_account')}{' '}
+								<Link
+									to="/register"
+									state={location.state}
+									className="text-link hover:underline font-medium"
+								>
+									{t('auth.register_link')}
+								</Link>
+							</div>
+						</CardContent>
+					</>
+				)}
 
 				{isWails() && (
 					<CardFooter className="flex flex-col items-start gap-2 pt-2">

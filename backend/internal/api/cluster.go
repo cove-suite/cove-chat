@@ -83,6 +83,7 @@ func (h *Handler) JoinCluster(n *cluster.Node) (stop func()) {
 	})
 
 	h.logins.shared = &sharedFailures{node: n, kind: "login", window: loginWindow}
+	h.secondStep.shared = &sharedFailures{node: n, kind: "second-step", window: loginWindow}
 	h.stepUp.shared = &sharedFailures{node: n, kind: "stepup", window: stepUpWindow}
 	h.signups.shared = &sharedFailures{node: n, kind: "signup", window: signupWindow}
 	if h.Captcha != nil {

@@ -6,7 +6,9 @@ const h = vi.hoisted(() => ({
 	mute: vi.fn(),
 	startVoice: vi.fn(),
 	relationshipAction: vi.fn(),
+	viewerRole: undefined as string | undefined,
 }));
+vi.mock('@/domains/sign-in/components/reset-protection-item', () => ({ default: () => <div data-testid="reset-protection" /> }));
 
 vi.mock('@/api/client', () => ({
 	apiGetUser: vi.fn(async () => h.user),
@@ -25,8 +27,8 @@ vi.mock('@/domains/channels/hooks/use-open-direct-message', () => ({ useOpenDire
 vi.mock('@/domains/channels/hooks/use-chat-prefs-actions', () => ({ useChatPrefsActions: () => ({ mute: h.mute }) }));
 vi.mock('@/hooks/useVoiceChat', () => ({ useVoiceChat: () => ({ startVoice: h.startVoice, callsBlocked: false }) }));
 vi.mock('@/store/store', () => {
-	const auth = { user: { id: 'me' }, relationships: [], incomingRequests: [], relationshipAction: h.relationshipAction };
-	const useAuthStore = (sel: (s: unknown) => unknown) => sel(auth);
+	const auth = { relationships: [], incomingRequests: [], relationshipAction: h.relationshipAction };
+	const useAuthStore = (sel: (s: unknown) => unknown) => sel({ ...auth, user: { id: 'me', server_role: h.viewerRole } });
 	const useChannelStore = Object.assign((sel: (s: unknown) => unknown) => sel({ channels: [] }), {
 		getState: () => ({ channels: [] }),
 	});
@@ -87,5 +89,30 @@ describe('UserProfileModal as a full profile', () => {
 		expect(screen.queryByTestId('export-chat-item')).toBeNull();
 		expect(screen.queryByTestId('delete-chat-item')).toBeNull();
 		expect(screen.getByTestId('report-user')).toBeInTheDocument();
+	});
+});
+
+describe('UserProfileModal admin actions', () => {
+	const open = async (viewerRole: string | undefined, patch: Record<string, unknown> = {}) => {
+		h.viewerRole = viewerRole;
+		const before = h.user;
+		h.user = { ...before, ...patch };
+		render(<UserProfileModal userId="u2" open onOpenChange={() => {}} />);
+		await screen.findByRole('heading', { name: 'alice' });
+		h.user = before;
+	};
+
+	it.each(['owner', 'admin'])('offers the sign-in reset to an %s', async (role) => {
+		await open(role);
+		expect(await screen.findByTestId('reset-protection')).toBeInTheDocument();
+	});
+
+	it.each([
+		['moderator', {}],
+		[undefined, {}],
+		['owner', { is_remote: true }],
+	])('hides it for viewer %s with %o', async (role, patch) => {
+		await open(role, patch);
+		expect(screen.queryByTestId('reset-protection')).not.toBeInTheDocument();
 	});
 });

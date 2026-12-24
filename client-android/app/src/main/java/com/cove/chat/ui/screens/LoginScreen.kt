@@ -52,6 +52,8 @@ import com.cove.chat.data.model.LoginRequest
 import com.cove.chat.data.model.RegisterRequest
 import com.cove.chat.data.model.ServerInfo
 import com.cove.chat.data.solveCaptcha
+import com.cove.chat.data.remote.SecondStepRequiredException
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.cove.chat.ui.components.adm
@@ -71,6 +73,7 @@ import kotlinx.coroutines.launch
 /**
  * Login + register, matching `client-web` LoginPage / RegisterPage (reference: design-reference/02-login.png,
  * 03-register.png). Registration signs the user in straight away like the web flow does.
+ * An account with two-step sign-in gets the code step ([SecondStepScreen]) in place of the form.
  *
  * @param onLoginSuccess called once a Bearer token is stored and the socket is connecting.
  * @param onChangeServer returns to the first-run server step (the web desktop "Connecting to … Change" footer).
@@ -96,6 +99,21 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
     var captchaPayload by remember { mutableStateOf<String?>(null) }
     var captchaFailed by remember { mutableStateOf(false) }
     var captchaAttempt by remember { mutableStateOf(0) }
+    // Holds the code step's challenge in memory only.
+    val second = viewModel { SecondStepViewModel() }
+
+    LaunchedEffect(second.signedIn) {
+        if (second.signedIn) {
+            app.webSocketManager.connect()
+            onLoginSuccess()
+        }
+    }
+    LaunchedEffect(second.expired) {
+        if (second.expired) {
+            error = "That took too long. Enter your password again."
+            second.expired = false
+        }
+    }
 
     // The register form depends on the server's sign-up policy. A failed lookup leaves the plain form and the server decides.
     LaunchedEffect(isRegister) { if (isRegister) serverInfo = api.getServerInfo().getOrNull() }
@@ -141,12 +159,21 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onChangeServer: () -> Unit) {
                     onLoginSuccess()
                 },
                 onFailure = {
+                    if (it is SecondStepRequiredException) {
+                        second.start(it.challenge)
+                        return@fold
+                    }
                     error = adminError(it.message ?: "Authentication failed.")
                     // A solution is single use, so a rejected sign-up needs a fresh one.
                     if (isRegister && needsCaptcha) captchaAttempt++
                 }
             )
         }
+    }
+
+    if (second.challenge != null) {
+        SecondStepScreen(second)
+        return
     }
 
     if (noticeOpen && notice != null) {

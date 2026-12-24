@@ -336,6 +336,7 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if passwordChanged {
+		h.recordPasswordChange(u.ID)
 		// A new password must lock out anyone holding the old one's sessions; the device making the change stays in.
 		h.disconnectSessions(h.Sessions.DeleteOthers(session.UserID, session.ID)...)
 	}

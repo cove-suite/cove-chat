@@ -3,7 +3,7 @@ import { queryClient } from '@/lib/query-client';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { apiLogin, apiRegister, apiLogout, apiMe, apiUpdateProfile, apiDeleteAccount, apiGetMyRelationships, apiGetIncomingRequests, apiRelationshipAction } from '@/api/client';
+import { apiLogin, apiSecondStep, apiRegister, apiLogout, apiMe, apiUpdateProfile, apiDeleteAccount, apiGetMyRelationships, apiGetIncomingRequests, apiRelationshipAction } from '@/api/client';
 import type { AuthUser, RelationshipResponse, RelationshipAction } from '@/types/api';
 import { isWails } from '@/utils/wails';
 
@@ -40,7 +40,9 @@ export interface AuthSlice {
 	incomingRequests: RelationshipResponse[];
 
 	initAuth: () => Promise<void>;
+	/** Rejects with a second-step challenge (see `secondStepChallenge`) when the account also needs a code. */
 	login: (u: string, p: string) => Promise<void>;
+	completeSecondStep: (challenge: string, code: string) => Promise<void>;
 	register: (u: string, p: string, inviteCode?: string, captcha?: string, privacyNoticeVersion?: string) => Promise<void>;
 	logout: () => Promise<void>;
 	fetchRelationships: () => Promise<void>;
@@ -68,7 +70,21 @@ export interface AuthSlice {
 
 export const useAuthStore = create<AuthSlice>()(
 	persist(
-		(set, get) => ({
+		(set, get) => {
+		const signedIn = (user: AuthUser) => {
+			set({ user });
+
+			// Desktop only: the token is otherwise carried by the httpOnly
+			// session cookie the backend just set, invisible to this code.
+			persistDesktopToken(user.token);
+
+			connectWS(user.token);
+			useChannelStore.getState().refreshChannels();
+			get().fetchRelationships();
+			get().fetchIncomingRequests();
+		};
+
+		return {
 			user: null,
 			isAuthLoading: true,
 			relationships: [],
@@ -149,17 +165,11 @@ export const useAuthStore = create<AuthSlice>()(
 			},
 
 			login: async (u, p) => {
-				const user = await apiLogin(u, p);
-				set({ user });
+				signedIn(await apiLogin(u, p));
+			},
 
-				// Desktop only: the token is otherwise carried by the httpOnly
-				// session cookie the backend just set, invisible to this code.
-				persistDesktopToken(user.token);
-
-				connectWS(user.token);
-				useChannelStore.getState().refreshChannels();
-				get().fetchRelationships();
-				get().fetchIncomingRequests();
+			completeSecondStep: async (challenge, code) => {
+				signedIn(await apiSecondStep(challenge, code));
 			},
 
 			register: async (u, p, inviteCode, captcha, privacyNoticeVersion) => {
@@ -248,7 +258,8 @@ export const useAuthStore = create<AuthSlice>()(
 				useWhisperStore.getState().resetWhisper();
 				set({ user: null, relationships: [], incomingRequests: [] });
 			},
-		}),
+		};
+		},
 		{
 			name: 'auth',
 			partialize: (s) => ({

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useOpenDirectMessage } from '@/domains/channels/hooks/use-open-direct-message';
 import { getRelationState } from '@/domains/relationships/utils/relation-state';
 import { statusDotClass } from '@/domains/users/utils/status';
@@ -32,6 +32,9 @@ import { BotProfileSection } from '@/domains/bots/components/bot-profile-section
 import type { BotCard } from '@/domains/bots/types/bots.types';
 import { startBotChat } from '@/domains/bots/utils/start-bot-chat';
 import { ActionLine, InfoLine } from '@/components/profile-lines';
+import { lazySignIn } from '@/domains/sign-in/lazy';
+
+const ResetProtectionItem = lazySignIn(() => import('@/domains/sign-in/components/reset-protection-item'));
 
 interface UserProfileModalProps {
 	userId: string | null;
@@ -96,6 +99,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 	const [botCard, setBotCard] = useState<BotCard | null>(null);
 
 	const isMe = currentUser?.id === userId;
+	const viewerIsAdmin = currentUser?.server_role === 'owner' || currentUser?.server_role === 'admin';
 
 	const relStatus = userId ? getRelationState(userId, relationships, incomingRequests) : 'none';
 
@@ -501,6 +505,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 								<ActionLine icon={<IconShieldAlert size={18} />} disabled={actionLoading} onClick={() => handleAction('block')} destructive>
 									{t('profile.block')}
 								</ActionLine>
+							)}
+							{viewerIsAdmin && targetUser?.id === userId && !targetUser.is_bot && !targetUser.is_remote && !userId.startsWith('system:') && (
+								<Suspense fallback={null}>
+									<ResetProtectionItem userId={userId} username={targetUser.username} />
+								</Suspense>
 							)}
 							{liveDm && (
 								<ActionLine icon={<IconTrash size={18} />} onClick={() => setShowDelete(true)} testId="delete-chat-item" destructive>

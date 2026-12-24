@@ -158,6 +158,8 @@ const (
 	// CapBotCode is added when packages with code are allowed too (bots.uploads.code_enabled; owner only).
 	CapBotUploads = "bot_uploads"
 	CapBotCode    = "bot_code"
+	// CapTwoFactor means accounts can turn on two-step sign-in (/api/me/two-factor/*, /api/login/second-step).
+	CapTwoFactor = "two_factor"
 )
 
 // CodeForStatus maps an HTTP status to the generic error code used when a handler did not pick a specific one.
@@ -193,7 +195,7 @@ func CodeForStatus(status int) string {
 // Capabilities lists what this server supports. webrtc reports whether the in-process SFU is running; otherwise
 // calls fall back to the audio-only UDP router.
 func Capabilities(webrtc bool) []string {
-	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts}
+	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts, CapTwoFactor}
 	if webrtc {
 		caps = append(caps, CapWebRTCSFU)
 	} else {

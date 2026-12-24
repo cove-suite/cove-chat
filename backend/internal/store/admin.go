@@ -161,7 +161,12 @@ func (s *Store) SetLastNotifiedUpdate(version string) error { return s.db.SetUpd
 
 // PurgeUser removes a user record entirely. Only for undoing a sign-up that
 // lost the first-owner race while registration is closed.
-func (s *Store) PurgeUser(id string) error { return s.db.DeleteUserRecord(id) }
+func (s *Store) PurgeUser(id string) error {
+	if err := s.db.DeleteUserSecurity(id); err != nil {
+		return err
+	}
+	return s.db.DeleteUserRecord(id)
+}
 
 // ============================================================
 //  Invitations

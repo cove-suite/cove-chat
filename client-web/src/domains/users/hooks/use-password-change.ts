@@ -25,6 +25,7 @@ export function usePasswordChange() {
 		setError(null);
 	}, []);
 
+	/** Resolves to true when the password was changed. */
 	const submit = useCallback(async () => {
 		if (!newPassword || !oldPassword) {
 			setError(t('account.both_passwords_required'));
@@ -40,6 +41,7 @@ export function usePasswordChange() {
 			await updateUser({ password: newPassword, old_password: oldPassword });
 			setNewPasswordState('');
 			setOldPasswordState('');
+			return true;
 		} catch (err) {
 			logger.error('Password update failed', { error: String(err) });
 			const message = err instanceof Error ? err.message : '';
