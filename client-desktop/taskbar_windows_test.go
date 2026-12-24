@@ -39,7 +39,7 @@ func TestThemeLookupAndWindowSearchAreSafeWithoutAWindow(t *testing.T) {
 	if findAppWindow() != 0 {
 		t.Error("a test process has no Wails window, so none should be found")
 	}
-	if applyThemeIcon(true) {
+	if (&App{}).applyThemeIcon(true) {
 		t.Error("applyThemeIcon must report false (retry later) while there is no window")
 	}
 }
@@ -89,7 +89,7 @@ func TestApplyThemeIconSetsTheWindowIcons(t *testing.T) {
 
 	const wmGetIcon = 0x007F
 	for _, light := range []bool{true, false} {
-		if !applyThemeIcon(light) {
+		if !(&App{}).applyThemeIcon(light) {
 			t.Fatalf("light=%v: applyThemeIcon did not find the window", light)
 		}
 		wantSmall, wantBig, ok := iconHandles(light)

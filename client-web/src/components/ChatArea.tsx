@@ -4,6 +4,7 @@ import {
 	useCallback,
 	useState,
 	useMemo,
+	useRef,
 	memo,
 } from 'react';
 import { useReportJump } from '@/domains/reports/store/report-jump.store';
@@ -48,7 +49,8 @@ import { Reminders } from '@/domains/reminders/lazy';
 import { WhisperChatArea } from '@/domains/whisper/components/whisper-chat-area';
 import { VoiceCallStage } from './Voice/VoiceCallStage';
 import { useVoiceStore } from '@/store/voiceStore';
-import { hasTextBody } from '@/domains/messages/utils/message-types';
+import { albums, loadForList } from '@/domains/albums/lazy';
+import { needsBody } from '@/domains/messages/utils/message-types';
 import { EmojiDock } from '@/domains/messages/components/emoji-dock';
 import { ChatSearchPanel } from './Chat/ChatSearchPanel';
 import { ChatSearchBar } from './Chat/ChatSearchBar';
@@ -134,7 +136,11 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 
 	const messages = useMemo(() => {
 		if (!data) return [];
-		return data.pages.flat();
+		const all = data.pages.flat();
+		// A page is lengthened so that it never cuts files sent together, so it may repeat some of the next one.
+		if (!all.some((m) => m.group_id)) return all;
+		const seen = new Set<string>();
+		return all.filter((m) => !seen.has(m.id) && !!seen.add(m.id));
 	}, [data]);
 
 	// The "X pinned a message" lines come from the pin list (the same query the pinned bar reads).
@@ -173,7 +179,9 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 	const addMessage = useCallback(
 		async (msg: Message, notedBefore: number) => {
 			// Avoid duplicates if we just fetched from REST
-			const text = hasTextBody(msg.type) ? await decryptMessage(msg) : undefined;
+			const text = needsBody(msg.type) ? await decryptMessage(msg) : undefined;
+			// Not awaited: the message takes its place now, in order, and the feed joins the rows when the chunk is here.
+			if (msg.group_id) void loadForList([msg]);
 			// Cached before anything else is awaited, so that a delivery update that arrived meanwhile is applied.
 			const fullMsg = withLaterDelivery({ ...msg, text }, notedBefore);
 
@@ -203,10 +211,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 			if (msg.channel_id === channel.id) {
 				// Read now, before anything asynchronous: an update that arrives later is newer than this event.
 				const notedBefore = deliveryNow();
-				// A due reminder is in the user's name but answers no pending send.
-				if (msg.sender_id === user?.id && msg.type !== 'reminder') {
-					resolveOldestPending(queryClient, channel.id);
-				}
+				if (msg.sender_id === user?.id) resolveOldestPending(queryClient, channel.id, msg.type);
 				addMessage(msg, notedBefore);
 			}
 		});
@@ -216,7 +221,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 			if (msg.channel_id === channel.id) {
 				const notedBefore = deliveryNow();
 				const text =
-					hasTextBody(msg.type) ? await decryptMessage(msg) : undefined;
+					needsBody(msg.type) ? await decryptMessage(msg) : undefined;
 				const fullMsg = withLaterDelivery({ ...msg, text }, notedBefore);
 
 				queryClient.setQueryData(
@@ -312,8 +317,11 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 		setReplyTo(msg);
 	}, []);
 
+	// The whole message is forwarded: all the files that were sent with this one.
+	const messagesNow = useRef(messages);
+	messagesNow.current = messages;
 	const handleForward = useCallback((msg: DecryptedMessage) => {
-		setForwardMessages([msg]);
+		setForwardMessages(albums()?.partsOf(messagesNow.current, msg) ?? [msg]);
 	}, []);
 
 	if (isWhisperActive) {
@@ -327,7 +335,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 	return (
 		<Profiler id="ChatArea" onRender={logProfiler}>
 			<div className="flex h-full w-full overflow-hidden">
-			<div className="flex flex-col h-full min-w-0 flex-1 bg-background relative overflow-hidden overscroll-none">
+			<div data-chat-column className="flex flex-col h-full min-w-0 flex-1 bg-background relative overflow-hidden overscroll-none">
 				<ChatBackgroundPattern />
 				<ChatTopbar
 					channel={channel}
@@ -356,7 +364,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 					<VoiceCallStage channel={channel} />
 				)}
 				{whisperEnabled && hasIncomingInviteForPeer && incomingInvite && (
-					<div className="bg-secondary/40 border-b border-border px-4 py-2.5 flex items-center justify-between gap-3 text-xs z-10 animate-in fade-in slide-in-from-top-2 duration-150">
+					<div className="bg-secondary/40 border-b border-border px-4 py-2.5 flex items-center justify-between gap-3 text-xs z-10">
 						<div className="flex items-center gap-2.5 min-w-0">
 							<IconLock className="w-4 h-4 text-muted-foreground shrink-0" />
 							<span className="text-muted-foreground truncate">
@@ -441,7 +449,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 						}}
 						onCopy={copySelected}
 						onForward={() => {
-							setForwardMessages(selectedMessages);
+							setForwardMessages(selectedMessages.flatMap((m) => albums()?.partsOf(messages, m) ?? [m]));
 							clearSelection();
 						}}
 						onDelete={() => setConfirmDelete(true)}
@@ -465,7 +473,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 				isOpen={confirmDelete}
 				onClose={() => setConfirmDelete(false)}
 				onConfirm={() => {
-					selectedMessages.forEach((m) => wsDeleteMessage(channel.id, m.id));
+					selectedMessages.forEach((m) => wsDeleteMessage(channel.id, m.id, !!m.group_id));
 					setConfirmDelete(false);
 					clearSelection();
 				}}

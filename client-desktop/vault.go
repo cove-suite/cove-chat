@@ -192,6 +192,7 @@ func (a *App) SaveSession(token string) {
 
 // ClearSession forgets the saved session (sign out).
 func (a *App) ClearSession() {
+	a.clearUnread()
 	_ = a.secrets.Delete(secretSession)
 }
 
@@ -306,6 +307,7 @@ func (a *App) Unlock(passcode string) error {
 // Lock forgets the key in memory; secrets are unreadable until the passcode is entered again. It also tells the
 // web layer, which reloads so no decrypted data or token stays in the renderer's memory.
 func (a *App) Lock() {
+	a.clearUnread()
 	a.vault.mu.Lock()
 	wasUnlocked := a.vault.key != nil
 	for i := range a.vault.key {

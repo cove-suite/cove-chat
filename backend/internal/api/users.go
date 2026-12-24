@@ -141,6 +141,7 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 
 	// Their sticker packs and installs go with the account, and so do the stored images.
 	h.cleanupUserPacks(session.UserID)
+	h.handOverPluginBots(session.UserID) // a plugin's bot stays with the server
 	// A bot belongs to its owner: without one it would run unsupervised, so the owner's bots go too.
 	h.deleteOwnedBots(session.UserID)
 

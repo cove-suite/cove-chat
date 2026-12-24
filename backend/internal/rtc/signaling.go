@@ -72,6 +72,18 @@ func (m *Manager) HandleSignal(userID, username, msgType string, raw json.RawMes
 }
 
 func (m *Manager) handleJoin(userID, username, channelID string) error {
+	// Held from the membership check until the participant is in, so parallel joins cannot pass the limit and a
+	// removal cannot slip in between.
+	m.joinMu.Lock()
+	locked := true
+	unlock := func() {
+		if locked {
+			locked = false
+			m.joinMu.Unlock()
+		}
+	}
+	defer unlock()
+
 	// A kicked/left/banned member keeps a junction record, so existence alone is not membership.
 	if uc, err := m.membership.GetUserChannel(userID, channelID); err != nil || uc == nil || uc.Status != models.StatusActive {
 		m.metricsState.joinsRejected.Add(1)
@@ -90,7 +102,7 @@ func (m *Manager) handleJoin(userID, username, channelID string) error {
 	}
 
 	room := m.getOrCreateRoom(channelID)
-	if room.size() >= m.cfg.MaxParticipantsPerCall {
+	if room.size() >= m.roomLimit(channelID) {
 		m.metricsState.joinsRejected.Add(1)
 		m.sendError(userID, channelID, "call is full")
 		return nil
@@ -110,6 +122,7 @@ func (m *Manager) handleJoin(userID, username, channelID string) error {
 	m.mu.Lock()
 	m.userRooms[userID] = channelID
 	m.mu.Unlock()
+	unlock()
 
 	m.send(userID, MsgJoined, JoinedPayload{
 		ChannelID:    channelID,
@@ -226,13 +239,33 @@ func (m *Manager) activeParticipant(userID, channelID string) (*Room, *Participa
 	return room, participant, true
 }
 
+// waitForJoins lets a join under way finish, so what follows sees it.
+func (m *Manager) waitForJoins() {
+	m.joinMu.Lock()
+	defer m.joinMu.Unlock()
+}
+
 // RemoveUserFromChannel ends the user's call in channelID, if they are in it. The Hub calls it when a member is
 // kicked or leaves the channel, so they stop receiving media right away instead of at their next signal.
 func (m *Manager) RemoveUserFromChannel(userID, channelID string) {
+	m.waitForJoins()
 	m.mu.Lock()
 	inThatCall := m.userRooms[userID] == channelID
 	m.mu.Unlock()
 	if inThatCall {
+		m.handleLeave(userID, channelID)
+	}
+}
+
+// EndChannel ends the call in channelID for everyone in it, a join under way included, and tells them why.
+func (m *Manager) EndChannel(channelID, reason string) {
+	m.waitForJoins()
+	room, ok := m.getRoom(channelID)
+	if !ok {
+		return
+	}
+	for _, userID := range room.participantIDs() {
+		m.send(userID, "call_ended", map[string]string{"channel_id": channelID, "reason": reason})
 		m.handleLeave(userID, channelID)
 	}
 }

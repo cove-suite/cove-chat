@@ -1,14 +1,17 @@
-import { useCallback, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconCalendarClock, IconLoader, IconMic, IconSend, IconVideo } from '@cove-suite/icons';
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@cove-suite/ui';
 import { useLongPress } from '@/hooks/use-long-press';
+import { animate } from '@/lib/motion/animate';
 import { composerButtonClass } from '@/components/composer-button';
 import { cn } from '@/lib/utils';
 import { loadRecordMode, saveRecordMode, toggleRecordMode, type RecordMode } from '../utils/record-mode';
 
 interface ComposerActionButtonProps {
+	/** The chat the button belongs to: showing another chat's state does not move. */
+	scope?: string;
 	/** Text or attachments are waiting: the button becomes "send". */
 	hasContent: boolean;
 	sending?: boolean;
@@ -34,6 +37,32 @@ const HOLD_MS = 450;
 
 const buttonClass = cn(composerButtonClass, 'select-none [-webkit-touch-callout:none] [touch-action:manipulation]');
 
+// `scale`, not `transform`: the send arrow is mirrored with a transform in right-to-left layouts.
+const HIDDEN: Keyframe = { opacity: 0, scale: '.5', filter: 'blur(2px)' };
+const SHOWN: Keyframe = { opacity: 1, scale: '1', filter: 'blur(0px)' };
+
+/** Swaps the icons when what the button does changes while it is on screen. */
+function useSwap(kind: string, scope: string | undefined) {
+	const box = useRef<HTMLSpanElement>(null);
+	const last = useRef<{ kind: string; scope?: string; icon: Element } | null>(null);
+	useLayoutEffect(() => {
+		const icon = box.current?.querySelector('button > :last-child');
+		if (!box.current || !icon) return;
+		const was = last.current;
+		last.current = { kind, scope, icon };
+		if (!was || was.kind === kind || was.scope !== scope) return;
+		animate(icon, [HIDDEN, SHOWN], 220);
+		const ghost = document.createElement('span');
+		ghost.setAttribute('aria-hidden', 'true');
+		ghost.className = `pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 ${was.kind === 'send' ? 'text-link' : 'text-muted-foreground'}`;
+		ghost.append(was.icon.cloneNode(true));
+		box.current.append(ghost);
+		animate(ghost, [SHOWN, HIDDEN], 160, 'ease-in-out');
+		setTimeout(() => ghost.remove(), 230);
+	});
+	return box;
+}
+
 /**
  * The composer's single action button, like the Android client: with nothing to send it records
  * (tap = start; press and hold flips the icon between microphone and camera, and the choice is
@@ -41,6 +70,7 @@ const buttonClass = cn(composerButtonClass, 'select-none [-webkit-touch-callout:
  * instead of three keeps the composer from overflowing on phones.
  */
 export function ComposerActionButton({
+	scope,
 	hasContent,
 	sending = false,
 	disabled = false,
@@ -70,6 +100,15 @@ export function ComposerActionButton({
 	const release = () => setPressing(false);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const sendLongPress = useLongPress(() => setMenuOpen(true), { delay: HOLD_MS });
+
+	const isVideo = mode === 'video';
+	const kind = sending ? 'sending' : hasContent ? (waitLabel ? 'wait' : 'send') : mode;
+	const box = useSwap(kind, scope);
+	const framed = (button: ReactNode) => (
+		<span ref={box} className="relative flex">
+			{button}
+		</span>
+	);
 
 	if (hasContent || sending) {
 		const hasMenu = Boolean(onSchedule) && !sending;
@@ -105,8 +144,8 @@ export function ComposerActionButton({
 				)}
 			</button>
 		);
-		if (!hasMenu) return sendButton;
-		return (
+		if (!hasMenu) return framed(sendButton);
+		return framed(
 			// The menu is only opened by the handlers above (right-click, long press, ContextMenu key); a plain click still sends.
 			<DropdownMenu open={menuOpen} onOpenChange={(o) => !o && setMenuOpen(false)} modal={false}>
 				<DropdownMenuTrigger asChild>{sendButton}</DropdownMenuTrigger>
@@ -116,15 +155,14 @@ export function ComposerActionButton({
 						{scheduleLabel}
 					</DropdownMenuItem>
 				</DropdownMenuContent>
-			</DropdownMenu>
+			</DropdownMenu>,
 		);
 	}
 
-	const isVideo = mode === 'video';
 	const label = isVideo ? t('composer.record_video') : t('chat.record_voice');
 	const Icon = isVideo ? IconVideo : IconMic;
 
-	return (
+	return framed(
 		<button
 			type="button"
 			{...longPress}
@@ -167,7 +205,7 @@ export function ComposerActionButton({
 					/>
 				</svg>
 			)}
-			<Icon key={mode} size={size} className="animate-in zoom-in-50 duration-150" />
-		</button>
+			<Icon key={mode} size={size} />
+		</button>,
 	);
 }

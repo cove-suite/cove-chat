@@ -42,6 +42,10 @@ object PushWakeHandler {
     fun handle(context: Context, wake: PushWake) {
         val app = CoveApp.instance
         val prefs = app.preferencesManager
+        if (wake.read) {
+            app.notificationHelper.clear(wake.channelId)
+            return
+        }
         if (prefs.authToken.isNullOrBlank() || !prefs.notificationsEnabled) return
         val lock = (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "cove:push")
@@ -56,7 +60,10 @@ object PushWakeHandler {
                     while (CryptoManager.getChannelKey(wake.channelId) == null) delay(200)
                 }
                 val page = app.apiClient.getMessages(wake.channelId, limit = wake.unread).getOrNull()
-                val fresh = page?.items.orEmpty().sortedBy { it.sentAt }.takeLast(wake.unread)
+                val items = page?.items.orEmpty().sortedBy { it.sentAt }
+                // The whole group is known before its first part is announced.
+                items.forEach(com.cove.chat.data.model.GroupMemory::note)
+                val fresh = com.cove.chat.data.model.lastUnits(items, wake.unread)
                 for (m in fresh) if (firstTime(m.id)) {
                     // An urgent push is an SOS from an accepted emergency contact: it rings through mute.
                     if (wake.urgent && m.type == "sos" && m.senderId != app.preferencesManager.userId) com.cove.chat.sos.SosNotifier.raise(app, m)

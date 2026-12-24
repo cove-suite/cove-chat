@@ -38,6 +38,24 @@ Moderatörlerin getirildiği sürüme yükselttikten sonraki ilk başlatmada mev
 - **Sunucu güncellemesi:** yeni bir sürüm çıktığında görün; sahip olarak tek tıkla yükleyin veya interneti olmayan bir sunucuda sürüm dosyasını yükleyin. Bir sürüm çıktığında yöneticiler ve moderatörler de bilgilendirilir. Bkz. [Sunucu güncellemeleri](../updates/).
 - **Sahip araçları:** şifreli bir yedek indirin, verileri sıfırlayın (sahip hesabını korur), sunucuyu silin, yönetici ve moderatör ekleyip çıkarın. Her biri sahip parolasını yeniden ister; sıfırlama ve silme ayrıca bir onay metninin yazılmasını gerektirir.
 
+## Açık oda
+
+Bu sunucudaki herkesin katılabileceği tek bir arama. **Ayarlar**'da aramalar grubunda **Açık oda**'yı açın ve **Odadaki kişi sayısı**'nı seçin (değiştirmezseniz 25). Kapatmak aramayı bitirir. Moderatörler ve üstü, odadaki bir kişiye sağ tıklayıp **Odadan çıkar**'ı seçebilir; o kişi 5 dakika boyunca geri dönemez. Daha yüksek role sahip biri çıkarılamaz.
+
+## Eklentiler
+
+**Eklentiler**, sunucuyu genişleten her şeyin tek sayfasıdır: eklentiler, yüklenen botlar, mağaza botları ve sunucu çıkartma paketleri. Bir eklenti; bot, tema, çıkartma paketi ve özel emoji getirebilen tek bir `.coveplugin` dosyasıdır.
+
+- **Eklenti ekle**: dosyayı seçin, ne getirdiğine ve hangi izinleri istediğine bakın, sonra ekleyin. Kod çalıştıran botu olan bir eklenti parolanızı sorar. Herhangi bir parçası başarısız olursa hiçbir şey eklenmez.
+- **Güncelleme**: eklentinin menüsünden **Güncelleme denetle** seçeneğiyle yeni dosyayı seçin. Yeni izinler siz kabul etmeden önce gösterilir.
+- **Kapatma veya kaldırma**: kapatmak onu sonrası için saklar. Kaldırmak eklediği her şeyi siler; gönderilmiş çıkartmalar sohbetlerde kalır.
+
+Eklentinin eklediği şeyler yalnızca eklenti üzerinden değiştirilir. Temaları herkesin **Görünüm** ayarlarında yer alır ve kimse için kendiliğinden açılmaz. Moderatörler listeyi görür ve yalnızca kapatabilir.
+
+## E-posta uyarıları
+
+Yöneticiler ve sunucu sahibi, sunucunun kaçırılan mesajlar için e-posta göndermesini açabilir. Varsayılan olarak kapalıdır. Yönetim panelindeki **Ayarlar** bölümünde posta sunucusunu girin, bir deneme e-postası gönderin, ardından **E-posta uyarıları** seçeneğini açıp kaydedin. Kaydetme yalnızca aynı ayarlar denendikten sonra çalışır ve ikisi de parolanızı ister. Posta parolası şifreli saklanır ve bir daha gösterilmez. Kendi ağınızdaki bir posta sunucusu için ayrıca **Kendi ağınızdaki bir posta sunucusuna izin ver** gerekir; bunu yalnızca sahip değiştirebilir.
+
 ## Kayıp sahip girişini kurtarma
 
 `config.toml` içinde `admin.owner_username = "name"` ayarlayın ve yeniden başlatın. Bkz. [Yedekleme ve geri yükleme](../../self-hosting/backups-restore/).

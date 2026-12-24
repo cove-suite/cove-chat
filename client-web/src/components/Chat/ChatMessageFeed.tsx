@@ -5,12 +5,14 @@ import { formatClockTime } from '@/utils/datetime';
 import { useRef, useMemo, memo, useEffect, useLayoutEffect, useState, useCallback } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { reverseElementScroll } from '@/lib/reverse-scroll';
+import { motionHooks } from '@/lib/motion/hooks';
 import { IconArrowDown, IconArrowUp, IconChevronDown } from '@cove-suite/icons';
 import { IconPin } from '@/components/icons/pins';
 import type { PinEvent } from '@/domains/pins/utils/pins';
 import { type Message, type Channel } from '@/types/api';
 import { MessageItem } from './MessageItem';
-import { buildFeedItems } from '@/domains/messages/utils/feed-items';
+import { buildFeedItems, rowHas } from '@/domains/messages/utils/feed-items';
+import { loadForList, useAlbums } from '@/domains/albums/lazy';
 import { findFirstUnread, hasUnread } from '@/domains/messages/utils/unread-divider';
 import { computeSeen, seenEnabled, stabilizeSeen, type SeenInfo, type SeenReads } from '@/domains/messages/utils/seen';
 import { useRowChannel } from '@/domains/messages/hooks/use-row-channel';
@@ -100,6 +102,12 @@ export const ChatMessageFeed = memo(
 			[anchor, firstUnread],
 		);
 
+		// Files of this chat on their way are rows too.
+		const albumsImpl = useAlbums((i) => i);
+		const allBatches = useAlbums((i) => i?.batches());
+		const batches = useMemo(() => allBatches?.filter((b) => b.channelId === channel.id), [allBatches, channel.id]);
+		useEffect(() => void loadForList(messages), [messages]);
+
 		const renderedItems = useMemo(
 			() =>
 				buildFeedItems(
@@ -109,8 +117,11 @@ export const ChatMessageFeed = memo(
 					Boolean(historyLoaded),
 					unreadDivider,
 					pinEvents,
+					batches?.length ? { batches, userId: user?.id ?? '' } : undefined,
 				),
-			[messages, hasNextPage, dayLabels, historyLoaded, unreadDivider, pinEvents],
+			// `albumsImpl`: the rows are joined once its chunk is here.
+			// eslint-disable-next-line react-hooks/exhaustive-deps
+			[messages, hasNextPage, dayLabels, historyLoaded, unreadDivider, pinEvents, batches, user?.id, albumsImpl],
 		);
 
 		// "Sent" / "Seen" ticks on the user's own messages (direct messages and small groups only).
@@ -201,10 +212,14 @@ export const ChatMessageFeed = memo(
 				? 0
 				: (virtualizer.measurementsCache[renderedItems.findIndex((i) => i.id === newestBefore)]?.start ?? 0);
 		useLayoutEffect(() => {
+			motionHooks.feed?.(feedRef.current, previousItems.current, renderedItems);
 			previousItems.current = renderedItems;
 			const feed = feedRef.current;
 			if (!feed || addedBelow <= 0) return;
-			if (headingDown.current || performance.now() < holdBottomUntil.current) {
+			// What the user has just written here is shown, also from further up.
+			const newest = renderedItems[0];
+			const wrote = newest?.type === 'msg' && newest.msg.sender_id === user?.id && document.hasFocus();
+			if (wrote || headingDown.current || performance.now() < holdBottomUntil.current) {
 				// Measuring the new rows interrupts the smooth scroll, which would leave the user stuck halfway.
 				holdBottomUntil.current = performance.now() + 1000;
 				feed.scrollTop = 0;
@@ -244,7 +259,7 @@ export const ChatMessageFeed = memo(
 				jumpAttempts.current = 0;
 				return;
 			}
-			const index = renderedItems.findIndex((i) => i.type === 'msg' && i.msg.id === jumpTo.id);
+			const index = renderedItems.findIndex((i) => rowHas(i, jumpTo.id));
 			if (index >= 0) {
 				stopHeadingDown();
 				// Rows far from the viewport are only estimated until measured, so the position is corrected twice.
@@ -517,7 +532,7 @@ export const ChatMessageFeed = memo(
 							data-msg-id={item.type === 'msg' ? item.msg.id : undefined}
 							ref={virtualizer.measureElement}
 							className={`w-full shrink-0 transition-colors duration-500 ${
-								item.type === 'msg' && (item.msg.id === highlightId || item.msg.id === searchHighlightId) ? 'rounded-md bg-primary/15' : ''
+								item.type === 'msg' && (rowHas(item, highlightId ?? '') || rowHas(item, searchHighlightId ?? '')) ? 'rounded-md bg-primary/15' : ''
 							}`}
 						>
 							{item.type === 'date' ? (
@@ -552,6 +567,8 @@ export const ChatMessageFeed = memo(
 							) : (
 								<MessageItem
 									msg={item.msg}
+									parts={item.parts}
+									batchId={item.batchId}
 									channel={rowChannel}
 									grouped={item.grouped}
 									last={item.last}
@@ -564,7 +581,7 @@ export const ChatMessageFeed = memo(
 											? messagesById.get(item.msg.reply_to_id)
 											: undefined
 									}
-									seen={seenByMessage?.get(item.msg.id)}
+									seen={seenByMessage?.get(item.parts ? item.parts[item.parts.length - 1].id : item.msg.id)}
 									getReportContext={getReportContext}
 								/>
 							)}

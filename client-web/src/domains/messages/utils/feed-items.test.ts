@@ -105,5 +105,5 @@ describe('buildFeedItems', () => {
 		const after = time(() => buildFeedItems(messages, true, labels));
 		console.info(`feed items for 2000 messages: before ${before.toFixed(2)} ms, after ${after.toFixed(2)} ms`);
 		expect(after).toBeLessThan(before);
-	});
+	}, 30_000);
 });

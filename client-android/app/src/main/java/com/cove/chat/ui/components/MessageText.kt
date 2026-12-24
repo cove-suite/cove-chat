@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -26,11 +27,32 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import com.cove.chat.ui.theme.rememberReducedMotion
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,8 +114,16 @@ fun MessageText(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     val blocks = remember(text, document) { parseMarkdown(text, if (document) MdMode.Document else MdMode.Chat) }
-    MessageBlocks(blocks, text, color, fontSize, linkColor, modifier, lineHeight, onMention, onInvite, onLongPress, endBadge, strongMentions, highlightTerm, onTextLayout)
+    // One tap uncovers every hidden part of this message; kept while the chat is open, also across scrolling.
+    var revealed by rememberSaveable(text) { mutableStateOf(false) }
+    // Where and when the tap was, for the animation; not saved, so scrolling back shows the text as it is.
+    var from by remember(text) { mutableStateOf<DustReveal?>(null) }
+    val reveal = Reveal(revealed, from) { at -> from = DustReveal(System.nanoTime(), at); revealed = true }
+    MessageBlocks(blocks, text, color, fontSize, linkColor, modifier, lineHeight, onMention, onInvite, onLongPress, endBadge, strongMentions, highlightTerm, onTextLayout, reveal)
 }
+
+/** Whether this message's hidden text has been uncovered, from where, and how to uncover it (from a point in root coordinates). */
+private class Reveal(val shown: Boolean, val from: DustReveal?, val uncover: (Offset) -> Unit)
 
 @Composable
 private fun MessageBlocks(
@@ -102,24 +132,25 @@ private fun MessageBlocks(
     endBadge: (@Composable () -> Unit)? = null,
     strongMentions: Set<String> = emptySet(),
     highlightTerm: String = "",
-    onTextLayout: ((TextLayoutResult) -> Unit)? = null
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    reveal: Reveal
 ) {
     val c = CoveTheme.extendedColors
     val single = blocks.singleOrNull()
     if (blocks.isEmpty() || single is MdBlock.Text) {
         val nodes = (single as? MdBlock.Text)?.children ?: listOf(MdInline.Text(text))
-        MessageTextBody(text, nodes, color, fontSize, linkColor, modifier, lineHeight, onMention, onInvite, onLongPress, endBadge, strongMentions, highlightTerm, onTextLayout)
+        MessageTextBody(text, nodes, color, fontSize, linkColor, modifier, lineHeight, onMention, onInvite, onLongPress, endBadge, strongMentions, highlightTerm, onTextLayout, reveal)
         return
     }
     
     androidx.compose.foundation.layout.Column(modifier, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
         for (b in blocks) when (b) {
-            is MdBlock.Text -> MessageTextBody(text, b.children, color, fontSize, linkColor, Modifier, lineHeight, onMention, onInvite, onLongPress, strongMentions = strongMentions, highlightTerm = highlightTerm)
+            is MdBlock.Text -> MessageTextBody(text, b.children, color, fontSize, linkColor, Modifier, lineHeight, onMention, onInvite, onLongPress, strongMentions = strongMentions, highlightTerm = highlightTerm, reveal = reveal)
             is MdBlock.Code -> MdCodeBlock(b.value, b.lang, color, fontSize)
             is MdBlock.Math -> MathBlockView(b.value, color, fontSize, c.card)
             is MdBlock.Quote -> Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
                 Box(Modifier.width(3.dp).fillMaxHeight().background(linkColor.copy(alpha = 0.6f)))
-                MessageBlocks(b.children, text, color.copy(alpha = 0.85f), fontSize, linkColor, Modifier.padding(start = 10.dp), lineHeight, onMention, onInvite, onLongPress, strongMentions = strongMentions, highlightTerm = highlightTerm)
+                MessageBlocks(b.children, text, color.copy(alpha = 0.85f), fontSize, linkColor, Modifier.padding(start = 10.dp), lineHeight, onMention, onInvite, onLongPress, strongMentions = strongMentions, highlightTerm = highlightTerm, reveal = reveal)
             }
             // Headings, lists and rules only appear in document mode (system notices): render them like the
             // release-notes screen does.
@@ -151,7 +182,8 @@ private fun MessageTextBody(
     endBadge: (@Composable () -> Unit)? = null,
     strongMentions: Set<String> = emptySet(),
     highlightTerm: String = "",
-    onTextLayout: ((TextLayoutResult) -> Unit)? = null
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    reveal: Reveal
 ) {
     val c = CoveTheme.extendedColors
     val onMentionState = rememberUpdatedState(onMention)
@@ -166,9 +198,9 @@ private fun MessageTextBody(
     val hasBadge = endBadge != null
     // Which links are this server's invites follows its addresses.
     val ownHosts = com.cove.chat.ui.screens.rememberOwnHosts()
-    val body = remember(nodes, linkColor, onInvite != null, ownHosts, inline, hasBadge, strongMentions, math) {
+    val body = remember(nodes, linkColor, onInvite != null, ownHosts, inline, hasBadge, strongMentions, math, reveal.shown) {
         buildAnnotatedString {
-            appendInlines(nodes, linkColor, codeBackground, { onMentionState.value(it) }, if (onInvite != null) ({ code -> onInviteState.value?.invoke(code) }) else null, inline, strongMentions, math)
+            appendInlines(nodes, linkColor, codeBackground, { onMentionState.value(it) }, if (onInvite != null) ({ code -> onInviteState.value?.invoke(code) }) else null, inline, strongMentions, math, revealed = reveal.shown)
             // The end badge (delivery tick) rides along after two non-breaking spaces so it hugs the last glyph.
             if (endBadge != null) {
                 append("\u00A0\u00A0")
@@ -193,6 +225,18 @@ private fun MessageTextBody(
         ) { _ -> endBadge() })
     } else inline.content + math.content
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val hidden = remember(body) { body.getStringAnnotations(HIDDEN_TAG, 0, body.length).map { it.start until it.end } }
+    val covered = !reveal.shown && hidden.isNotEmpty()
+    var uncovered by remember(reveal.from) { mutableStateOf(false) }
+    val dusted = hidden.isNotEmpty() && (!reveal.shown || (reveal.from != null && !uncovered))
+    var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // Read while drawing and tapping, so it always belongs to the text that is on screen.
+    val current = rememberUpdatedState({ layout?.takeIf { it.layoutInput.text.text == shown.text } })
+    fun uncoverAt(at: Offset?) {
+        val box = place?.takeIf { it.isAttached }
+        reveal.uncover(if (box == null) Offset.Zero else at?.let { box.localToRoot(it) } ?: box.boundsInRoot().center)
+    }
+    val uncover = rememberUpdatedState(::uncoverAt)
     val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     val timeout = LocalViewConfiguration.current.longPressTimeoutMillis
@@ -210,8 +254,26 @@ private fun MessageTextBody(
     }
 
     val shape = RoundedCornerShape(4.dp)
+    // A screen reader hears that there is hidden text, not what it says.
+    val hiddenLabel = t("Hidden text")
+    val spoken = if (!covered) "" else remember(body, hidden, hiddenLabel) { spokenText(body.text, hidden, hiddenLabel) }
     Box(
         modifier
+            .onPlaced { place = it }
+            .then(
+                if (!covered) Modifier else Modifier
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = spoken
+                        role = Role.Button
+                        onClick { uncover.value(null); true }
+                    }
+                    .onKeyEvent {
+                        val press = it.key == Key.Enter || it.key == Key.NumPadEnter || it.key == Key.Spacebar || it.key == Key.DirectionCenter
+                        if (press && it.type == KeyEventType.KeyUp) uncover.value(null)
+                        press
+                    }
+                    .focusable()
+            )
             .drawBehind { drawRoundRect(linkColor.copy(alpha = 0.28f * flash.value), cornerRadius = CornerRadius(4.dp.toPx())) }
             .pointerInput(body, timeout, onLongPress != null) {
                 // Observed in the Initial pass (parent first) so the release after a long press can be consumed before the
@@ -219,17 +281,23 @@ private fun MessageTextBody(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val slop = viewConfiguration.touchSlop
+                    val onHidden = covered && current.value()?.let { l -> hiddenRects(l, hidden).any { it.contains(down.position) } } == true
+                    var tapped: PointerInputChange? = null
                     val longPressed = try {
                         withTimeout(timeout) {
                             while (true) {
                                 val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: return@withTimeout
-                                if (change.changedToUp() || (change.position - down.position).getDistance() > slop) return@withTimeout
+                                val moved = (change.position - down.position).getDistance() > slop
+                                if (change.changedToUp() && !moved) tapped = change
+                                if (change.changedToUp() || moved) return@withTimeout
                             }
                         }
                         false
                     } catch (_: PointerEventTimeoutCancellationException) {
                         true
                     }
+                    // A tap on the cover only uncovers: it does not reach a link or the message row.
+                    if (onHidden) tapped?.let { it.consume(); uncover.value(down.position) }
                     if (longPressed) {
                         val offset = layout?.getOffsetForPosition(down.position) ?: -1
                         val link = if (offset >= 0) body.linkAt(offset) else null
@@ -237,7 +305,7 @@ private fun MessageTextBody(
                         if (onLongPress != null && link == null) {
                             // Holding the text starts message selection (copy lives in the selection bar); links still copy.
                             onLongPress()
-                        } else {
+                        } else if (!onHidden) {
                             clipboard.setText(AnnotatedString(link ?: text))
                             copiedTick++
                         }
@@ -259,7 +327,14 @@ private fun MessageTextBody(
                 textDirection = MessageTextDirection,
                 textAlign = MessageTextAlign
             ),
-            onTextLayout = { layout = it; onTextLayout?.invoke(it) }
+            onTextLayout = { layout = it; onTextLayout?.invoke(it) },
+            modifier = if (!dusted) Modifier else {
+                val still = rememberReducedMotion()
+                val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+                (if (covered) Modifier.clearAndSetSemantics {} else Modifier).spoilerDust(
+                    { current.value() }, hidden, color, reveal.from, still, lifecycle.isAtLeast(Lifecycle.State.STARTED)
+                ) { uncovered = true }
+            }
         )
         AnimatedVisibility(
             visible = showPill,
@@ -276,6 +351,18 @@ private fun MessageTextBody(
             }
         }
     }
+}
+
+/** [text] with each hidden stretch replaced by [label]. */
+internal fun spokenText(text: String, hidden: List<IntRange>, label: String): String {
+    val out = StringBuilder()
+    var at = 0
+    for (r in hidden.sortedBy { it.first }) {
+        if (r.first < at) continue // nested in the one before
+        out.append(text, at, r.first).append(label)
+        at = r.last + 1
+    }
+    return out.append(text.substring(at)).toString()
 }
 
 /** The URL/email under character [offset], without the `mailto:` prefix, or null when it is not on a link. */

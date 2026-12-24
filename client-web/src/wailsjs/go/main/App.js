@@ -162,6 +162,10 @@ export function SetTrayLabels(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SetTrayLabels'](arg1, arg2, arg3, arg4);
 }
 
+export function SetUnread(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetUnread'](arg1, arg2, arg3);
+}
+
 export function SetUpdateSettings(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SetUpdateSettings'](arg1, arg2, arg3, arg4);
 }

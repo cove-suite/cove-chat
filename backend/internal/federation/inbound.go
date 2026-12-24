@@ -586,7 +586,7 @@ func (s *Service) applyCreate(ctx context.Context, a *active, p *store.Federatio
 		edited := m.EditedAt.UTC()
 		msg.EditedAt = &edited
 	}
-	if err := s.deps.Store.SaveMessage(msg); err != nil {
+	if err := s.saveMessage(msg, m); err != nil {
 		return retry(ev, "unavailable")
 	}
 	if file != nil {
@@ -608,6 +608,20 @@ func (s *Service) applyCreate(ctx context.Context, a *active, p *store.Federatio
 	}
 	s.deps.Hub.PublishMessage("message", msg)
 	return ok(ev)
+}
+
+// saveMessage stores a peer's message. Group fields that do not hold up are dropped and the file arrives on its own:
+// a message is never lost over them.
+func (s *Service) saveMessage(msg *models.Message, m *wireMessage) error {
+	if msg.Type == models.MessageTypeFile && models.ValidGroup(m.GroupID, m.GroupPos, m.GroupSize) {
+		msg.GroupID, msg.GroupPos, msg.GroupSize = m.GroupID, m.GroupPos, m.GroupSize
+		_, err := s.deps.Store.SaveGroupMessage(nil, nil, msg)
+		if !errors.Is(err, db.ErrGroupOwner) && !errors.Is(err, db.ErrGroupPosition) && !errors.Is(err, db.ErrGroupClosed) {
+			return err
+		}
+		msg.GroupID, msg.GroupPos, msg.GroupSize = "", nil, 0
+	}
+	return s.deps.Store.SaveMessage(msg)
 }
 
 func channelIDFor(ch *models.Channel, domain, conv string) string {

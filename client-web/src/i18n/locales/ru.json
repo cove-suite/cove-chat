@@ -226,6 +226,7 @@
 		"show_all_lines_few": "Показать все {{count}} строки",
 		"show_all_lines_many": "Показать все {{count}} строк",
 		"show_all_lines_other": "Показать все {{count}} строки",
+		"hidden_text": "Скрытый текст",
 		"format_help": {
 			"bold": "жирный",
 			"italic": "курсив",
@@ -245,6 +246,11 @@
 			"row_quote": "Цитата",
 			"row_code_block": "Блок кода",
 			"row_math": "Формулы",
+			"row_underline": "Подчёркнутый",
+			"row_hidden": "Скрытый",
+			"underline": "подчёркнутый",
+			"hidden": "секрет",
+			"address": "Адрес ссылки",
 			"guide": "Открыть полное руководство"
 		},
 		"message_placeholder": "Сообщение…",

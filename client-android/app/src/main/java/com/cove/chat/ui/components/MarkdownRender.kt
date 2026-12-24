@@ -65,7 +65,10 @@ fun AnnotatedString.Builder.appendInlines(
     /** Lower-case names (without `@`) that mean the reader (their username, everyone, here): drawn stronger. */
     strongMentions: Set<String> = emptySet(),
     /** Draws formulas as inline content; without it a formula is shown as its source in monospace. */
-    math: MathInline? = null
+    math: MathInline? = null,
+    /** Hidden text has been uncovered. While it is covered, nothing inside it can be tapped. */
+    revealed: Boolean = true,
+    inert: Boolean = false
 ) {
     val underline = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
     fun link(href: String): LinkAnnotation {
@@ -73,6 +76,11 @@ fun AnnotatedString.Builder.appendInlines(
         // A channel invite opens in the app (join card) instead of the browser; the default handler opens everything else.
         return if (invite != null) LinkAnnotation.Url(href, underline) { onInvite?.invoke(invite) } else LinkAnnotation.Url(href, underline)
     }
+    fun AnnotatedString.Builder.linked(href: String, content: AnnotatedString.Builder.() -> Unit) {
+        if (inert) withStyle(underline.style ?: SpanStyle()) { content() } else withLink(link(href)) { content() }
+    }
+    fun AnnotatedString.Builder.children(c: List<MdInline>, quiet: Boolean = inert) =
+        appendInlines(c, linkColor, codeBackground, onMention, onInvite, emoji, strongMentions, math, revealed, quiet)
     for (n in nodes) when (n) {
         is MdInline.Text -> if (emoji != null) with(emoji) { appendWithEmoji(n.value) } else append(n.value)
         is MdInline.Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground)) { append(n.value) }
@@ -81,19 +89,25 @@ fun AnnotatedString.Builder.appendInlines(
                 MdInline.Kind.Bold -> SpanStyle(fontWeight = FontWeight.SemiBold)
                 MdInline.Kind.Italic -> SpanStyle(fontStyle = FontStyle.Italic)
                 MdInline.Kind.Strike -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+                MdInline.Kind.Underline -> SpanStyle(textDecoration = TextDecoration.Underline)
+                MdInline.Kind.Spoiler -> SpanStyle(background = if (revealed) linkColor.copy(alpha = 0.14f) else Color.Unspecified)
             }
-            withStyle(style) { appendInlines(n.children, linkColor, codeBackground, onMention, onInvite, emoji, strongMentions, math) }
+            if (n.kind == MdInline.Kind.Spoiler) {
+                pushStringAnnotation(HIDDEN_TAG, "")
+                withStyle(style) { children(n.children, quiet = inert || !revealed) }
+                pop()
+            } else withStyle(style) { children(n.children) }
         }
-        is MdInline.Link -> withLink(link(n.href)) { appendInlines(n.children, linkColor, codeBackground, null, null, emoji) }
+        is MdInline.Link -> linked(n.href) { appendInlines(n.children, linkColor, codeBackground, null, null, emoji, revealed = revealed, inert = inert) }
         is MdInline.Math ->
             if (math != null) with(math) { appendMath(n.value, n.display) }
             else withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground)) { append(if (n.display) "$$" + n.value + "$$" else "$" + n.value + "$") }
-        is MdInline.Auto -> withLink(link(n.href)) { append(n.value) }
+        is MdInline.Auto -> linked(n.href) { append(n.value) }
         is MdInline.Mention -> {
             val strong = n.value.removePrefix("@").lowercase() in strongMentions
             val style = if (strong) SpanStyle(color = linkColor, fontWeight = FontWeight.Bold, background = linkColor.copy(alpha = 0.22f))
             else SpanStyle(color = linkColor, fontWeight = FontWeight.Medium)
-            if (onMention == null) {
+            if (onMention == null || inert) {
                 withStyle(style) { append(n.value) }
             } else {
                 withLink(LinkAnnotation.Clickable(n.value, TextLinkStyles(style)) { onMention(n.value.removePrefix("@")) }) { append(n.value) }

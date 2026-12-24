@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@cove-suite/ui';
@@ -18,6 +18,10 @@ import { TeamPanel } from './team-panel';
 import { AdminReportsPanel } from '@/domains/reports/components/admin-reports-panel';
 import { lazySignIn } from '@/domains/sign-in/lazy';
 import { useAdminConfig } from '../api/use-admin';
+import { PluginsPanel } from '@/domains/plugins/components/plugins-panel';
+import { closePlugins, usePluginsNav } from '@/domains/plugins/nav';
+// The tab's own name is among the plugin words.
+import '@/domains/plugins/strings/register';
 
 const AdminSignInPanel = lazySignIn(() => import('@/domains/sign-in/components/admin-sign-in-panel'));
 
@@ -37,11 +41,20 @@ function AdminPanels({ role }: { role: string | undefined }) {
 	// Older servers have no sign-in rules, so no tab for them.
 	const signInRules = useAdminConfig().data?.settings.some((s) => s.key === 'security.require_protection');
 	const owner = isOwnerRole(role);
+	// The one page for bots, themes and packs replaces the uploaded bots tab on servers that have plugins.
+	const plugins = supports('plugins');
+	const sent = usePluginsNav((s) => s.target);
+	const [tab, setTab] = useState('overview');
+	const shown = plugins && sent ? 'plugins' : tab;
+	const pick = (next: string) => {
+		closePlugins();
+		setTab(next);
+	};
 
 	return (
 		<div className="space-y-6">
 			<h2 className="text-2xl font-semibold tracking-tight text-foreground">{t('admin.title')}</h2>
-			<Tabs defaultValue="overview">
+			<Tabs value={shown} onValueChange={pick}>
 				<TabsList className="flex h-auto flex-wrap justify-start">
 					<TabsTrigger value="overview">{t('admin.tabs.overview')}</TabsTrigger>
 					<TabsTrigger value="registration">{t('admin.tabs.registration')}</TabsTrigger>
@@ -50,7 +63,8 @@ function AdminPanels({ role }: { role: string | undefined }) {
 					<TabsTrigger value="emoji">{t('admin.tabs.emoji')}</TabsTrigger>
 					<TabsTrigger value="federation">{t('admin.tabs.federation')}</TabsTrigger>
 					<TabsTrigger value="marketplace">{t('admin.tabs.marketplace')}</TabsTrigger>
-					{supports('bot_uploads') && <TabsTrigger value="bot-packages">{t('admin.tabs.bot_packages')}</TabsTrigger>}
+					{plugins && <TabsTrigger value="plugins">{t('admin.tabs.plugins')}</TabsTrigger>}
+					{!plugins && supports('bot_uploads') && <TabsTrigger value="bot-packages">{t('admin.tabs.bot_packages')}</TabsTrigger>}
 					<TabsTrigger value="reports">{t('admin.tabs.reports')}</TabsTrigger>
 					<TabsTrigger value="team">{t('admin.tabs.team')}</TabsTrigger>
 					{owner && <TabsTrigger value="notices">{t('admin.tabs.notices')}</TabsTrigger>}
@@ -81,7 +95,12 @@ function AdminPanels({ role }: { role: string | undefined }) {
 				<TabsContent value="marketplace" className="mt-6">
 					<MarketplacePanel />
 				</TabsContent>
-				{supports('bot_uploads') && (
+				{plugins && (
+					<TabsContent value="plugins" className="mt-6">
+						<PluginsPanel />
+					</TabsContent>
+				)}
+				{!plugins && supports('bot_uploads') && (
 					<TabsContent value="bot-packages" className="mt-6">
 						<BotPackagesPanel />
 					</TabsContent>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
@@ -67,5 +67,35 @@ describe('MessageContextMenu seen row', () => {
 		open(undefined);
 		expect(screen.getByTestId('menu-reply')).toBeTruthy();
 		expect(screen.queryByTestId('menu-seen')).toBeNull();
+	});
+});
+
+describe('MessageContextMenu focus', () => {
+	const choose = async (onSelect: () => void) => {
+		render(
+			<>
+				<input aria-label="composer" />
+				<MessageContextMenu actions={[{ id: 'reply', label: 'Reply', icon: null, onSelect }]}>
+					<div data-testid="row" tabIndex={0}>
+						hello
+					</div>
+				</MessageContextMenu>
+			</>,
+		);
+		screen.getByTestId('row').focus();
+		fireEvent.contextMenu(screen.getByTestId('row'), { clientX: 5, clientY: 5 });
+		fireEvent.click(screen.getByTestId('menu-reply'));
+		await waitFor(() => expect(screen.queryByTestId('message-menu')).not.toBeInTheDocument());
+		await new Promise((done) => setTimeout(done, 20));
+	};
+
+	it('leaves the focus in a text field the action moved it to', async () => {
+		await choose(() => setTimeout(() => screen.getByLabelText('composer').focus()));
+		expect(document.activeElement).toBe(screen.getByLabelText('composer'));
+	});
+
+	it('gives it back to the message otherwise', async () => {
+		await choose(() => {});
+		expect(document.activeElement).toBe(screen.getByTestId('row'));
 	});
 });

@@ -192,6 +192,7 @@
     "copied": "کپی شد",
     "copy_code": "کپی کد",
     "show_all_lines": "نمایش هر {{count}} خط",
+    "hidden_text": "متن پنهان",
     "format_help": {
       "bold": "پررنگ",
       "italic": "کج",
@@ -211,6 +212,11 @@
       "row_quote": "نقل قول",
       "row_code_block": "بلوک کد",
       "row_math": "ریاضی",
+      "row_underline": "زیرخط",
+      "row_hidden": "پنهان",
+      "underline": "زیرخط‌دار",
+      "hidden": "راز",
+      "address": "نشانی پیوند",
       "guide": "باز کردن راهنمای کامل"
     },
     "message_placeholder": "پیام…",

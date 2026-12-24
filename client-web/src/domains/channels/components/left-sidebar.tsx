@@ -21,6 +21,7 @@ const NewChannelModal = lazy(() => import('@/components/NewChannelModal'));
 const SettingsModal = lazy(() => import('@/components/SettingsModal'));
 import { SidebarUserFooter } from '@/domains/users/components/sidebar-user-footer';
 import { CollapsedVoiceButton, VoiceConnectedBar } from '@/domains/voice/components/voice-connected';
+import { Room, ROOM_ID } from '@/domains/voice/room/lazy';
 import { UpdateEntry } from '@/domains/desktop/components/update-entry';
 import { clearSettingsDeepLink, readSettingsDeepLink } from '@/lib/settings-deep-link';
 import type { SettingsTab } from '@/components/SettingsModal/types';
@@ -30,6 +31,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { isDirectMessage } from '@/utils/channel';
 import { cn } from '@/lib/utils';
 import type { Channel } from '@/types/api';
+import { motionHooks } from '@/lib/motion/hooks';
 import { useArchivedView } from '../hooks/use-archived-view';
 import { useSidebarChannels } from '../hooks/use-sidebar-channels';
 import { archivedChats, archivedUnread, pinnedChats } from '../utils/chat-prefs';
@@ -78,7 +80,8 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 	// The "Archived" view replaces the main list until the user goes back (or the last archived chat leaves it).
 	const archivedCount = useMemo(() => archivedChats(channels).length, [channels]);
 	const { showArchived, setShowArchived } = useArchivedView(archivedCount);
-	const foldersOn = useServerCapabilities().supports('chat_folders');
+	const { supports } = useServerCapabilities();
+	const foldersOn = supports('chat_folders');
 	const folderIds = useFoldersStore((s) => s.folders.find((f) => activeTab === `folder:${f.id}`)?.channel_ids);
 	const only = foldersOn ? folderIds : undefined;
 	const unreadOnly = useFoldersStore((s) => s.unreadOnly) && foldersOn;
@@ -113,7 +116,7 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 	const activeVoiceChannel = channels.find((c) => c.id === activeVoiceChannelId);
 	const activeVoiceChannelName = activeVoiceChannel
 		? getChannelDisplayName(activeVoiceChannel, user?.id ?? '')
-		: t('sidebar.voice_default_name');
+		: t(activeVoiceChannelId === ROOM_ID ? 'room.title' : 'sidebar.voice_default_name');
 
 	const handleSelectChannel = useCallback((ch: Channel) => setActiveChannel(ch), [setActiveChannel]);
 	const handleDeleteDM = useCallback((ch: Channel) => setDeleteDmTarget(ch), []);
@@ -171,6 +174,7 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 				) : (
 					<div className="pb-4">
 						<div
+							data-motion-list
 							className={cn(
 								'mt-2 flex flex-col gap-0.5',
 								isCollapsed ? 'items-center px-1' : 'px-2',
@@ -185,6 +189,11 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 									<IconChevronLeft className="h-4 w-4 rtl:rotate-180" />
 									<span>{t('sidebar.archived')}</span>
 								</button>
+							)}
+							{supports('server_room') && !showArchived && !only && !unreadOnly && !search && (
+								<Suspense fallback={null}>
+									<Room part="row" collapsed={isCollapsed} />
+								</Suspense>
 							)}
 							{!showArchived && !only && !unreadOnly && !search && archivedCount > 0 && (
 								<button
@@ -224,7 +233,7 @@ export default function LeftSidebar({ isCollapsed = false, onToggleCollapse }: L
 								return (
 									<Row
 										key={ch.id}
-										{...(Row === PlainRow ? {} : { layout: 'position', transition: { type: 'spring', stiffness: 350, damping: 30, mass: 0.8 } })}
+										{...(Row === PlainRow ? {} : { layout: 'position', layoutDependency: motionHooks.moved, transition: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } })}
 										className={isCollapsed ? 'flex w-full justify-center' : 'w-full'}
 									>
 										<ChannelRow

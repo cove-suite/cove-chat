@@ -1,16 +1,19 @@
 package com.cove.chat.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.ui.graphics.graphicsLayer
+import com.cove.chat.ui.components.LiveMotion
+import com.cove.chat.ui.components.enterFrom
+import com.cove.chat.ui.theme.Motion
+import com.cove.chat.ui.theme.rememberReducedMotion
 import androidx.compose.animation.AnimatedContent
 import dev.cove.kit.icons.CoveStyledIcons
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -95,31 +98,39 @@ internal fun ReactionChips(
     onWho: (Reaction) -> Unit,
     modifier: Modifier = Modifier,
     /** Inside a bubble: `true` in the user's own bubble, `false` in an incoming one, null in the Rows layout. */
-    ownBubble: Boolean? = null
+    ownBubble: Boolean? = null,
+    messageId: String = ""
 ) {
     if (reactions.isEmpty()) return
+    val reduced = rememberReducedMotion()
     val c = CoveTheme.extendedColors
     val primary = MaterialTheme.colorScheme.primary
     val chipStyle = ReactionChipStyle.of(c, ownBubble, MaterialTheme.colorScheme.secondary, primary)
     FlowRow(
-        modifier.padding(top = 4.dp).animateContentSize(),
+        modifier.padding(top = 4.dp).animateContentSize(Motion.move(reduced, Motion.FAST)),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         reactions.forEach { r ->
             androidx.compose.runtime.key(r.emoji) {
-                // Starts hidden and turns visible on the first composition, so only new pills animate in.
-                val enter = remember { MutableTransitionState(false).apply { targetState = true } }
-                AnimatedVisibility(
-                    visibleState = enter,
-                    enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.7f, animationSpec = tween(180)) + expandHorizontally(tween(180)),
-                    exit = fadeOut(tween(120))
-                ) {
-                    val bg by animateColorAsState(if (r.me) chipStyle.mineFill else chipStyle.fill, tween(180), label = "pillBg")
-                    val line by animateColorAsState(if (r.me) chipStyle.mineEdge else chipStyle.edge, tween(180), label = "pillLine")
+                // Only a reaction that just happened moves; pills drawn when a chat opens or scrolls just appear.
+                val live = remember { LiveMotion.fresh("reaction:$messageId") }
+                val pop = remember { Animatable(1f) }
+                val last = remember { intArrayOf(if (live) r.count - 1 else r.count) }
+                LaunchedEffect(r.count) {
+                    val added = r.count > last[0]
+                    last[0] = r.count
+                    // Taking a reaction back moves only the number.
+                    if (added && !reduced && LiveMotion.fresh("reaction:$messageId")) {
+                        pop.animateTo(1f, keyframes { durationMillis = Motion.REACTION_POP; 1.45f at Motion.REACTION_POP * 2 / 5 using Motion.Out })
+                    } else pop.snapTo(1f)
+                }
+                    val bg by animateColorAsState(if (r.me) chipStyle.mineFill else chipStyle.fill, tween(Motion.FAST), label = "pillBg")
+                    val line by animateColorAsState(if (r.me) chipStyle.mineEdge else chipStyle.edge, tween(Motion.FAST), label = "pillLine")
                     val label = "${r.emoji} ${r.count}"
                     Row(
                         Modifier
+                            .enterFrom(active = live, from = 0.7f, ms = Motion.FAST)
                             .heightIn(min = 24.dp)
                             .clip(CircleShape)
                             .background(bg)
@@ -129,14 +140,17 @@ internal fun ReactionChips(
                             .padding(start = 6.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ReactionEmoji(r.emoji, 15.dp)
+                        Box(Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }) { ReactionEmoji(r.emoji, 15.dp) }
                         Spacer(Modifier.width(4.dp))
                         AnimatedContent(
                             targetState = r.count,
                             transitionSpec = {
                                 val up = targetState > initialState
-                                (slideInVertically(tween(160)) { if (up) it else -it } + fadeIn(tween(160))) togetherWith
-                                    (slideOutVertically(tween(160)) { if (up) -it else it } + fadeOut(tween(100)))
+                                val into = tween<androidx.compose.ui.unit.IntOffset>(Motion.FAST, delayMillis = Motion.ROLL_OUT, easing = Motion.Out)
+                                val out = tween<androidx.compose.ui.unit.IntOffset>(Motion.ROLL_OUT)
+                                if (reduced) fadeIn(tween(Motion.QUICK)) togetherWith fadeOut(tween(Motion.QUICK))
+                                else (slideInVertically(into) { if (up) it else -it } + fadeIn(tween(Motion.FAST, delayMillis = Motion.ROLL_OUT))) togetherWith
+                                    (slideOutVertically(out) { if (up) -it else it } + fadeOut(tween(Motion.ROLL_OUT)))
                             },
                             label = "pillCount"
                         ) { n ->
@@ -147,7 +161,6 @@ internal fun ReactionChips(
                             )
                         }
                     }
-                }
             }
         }
     }

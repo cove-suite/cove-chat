@@ -400,6 +400,11 @@ type Message struct {
 	SentAt      time.Time   `json:"sent_at"`
 	EditedAt    *time.Time  `json:"edited_at,omitempty"`
 	ReplyToID   string      `json:"reply_to_id,omitempty"`
+	// GroupID, GroupPos and GroupSize are set together on a file message sent with others (groups.go). GroupPos is a
+	// pointer so that position 0 is written.
+	GroupID   string `json:"group_id,omitempty"`
+	GroupPos  *int   `json:"group_pos,omitempty"`
+	GroupSize int    `json:"group_size,omitempty"`
 	// Delivery is set on a message sent to another server: "pending" until that server accepted it, then
 	// "delivered", or "failed" with DeliveryError saying why. Empty for everything else.
 	Delivery      string `json:"delivery,omitempty"`

@@ -21,11 +21,13 @@ func (h *Hub) register(c *Client) {
 
 func (h *Hub) unregister(c *Client) {
 	h.mu.Lock()
-	clients, ok := h.clients[c.UserID]
-	if !ok {
+	// Shutting down empties the list itself. A terminated session was taken off it too, and still needs the clean-up
+	// below, or its person would stay in a call.
+	if h.closed {
 		h.mu.Unlock()
 		return
 	}
+	clients := h.clients[c.UserID]
 
 	for i, client := range clients {
 		if client == c {

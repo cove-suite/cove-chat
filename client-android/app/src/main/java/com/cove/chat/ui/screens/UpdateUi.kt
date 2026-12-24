@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cove.chat.CoveApp
 import com.cove.chat.data.update.InstallResult
 import com.cove.chat.data.update.UpdateOffer
@@ -107,13 +108,13 @@ fun UpdateChatCard(onOpen: () -> Unit) {
             .clip(CoveShapes.lg)
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
             .clickable(onClick = onOpen)
-            .padding(start = 12.dp),
+            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(CoveStyledIcons.SystemUpdate, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text("Update available", color = c.textPrimary, fontSize = CoveType.label.fontSize, fontWeight = FontWeight.Medium)
+            Text("Update available", color = c.textPrimary, fontSize = CoveType.label.fontSize, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
             Text("Cove ${offer.version}", color = c.textMuted, fontSize = CoveType.caption.fontSize)
         }
         Box(

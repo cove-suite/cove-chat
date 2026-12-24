@@ -5,6 +5,8 @@ import com.cove.chat.data.model.Message
 import com.cove.chat.data.model.ReminderLogic
 import com.cove.chat.data.model.ReminderLookup
 import com.cove.chat.data.model.previewText
+import com.cove.chat.data.model.fileMeta
+import com.cove.chat.data.model.groupKey
 import com.cove.chat.ui.screens.loadQuoted
 import com.cove.chat.ui.screens.quotedText
 import com.cove.chat.ui.screens.MentionKind
@@ -30,7 +32,10 @@ suspend fun CoveApp.notifyIncoming(m: Message) {
     }
     if (watching) return
     // The channel list gives the display name (DM partner or channel name).
-    val channel = apiClient.getChannels().getOrNull()?.firstOrNull { it.id == m.channelId }
+    val channels = apiClient.getChannels().getOrNull()
+    // The server's counts also say what was read on another device since the notifications were posted.
+    channels?.let(notificationHelper::sync)
+    val channel = channels?.firstOrNull { it.id == m.channelId }
     // Muted chats stay silent (no notification, no sound), except a direct @mention of me; @everyone / @here
     // follow the mute unless the "Notify for @everyone in muted chats" setting is on.
     val kind = MentionLogic.kindFor(m, me.orEmpty())
@@ -51,8 +56,8 @@ suspend fun CoveApp.notifyIncoming(m: Message) {
         val target = ReminderLogic.parseBody(com.cove.chat.crypto.CryptoManager.decryptMessage(m.channelId, m.ciphertext, m.nonce))
         val found = target?.let { kotlinx.coroutines.withTimeoutOrNull(4000) { loadQuoted(it) } }
         val quoted = (found?.lookup as? ReminderLookup.Found)?.let { "${found.author}: ${quotedText(it.message)}" }
-        notificationHelper.showMessage(m.channelId, title, false, word, quoted ?: word, openMessageId = m.id)
+        notificationHelper.showReminder(m.channelId, title, quoted?.let { "$word: $it" } ?: word, m.id)
         return
     }
-    notificationHelper.showMessage(m.channelId, title, channel?.isDirectMessage == false, sender, m.previewText().let { if (m.type == "text") it else com.cove.chat.ui.components.t(it) }, avatar = photo, mentionHeadline = headline)
+    notificationHelper.showMessage(m.channelId, title, channel?.isDirectMessage == false, sender, m.previewText().let { if (m.type == "text" || !m.fileMeta()?.caption.isNullOrBlank()) it else com.cove.chat.ui.components.t(it) }, avatar = photo, mentionHeadline = headline, counted = BadgeRules.counts(channel, System.currentTimeMillis()), group = m.groupKey?.let { m.channelId + "/" + it })
 }

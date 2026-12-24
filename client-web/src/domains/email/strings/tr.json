@@ -1,0 +1,94 @@
+{
+	"email": {
+		"section": "E-posta",
+		"me": "Mesaj kaçırdığımda e-posta gönder",
+		"wait": "Göndermeden önce bekle",
+		"wait_hint": "Daha önce okursanız e-posta gönderilmez",
+		"wait_15": "15 dakika",
+		"wait_60": "1 saat",
+		"wait_240": "4 saat",
+		"wait_1440": "24 saat",
+		"only_direct": "Yalnızca doğrudan mesajlar ve bahsetmeler",
+		"check_title": "E-postanızı kontrol edin",
+		"code_sent": "{{address}} adresine 6 haneli bir kod gönderdik.",
+		"code_label": "Kod",
+		"resend": "Tekrar gönder",
+		"resend_in": "{{seconds}} sn sonra tekrar gönder",
+		"change": "Adresi değiştir",
+		"remove": "Adresi kaldır",
+		"options": "E-posta seçenekleri",
+		"address": "E-posta adresi",
+		"add_title": "E-posta adresiniz",
+		"add_description": "Adresin size ait olduğunu doğrulamak için bir kod göndeririz. Adresi başka kimse görmez.",
+		"send_code": "Kod gönder",
+		"refused_note": "Posta sunucusu bu adresi reddetti.",
+		"load_failed": "E-posta ayarlarınız yüklenemedi.",
+		"removed": "Adres kaldırıldı",
+		"admin": {
+			"title": "E-posta uyarıları",
+			"hint": "Kişiler mesaj kaçırdıklarında e-posta isteyebilir",
+			"host": "Posta sunucusu",
+			"port_security": "Bağlantı noktası ve güvenlik",
+			"port": "Bağlantı noktası",
+			"security": "Güvenlik",
+			"security_none": "Yok",
+			"username": "Kullanıcı adı",
+			"password": "Parola",
+			"from": "Gönderen",
+			"server_url": "Bu sunucunun adresi",
+			"test": "Deneme e-postası gönder",
+			"test_to": "Alıcı",
+			"test_description": "Bu ayarlarla bir e-posta gönderir.",
+			"tested": "Deneme e-postası size {{time}} saatinde gönderildi"
+		},
+		"errors": {
+			"address": "Geçerli bir e-posta adresi girin.",
+			"code": "Bu kod doğru değil.",
+			"code_expired": "Bu kod artık geçerli değil. Tekrar gönderin.",
+			"internal": "Bir sorun oluştu. Tekrar deneyin.",
+			"invalid_json": "Geçersiz istek.",
+			"limit": "Şimdilik çok fazla e-posta gönderildi. Daha sonra deneyin.",
+			"none": "Önce bir e-posta adresi ekleyin.",
+			"off": "Bu sunucuda e-posta kapalı.",
+			"password_long": "Posta parolası çok uzun.",
+			"test_first": "Önce bu ayarlarla bir deneme e-postası gönderin.",
+			"unconfirmed": "Önce e-posta adresinizi doğrulayın.",
+			"wait": "Bekleme sürelerinden birini seçin.",
+			"host": "Posta sunucusunun adını kontrol edin.",
+			"port": "Bağlantı noktası 1 ile 65535 arasında olmalı.",
+			"security": "STARTTLS veya TLS seçin. Yok yalnızca bu makinedeki bir posta sunucusu için çalışır.",
+			"username": "Kullanıcı adını kontrol edin.",
+			"from": "Gönderen adresini kontrol edin.",
+			"server_url": "http:// veya https:// ile başlayan bir adres girin.",
+			"connect": "Posta sunucusuna bağlanılamadı.",
+			"tls": "Posta sunucusuyla güvenli bağlantı kurulamadı.",
+			"auth": "Posta sunucusu kullanıcı adını veya parolayı kabul etmedi.",
+			"refused": "Posta sunucusu e-postayı reddetti."
+		}
+	},
+	"admin": {
+		"config": {
+			"groups": {
+				"email": "E-posta uyarıları"
+			},
+			"keys": {
+				"email": {
+					"allow_private": "Kendi ağınızdaki bir posta sunucusuna izin ver"
+				}
+			}
+		},
+		"audit": {
+			"actions": {
+				"email": {
+					"update": "e-posta ayarlarını değiştirdi:",
+					"test": "şunun üzerinden deneme e-postası gönderdi:"
+				},
+				"voice": {
+					"server_room": {
+						"remove": "açık odadan çıkardı:"
+					}
+				}
+			}
+		}
+	}
+}

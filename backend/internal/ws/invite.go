@@ -19,6 +19,9 @@ type messageRejection struct {
 	Err  string
 	// RetryAfterMS, when not 0, is how long the sender must wait before trying again (slow mode).
 	RetryAfterMS int64
+	// GroupID and GroupPos say which part of a group was refused.
+	GroupID  string
+	GroupPos *int
 }
 
 func (r *messageRejection) Error() string { return r.Err }
@@ -123,6 +126,12 @@ func (c *Client) rejectMessage(channelID string, r *messageRejection) error {
 	}
 	if r.RetryAfterMS > 0 {
 		body["retry_after_ms"] = r.RetryAfterMS
+	}
+	if r.GroupID != "" {
+		body["group_id"] = r.GroupID
+	}
+	if r.GroupPos != nil {
+		body["group_pos"] = *r.GroupPos
 	}
 	payload, _ := json.Marshal(body)
 	select {

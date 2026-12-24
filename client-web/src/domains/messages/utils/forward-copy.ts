@@ -24,6 +24,8 @@ export async function readMessageBody(message: CopyableMessage): Promise<string>
 export interface CopyOptions {
 	/** Replaces the body of a text message (e.g. with an attribution header prepended). Ignored for other types. */
 	textOverride?: (original: string) => string;
+	/** For a file sent on as part of a group: the fields it goes out with in each chat. */
+	group?: (targetId: string) => { group_id: string; group_pos: number; group_size: number };
 }
 
 /**
@@ -47,7 +49,7 @@ export async function copyMessageToChannels(
 	if (hasTextBody(message.type)) {
 		const body = message.type === 'text' && options.textOverride ? options.textOverride(contentText) : contentText;
 		for (const targetId of targetIds) {
-			await wsSendMessage(targetId, body, message.type);
+			if (!(await wsSendMessage(targetId, body, message.type))) throw new Error('not sent');
 		}
 		return;
 	}
@@ -60,6 +62,11 @@ export async function copyMessageToChannels(
 			nonce: string;
 			duration?: number;
 			as_document?: boolean;
+			width?: number;
+			height?: number;
+			caption?: string;
+			title?: string;
+			artist?: string;
 		};
 		// Audio is stored uncompressed (voice notes and audio files alike); everything else is zstd-compressed.
 		const isAudio = meta.mime.startsWith('audio/') || message.type === 'voice';
@@ -87,9 +94,19 @@ export async function copyMessageToChannels(
 			});
 			const payload = uploaded.metadata({
 				duration: meta.duration,
+				width: meta.width,
+				height: meta.height,
+				caption: meta.caption,
+				title: meta.title,
+				artist: meta.artist,
 				processingStatus: message.type === 'video' ? 'processing' : undefined,
 			});
-			await wsSendMessage(targetId, payload, message.type, isAudio ? 'none' : 'zstd');
+			const group = message.type === 'file' ? options.group?.(targetId) : undefined;
+			const compression = isAudio ? 'none' : 'zstd';
+			const sent = group
+				? await wsSendMessage(targetId, payload, message.type, compression, undefined, undefined, undefined, undefined, group)
+				: await wsSendMessage(targetId, payload, message.type, compression);
+			if (!sent) throw new Error('not sent');
 		}
 	}
 }

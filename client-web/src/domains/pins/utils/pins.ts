@@ -1,3 +1,4 @@
+import { plainPreview } from '@/utils/plain-preview';
 import type { Channel, Message } from '@/types/api';
 import { isDirectMessage, isSavedChannel, isSystemChannel } from '@/utils/channel';
 import { isAdmin } from '@/utils/role';
@@ -97,7 +98,7 @@ const SNIPPET_LENGTH = 90;
 export function pinSnippet(msg: { type: string; text?: string }): string | null {
 	if (msg.type !== 'text' && msg.type !== 'poll') return null;
 	// A poll reads as its question; the poll kind name stays the fallback for a body that cannot be read.
-	const source = msg.type === 'poll' ? parsePoll(msg.text)?.q : msg.text;
+	const source = msg.type === 'poll' ? parsePoll(msg.text)?.q : plainPreview(msg.text ?? '');
 	const flat = (source ?? '').replace(/\s+/g, ' ').trim();
 	if (!flat) return null;
 	if (msg.type === 'poll') return `📊 ${flat.length > SNIPPET_LENGTH ? `${flat.slice(0, SNIPPET_LENGTH - 1).trimEnd()}…` : flat}`;

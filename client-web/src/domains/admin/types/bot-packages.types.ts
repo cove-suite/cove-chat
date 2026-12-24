@@ -47,6 +47,8 @@ export interface BotPackageItem {
 	bot_id: string;
 	username: string;
 	avatar_id?: string;
+	/** Set for a bot a plugin brought. */
+	plugin_id?: string;
 	package_id: string;
 	name: string;
 	description: string;

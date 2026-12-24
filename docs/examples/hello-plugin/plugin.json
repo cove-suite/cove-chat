@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "dev.example.hello",
+  "name": "Hello",
+  "version": "1.0.0",
+  "description": "A greeting bot, a theme, two stickers and an emoji.",
+  "author": "Cove",
+  "license": "CC0-1.0",
+  "parts": [
+    { "type": "bot", "path": "bot/hello.covebot" },
+    { "type": "theme", "id": "hello-dusk", "path": "themes/hello-dusk.covetheme" },
+    { "type": "stickers", "path": "packs/hello" },
+    { "type": "emoji", "path": "emoji" }
+  ]
+}

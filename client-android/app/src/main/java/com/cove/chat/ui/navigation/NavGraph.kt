@@ -1,5 +1,6 @@
 package com.cove.chat.ui.navigation
 
+import com.cove.chat.ui.theme.Motion
 import androidx.compose.runtime.Composable
 import android.widget.Toast
 import com.cove.chat.data.remote.ApiStandard
@@ -18,11 +19,6 @@ import com.cove.chat.notify.CallCoordinator
 import com.cove.chat.notify.OpenChatRequest
 import com.cove.chat.service.BackgroundConnection
 import com.cove.chat.ui.screens.IncomingCallDialog
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.ui.unit.IntOffset
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -35,8 +31,6 @@ import com.cove.chat.ui.screens.ChatScreen
 import com.cove.chat.ui.screens.LoginScreen
 import com.cove.chat.ui.screens.ServerSelectScreen
 import com.cove.chat.ui.screens.SettingsScreen
-
-private const val NAV_MS = 240
 
 @Composable
 fun NavGraph() {
@@ -82,6 +76,21 @@ fun NavGraph() {
         OpenChatRequest.channelId = null
     }
 
+    // Files shared from another app: pick the chat, which then opens the send window.
+    val shared = com.cove.chat.share.ShareInbox.shared
+    if (shared != null && com.cove.chat.share.ShareInbox.target == null && !prefs.authToken.isNullOrBlank() && !com.cove.chat.security.AppLock.locked) {
+        val shareScope = androidx.compose.runtime.rememberCoroutineScope()
+        com.cove.chat.ui.screens.ForwardDialog("", title = "Send to…", onDismiss = { com.cove.chat.share.ShareInbox.clear() }, onPick = { id ->
+            com.cove.chat.share.ShareInbox.target = id
+            shareScope.launch {
+                val me = prefs.userId
+                val chat = CoveApp.instance.apiClient.getChannels().getOrNull()?.firstOrNull { it.id == id }
+                val name = java.net.URLEncoder.encode(chat?.displayName(me.orEmpty()) ?: "Chat", "UTF-8")
+                navController.navigate("chat/$id/$name") { launchSingleTop = true }
+            }
+        })
+    }
+
     // Incoming DM call: in-app dialog while foregrounded; Answer (here or from the notification) opens the call screen.
     val app = CoveApp.instance
     CallCoordinator.incoming?.let { call ->
@@ -102,6 +111,8 @@ fun NavGraph() {
             openCall("call/${call.channelId}/$name/false", singleTop = true)
         }
     }
+
+    if (!prefs.authToken.isNullOrBlank()) com.cove.chat.ui.screens.OpenRoomNoticeDialog()
 
     // Whisper: incoming requests anywhere in the app, and the expiry chooser when starting one.
     val whisper = CoveApp.instance.whisperManager
@@ -140,14 +151,14 @@ fun NavGraph() {
 
     // Screens slide in over the previous one with no alpha at all. The default NavHost transition is a 700 ms crossfade of
     // two full-screen pages, which shows both half-transparent at once (the old screen ghosting through) and reads as a flicker.
-    val slideSpec = tween<IntOffset>(NAV_MS, easing = FastOutSlowInEasing)
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        enterTransition = { slideInHorizontally(slideSpec) { it } },
-        exitTransition = { slideOutHorizontally(slideSpec) { -it / 4 } },
-        popEnterTransition = { slideInHorizontally(slideSpec) { -it / 4 } },
-        popExitTransition = { slideOutHorizontally(slideSpec) { it } }
+        enterTransition = { Motion.page(forward = true, rtl).targetContentEnter },
+        exitTransition = { Motion.page(forward = true, rtl).initialContentExit },
+        popEnterTransition = { Motion.page(forward = false, rtl).targetContentEnter },
+        popExitTransition = { Motion.page(forward = false, rtl).initialContentExit }
     ) {
         composable(
             route = "whisper/{sessionId}",
@@ -190,7 +201,11 @@ fun NavGraph() {
                     val encodedName = java.net.URLEncoder.encode(channelName, "UTF-8")
                     navController.navigate("chat/$channelId/$encodedName")
                 },
-                onOpenSettings = { navController.navigate("settings") }
+                onOpenSettings = { navController.navigate("settings") },
+                onJoinOpenRoom = {
+                    val name = java.net.URLEncoder.encode(com.cove.chat.rtc.OpenRoom.NAME, "UTF-8")
+                    openCall("call/${com.cove.chat.rtc.OpenRoom.ID}/$name/false", singleTop = true)
+                }
             )
         }
 

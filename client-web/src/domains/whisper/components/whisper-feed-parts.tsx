@@ -193,7 +193,7 @@ export const WhisperMessageRow = ({
 						className="min-w-0 flex-1 select-text whitespace-pre-wrap break-words text-[15px] leading-[22px] text-foreground/90"
 						dir="auto"
 					>
-						<MarkdownText text={message.text} renderPlain={(v, k) => <EmojiText key={k} text={v} />} />
+						<MarkdownText text={message.text} cacheKey={message.id} renderPlain={(v, k) => <EmojiText key={k} text={v} />} />
 					</div>
 				)}
 

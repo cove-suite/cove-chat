@@ -194,6 +194,7 @@ export function FolderRail() {
 
 	return (
 		<div
+			data-marker-group
 			className={cn(
 				'flex shrink-0 select-none flex-col items-center gap-1 overflow-y-auto border-e border-border/50 bg-secondary pb-3 [scrollbar-width:none]',
 				isMacDesktop() ? 'w-[72px] pt-0' : 'w-[68px] pt-3',

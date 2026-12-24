@@ -212,6 +212,11 @@ class PreferencesManager(context: Context) {
         get() = prefs.getBoolean("send_typing_indicators", true)
         set(value) = prefs.edit().putBoolean("send_typing_indicators", value).apply()
 
+    /** The send window's "Send as one message" switch, as last left. */
+    var sendAsOne: Boolean
+        get() = prefs.getBoolean("send_as_one_message", true)
+        set(value) = prefs.edit().putBoolean("send_as_one_message", value).apply()
+
     /** "Generate link previews" (default on): build a preview card for the first link of a message you send, on this device. */
     var generateLinkPreviews: Boolean
         get() = prefs.getBoolean("generate_link_previews", true)

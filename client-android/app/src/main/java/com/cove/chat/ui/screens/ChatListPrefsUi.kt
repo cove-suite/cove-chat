@@ -176,16 +176,18 @@ fun ChatListItem(
     ctl: ChatPrefsController,
     onOpen: (String, String) -> Unit,
     /** Someone is typing in the chat: the row shows that instead of a draft. */
-    typing: Boolean = false
+    typing: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     val name = ch.displayName(me)
     val muted = ChatListLogic.isMuted(ch, now)
     var menu by remember { mutableStateOf(false) }
     var muteSheet by remember { mutableStateOf(false) }
+    val bump = com.cove.chat.ui.components.rememberBump(ch.unreadCount)
     // An unsent draft replaces the last message ("Draft: ..."), in the theme's danger colour like the web client.
     val drafts by com.cove.chat.CoveApp.instance.draftSync.drafts.collectAsState()
     val draft = com.cove.chat.data.model.DraftLogic.rowPreview(drafts[ch.id]?.text, typing)
-    Box {
+    Box(modifier) {
         CoveListRow(
             title = name,
             fullBleed = true,
@@ -223,7 +225,7 @@ fun ChatListItem(
                     com.cove.chat.ui.components.CoveMentionBadge()
                     if (ch.unreadCount > 0 || FolderLogic.showsDot(ch)) Spacer(Modifier.width(4.dp))
                 }
-                if (ch.unreadCount > 0) CoveBadge(ch.unreadCount, muted = muted)
+                if (ch.unreadCount > 0) CoveBadge(ch.unreadCount, bump, muted = muted)
                 if (FolderLogic.showsDot(ch)) {
                     val dot = if (muted) CoveTheme.extendedColors.textMuted else CoveTheme.extendedColors.accentBrand
                     val label = com.cove.chat.ui.components.t("Unread")

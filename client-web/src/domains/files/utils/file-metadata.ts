@@ -23,6 +23,11 @@ export interface FileMetadataInput {
 	artist?: string;
 	/** Set for a GIF picked from the GIF picker: receivers show it as a looping animation (paused for reduced motion). */
 	gif?: boolean;
+	/** Pixel size of a picture or video, so that a grid of them is laid out before any of them loads. */
+	width?: number;
+	height?: number;
+	/** The words sent with the file (the first of a group carries those of the whole message). */
+	caption?: string;
 }
 
 /**
@@ -47,5 +52,8 @@ export function buildFileMetadata(input: FileMetadataInput): string {
 		gif: input.gif ? true : undefined,
 		title: input.title || undefined,
 		artist: input.artist || undefined,
+		width: input.width || undefined,
+		height: input.height || undefined,
+		caption: input.caption || undefined,
 	});
 }

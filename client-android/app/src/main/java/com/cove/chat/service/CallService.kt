@@ -42,7 +42,8 @@ class CallService : Service() {
     private var channelName = "Group Call"
 
     companion object {
-        private const val CHANNEL_ID = "cove_active_call_channel"
+        private const val CHANNEL_ID = "cove_active_call_v2"
+        private const val LEGACY_CHANNEL_ID = "cove_active_call_channel"
         private const val NOTIFICATION_ID = 2001
         private const val EXTRA_SCREEN = "screen_share"
         const val ACTION_MUTE = "com.cove.chat.CALL_MUTE"
@@ -111,8 +112,12 @@ class CallService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(CHANNEL_ID, t("Cove Active Call"), NotificationManager.IMPORTANCE_LOW).apply {
             description = t("Shows persistent status while in a Cove audio or video call")
+            setShowBadge(false)
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        getSystemService(NotificationManager::class.java).run {
+            deleteNotificationChannel(LEGACY_CHANNEL_ID) // had a badge; a channel's badge cannot be changed
+            createNotificationChannel(channel)
+        }
     }
 
     private fun action(action: String, requestCode: Int): PendingIntent = PendingIntent.getBroadcast(
@@ -135,7 +140,7 @@ class CallService : Service() {
         val person = Person.Builder().setName(channelName).setImportant(true).build()
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.cove.chat.R.drawable.ic_notification)
-            .setContentTitle(t(channelName).takeIf { channelName == "Group Call" } ?: channelName)
+            .setContentTitle(t(channelName).takeIf { channelName == "Group Call" || channelName == com.cove.chat.rtc.OpenRoom.NAME } ?: channelName)
             .setContentText(detail)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)

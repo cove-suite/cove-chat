@@ -1,6 +1,7 @@
-import { memo, useState } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Albums } from '@/domains/albums/lazy';
 import { Popover, PopoverContent, PopoverTrigger } from '@cove-suite/ui';
 import { Avatar } from '@/components/Avatar';
 import { IconPinList, IconPinOff } from '@/components/icons/pins';
@@ -24,8 +25,12 @@ const PIN_BUTTON =
 /** What a pinned message reads as in the bar and the list: its text, or the name of its kind. */
 function usePinLabel() {
 	const { t } = useTranslation();
-	return (pin: DecryptedPin) =>
-		pinSnippet(pin.message) ?? t(`chat.pins.kind.${pin.message.type}`, { defaultValue: t('chat.pins.kind.other') });
+	return (pin: DecryptedPin): ReactNode =>
+		pin.message.type === 'file' ? (
+			<Albums part="label" parts={[pin.message]} />
+		) : (
+			<EmojiText text={pinSnippet(pin.message) ?? t(`chat.pins.kind.${pin.message.type}`, { defaultValue: t('chat.pins.kind.other') })} />
+		);
 }
 
 interface PinnedBarProps {
@@ -107,7 +112,7 @@ export const PinnedBar = memo(function PinnedBar({ channel, onJump }: PinnedBarP
 						{total === 1 ? t('chat.pins.title') : t('chat.pins.title_of', { current: number, total })}
 					</span>
 					<span dir="auto" className="block w-fit max-w-full truncate text-sm leading-[18px] text-foreground">
-						<EmojiText text={label(shown)} />
+						{label(shown)}
 					</span>
 				</span>
 			</button>
@@ -191,7 +196,7 @@ function PinnedList({ channel, pins, onJump }: PinnedListProps) {
 									</span>
 								</span>
 								<span dir="auto" className="block w-fit max-w-full truncate text-sm leading-[18px] text-foreground/[0.86]">
-									<EmojiText text={label(p)} />
+									{label(p)}
 								</span>
 							</span>
 						</button>

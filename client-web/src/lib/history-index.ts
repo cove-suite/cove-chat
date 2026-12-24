@@ -1,3 +1,4 @@
+import { visibleSource } from '@/lib/markdown';
 import { extractLinks } from './link-extract';
 import type { Message, MessageType } from '@/types/api';
 import type { Page } from './paging';
@@ -84,13 +85,13 @@ export function indexMessage(msg: Pick<Message, 'id' | 'sender_id' | 'sent_at' |
 		else if (mime.startsWith('audio/')) kinds.push('voice');
 		else kinds.push('file');
 		// Links count in the caption only, not in the file name.
-		const links = extractLinks(caption).map((l) => l.url);
+		const links = extractLinks(visibleSource(caption)).map((l) => l.url);
 		if (links.length) kinds.push('link');
 		return { id: msg.id, sender_id: msg.sender_id, sent_at: msg.sent_at, type: msg.type, text: text.slice(0, MAX_TEXT_CHARS), links, kinds };
 	} else {
 		return null;
 	}
-	const links = extractLinks(text).map((l) => l.url);
+	const links = extractLinks(visibleSource(text)).map((l) => l.url);
 	if (links.length) kinds.push('link');
 	return { id: msg.id, sender_id: msg.sender_id, sent_at: msg.sent_at, type: msg.type, text: text.slice(0, MAX_TEXT_CHARS), links, kinds };
 }

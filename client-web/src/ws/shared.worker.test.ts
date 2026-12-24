@@ -84,6 +84,15 @@ describe('shared worker replay to new tabs', () => {
 		vi.restoreAllMocks();
 	});
 
+	it('tells a new tab who is in the open room, until it is empty', () => {
+		const { socket } = signedInTab();
+		const room = { channel_id: 'server-room', users: [{ user_id: 'u1', username: 'sara', avatar_id: '' }] };
+		socket.receive('voice_state', room);
+		expect(openTab().events('voice_state')).toEqual([room]);
+		socket.receive('voice_state', { channel_id: 'server-room', users: [] });
+		expect(openTab().events('voice_state')).toEqual([]);
+	});
+
 	it('gives a tab that reuses the open socket (reload, second tab) the keys the server sent on connect', () => {
 		const { tab } = signedInTab('general', 'random');
 		tab.leave();

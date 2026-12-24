@@ -170,7 +170,12 @@ data class ReportPage(
 
 /** Body of `POST /api/reports/{id}/close`. */
 @Serializable
-data class ReportCloseRequest(val action: String, val note: String? = null)
+data class ReportCloseRequest(
+    val action: String,
+    val note: String? = null,
+    /** With delete_message: also deletes the files that were sent together with the reported one. */
+    val group: Boolean? = null
+)
 
 /** What the moderation queue offers for a report; pure so it is unit-tested directly. */
 object ReportQueueLogic {

@@ -1101,6 +1101,155 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/email": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "**Access:** Server Admin or Owner.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Get the mail server settings",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailServerResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Switching email on needs a successful test of exactly the saved settings first.\n**Access:** Server Admin or Owner, with their password.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Save the mail server settings",
+                "parameters": [
+                    {
+                        "description": "Settings",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailServerRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailServerResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/email/test": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sends to ` + "`" + `to` + "`" + ` with the settings of the request, saved or not.\n**Access:** Server Admin or Owner, with their password.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Send a test email",
+                "parameters": [
+                    {
+                        "description": "Settings and ` + "`" + `to` + "`" + `",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailServerRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailTestResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/emoji": {
             "post": {
                 "security": [
@@ -2618,6 +2767,239 @@ const docTemplate = `{
                         "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/plugins": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Plugins, uploaded bots, marketplace bots and server sticker packs made by admins, on one list.\n**Access:** Server Moderator.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Everything installed on the server",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PluginListResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Multipart ` + "`" + `file` + "`" + ` and ` + "`" + `approval` + "`" + ` (JSON: sha256, permissions, settings, password, channels, username,\nlisted). Everything or nothing.\n**Access:** Server Admin (a plugin with code also needs the password).",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Install a plugin",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "The .coveplugin file",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Approval JSON",
+                        "name": "approval",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PluginListItem"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/plugins/inspect": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Multipart ` + "`" + `file` + "`" + `. Checks everything and says what it brings, what it asks for and which names are\ntaken. Nothing is stored.\n**Access:** Server Admin.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Check a .coveplugin file",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "The .coveplugin file",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PluginInspectResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/plugins/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes everything it added. Stickers already sent stay viewable.\n**Access:** Server Admin.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Remove a plugin",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.StatusResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "**Access:** Server Moderator to switch off; Server Admin to switch on (with the password for code).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Switch a plugin on or off",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Switch",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PluginPatchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PluginListItem"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/plugins/{id}/update": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "As install, for a newer version of the same plugin. New permissions must be accepted. Bot data and\nsticker ids stay.\n**Access:** Server Admin (a plugin with code also needs the password).",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Update a plugin to a newer version",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "The .coveplugin file",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Approval JSON",
+                        "name": "approval",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PluginListItem"
                         }
                     }
                 }
@@ -4147,7 +4529,7 @@ const docTemplate = `{
                         "BotAuth": []
                     }
                 ],
-                "description": "Paged (` + "`" + `{items, next_cursor}` + "`" + `), newest first, with plaintext. Only for bots that were granted\n` + "`" + `messages.read` + "`" + `.\n**Access:** Bot with the ` + "`" + `messages.read` + "`" + ` scope in the channel.",
+                "description": "Paged (` + "`" + `{items, next_cursor}` + "`" + `), newest first, with plaintext. Only for bots that were granted\n` + "`" + `messages.read` + "`" + `. Files sent together carry ` + "`" + `group_id` + "`" + `, ` + "`" + `group_pos` + "`" + ` and ` + "`" + `group_size` + "`" + `; a page is made longer\nthan ` + "`" + `limit` + "`" + ` rather than cut a group, so merge pages by ` + "`" + `id` + "`" + `.\n**Access:** Bot with the ` + "`" + `messages.read` + "`" + ` scope in the channel.",
                 "produces": [
                     "application/json"
                 ],
@@ -7212,7 +7594,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paged (` + "`" + `{items, next_cursor}` + "`" + `), **newest first**: the first page is the latest messages and\n` + "`" + `next_cursor` + "`" + ` points at the next older page (it encodes the position of the oldest message returned).\n` + "`" + `next_cursor` + "`" + ` is empty when the start of the conversation was reached. A malformed ` + "`" + `cursor` + "`" + ` or an\nout-of-range ` + "`" + `limit` + "`" + ` is rejected with 400 ` + "`" + `validation_failed` + "`" + `.\nEach message that has emoji reactions carries ` + "`" + `reactions` + "`" + `: ` + "`" + `[{emoji, count, me, user_ids}]` + "`" + ` (emoji in the order\nfirst used, ` + "`" + `me` + "`" + ` for the caller, ` + "`" + `user_ids` + "`" + ` the first 10 reactors; ` + "`" + `count` + "`" + ` is complete). Reactions are added and\nremoved over the WebSocket (` + "`" + `reaction_add` + "`" + ` / ` + "`" + `reaction_remove` + "`" + `, announced as ` + "`" + `reaction_update` + "`" + `).\nA ` + "`" + `poll` + "`" + ` message carries its plaintext settings as ` + "`" + `poll` + "`" + ` (` + "`" + `{options, multiple, anonymous, closes_at}` + "`" + `) and its\ntally as ` + "`" + `poll_state` + "`" + `: ` + "`" + `{counts, total_voters, closed, my_votes, voters}` + "`" + `; ` + "`" + `voters` + "`" + ` (per option, the first 100\nuser ids) is present only for a non-anonymous poll, an anonymous poll never lists voters.\nA ` + "`" + `location` + "`" + ` message that is shared live carries ` + "`" + `live_state` + "`" + `: ` + "`" + `{lat, lng, acc, updated_at, until, ended}` + "`" + `, the last\nposition the sender reported. ` + "`" + `ended` + "`" + ` is true once the sender stopped sharing or ` + "`" + `until` + "`" + ` passed. Positions arrive\nas ` + "`" + `location_live` + "`" + ` events (docs/api-standard.md).\n**Access:** Channel Member.",
+                "description": "Paged (` + "`" + `{items, next_cursor}` + "`" + `), **newest first**: the first page is the latest messages and\n` + "`" + `next_cursor` + "`" + ` points at the next older page (it encodes the position of the oldest message returned).\n` + "`" + `next_cursor` + "`" + ` is empty when the start of the conversation was reached. A malformed ` + "`" + `cursor` + "`" + ` or an\nout-of-range ` + "`" + `limit` + "`" + ` is rejected with 400 ` + "`" + `validation_failed` + "`" + `.\nEach message that has emoji reactions carries ` + "`" + `reactions` + "`" + `: ` + "`" + `[{emoji, count, me, user_ids}]` + "`" + ` (emoji in the order\nfirst used, ` + "`" + `me` + "`" + ` for the caller, ` + "`" + `user_ids` + "`" + ` the first 10 reactors; ` + "`" + `count` + "`" + ` is complete). Reactions are added and\nremoved over the WebSocket (` + "`" + `reaction_add` + "`" + ` / ` + "`" + `reaction_remove` + "`" + `, announced as ` + "`" + `reaction_update` + "`" + `).\nA ` + "`" + `poll` + "`" + ` message carries its plaintext settings as ` + "`" + `poll` + "`" + ` (` + "`" + `{options, multiple, anonymous, closes_at}` + "`" + `) and its\ntally as ` + "`" + `poll_state` + "`" + `: ` + "`" + `{counts, total_voters, closed, my_votes, voters}` + "`" + `; ` + "`" + `voters` + "`" + ` (per option, the first 100\nuser ids) is present only for a non-anonymous poll, an anonymous poll never lists voters.\nA ` + "`" + `location` + "`" + ` message that is shared live carries ` + "`" + `live_state` + "`" + `: ` + "`" + `{lat, lng, acc, updated_at, until, ended}` + "`" + `, the last\nposition the sender reported. ` + "`" + `ended` + "`" + ` is true once the sender stopped sharing or ` + "`" + `until` + "`" + ` passed. Positions arrive\nas ` + "`" + `location_live` + "`" + ` events (docs/api-standard.md).\nFiles sent together carry ` + "`" + `group_id` + "`" + `, ` + "`" + `group_pos` + "`" + ` and ` + "`" + `group_size` + "`" + `. A page never cuts a group: it is made longer\nthan ` + "`" + `limit` + "`" + ` by the missing parts. Parts that lie apart from the rest of their group (others wrote in between,\nor one was retried) can come back on two pages, so merge pages by ` + "`" + `id` + "`" + `.\n**Access:** Channel Member.",
                 "produces": [
                     "application/json"
                 ],
@@ -7783,6 +8165,62 @@ const docTemplate = `{
                         "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/email/stop": {
+            "get": {
+                "description": "Shows one button and changes nothing, so mail scanners that open links do no harm.\n**Access:** Public, with the signed token of the email.",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "email"
+                ],
+                "summary": "The page of an email's stop link",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Signed token",
+                        "name": "t",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "The button of the stop page, and RFC 8058 one-click unsubscribe.\n**Access:** Public, with the signed token of the email.",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "email"
+                ],
+                "summary": "Stop the email alerts from a stop link",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Signed token",
+                        "name": "t",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }
@@ -9593,6 +10031,209 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/email": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "email"
+                ],
+                "summary": "Get your email alerts",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stores the address unconfirmed and sends a 6-digit code to it.\n**Access:** Authenticated, with your password or a fresh confirmation.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "email"
+                ],
+                "summary": "Add or replace your email address",
+                "parameters": [
+                    {
+                        "description": "Address",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailSetRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "**Access:** Authenticated.",
+                "tags": [
+                    "email"
+                ],
+                "summary": "Remove your email address",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "**Access:** Authenticated.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "email"
+                ],
+                "summary": "Change your email alert choices",
+                "parameters": [
+                    {
+                        "description": "Choices",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailPrefsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/email/confirm": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "**Access:** Authenticated. A code takes five tries and works for ten minutes.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "email"
+                ],
+                "summary": "Confirm your email address",
+                "parameters": [
+                    {
+                        "description": "Code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailConfirmRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.EmailResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -12252,7 +12893,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Closes an open report. ` + "`" + `action` + "`" + ` is ` + "`" + `dismiss` + "`" + ` (nothing to do), ` + "`" + `resolve` + "`" + ` (handled elsewhere, for example by\nremoving the member through ` + "`" + `DELETE /api/channels/{id}/members/{uid}` + "`" + `), ` + "`" + `delete_message` + "`" + ` (removes the reported\nmessage for everyone, message reports only) or ` + "`" + `warn` + "`" + ` (the Cove account sends the reported person a warning\nwith ` + "`" + `note` + "`" + ` added; not for bots, system or other servers' users). The report records who closed it and when, the\ntext the reporter attached is deleted, and the action is written to the audit log. A report that someone already\nclosed answers 409 ` + "`" + `report_closed` + "`" + `; one the caller cannot see, 404.\n**Access:** Server Admin, or owner/admin of the report's group channel.",
+                "description": "Closes an open report. ` + "`" + `action` + "`" + ` is ` + "`" + `dismiss` + "`" + ` (nothing to do), ` + "`" + `resolve` + "`" + ` (handled elsewhere, for example by\nremoving the member through ` + "`" + `DELETE /api/channels/{id}/members/{uid}` + "`" + `), ` + "`" + `delete_message` + "`" + ` (removes the reported\nmessage for everyone, message reports only; with ` + "`" + `group: true` + "`" + ` also the files sent together with it) or ` + "`" + `warn` + "`" + ` (the Cove account sends the reported person a warning\nwith ` + "`" + `note` + "`" + ` added; not for bots, system or other servers' users). The report records who closed it and when, the\ntext the reporter attached is deleted, and the action is written to the audit log. A report that someone already\nclosed answers 409 ` + "`" + `report_closed` + "`" + `; one the caller cannot see, 404.\n**Access:** Server Admin, or owner/admin of the report's group channel.",
                 "consumes": [
                     "application/json"
                 ],
@@ -13657,6 +14298,72 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/themes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Themes that plugins added. None is applied by itself.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "themes"
+                ],
+                "summary": "Themes of this server",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ServerThemeList"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/themes/{id}/{sha256}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The .covetheme file. The client checks it like any theme file.\n**Access:** Authenticated.",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "themes"
+                ],
+                "summary": "Download a server theme",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Theme ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Digest of the file",
+                        "name": "sha256",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/api/users": {
             "get": {
                 "security": [
@@ -14212,6 +14919,54 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/voice/server-room/remove": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Takes the person out of the open room's call and keeps them out for 5 minutes. Never someone of a higher server role.\n**Access:** Moderator, Admin or Owner.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "voice"
+                ],
+                "summary": "Remove someone from the open room",
+                "parameters": [
+                    {
+                        "description": "Who",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ServerRoomRemoveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/healthz": {
             "get": {
                 "tags": [
@@ -14422,6 +15177,16 @@ const docTemplate = `{
                 },
                 "edited_at": {
                     "type": "string"
+                },
+                "group_id": {
+                    "description": "GroupID, GroupPos and GroupSize are set on files sent together: each is a message of its own.",
+                    "type": "string"
+                },
+                "group_pos": {
+                    "type": "integer"
+                },
+                "group_size": {
+                    "type": "integer"
                 },
                 "id": {
                     "type": "string"
@@ -14874,6 +15639,16 @@ const docTemplate = `{
                 "edited_at": {
                     "type": "string"
                 },
+                "group_id": {
+                    "description": "GroupID, GroupPos and GroupSize are set together on a file message sent with others (groups.go). GroupPos is a\npointer so that position 0 is written.",
+                    "type": "string"
+                },
+                "group_pos": {
+                    "type": "integer"
+                },
+                "group_size": {
+                    "type": "integer"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -14971,7 +15746,6 @@ const docTemplate = `{
         "cove_backend_internal_models.MessageType": {
             "type": "string",
             "enum": [
-                "bot",
                 "text",
                 "file",
                 "voice",
@@ -14982,10 +15756,10 @@ const docTemplate = `{
                 "location",
                 "contact",
                 "sos",
-                "reminder"
+                "reminder",
+                "bot"
             ],
             "x-enum-varnames": [
-                "MessageTypeBot",
                 "MessageTypeText",
                 "MessageTypeFile",
                 "MessageTypeVoice",
@@ -14996,7 +15770,8 @@ const docTemplate = `{
                 "MessageTypeLocation",
                 "MessageTypeContact",
                 "MessageTypeSOS",
-                "MessageTypeReminder"
+                "MessageTypeReminder",
+                "MessageTypeBot"
             ]
         },
         "cove_backend_internal_models.PollSettings": {
@@ -15899,6 +16674,10 @@ const docTemplate = `{
                 "permissions": {
                     "$ref": "#/definitions/cove_backend_internal_models.BotPermissions"
                 },
+                "plugin_id": {
+                    "description": "PluginID is set for a bot that a plugin brought; switch it off, update and remove it with the plugin.",
+                    "type": "string"
+                },
                 "settings": {
                     "type": "array",
                     "items": {
@@ -16724,6 +17503,9 @@ const docTemplate = `{
                 "captcha.enabled": {
                     "type": "boolean"
                 },
+                "email.allow_private": {
+                    "type": "boolean"
+                },
                 "emoji.default_style": {
                     "type": "string",
                     "enum": [
@@ -16934,6 +17716,12 @@ const docTemplate = `{
                 },
                 "voice.public_ip": {
                     "type": "string"
+                },
+                "voice.server_room": {
+                    "type": "boolean"
+                },
+                "voice.server_room_max": {
+                    "type": "integer"
                 },
                 "whisper.enabled": {
                     "type": "boolean"
@@ -17283,6 +18071,156 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.EmailConfirmRequest": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.EmailPrefsRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "language": {
+                    "type": "string"
+                },
+                "only_direct": {
+                    "type": "boolean"
+                },
+                "wait_minutes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.EmailResponse": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "confirmed": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "only_direct": {
+                    "type": "boolean"
+                },
+                "problem": {
+                    "description": "Problem is \"refused\" after the mail server refused the address.",
+                    "type": "string"
+                },
+                "wait_minutes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.EmailServerRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "from": {
+                    "type": "string"
+                },
+                "host": {
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password is your own.",
+                    "type": "string"
+                },
+                "port": {
+                    "type": "integer"
+                },
+                "security": {
+                    "type": "string"
+                },
+                "server_url": {
+                    "type": "string"
+                },
+                "smtp_password": {
+                    "type": "string"
+                },
+                "to": {
+                    "description": "To is where the test mail goes (test only).",
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.EmailServerResponse": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "from": {
+                    "type": "string",
+                    "example": "Cove \u003ccove@example.com\u003e"
+                },
+                "has_password": {
+                    "type": "boolean"
+                },
+                "host": {
+                    "type": "string"
+                },
+                "port": {
+                    "type": "integer",
+                    "example": 587
+                },
+                "security": {
+                    "type": "string",
+                    "enum": [
+                        "starttls",
+                        "tls",
+                        "none"
+                    ]
+                },
+                "server_url": {
+                    "type": "string",
+                    "example": "https://chat.example.com"
+                },
+                "tested_at": {
+                    "description": "TestedAt is when a test mail went out with exactly these settings; absent when none did.",
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.EmailSetRequest": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "language": {
+                    "description": "Language of the mails; left out, the Accept-Language header counts.",
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.EmailTestResponse": {
+            "type": "object",
+            "properties": {
+                "sent_at": {
                     "type": "string"
                 }
             }
@@ -18403,6 +19341,10 @@ const docTemplate = `{
                 "owner_name": {
                     "type": "string"
                 },
+                "plugin_id": {
+                    "description": "PluginID is set for a pack a plugin added; only the plugin changes it.",
+                    "type": "string"
+                },
                 "scope": {
                     "type": "string",
                     "enum": [
@@ -18565,6 +19507,306 @@ const docTemplate = `{
                 },
                 "pinned_by": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.PluginBotView": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string"
+                },
+                "commands": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.BotPackageCommand"
+                    }
+                },
+                "has_code": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "limits": {
+                    "$ref": "#/definitions/cove_backend_internal_models.BotLimits"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PluginConflict": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "plugin",
+                        "theme",
+                        "emoji",
+                        "bot"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PluginContents": {
+            "type": "object",
+            "properties": {
+                "bot": {
+                    "$ref": "#/definitions/internal_api.PluginBotView"
+                },
+                "emoji": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "stickers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.PluginPackView"
+                    }
+                },
+                "themes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.PluginThemeView"
+                    }
+                }
+            }
+        },
+        "internal_api.PluginExisting": {
+            "type": "object",
+            "properties": {
+                "is_update": {
+                    "type": "boolean"
+                },
+                "new_settings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "permission_diff": {
+                    "$ref": "#/definitions/cove_backend_internal_botpkg.Diff"
+                },
+                "same_version": {
+                    "type": "boolean"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PluginInspectResponse": {
+            "type": "object",
+            "properties": {
+                "author": {
+                    "type": "string"
+                },
+                "blocked": {
+                    "description": "Blocked says why it cannot be installed now: uploads_disabled, code_disabled, limit_reached.",
+                    "type": "string"
+                },
+                "conflicts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.PluginConflict"
+                    }
+                },
+                "contents": {
+                    "$ref": "#/definitions/internal_api.PluginContents"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "existing": {
+                    "$ref": "#/definitions/internal_api.PluginExisting"
+                },
+                "homepage": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "license": {
+                    "type": "string"
+                },
+                "min_server_version": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "needs_password": {
+                    "type": "boolean"
+                },
+                "permissions": {
+                    "$ref": "#/definitions/cove_backend_internal_models.BotPermissions"
+                },
+                "settings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.BotPackageSetting"
+                    }
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "signature_present": {
+                    "type": "boolean"
+                },
+                "signed": {
+                    "type": "boolean"
+                },
+                "verified": {
+                    "type": "boolean"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PluginListItem": {
+            "type": "object",
+            "properties": {
+                "author": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "needs_password": {
+                    "description": "NeedsPassword says switching it on asks for the password (a plugin with code).",
+                    "type": "boolean"
+                },
+                "parts": {
+                    "$ref": "#/definitions/internal_api.PluginParts"
+                },
+                "signed": {
+                    "type": "boolean"
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "plugin",
+                        "package",
+                        "marketplace",
+                        "manual"
+                    ]
+                },
+                "update_available": {
+                    "type": "boolean"
+                },
+                "verified": {
+                    "type": "boolean"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PluginListResponse": {
+            "type": "object",
+            "properties": {
+                "can_install": {
+                    "type": "boolean"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.PluginListItem"
+                    }
+                }
+            }
+        },
+        "internal_api.PluginPackView": {
+            "type": "object",
+            "properties": {
+                "attribution": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "items": {
+                    "type": "integer"
+                },
+                "license": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PluginParts": {
+            "type": "object",
+            "properties": {
+                "bot": {
+                    "type": "boolean"
+                },
+                "emoji": {
+                    "type": "integer"
+                },
+                "stickers": {
+                    "type": "integer"
+                },
+                "themes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.PluginPatchRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "password": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PluginThemeView": {
+            "type": "object",
+            "properties": {
+                "author": {
+                    "type": "string"
+                },
+                "base": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -18878,6 +20120,10 @@ const docTemplate = `{
             "properties": {
                 "action": {
                     "type": "string"
+                },
+                "group": {
+                    "description": "Group, with delete_message, also removes the files sent together with the reported message.",
+                    "type": "boolean"
                 },
                 "note": {
                     "type": "string"
@@ -19584,6 +20830,57 @@ const docTemplate = `{
                     "description": "UserStickersEnabled is false when the admin switched user-made sticker packs off.",
                     "type": "boolean",
                     "example": true
+                }
+            }
+        },
+        "internal_api.ServerRoomRemoveRequest": {
+            "type": "object",
+            "properties": {
+                "user_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.ServerTheme": {
+            "type": "object",
+            "properties": {
+                "author": {
+                    "type": "string"
+                },
+                "base": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "plugin_name": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.ServerThemeList": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.ServerTheme"
+                    }
                 }
             }
         },

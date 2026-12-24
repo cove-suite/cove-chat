@@ -1,6 +1,5 @@
 package com.cove.chat.ui.components
 
-import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,10 +48,7 @@ private val WATER = "M-32 30q4-5 8 0" + "t8 0".repeat(13) + "V80H-32z"
  */
 @Composable
 fun TideLoader(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val still = remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
+    val still = com.cove.chat.ui.theme.rememberReducedMotion()
     val level: State<Float>
     val flow: State<Float>
     if (still) {

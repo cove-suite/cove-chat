@@ -14,6 +14,7 @@ import (
 	"cove/backend/internal/captcha"
 	"cove/backend/internal/cluster"
 	"cove/backend/internal/config"
+	"cove/backend/internal/email"
 	"cove/backend/internal/federation"
 	"cove/backend/internal/geoip"
 	"cove/backend/internal/gifs"
@@ -167,8 +168,16 @@ type Handler struct {
 	// SSONet overrides how sign-in providers are reached (tests); the address check stays.
 	SSONet *sso.Net
 
+	// MailNet overrides how the mail server is reached (tests); the address check stays.
+	MailNet *email.Net
+	mailWG  sync.WaitGroup // code emails being sent
+
 	// Packs overrides the built-in emoji and sticker assets (tests); nil means the ones embedded in the binary.
 	Packs *packs.Catalog
+
+	// pluginMu lets one plugin change run at a time; PluginStep is called after each step of one (tests).
+	pluginMu   sync.Mutex
+	PluginStep func(step string) error
 }
 
 // NewRouter wires the full HTTP API with rate limiting.
@@ -219,6 +228,19 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 		return globalLimiter.Limit(signedIn(h.requireAdmin(levelOwner, handler)))
 	}
 	mux.Handle("GET /api/admin/overview", protectAdmin(h.AdminOverview))
+	// Email alerts (docs/email.md). The mail server is for admins and the owner.
+	mux.Handle("GET /api/admin/email", protectInstaller(h.AdminGetEmail))
+	mux.Handle("PUT /api/admin/email", protectInstaller(h.AdminPutEmail))
+	mux.Handle("POST /api/admin/email/test", protectInstaller(h.AdminTestEmail))
+	mux.Handle("GET /api/me/email", protect(h.GetMyEmail))
+	mux.Handle("POST /api/me/email", protect(h.SetMyEmail))
+	mux.Handle("POST /api/me/email/confirm", protect(h.ConfirmMyEmail))
+	mux.Handle("PATCH /api/me/email", protect(h.UpdateMyEmail))
+	mux.Handle("DELETE /api/me/email", protect(h.DeleteMyEmail))
+	// The stop link of an alert: no session, the signed token is the proof.
+	mux.Handle("GET /api/email/stop", globalLimiter.Limit(http.HandlerFunc(h.EmailStopPage)))
+	mux.Handle("POST /api/email/stop", globalLimiter.Limit(http.HandlerFunc(h.EmailStop)))
+	mux.Handle("POST /api/voice/server-room/remove", protectAdmin(h.RemoveFromServerRoom))
 	mux.Handle("GET /api/admin/config", protectAdmin(h.AdminGetConfig))
 	mux.Handle("PATCH /api/admin/config", protectAdmin(h.AdminUpdateConfig))
 	mux.Handle("GET /api/admin/invites", protectAdmin(h.AdminListInvites))
@@ -264,6 +286,15 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/admin/bot-packages/{id}/update", protectInstaller(h.BotPackageUpdate))
 	mux.Handle("GET /api/admin/bot-packages/{id}/logs", protectInstaller(h.BotPackageLogs))
 	mux.Handle("DELETE /api/admin/bot-packages/{id}", protectInstaller(h.BotPackageUninstall))
+	// Plugins (docs/plugins.md). Moderators read the list and may switch one off.
+	mux.Handle("GET /api/admin/plugins", protectAdmin(h.AdminListPlugins))
+	mux.Handle("POST /api/admin/plugins/inspect", protectInstaller(h.AdminInspectPlugin))
+	mux.Handle("POST /api/admin/plugins", protectInstaller(h.AdminInstallPlugin))
+	mux.Handle("POST /api/admin/plugins/{id}/update", protectInstaller(h.AdminUpdatePlugin))
+	mux.Handle("PATCH /api/admin/plugins/{id}", protectAdmin(h.AdminPatchPlugin))
+	mux.Handle("DELETE /api/admin/plugins/{id}", protectInstaller(h.AdminDeletePlugin))
+	mux.Handle("GET /api/themes", protect(h.ListServerThemes))
+	mux.Handle("GET /api/themes/{id}/{sha256}", protect(h.GetServerTheme))
 	// Emoji packs and stickers (docs/packs-api.md). Admin management first; the catch-all below stays last.
 	mux.Handle("GET /api/admin/packs", protectAdmin(h.AdminListPacks))
 	mux.Handle("POST /api/admin/packs", protectAdmin(h.AdminCreatePack))

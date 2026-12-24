@@ -160,6 +160,9 @@ class WebSocketManager(private val prefs: PreferencesManager) {
     /** `channel_prefs`: your mute / pin / archive prefs of a chat changed (on this or another device). */
     private val _channelPrefsFlow = MutableSharedFlow<com.cove.chat.data.model.ChannelPrefs>(extraBufferCapacity = 32)
     val channelPrefsFlow: SharedFlow<com.cove.chat.data.model.ChannelPrefs> = _channelPrefsFlow.asSharedFlow()
+    /** `read_state`: you read a chat on another device. */
+    private val _ownReadFlow = MutableSharedFlow<com.cove.chat.data.model.ReadState>(extraBufferCapacity = 32)
+    val ownReadFlow: SharedFlow<com.cove.chat.data.model.ReadState> = _ownReadFlow.asSharedFlow()
 
     /** `invite_refused`: a remote server did not accept a federated invitation. */
     private val _inviteRefusedFlow = MutableSharedFlow<InviteRefused>(extraBufferCapacity = 8)
@@ -349,6 +352,7 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                     val m = json.decodeFromJsonElement<Message>(payload)
                     // A sent message ends that sender's "typing".
                     _typingState.update { TypingLogic.onCleared(it, m.channelId, m.senderId) }
+                    com.cove.chat.data.model.GroupMemory.note(m)
                     _messageFlow.emit(m)
                 }
                 "typing", "typing_stop" -> {
@@ -368,7 +372,9 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                 }
                 "message_update" -> _messageUpdateFlow.emit(json.decodeFromJsonElement<Message>(payload))
                 "message_delivery" -> _deliveryFlow.emit(json.decodeFromJsonElement<DeliveryUpdate>(payload))
-                "message_delete" -> _messageDeleteFlow.emit(json.decodeFromJsonElement<MessageDeletePayload>(payload))
+                "message_delete" -> _messageDeleteFlow.emit(
+                    json.decodeFromJsonElement<MessageDeletePayload>(payload).also { com.cove.chat.data.model.GroupMemory.remove(it.messageId) }
+                )
                 "reaction_update" -> _reactionFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionUpdate>(payload))
                 "reaction_error" -> _reactionErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionError>(payload))
                 "poll_update" -> _pollUpdateFlow.emit(json.decodeFromJsonElement<com.cove.chat.polls.PollUpdate>(payload))
@@ -398,6 +404,7 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                 }
                 "reminder_update" -> _reminderFlow.emit(Unit)
                 "folders_update" -> _foldersFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.FoldersState>(payload))
+                "read_state" -> _ownReadFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReadState>(payload))
                 "channel_prefs" -> _channelPrefsFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ChannelPrefs>(payload))
                 "invite_refused" -> {
                     parseInviteRefused(root)?.let { _inviteRefusedFlow.emit(it) }
@@ -422,6 +429,7 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                 // WebRTC signaling events (names match backend/internal/rtc)
                 "call_joined", "call_publish_answer", "call_subscribe_offer", "call_ice_candidate",
                 "call_participant_joined", "call_participant_left", "call_track_state", "call_error",
+                "call_ended", "voice_state",
                 "call_offer", "call_answer", "call_candidate", "call_user_joined", "call_user_left",
                 "call_tracks_updated" -> _signalingFlow.emit(Pair(type, payload))
             }
@@ -439,7 +447,8 @@ class WebSocketManager(private val prefs: PreferencesManager) {
         mentions: com.cove.chat.ui.screens.MentionExtractor.Result = com.cove.chat.ui.screens.MentionExtractor.Result.NONE,
         /** Encrypted link preview (text messages only); see LinkPreviewPayload. */
         preview: String? = null,
-        poll: com.cove.chat.polls.PollSettings? = null
+        poll: com.cove.chat.polls.PollSettings? = null,
+        group: com.cove.chat.data.model.GroupFields? = null
     ): Boolean {
         val (ciphertext, nonce) = CryptoManager.encryptMessage(channelId, text) ?: return false
         val payload = OutboundChatMessagePayload(
@@ -453,7 +462,10 @@ class WebSocketManager(private val prefs: PreferencesManager) {
             mentionEveryone = mentions.everyone,
             mentionHere = mentions.here,
             preview = if (type == "text") preview else null,
-            poll = poll
+            poll = poll,
+            groupId = group?.id,
+            groupPos = group?.pos,
+            groupSize = group?.size
         )
         return sendSignaling("message", json.encodeToJsonElement(payload))
     }
@@ -487,8 +499,8 @@ class WebSocketManager(private val prefs: PreferencesManager) {
         scope.launch { sendTyping(channelId, stop) }
     }
 
-    suspend fun deleteMessage(channelId: String, messageId: String): Boolean =
-        sendSignaling("message_delete", json.encodeToJsonElement(OutboundDeletePayload(channelId, messageId)))
+    suspend fun deleteMessage(channelId: String, messageId: String, group: Boolean = false): Boolean =
+        sendSignaling("message_delete", json.encodeToJsonElement(OutboundDeletePayload(channelId, messageId, if (group) true else null)))
 
     /** Adds ([add] = true) or removes my [emoji] reaction; the change shows when the server's `reaction_update` arrives. */
     suspend fun setReaction(channelId: String, messageId: String, emoji: String, add: Boolean): Boolean =

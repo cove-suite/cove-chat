@@ -15,6 +15,8 @@ object ApiErrors {
      * detail filled in) run through [translate]; any other message is returned unchanged.
      */
     fun localize(message: String, translate: (String) -> String): String {
+        // Any screen that changes a bot, pack or emoji can be told that a plugin owns it.
+        if (message == "plugins.errors.owned") return translate(com.cove.chat.ui.components.PluginsEn.getValue(message))
         val m = KEY.matchEntire(message) ?: return message
         val english = en[m.groupValues[1]] ?: return translate("Something went wrong.")
         return translate(english).replace("{detail}", m.groupValues[2])

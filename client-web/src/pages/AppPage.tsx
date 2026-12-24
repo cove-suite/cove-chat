@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import type { PanelImperativeHandle } from 'react-resizable-panels';
 import {
 	ResizableHandle,
@@ -14,6 +14,7 @@ import { usePushSync } from '@/domains/push/hooks/use-push-sync';
 import RightSidebar from '@/components/Layout/RightSidebar';
 import { NavStrip } from '@/components/Layout/NavStrip';
 import ChatArea from '@/components/ChatArea';
+import { Room } from '@/domains/voice/room/lazy';
 import { ChatBackgroundPattern } from '@/components/Chat/ChatBackgroundPattern';
 import { EmptyState } from '@cove-suite/ui';
 import { loadDoodles, NoChatOpenDoodle, OfflineDoodle } from '@/components/doodles';
@@ -50,6 +51,7 @@ export default function AppPage() {
 	const refreshChannels = useChannelStore((state) => state.refreshChannels);
 
 	const { t } = useTranslation();
+	const roomOpen = useAppStore((state) => state.roomOpen);
 	// Whisper switched off by the server admin: its UI is not rendered, and anything still open is closed.
 	const whisperEnabled = useServerFeature('whisper');
 	const { isLoaded: capabilitiesLoaded } = useServerCapabilities();
@@ -206,6 +208,11 @@ export default function AppPage() {
 		<div className="flex flex-col flex-1 bg-background relative overflow-hidden">
 			{activeChannel ? (
 				<ChatArea channel={activeChannel} />
+			) : roomOpen ? (
+				<Suspense fallback={null}>
+					<MacDragStrip />
+					<Room part="view" />
+				</Suspense>
 			) : (
 				<>
 					<MacDragStrip />
@@ -240,14 +247,14 @@ export default function AppPage() {
 			{isMobile ? (
 				<>
 					{/* Mobile App Navigation Logic */}
-					{!activeChannel ? (
+					{!activeChannel && !roomOpen ? (
 						// Mode 1: Chat Selector (Main Page)
-						<div className="flex-1 flex flex-col overflow-hidden animate-in fade-in slide-in-from-left-4 rtl:slide-in-from-right-4 duration-300">
+						<div className="flex-1 flex flex-col overflow-hidden">
 							{renderLeftSidebar()}
 						</div>
 					) : (
 						// Mode 2: Dedicated Chat View
-						<div className="flex-1 flex flex-col overflow-hidden animate-in fade-in slide-in-from-right-4 rtl:slide-in-from-left-4 duration-300">
+						<div className="flex-1 flex flex-col overflow-hidden">
 							{renderChatArea()}
 						</div>
 					)}

@@ -31,13 +31,15 @@ interface Props {
 	/** Updating this bot: the package must be a newer version of it. Without it a package of an installed bot is an update too. */
 	updateBotId?: string;
 	updatePackageId?: string;
+	/** A file that was already picked, checked as soon as the dialog opens. */
+	initialFile?: File;
 }
 
 /**
  * Upload a bot package: pick the file, review what it asks for, fill in its settings, choose the chats and install.
  * The server checks the whole package again on install; nothing here is trusted.
  */
-export function BotPackageUpload({ open, onClose, policy, updateBotId, updatePackageId }: Props) {
+export function BotPackageUpload({ open, onClose, policy, updateBotId, updatePackageId, initialFile }: Props) {
 	const { t } = useTranslation();
 	const inspect = useBotPackageInspect();
 	const [file, setFile] = useState<File | null>(null);
@@ -74,6 +76,13 @@ export function BotPackageUpload({ open, onClose, policy, updateBotId, updatePac
 		}
 	};
 
+	const started = useRef<File | null>(null);
+	useEffect(() => {
+		if (!open || !initialFile || started.current === initialFile) return;
+		started.current = initialFile;
+		void pick(initialFile);
+	});
+
 	return (
 		<ModalShell
 			open={open}
@@ -106,8 +115,19 @@ export function BotPackageUpload({ open, onClose, policy, updateBotId, updatePac
 	);
 }
 
-function DropZone({ busy, onFile }: { busy: boolean; onFile: (f: File) => void }) {
+interface DropZoneProps {
+	busy: boolean;
+	onFile: (f: File) => void;
+	/** Words and file types for another kind of file; a bot package by default. */
+	accept?: string;
+	prompt?: string;
+	chooseLabel?: string;
+	testId?: string;
+}
+
+export function DropZone({ busy, onFile, accept = '.covebot,application/zip,application/octet-stream', prompt, chooseLabel, testId = 'bot-package-input' }: DropZoneProps) {
 	const { t } = useTranslation();
+	const choose = chooseLabel ?? t('admin.bot_packages.choose_file');
 	const input = useRef<HTMLInputElement>(null);
 	const [over, setOver] = useState(false);
 	const onDrop = (e: DragEvent) => {
@@ -129,17 +149,17 @@ function DropZone({ busy, onFile }: { busy: boolean; onFile: (f: File) => void }
 			}`}
 		>
 			{busy ? <IconLoader className="animate-spin text-muted-foreground" /> : <IconUpload className="text-muted-foreground" />}
-			<p className="text-sm text-foreground">{t(busy ? 'admin.bot_packages.checking' : 'admin.bot_packages.drop_here')}</p>
+			<p className="text-sm text-foreground">{busy ? t('admin.bot_packages.checking') : (prompt ?? t('admin.bot_packages.drop_here'))}</p>
 			<Button variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
-				{t('admin.bot_packages.choose_file')}
+				{choose}
 			</Button>
 			<input
 				ref={input}
 				type="file"
-				accept=".covebot,application/zip,application/octet-stream"
+				accept={accept}
 				className="sr-only"
-				aria-label={t('admin.bot_packages.choose_file')}
-				data-testid="bot-package-input"
+				aria-label={choose}
+				data-testid={testId}
 				onChange={(e) => {
 					const f = e.target.files?.[0];
 					e.target.value = '';

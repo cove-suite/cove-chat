@@ -31,7 +31,7 @@ export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => 
 
 	return (
 		<div className={`${isMobile ? 'w-full px-6' : 'w-[260px] border-e border-border/50 px-4'} bg-secondary flex flex-col overflow-y-auto pt-8 pb-4 h-full ${isMobile ? 'pt-safe' : ''}`}>
-			<div className="space-y-6">
+			<div data-marker-group className="space-y-6">
 				<div>
 					<div className="text-[11px] font-bold text-muted-foreground uppercase px-3 mb-1.5 tracking-wider">
 						{t('settings.title')}

@@ -110,6 +110,39 @@ Default: `24`
 
 Number of hours before the authentication token and session expire.
 
+### `security.passkeys`
+
+Default: `true`
+
+Sign-in with passkeys. They also need frontend_origin to be an https:// address with a host name (not an IP); with
+[server] dev = true, http://localhost works too. Passkeys are tied to that host name: changing it stops them working.
+
+### `security.password_sign_in`
+
+Default: `true`
+
+Whether people other than the owner may sign in with a password. false only takes effect while a tested single
+sign-on provider is switched on (see docs/sso.md); "cove-server allow-passwords" turns it back on.
+
+### `security.sso_allow_private`
+
+Default: `false`
+
+Let a single sign-on provider be inside the private network. Loopback and link-local stay refused.
+
+### `security.require_protection`
+
+Default: `"nobody"`
+
+Who must protect their account with two-step sign-in or a passkey: "nobody", "team" (owner, admins and moderators)
+or "everyone".
+
+### `security.protection_days`
+
+Default: `7`
+
+Days they have to set it up, counted from the first time the server asks each person: 0, 3, 7, 14 or 30.
+
 ## `[database]`
 
 ### `database.driver`
@@ -266,6 +299,17 @@ Group audio/video calling + screen share engine.
 Default: `10`
 
 Maximum participants in a single call (resource cap; enforced at join).
+
+### `voice.server_room`
+
+Default: `false`
+
+The open room: one call that every person of this server may join at any time. Nothing rings. Admins can change
+both in Server admin while the server runs.
+
+### `voice.server_room_max`
+
+Default: `25`
 
 ### `voice.webrtc_port_min`
 
@@ -991,4 +1035,47 @@ true refuses a catalog that has no valid catalog.json.sig next to it
 Default: `""` (commented out in the example; optional)
 
 ed25519 public key (base64) the signature is checked against; see scripts/sign-marketplace.mjs
+
+## `[email]`
+
+Email alerts about unread messages for people who are away (docs/email.md). Off by default. Set it up in
+Server admin, which keeps the mail password sealed in the database and sends a test first.
+
+### `email.enabled`
+
+Default: `false`
+
+### `email.host`
+
+Default: `""`
+
+### `email.port`
+
+Default: `587`
+
+### `email.security`
+
+Default: `"starttls"`
+
+    "starttls", "tls", or "none" for a mail server on this machine only.
+
+### `email.username`
+
+Default: `""`
+
+### `email.from`
+
+Default: `""`
+
+### `email.server_url`
+
+Default: `""`
+
+The address people open Cove at; the emails link to it.
+
+### `email.allow_private`
+
+Default: `false`
+
+true lets the mail server be in your own network or on this machine.
 

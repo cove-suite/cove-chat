@@ -253,6 +253,18 @@ host[:port]، یا یک URL؛ خالی یعنی AWS
 
 بیشینهٔ شرکت‌کنندگان در یک تماس (سقف منابع؛ هنگام پیوستن اعمال می‌شود).
 
+### `voice.server_room`
+
+پیش‌فرض: `false`
+
+اتاق باز را روشن می‌کند: یک تماس که همهٔ افراد این سرور هر وقت بخواهند می‌توانند به آن بپیوندند. چیزی زنگ نمی‌خورد. مدیران می‌توانند آن را هنگام کار سرور تغییر دهند.
+
+### `voice.server_room_max`
+
+پیش‌فرض: `25`
+
+گنجایش اتاق باز، از 2 تا 100 نفر.
+
 ### `voice.webrtc_port_min`
 
 پیش‌فرض: `50000`
@@ -657,3 +669,46 @@ true به وب‌هوک‌ها اجازه می‌دهد به شبکه‌های �
 پیش‌فرض: `25` (در مثال به‌صورت کامنت است؛ اختیاری)
 
 درخواست در ثانیه به ازای هر توکن ربات
+
+## `[email]`
+
+Email alerts about unread messages for people who are away (docs/email.md). Off by default. Set it up in
+Server admin, which keeps the mail password sealed in the database and sends a test first.
+
+### `email.enabled`
+
+Default: `false`
+
+### `email.host`
+
+Default: `""`
+
+### `email.port`
+
+Default: `587`
+
+### `email.security`
+
+Default: `"starttls"`
+
+    "starttls", "tls", or "none" for a mail server on this machine only.
+
+### `email.username`
+
+Default: `""`
+
+### `email.from`
+
+Default: `""`
+
+### `email.server_url`
+
+Default: `""`
+
+The address people open Cove at; the emails link to it.
+
+### `email.allow_private`
+
+Default: `false`
+
+true lets the mail server be in your own network or on this machine.

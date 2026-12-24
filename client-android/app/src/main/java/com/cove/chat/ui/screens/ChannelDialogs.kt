@@ -404,7 +404,7 @@ fun ChannelSettingsDialog(
                 Column(Modifier.fillMaxWidth().clip(CoveShapes.md).background(c.popover).padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         CoveButton("Send to friends", size = ButtonSize.Sm, onClick = { showFriendPicker = true })
-                        CoveButton("Copy invite", variant = ButtonVariant.Secondary, size = ButtonSize.Sm, onClick = {
+                        com.cove.chat.ui.components.CoveCopyButton(text = "Copy invite", variant = ButtonVariant.Secondary, onCopy = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("Invite", inviteUrl))
                             toast("Invite copied")

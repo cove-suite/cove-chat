@@ -8,6 +8,7 @@ import { CustomEmojiImage } from '@/domains/emoji/components/emoji';
 import { useCustomEmoji } from '@/domains/emoji/hooks/use-emoji';
 import { isValidEmojiName, normalizeEmojiName } from '@/domains/emoji/utils/emoji-text';
 import { packErrorMessage } from '@/domains/stickers/utils/pack-errors';
+import { toastPluginOwned } from '@/domains/plugins/owned';
 import { MAX_UPLOAD_BYTES } from '@/domains/stickers/utils/sticker-upload';
 import { useAdminAddCustomEmoji, useAdminDeleteCustomEmoji } from '../api/use-admin-packs';
 
@@ -79,7 +80,7 @@ export function CustomEmojiSection() {
 								variant="ghost"
 								className="text-destructive"
 								disabled={remove.isPending}
-								onClick={() => remove.mutate(item.name, { onError: (err) => toast.error(packErrorMessage(err, t)) })}
+								onClick={() => remove.mutate(item.name, { onError: (err) => toastPluginOwned(err) || toast.error(packErrorMessage(err, t)) })}
 								aria-label={t('admin.packs.emoji_delete', { name: item.name })}
 							>
 								<IconTrash className="h-4 w-4" />

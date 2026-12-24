@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { IconClose, IconFileText, IconSmile } from '@cove-suite/icons';
 
 import { AttachMenu } from '@/components/attach-menu';
+import { FormatBar } from '@/components/format-toolbar-lazy';
 import { composerButtonClass, composerButtonOpenClass, COMPOSER_ICON_SIZE } from '@/components/composer-button';
 import { ComposerEmojiPanel } from '@/domains/messages/components/composer-emoji-panel';
 import { insertAtSelection } from '@/domains/emoji/utils/insert-text';
@@ -176,6 +177,7 @@ export const WhisperComposer = ({
 								size={COMPOSER_ICON_SIZE}
 								renderIdle={(start) => (
 									<ComposerActionButton
+										scope={channelId}
 										hasContent={hasContent}
 										sending={isSending}
 										disabled={disabled}
@@ -190,6 +192,8 @@ export const WhisperComposer = ({
 					</div>
 				</div>
 			</div>
+
+			<FormatBar inputRef={textareaRef} value={inputText} onChange={setInputText} />
 
 			{showEmoji && (
 				<ComposerEmojiPanel

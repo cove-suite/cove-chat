@@ -22,17 +22,27 @@ const (
 	readPruneAbove = 4096
 )
 
-// readSlot is the coalescing state of one (user, channel).
+// readKey names one stream of read events: read_update, or (own) the reader's read_state.
+type readKey struct {
+	typingKey
+	own bool
+}
+
+// readSlot is the coalescing state of one stream.
 type readSlot struct {
-	last    time.Time   // when a read_update was last sent
-	pending *time.Time  // the latest read that arrived inside the interval
+	last    time.Time   // when an event was last sent
+	pending func()      // sends the latest read that arrived inside the interval
 	timer   *time.Timer // flushes pending when the interval ends
 }
 
-// shareRead is called after a read receipt moved the user's last_read_at to `at`. It sends the update now when the
-// user's last one is older than the interval, and otherwise holds it (latest wins) until the interval has passed.
+// shareRead is called after a read receipt moved the user's last_read_at to `at`.
 func (h *Hub) shareRead(userID, channelID string, at time.Time) {
-	k := typingKey{userID, channelID}
+	h.coalesceRead(readKey{typingKey: typingKey{userID, channelID}}, func() { h.sendReadUpdate(userID, channelID, at) })
+}
+
+// coalesceRead runs send now when the stream's last event is older than the interval, and otherwise holds it (latest
+// wins) until the interval has passed.
+func (h *Hub) coalesceRead(k readKey, send func()) {
 	now := time.Now()
 	h.readMu.Lock()
 	if h.readClosed {
@@ -40,7 +50,7 @@ func (h *Hub) shareRead(userID, channelID string, at time.Time) {
 		return
 	}
 	if h.readSlots == nil {
-		h.readSlots = make(map[typingKey]*readSlot)
+		h.readSlots = make(map[readKey]*readSlot)
 	}
 	slot := h.readSlots[k]
 	if slot == nil {
@@ -57,10 +67,10 @@ func (h *Hub) shareRead(userID, channelID string, at time.Time) {
 	if slot.timer == nil && now.Sub(slot.last) >= readUpdateInterval {
 		slot.last = now
 		h.readMu.Unlock()
-		h.sendReadUpdate(userID, channelID, at)
+		send()
 		return
 	}
-	slot.pending = &at
+	slot.pending = send
 	if slot.timer == nil {
 		h.background.Add(1)
 		slot.timer = time.AfterFunc(readUpdateInterval-now.Sub(slot.last), func() {
@@ -71,8 +81,8 @@ func (h *Hub) shareRead(userID, channelID string, at time.Time) {
 	h.readMu.Unlock()
 }
 
-// flushRead sends the read that was held back for the key.
-func (h *Hub) flushRead(k typingKey) {
+// flushRead sends the event that was held back for the key.
+func (h *Hub) flushRead(k readKey) {
 	h.readMu.Lock()
 	slot := h.readSlots[k]
 	if slot == nil || h.readClosed {
@@ -80,12 +90,12 @@ func (h *Hub) flushRead(k typingKey) {
 		return
 	}
 	slot.timer = nil
-	at := slot.pending
+	send := slot.pending
 	slot.pending = nil
 	slot.last = time.Now()
 	h.readMu.Unlock()
-	if at != nil {
-		h.sendReadUpdate(k.userID, k.channelID, *at)
+	if send != nil {
+		send()
 	}
 }
 

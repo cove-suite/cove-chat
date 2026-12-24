@@ -1,5 +1,5 @@
 // tab-notify.ts
-import { useChannelStore } from '@/store/store';
+import { useAuthStore, useChannelStore } from '@/store/store';
 import { useWhisperStore } from '@/store/whisperStore';
 import type { Channel } from '@/types/api';
 import { isMuted } from '@/domains/channels/utils/chat-prefs';
@@ -10,6 +10,7 @@ import { isWails } from './wails';
  * Tab-icon unread badge (Slack/Discord style): while any chat the user is in has unseen messages — or another user
  * is requesting to start a Whisper session — the browser tab shows the app icon with a red dot; once every chat has
  * been read and no invite is pending, the plain icon returns. No counts, no title changes — just the dot on/off.
+ * An installed web app's icon and the desktop app's taskbar, dock and tray icons also carry the number.
  */
 
 const ICON_HREF = '/favicon.svg';
@@ -26,9 +27,14 @@ export function hasUnseenMessages(
 	return channels.some((c) => !c.archived && !isMuted(c, now) && (c.unread_count ?? 0) > 0);
 }
 
-/** The number on an installed app's icon: messages waiting in chats that may notify. Browsers without it do nothing. */
+/** Messages waiting in chats that may notify. */
+function unreadTotal(channels: Pick<Channel, 'archived' | 'unread_count' | 'muted_until'>[]): number {
+	return channels.reduce((sum, c) => sum + (c.archived || isMuted(c) ? 0 : (c.unread_count ?? 0)), 0);
+}
+
+/** The number on an installed app's icon. Browsers without it do nothing. */
 function showCount(channels: Pick<Channel, 'archived' | 'unread_count' | 'muted_until'>[]): void {
-	const n = channels.reduce((sum, c) => sum + (c.archived || isMuted(c) ? 0 : (c.unread_count ?? 0)), 0);
+	const n = unreadTotal(channels);
 	if (n === shownCount || !('setAppBadge' in navigator)) return;
 	shownCount = n;
 	navigator.setAppBadge(n).catch(() => {}); // 0 clears it; a page that is not installed may be refused
@@ -53,6 +59,52 @@ export function hasUnseenWhisperMessages(
  * the same icon notification as unseen messages, regardless of the peer's DM mute/archive state. */
 export function hasPendingWhisperInvite(incomingInvite: unknown): boolean {
 	return incomingInvite != null;
+}
+
+// [unread messages, something waits] for screen readers, by the page's language.
+const BADGE_WORDS: Record<string, [string, string]> = {
+	en: ['Unread messages', 'New activity'],
+	fa: ['پیام‌های خوانده‌نشده', 'فعالیت تازه'],
+	ar: ['الرسائل غير المقروءة', 'نشاط جديد'],
+	ru: ['Непрочитанные сообщения', 'Новые события'],
+	tr: ['Okunmamış mesajlar', 'Yeni etkinlik'],
+};
+
+function badgeText(count: number, dot: boolean): string {
+	const [unread, activity] = BADGE_WORDS[document.documentElement.lang.split('-')[0]] ?? BADGE_WORDS.en;
+	return count > 0 ? `${unread}: ${count > 99 ? '99+' : count}` : dot ? activity : '';
+}
+
+/**
+ * Desktop app: mirrors the unread state onto the taskbar, dock and tray icons. A number for unread messages, a dot
+ * when only a Whisper message or invite waits, nothing when signed out. Older desktop builds have no SetUnread.
+ */
+function initDesktopBadge(): () => void {
+	const app = (window as unknown as { go?: { main?: { App?: { SetUnread?: (count: number, dot: boolean, label: string) => Promise<void> } } } })
+		.go?.main?.App;
+	if (!app?.SetUnread) return () => {};
+	let sent = '';
+	const sync = () => {
+		const signedIn = useAuthStore.getState().user != null;
+		const channels = signedIn ? useChannelStore.getState().channels : [];
+		const whisper = useWhisperStore.getState();
+		const count = unreadTotal(channels);
+		const dot =
+			signedIn &&
+			count === 0 &&
+			(hasPendingWhisperInvite(whisper.incomingInvite) ||
+				hasUnseenWhisperMessages(whisper.unreadCount, whisper.activeSession?.peerId, channels));
+		const text = badgeText(count, dot);
+		const next = `${count} ${dot} ${text}`;
+		if (next === sent) return;
+		sent = next;
+		app.SetUnread?.(count, dot, text).catch(() => {
+			sent = ''; // try again with the next change
+		});
+	};
+	const stops = [useAuthStore.subscribe(sync), useChannelStore.subscribe(sync), useWhisperStore.subscribe(sync)];
+	sync();
+	return () => stops.forEach((stop) => stop());
 }
 
 /** Finds the page's favicon <link>, creating it if the markup ever changes. */
@@ -134,11 +186,12 @@ function badgeDataUri(): Promise<string | null> {
 }
 
 /**
- * Starts mirroring unread state onto the tab icon. Safe to call once; repeated calls are no-ops. The icon is only
+ * Starts mirroring unread state onto the tab icon (in the desktop app: onto the app's icons). Safe to call once; repeated calls are no-ops. The icon is only
  * touched when the desired state actually changes, so browsers never re-render a tab for nothing.
  */
 export function initTabNotifications(): () => void {
-	if (isWails() || typeof document === 'undefined') return () => {}; // The desktop shell has its own notifications.
+	if (isWails()) return initDesktopBadge();
+	if (typeof document === 'undefined') return () => {};
 	const link = iconLink();
 	if (!link) return () => {};
 	const plain = link.getAttribute('href') || ICON_HREF;

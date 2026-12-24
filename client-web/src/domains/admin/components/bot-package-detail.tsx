@@ -32,14 +32,16 @@ interface Props {
 	/** The caller is an admin or the owner. A moderator only views the bot and can switch it off. */
 	canInstall: boolean;
 	onClose: () => void;
+	/** A plugin's bot: it is switched, updated and removed with its plugin; its settings and log are still here. */
+	owned?: boolean;
 }
 
 /** One uploaded bot: status, what it may do, how much it uses, its settings and log, and the actions on it. */
-export function BotPackageDetail({ item, policy, canInstall, onClose }: Props) {
+export function BotPackageDetail({ item, policy, canInstall, onClose, owned = false }: Props) {
 	if (!item) return null;
 	// A fresh form after the saved settings or the version changed.
 	const key = [item.bot_id, item.version, item.updated_at].join('|');
-	return <Body key={key} item={item} policy={policy} canInstall={canInstall} onClose={onClose} />;
+	return <Body key={key} item={item} policy={policy} canInstall={canInstall} onClose={onClose} owned={owned} />;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -51,7 +53,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 	);
 }
 
-function Body({ item, policy, canInstall, onClose }: Required<Omit<Props, 'item'>> & { item: BotPackageItem }) {
+function Body({ item, policy, canInstall, onClose, owned }: Required<Omit<Props, 'item'>> & { item: BotPackageItem }) {
 	const { t, i18n } = useTranslation();
 	const patch = useBotPackagePatch();
 	const uninstall = useBotPackageUninstall();
@@ -62,7 +64,7 @@ function Body({ item, policy, canInstall, onClose }: Required<Omit<Props, 'item'
 	const [password, setPassword] = useState<null | { enabled?: boolean; save?: boolean }>(null);
 	const canChange = canInstall;
 	// A moderator may only switch a running bot off.
-	const canSwitchOff = canInstall || item.enabled;
+	const canSwitchOff = !owned && (canInstall || item.enabled);
 	const busy = patch.isPending || uninstall.isPending;
 	const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(i18n.language) : t('admin.bot_packages.never'));
 
@@ -104,7 +106,7 @@ function Body({ item, policy, canInstall, onClose }: Required<Omit<Props, 'item'
 
 	const footer = (
 		<>
-			{canChange && (
+			{canChange && !owned && (
 				<Button variant="ghost" className="me-auto text-destructive" disabled={busy} onClick={() => setConfirmRemove(true)}>
 					{t('admin.bot_packages.remove')}
 				</Button>
@@ -112,7 +114,7 @@ function Body({ item, policy, canInstall, onClose }: Required<Omit<Props, 'item'
 			<Button variant="outline" onClick={onClose}>
 				{t('common.close')}
 			</Button>
-			{canChange && (
+			{canChange && !owned && (
 				<Button variant="outline" disabled={busy || !policy.enabled} onClick={() => setUpdating(true)}>
 					{t('admin.bot_packages.update')}
 				</Button>

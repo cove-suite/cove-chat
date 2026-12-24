@@ -204,6 +204,10 @@ func (h *Handler) updateStoredPack(w http.ResponseWriter, r *http.Request, a *pa
 	if !decodeJSONLimit(w, r, &body, 1<<14, "Invalid request") {
 		return
 	}
+	// The plugin owns the pack's content and switch; where it sits in the picker stays the admin's choice.
+	if (body.Name != nil || body.Description != nil || body.Enabled != nil) && ownedByPlugin(w, p.PluginID) {
+		return
+	}
 	managed := body.Enabled != nil || body.Default != nil || body.Order != nil
 	if managed && (!adminRoute || p.Scope != models.PackScopeServer) {
 		writeErrorCode(w, http.StatusBadRequest, apistd.CodeValidationFailed, "enabled, default and order can only be set on server packs by an admin")
@@ -320,6 +324,9 @@ func (h *Handler) removeStoredPack(w http.ResponseWriter, a *packActor, admin *m
 	if !ok {
 		return
 	}
+	if ownedByPlugin(w, p.PluginID) {
+		return
+	}
 	if p.Kind == models.PackKindEmojiCustom {
 		writeErrorCode(w, http.StatusBadRequest, apistd.CodeValidationFailed, "The custom emoji set cannot be deleted; remove emoji one by one")
 		return
@@ -387,6 +394,9 @@ func (h *Handler) UploadPackItem(w http.ResponseWriter, r *http.Request) {
 
 // uploadItem validates and stores one uploaded image as an item of p. admin is the audited admin on admin routes.
 func (h *Handler) uploadItem(w http.ResponseWriter, r *http.Request, a *packActor, admin *models.User, p *models.Pack) {
+	if ownedByPlugin(w, p.PluginID) {
+		return
+	}
 	custom := p.Kind == models.PackKindEmojiCustom
 	if p.Kind == models.PackKindEmojiStyle {
 		writeErrorCode(w, http.StatusBadRequest, apistd.CodeValidationFailed, "Emoji styles are built in")
@@ -504,17 +514,11 @@ func (h *Handler) writeAddItemError(w http.ResponseWriter, packID string, err er
 // normalizeImage validates and brings an upload within lim, throttled by imageSlots. It writes the error response
 // itself and returns false on failure.
 func (h *Handler) normalizeImage(w http.ResponseWriter, ctx context.Context, data []byte, lim packs.ImageLimits) ([]byte, packs.Info, bool) {
-	select {
-	case imageSlots <- struct{}{}:
-		defer func() { <-imageSlots }()
-	case <-time.After(imageSlotWait):
-		writeErrorCode(w, http.StatusServiceUnavailable, apistd.CodeUnavailable, "The server is busy processing images, try again shortly")
-		return nil, packs.Info{}, false
-	case <-ctx.Done():
-		return nil, packs.Info{}, false
-	}
-	out, info, err := packs.Normalize(ctx, h.FFmpegPath, data, lim)
+	out, info, err := h.encodeImage(ctx, data, lim)
 	switch {
+	case errors.Is(err, errImagesBusy):
+		writeErrorCode(w, http.StatusServiceUnavailable, apistd.CodeUnavailable, "The server is busy processing images, try again shortly")
+	case ctx.Err() != nil:
 	case err == nil:
 		return out, info, true
 	case errors.Is(err, packs.ErrTooLarge):
@@ -525,6 +529,21 @@ func (h *Handler) normalizeImage(w http.ResponseWriter, ctx context.Context, dat
 		writeErrorCode(w, http.StatusBadRequest, apistd.CodeImageInvalid, "Only PNG, JPEG, GIF and WebP images are accepted")
 	}
 	return nil, packs.Info{}, false
+}
+
+var errImagesBusy = errors.New("packs: no free image slot")
+
+// encodeImage runs the image normalisation in one of the shared slots.
+func (h *Handler) encodeImage(ctx context.Context, data []byte, lim packs.ImageLimits) ([]byte, packs.Info, error) {
+	select {
+	case imageSlots <- struct{}{}:
+		defer func() { <-imageSlots }()
+	case <-time.After(imageSlotWait):
+		return nil, packs.Info{}, errImagesBusy
+	case <-ctx.Done():
+		return nil, packs.Info{}, ctx.Err()
+	}
+	return packs.Normalize(ctx, h.FFmpegPath, data, lim)
 }
 
 // DeletePackItem godoc
@@ -557,6 +576,15 @@ func (h *Handler) DeletePackItem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) removeItem(w http.ResponseWriter, admin *models.User, p *models.Pack, itemID string) {
+	owner := p.PluginID
+	if owner == "" {
+		if it, err := h.Store.GetPackItem(p.ID, itemID); err == nil {
+			owner = it.PluginID
+		}
+	}
+	if ownedByPlugin(w, owner) {
+		return
+	}
 	it, err := h.Store.DeletePackItem(p.ID, itemID)
 	if err != nil {
 		if errors.Is(err, store.ErrItemNotFound) || errors.Is(err, store.ErrPackNotFound) {
@@ -609,6 +637,9 @@ func (h *Handler) ReorderPackItems(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) reorderItems(w http.ResponseWriter, r *http.Request, admin *models.User, p *models.Pack) {
+	if ownedByPlugin(w, p.PluginID) {
+		return
+	}
 	var body ReorderItemsRequest
 	if !decodeJSONLimit(w, r, &body, 1<<16, "Invalid request") {
 		return

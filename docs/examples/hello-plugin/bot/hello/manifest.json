@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "dev.example.hello.bot",
+  "name": "Hello bot",
+  "version": "1.0.0",
+  "description": "Answers /hello.",
+  "author": "Cove",
+  "kind": "rules",
+  "username": "hello_bot"
+}

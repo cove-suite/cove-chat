@@ -1,5 +1,17 @@
 package com.cove.chat.ui.screens
 
+import dev.cove.kit.icons.CoveStyledIcons
+import com.cove.chat.ui.components.CoveIconButton
+import com.cove.chat.ui.theme.rememberReducedMotion
+import com.cove.chat.ui.theme.Motion
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -284,10 +296,10 @@ private fun ReleaseNotes(info: ServerUpdateInfo) {
         com.cove.chat.ui.components.MarkdownDocument(
             if (expanded) previewReleaseNotes(info.releaseNotes, 4000) else previewReleaseNotes(info.releaseNotes),
             color = c.textMuted, linkColor = CoveTheme.extendedColors.link, fontSize = CoveType.caption.fontSize,
-            modifier = Modifier.padding(top = Spacing.xs)
+            modifier = Modifier.padding(top = Spacing.xs).animateContentSize(Motion.move(rememberReducedMotion()))
         )
         if (info.releaseNotes.trim().length > 280) {
-            CoveButton(if (expanded) "▲" else "▼", { expanded = !expanded }, variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+            UnfoldButton(expanded) { expanded = !expanded }
         }
     }
 }
@@ -325,26 +337,33 @@ private fun UpdateUpload(info: ServerUpdateInfo, enabled: Boolean, onStaged: (co
     AdminCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(adm("admin.update.upload_title"), color = c.textPrimary, style = CoveType.label, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            CoveButton(if (open) "▲" else "▼", { open = !open }, variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
+            UnfoldButton(open) { open = !open }
         }
-        if (open) {
-            Text(adm("admin.update.upload_body"), color = c.textMuted, style = CoveType.caption)
-            Spacer(Modifier.height(Spacing.sm))
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                FormField(adm("admin.update.upload_file"), required = true) {
-                    CoveButton(file?.first ?: adm("admin.update.upload_file"), { pick.launch(arrayOf("*/*")) }, variant = ButtonVariant.Outline, size = ButtonSize.Sm, enabled = enabled)
+        val reduced = rememberReducedMotion()
+        AnimatedVisibility(
+            visible = open,
+            enter = expandVertically(Motion.move(reduced)) + fadeIn(Motion.move(reduced)),
+            exit = shrinkVertically(Motion.move(reduced)) + fadeOut(Motion.move(reduced, Motion.FAST))
+        ) {
+            Column {
+                Text(adm("admin.update.upload_body"), color = c.textMuted, style = CoveType.caption)
+                Spacer(Modifier.height(Spacing.sm))
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    FormField(adm("admin.update.upload_file"), required = true) {
+                        CoveButton(file?.first ?: adm("admin.update.upload_file"), { pick.launch(arrayOf("*/*")) }, variant = ButtonVariant.Outline, size = ButtonSize.Sm, enabled = enabled)
+                    }
+                    FormField(adm("admin.update.upload_version"), required = true) {
+                        CoveTextField(version, { version = it }, placeholder = "0.10.0", enabled = enabled)
+                    }
+                    FormField(adm("admin.update.upload_sha"), hint = adm("admin.update.upload_sha_hint")) {
+                        CoveTextField(checksum, { checksum = it }, singleLine = false, height = 80.dp, enabled = enabled)
+                    }
+                    CoveButton(
+                        adm("admin.update.upload_button"), { confirm = true },
+                        variant = ButtonVariant.Outline, size = ButtonSize.Sm,
+                        enabled = enabled && file != null && version.isNotBlank()
+                    )
                 }
-                FormField(adm("admin.update.upload_version"), required = true) {
-                    CoveTextField(version, { version = it }, placeholder = "0.10.0", enabled = enabled)
-                }
-                FormField(adm("admin.update.upload_sha"), hint = adm("admin.update.upload_sha_hint")) {
-                    CoveTextField(checksum, { checksum = it }, singleLine = false, height = 80.dp, enabled = enabled)
-                }
-                CoveButton(
-                    adm("admin.update.upload_button"), { confirm = true },
-                    variant = ButtonVariant.Outline, size = ButtonSize.Sm,
-                    enabled = enabled && file != null && version.isNotBlank()
-                )
             }
         }
         info.uploaded?.let { up ->
@@ -439,4 +458,14 @@ internal fun ServerRestartControl(card: Boolean = true) {
             api.adminRestartServer(password).onSuccess { baseline = before; requested = true }
         }
     }
+}
+
+/** The arrow of a section that unfolds; it turns as the section opens. */
+@Composable
+private fun UnfoldButton(open: Boolean, onClick: () -> Unit) {
+    val turn = animateFloatAsState(if (open) 180f else 0f, Motion.move(rememberReducedMotion()), label = "unfold")
+    CoveIconButton(
+        CoveStyledIcons.ChevronDown, if (open) "Show less" else "Show more", onClick,
+        iconModifier = Modifier.graphicsLayer { rotationZ = turn.value }
+    )
 }

@@ -2,7 +2,6 @@ package com.cove.chat.ui.screens
 
 import android.graphics.Bitmap
 import dev.cove.kit.icons.CoveStyledIcons
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -118,12 +117,6 @@ fun avatarUploadUi(name: String, bytes: ByteArray): UploadUi {
     return UploadUi(name, bytes.size.toLong(), isImage = true, preview = bmp, width = bmp?.width ?: 0, height = bmp?.height ?: 0)
 }
 
-@Composable
-private fun rememberReduceMotion(): Boolean {
-    val ctx = LocalContext.current
-    return remember { runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) == 0f }
-}
-
 private val Mono = FontFamily.Monospace
 
 private fun secLeftLabel(n: Int) = "$n ${t("sec")} ${t("left")}"
@@ -137,7 +130,7 @@ private fun secLeftLabel(n: Int) = "$n ${t("sec")} ${t("left")}"
 @Composable
 fun ImageUploadCard(u: UploadUi, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val c = CoveTheme.extendedColors
-    val reduce = rememberReduceMotion()
+    val reduce = com.cove.chat.ui.theme.rememberReducedMotion()
     // Kept as State and read only in draw lambdas, so the animation does not recompose the card per frame.
     val shown = animateFloatAsState(u.fraction, tween(if (reduce) 0 else 300), label = "uploadFraction")
     val leave = remember { Animatable(0f) }
@@ -379,7 +372,7 @@ private val EaseOutSoft = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 @Composable
 fun FileUploadPill(u: UploadUi, modifier: Modifier = Modifier) {
     val c = CoveTheme.extendedColors
-    val reduce = rememberReduceMotion()
+    val reduce = com.cove.chat.ui.theme.rememberReducedMotion()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val progress = animateFloatAsState(u.fraction, tween(if (reduce) 0 else 260, easing = LinearEasing), label = "pillFraction")
     val hold = remember { Animatable(0f) }

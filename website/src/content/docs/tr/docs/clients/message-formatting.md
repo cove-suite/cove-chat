@@ -14,11 +14,37 @@ En sık kullanılan örnekleri görmek için **Ayarlar**'ı, ardından **Biçiml
 | `**kalın**` | **kalın** |
 | `*italik*` | *italik* |
 | `~~üstü çizili~~` | ~~üstü çizili~~ |
+| `++altı çizili++` | <u>altı çizili</u> |
+| `\|\|gizli\|\|` | gizli metin |
 | `` `kod` `` | `kod` |
 | `> alıntı` | yan çizgili bir alıntı |
 | `[etiket](https://example.com)` | bir bağlantı |
 
 Düz web adresleri kendiliğinden bağlantı olur. Ham HTML hiçbir zaman HTML olarak gösterilmez.
+
+Bu işaretler iç içe kullanılabilir. Altı çizili ve gizli metin tek satırda kalır, işaretleri de kelimenin kenarında durur; bu yüzden `C++` ya da `x || y` yazdığınız gibi kalır.
+
+## Gizli metin
+
+Gizli metin, biri ona dokunana ya da klavyeyle üzerine gelip Enter veya Boşluk tuşuna basana kadar kapalı kalır. Tek dokunuş o mesajdaki bütün gizli bölümleri, yalnızca dokunan kişi için, sohbetten çıkana kadar açar. Kapalıyken kopyalanamaz, içindeki bağlantılar açılmaz ve önizleme almaz, ekran okuyucu da yalnızca "Gizli metin" der. Sohbet listesi, bildirimler, yanıtlar, sabitlenen mesajlar, arama sonuçları ve hatırlatıcılar onu hiçbir zaman göstermez. Mesajdaki **Metni kopyala** mesajı yazıldığı gibi kopyalar.
+
+## Biçimlendirme çubuğu
+
+Mesaj kutusunda bir metin seçtiğinizde kalın, italik, altı çizili, üstü çizili, gizli, kod, bağlantı ve alıntı düğmelerinin olduğu bir çubuk çıkar. Web ve masaüstünde seçimin üzerinde durur, Android'de ise mesaj kutusunun üstünde bir satırdır. Basılı düğme o biçimin açık olduğunu gösterir; kaldırmak için tekrar basın. Mesaj düzenlerken ve Whisper sohbetlerinde de çalışır.
+
+Klavyede şu kısayolları kullanabilirsiniz (Mac'te Ctrl yerine Cmd):
+
+| Kısayol | Biçim |
+| --- | --- |
+| Ctrl+B | kalın |
+| Ctrl+I | italik |
+| Ctrl+U | altı çizili |
+| Ctrl+Shift+X | üstü çizili |
+| Ctrl+Shift+P | gizli |
+| Ctrl+E | kod |
+| Ctrl+K | bağlantı |
+
+Bağlantı bir web adresine (http veya https) ya da bir e-posta adresine (mailto) gidebilir.
 
 ## Kod blokları
 

@@ -34,6 +34,23 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.rotate
+import android.os.Build
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TileMode
+import com.cove.chat.ui.theme.Motion
+import com.cove.chat.ui.theme.rememberReducedMotion
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.WindowInsets
@@ -143,6 +160,18 @@ fun chatComposerPalette(): ComposerPalette {
 }
 
 private val FieldShape = RoundedCornerShape(24.dp)
+
+/** One half of the microphone and send swap, [away] from 0 (there) to 1 (gone): shrinks to half and blurs as it fades. */
+private fun GraphicsLayerScope.swapAway(away: Float, still: Boolean) {
+    val t = away.coerceIn(0f, 1f)
+    alpha = 1f - t
+    if (still) return
+    scaleX = 1f - 0.5f * t
+    scaleY = scaleX
+    val blur = 2.dp.toPx() * t
+    // Below Android 12 there is no layer blur; the fade and scale carry the swap.
+    renderEffect = if (Build.VERSION.SDK_INT >= 31 && blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
+}
 
 /**
  * The composer's one text style, shared by the field and its placeholder. The app's face (Vazirmatn) covers Persian,
@@ -260,6 +289,23 @@ fun ChatInputBar(
         scope.launch { delay(300); onCancelRecording(); discarding = false }
     }
 
+    // A change made here (not typed): the field and the parent's text move together, keeping the given selection.
+    fun apply(next: Marked) {
+        field = TextFieldValue(next.text, TextRange(next.start, next.end))
+        synced[0] = next.text
+        onInputChange(next.text)
+    }
+    val marked = Marked(field.text, field.selection.min, field.selection.max)
+    // The address of a link being added; null while its field is closed.
+    var linkDraft by remember { mutableStateOf<String?>(null) }
+    val composerFocus = remember { FocusRequester() }
+    fun closeLink() { if (linkDraft != null) { linkDraft = null; composerFocus.requestFocus() } }
+    fun format(f: Format) {
+        if (f == Format.Link && !isOn(marked, f)) linkDraft = "https://" else apply(toggle(marked, f))
+    }
+    val formatting = !recording && pendingVoice == null && !field.selection.collapsed && (focused || linkDraft != null)
+    LaunchedEffect(field.selection.collapsed) { if (field.selection.collapsed) linkDraft = null }
+
     fun insert(s: String) {
         val sel = field.selection
         val text = field.text.replaceRange(sel.min, sel.max, s)
@@ -286,9 +332,29 @@ fun ChatInputBar(
     }
 
     Column(Modifier.fillMaxWidth().padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm)) {
+        // Above the message box, which stays where it is at the bottom.
+        // It floats up the last few dp as the row unfolds; with motion removed it only fades.
+        val still = rememberReducedMotion()
+        val floatUp = with(LocalDensity.current) { 8.dp.roundToPx() }
+        AnimatedVisibility(
+            visible = formatting,
+            enter = fadeIn(tween(Motion.fadeMs(still, Motion.FAST))) + expandVertically(Motion.move(still, Motion.FAST)) +
+                slideInVertically(Motion.move(still, Motion.FAST)) { floatUp },
+            exit = fadeOut(tween(Motion.fadeMs(still, Motion.QUICK))) + shrinkVertically(Motion.move(still, Motion.QUICK)) +
+                slideOutVertically(Motion.move(still, Motion.QUICK)) { floatUp }
+        ) {
+            FormatToolbar(
+                marked, palette, linkDraft,
+                onFormat = ::format,
+                onLinkChange = { linkDraft = it },
+                onLinkDone = { url -> apply(addLink(marked, url)); closeLink() },
+                onLinkCancel = ::closeLink
+            )
+        }
+        val boxTop = remember { BoxTop() }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Column(
-                Modifier.weight(1f).clip(FieldShape).background(palette.card).border(1.dp, borderColor, FieldShape).animateContentSize(tween(150))
+                Modifier.weight(1f).boxTop(boxTop).clip(FieldShape).background(palette.card).border(1.dp, borderColor, FieldShape).animateContentSize(tween(150))
             ) {
                 // Keep the last context while the strip animates out, otherwise its text would vanish before it collapses.
                 var lastContext by remember { mutableStateOf(context) }
@@ -325,7 +391,7 @@ fun ChatInputBar(
                             val press = remember { MutableInteractionSource() }
                             // Tapping the field while the emoji panel is open hands the space back to the keyboard.
                             LaunchedEffect(press) { press.interactions.collect { if (it is PressInteraction.Press) emojiOpen = false } }
-                            BasicTextField(
+                            KeepFormatBarFree(boxTop) { BasicTextField(
                                 value = field,
                                 onValueChange = { field = it; if (it.text != synced[0]) { synced[0] = it.text; onInputChange(it.text) } },
                                 textStyle = composerTextStyle.copy(color = palette.text),
@@ -333,8 +399,13 @@ fun ChatInputBar(
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                 maxLines = 6,
                                 interactionSource = press,
-                                modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
-                            )
+                                modifier = Modifier.fillMaxWidth().focusRequester(composerFocus)
+                                    .onPreviewKeyEvent { e ->
+                                        val f = if (e.type == KeyEventType.KeyDown && (e.isCtrlPressed || e.isMetaPressed)) formatShortcut(e.key, e.isShiftPressed) else null
+                                        if (f == null || field.selection.collapsed) false else { format(f); true }
+                                    }
+                                    .onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
+                            ) }
                         }
                         if (scheduledCount > 0) Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = t("Scheduled messages")) { onOpenScheduled() }, contentAlignment = Alignment.Center) {
                             Icon(CoveStyledIcons.Clock, t("Scheduled messages"), tint = palette.accent, modifier = Modifier.size(24.dp))
@@ -354,11 +425,12 @@ fun ChatInputBar(
             // One trailing button: send when there is text (or while a locked recording is running), mic otherwise.
             val showSend = hasText || (recording && locked)
             if (pendingVoice == null) Box(contentAlignment = Alignment.Center) {
-                val sendT by animateFloatAsState(if (showSend) 1f else 0f, tween(160), label = "micSendSwap")
+                val calm = rememberReducedMotion()
+                val sendT by animateFloatAsState(if (showSend) 1f else 0f, tween(Motion.fadeMs(calm, Motion.FAST), easing = Motion.Out), label = "micSendSwap")
                 // The mic stays composed for the whole gesture. Swapping it out when the recording locks would cancel
                 // the drag under the finger, and a clipping container (AnimatedContent) cut off the part of the mic
                 // that follows the finger outside its 48dp slot, which is what made it look misplaced.
-                Box(Modifier.graphicsLayer { alpha = 1f - sendT; scaleX = 1f - 0.5f * sendT; scaleY = 1f - 0.5f * sendT }) {
+                Box(Modifier.graphicsLayer { swapAway(sendT, calm) }) {
                     MicButton(
                         enabled = !uploading && !showSend, recording = recording, rtl = rtl, palette = palette,
                         level = (liveLevels.lastOrNull() ?: 0) / 100f,
@@ -375,7 +447,7 @@ fun ChatInputBar(
                     val sendActive = canSend || recording
                     val tint = if (sendActive || slowModeWaitSeconds == 0) c.link else palette.muted
                     Box(
-                        Modifier.graphicsLayer { alpha = sendT; scaleX = 0.5f + 0.5f * sendT; scaleY = 0.5f + 0.5f * sendT }
+                        Modifier.graphicsLayer { swapAway(1f - sendT, calm) }
                             .height(44.dp).widthIn(min = 44.dp).clip(CircleShape)
                             .padding(horizontal = if (slowModeWaitSeconds > 0 && !recording) 8.dp else 0.dp)
                             .alpha(if (sendActive) 1f else 0.5f)

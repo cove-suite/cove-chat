@@ -58,7 +58,8 @@ fun extractLinks(text: String): List<ExtractedLink> {
         found.putIfAbsent(link.url, link)
     }
     // Markdown links first, then blank them out so their url is not found a second time as a bare link.
-    val rest = MARKDOWN_LINK.replace(text) { m -> add(m.groupValues[1]); " " }
+    // Links inside hidden text get no preview and are not listed.
+    val rest = MARKDOWN_LINK.replace(com.cove.chat.ui.components.visibleSource(text)) { m -> add(m.groupValues[1]); " " }
     BARE_LINK.findAll(rest).forEach { add(it.value) }
     return found.values.toList()
 }

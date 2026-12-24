@@ -55,7 +55,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       </div>
 
       {showTroubleshoot && (
-        <div className="mt-8 flex flex-col items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div className="mt-8 flex flex-col items-center gap-2">
           <p className="text-xs text-muted-foreground mb-1">
             {t('common.slow_loading')}
           </p>

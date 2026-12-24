@@ -20,6 +20,8 @@ export type BubbleClaim = 'bleed' | 'inline' | 'bare';
 export interface BubbleContextValue {
 	/** The time (and ticks) of the message, for media to show inside themselves. */
 	time: ReactNode;
+	/** The same in the colours of the bubble, for a line of words that ends with it. */
+	inlineTime?: ReactNode;
 	/** Media call this to take over the bubble; pass null to give it back. */
 	claim: (claim: BubbleClaim | null) => void;
 	/** Whether something sits above the media inside the bubble (a name or a reply quote). */

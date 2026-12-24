@@ -62,11 +62,11 @@ items:
   video-player: { title: "Satır içi video oynatıcı", note: "Videolar doğrudan sohbette oynatılır: web, masaüstü ve Android'de." }
   pwa: { title: "Web uygulamasını yükleme", note: "Cove'u tarayıcıdan bilgisayarınıza veya telefonunuza ekleyin; kendi penceresi ve simgesi olur. Bağlantı olmadan da açılır." }
   ios: { title: "iOS istemcisi", note: "Aynı şifreleme çekirdeğine sahip yerel uygulama." }
-  plugins: { title: "Eklenti mimarisi", note: "Botlar, .covebot paketleri, temalar ve çıkartma paketleri Cove'u zaten genişletiyor. Topluluk uzantıları için tek bir eklenti sistemi henüz gelmedi." }
+  plugins: { title: "Eklentiler", note: "Tek bir dosya sunucunuza bot, tema veya çıkartma ekler. Yöneticiler bunları sunucu yönetiminden kurar, kapatır ve kaldırır." }
   s3: { title: "PostgreSQL ve S3 uyumlu depolama", note: "Veriler için Badger veya PostgreSQL, dosyalar için yerel disk veya S3 uyumlu herhangi bir hizmet (AWS, MinIO, Cloudflare R2, Garage) seçin. Mevcut dosyalar tek komutla taşınabilir." }
-  rich-markdown: { title: "Zengin Markdown", note: "Kalın, italik, kod blokları ve matematik hazır. Henüz gelmeyenler: altı çizili metin ve biçimlendirme araç çubuğu." }
-  in-app-calls: { title: "Sunucu geneli arama odası", note: "Tüm sunucu için tek bir açık arama odası. Kanallarda ve doğrudan mesajlarda aramalar zaten çalışıyor." }
-  email-notif: { title: "E-posta bildirimleri", note: "Sunucu yöneticisi tarafından yapılandırılan isteğe bağlı uyarı e-postaları." }
+  rich-markdown: { title: "Metin biçimlendirme", note: "Altı çizili metin, alıntılar, listeler ve bağlantılar; seçtiğiniz metnin üzerinde küçük bir araç çubuğuyla. Her uygulamada aynı çalışır." }
+  in-app-calls: { title: "Açık oda", note: "Sunucudaki herkesin istediği zaman katılabileceği tek bir arama. Hiçbir şey çalmaz, yöneticiler açar." }
+  email-notif: { title: "E-posta uyarıları", note: "Mesajları kaçırdığınızda e-posta alın. İçinde asla ad veya mesaj metni olmaz; posta sunucusunu yöneticiler ayarlar." }
   federation: { title: "Sunucudan sunucuya federasyon", note: "Farklı Cove sunucularındaki kişiler birbirine ad@sunucu olarak yazabilir: doğrudan mesajlarda ve paylaşılan kanallarda; metin, dosya ve sesli veya görüntülü mesajlarla. Varsayılan olarak kapalıdır, izin listesi ve imzalı istekler kullanır; web, masaüstü ve Android uygulamalarında çalışır. Aramalar, Whisper, botlar, tepkiler, anketler ve sabitlemeler tek sunucuda kalır." }
   relay-mode: { title: "Aktarıcı sunucu modu", note: "Ağları birbirine bağlayan hafif aktarım sunucuları." }
   ui-redesign: { title: "Yenilenen arayüz", note: "Web, masaüstü ve Android'de yeni bir görünüm: Harbour Blue renkleri, yeni sohbet desenleri, yeni simge seti, çizimli boş ekranlar ve yenilenen web sitesi." }
@@ -93,11 +93,13 @@ items:
   offline-messages: { title: "Bağlantısız son sohbetler", note: "Son mesajlar cihazınızda şifreli olarak kalır; sohbetler anında açılır ve çevrimdışı okunabilir." }
   silent-send: { title: "Sessiz gönderme", note: "Sabaha kadar bekleyebilecek gece mesajları için." }
   partial-quotes: { title: "Mesajın bir bölümünü alıntılama", note: "Yalnızca kastettiğiniz cümleye yanıt verin." }
-  spoilers: { title: "Gizli metin ve fotoğraflar", note: "Biri dokunana kadar sürprizi gizleyin." }
-  albums: { title: "Fotoğraf albümleri", note: "Birkaç fotoğraf ve video tek mesajda." }
+  spoilers: { title: "Gizli metin", note: "Bir mesajın bir bölümünü biri dokunana kadar gizleyin. Bildirimlerde ve sohbet listesinde de gizli kalır." }
+  hidden-photos: { title: "Gizli fotoğraflar", note: "Bir fotoğrafı veya videoyu biri dokunana kadar gizleyin." }
+  albums: { title: "Tek mesajda birden çok dosya", note: "En fazla 10 fotoğraf veya dosyayı sürükleyin ya da seçin ve tek açıklamayla tek mesajda gönderin." }
   qr-sign-in: { title: "QR koduyla giriş", note: "Telefonunuzla bir kod tarayarak bilgisayar ekleyin." }
   join-requests: { title: "Gruba katılma istekleri", note: "Davet bağlantısını açanlar bir yönetici onaylayana kadar bekler." }
   disappearing-messages: { title: "Kaybolan mesajlar", note: "Her sohbette kendiliğinden silinen mesajlar ve bir kez görülebilen fotoğraflar. Whisper sohbetleri bunu zaten yapıyor." }
   quiz-welcome: { title: "Test anketleri ve karşılama mesajları", note: "Doğru yanıtı olan anketler ve yeni grup üyeleri için bir karşılama." }
   topics: { title: "Büyük gruplarda konular", note: "Tek grup içinde ayrı konuşmalar." }
   on-device-ai: { title: "Cihazınızda anlama göre arama ve çeviri", note: "İsteğe bağlı indirmeler. Mesajlarınız cihazınızda kalır." }
+  app-badge: { title: "Uygulama simgesinde okunmamış sayısı", note: "Masaüstü ve Android uygulamasının simgesinde kaç mesajın beklediğini görün. Bir cihazda okumak diğerlerinde de temizler." }

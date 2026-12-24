@@ -219,6 +219,7 @@
 		"copied": "Kopyalandı",
 		"copy_code": "Kodu kopyala",
 		"show_all_lines": "{{count}} satırın tamamını göster",
+		"hidden_text": "Gizli metin",
 		"format_help": {
 			"bold": "kalın",
 			"italic": "eğik",
@@ -238,6 +239,11 @@
 			"row_quote": "Alıntı",
 			"row_code_block": "Kod bloğu",
 			"row_math": "Matematik",
+			"row_underline": "Altı çizili",
+			"row_hidden": "Gizli",
+			"underline": "altı çizili",
+			"hidden": "sır",
+			"address": "Bağlantı adresi",
 			"guide": "Kılavuzun tamamını aç"
 		},
 		"message_placeholder": "Mesaj…",

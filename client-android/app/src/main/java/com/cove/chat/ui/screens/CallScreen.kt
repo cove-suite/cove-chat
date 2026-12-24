@@ -53,9 +53,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.cove.chat.security.PermissionRules
 import com.cove.chat.CoveApp
+import com.cove.chat.data.model.ServerRoles
+import com.cove.chat.rtc.OpenRoom
 import com.cove.chat.rtc.ReceiveQuality
 import com.cove.chat.service.CallService
+import com.cove.chat.ui.components.CoveConfirmDialog
 import com.cove.chat.ui.components.CoveIconButton
+import com.cove.chat.ui.components.isolate
+import com.cove.chat.ui.components.t
 import com.cove.chat.ui.components.I18nToast
 import com.cove.chat.ui.components.IconButtonVariant
 import com.cove.chat.ui.components.Text
@@ -118,6 +123,15 @@ fun CallScreen(
     val frontCamera by rtc.isFrontCamera.collectAsState()
 
     var started by remember { mutableStateOf(false) }
+    // The open room is a call without a chat.
+    val openRoom = channelId == OpenRoom.ID
+    val roomState = CoveApp.instance.openRoom
+    val roomNotice by roomState.notice.collectAsState()
+    var ended by remember { mutableStateOf(false) }
+    // Several things can end a call at once; the screen closes only once.
+    fun end() {
+        if (!ended) { ended = true; onCallEnded() }
+    }
     var showMore by remember { mutableStateOf(false) }
     var showStats by remember { mutableStateOf(false) }
     var mediaStats by remember { mutableStateOf<com.cove.chat.data.udpmedia.UdpMediaStats?>(null) }
@@ -142,7 +156,7 @@ fun CallScreen(
         val start = PermissionRules.callStart(withVideo, granted(Manifest.permission.RECORD_AUDIO), cameraOk)
         if (start == PermissionRules.CallStart.Refused) {
             toast("Allow microphone access in Settings to join calls.")
-            onCallEnded()
+            end()
             return
         }
         if (withVideo && !cameraOk) toast("Camera is off. Allow camera access in Settings to use video.")
@@ -167,7 +181,29 @@ fun CallScreen(
     }
     // The notification's Leave button (or a fatal error) ends the call outside this screen.
     // Only a call that was seen running can end; the flow may still report the initial `false` right after joinCall().
-    LaunchedEffect(inCall) { if (inCall) started = true else if (started) onCallEnded() }
+    LaunchedEffect(inCall) { if (inCall) started = true else if (started) end() }
+    if (openRoom) {
+        DisposableEffect(Unit) {
+            roomState.enter()
+            onDispose { roomState.leave() }
+        }
+        // Full, removed or switched off: close, and the notice says why.
+        LaunchedEffect(roomNotice) { if (roomNotice != null) end() }
+    }
+    var removing by remember { mutableStateOf<CallTile?>(null) }
+    val myRole = CoveApp.instance.preferencesManager.serverRole
+    var teamRoles by remember { mutableStateOf<Map<String, String>?>(null) }
+    if (openRoom && ServerRoles.isStaff(myRole)) {
+        // Who is on the team, so nobody is offered to remove a higher role. The server checks again.
+        LaunchedEffect(participants.map { it.userId }) {
+            teamRoles = CoveApp.instance.apiClient.adminAdmins().getOrNull()?.associate { it.id to it.role } ?: teamRoles.orEmpty()
+        }
+    }
+    fun removeAction(tile: CallTile): (() -> Unit)? {
+        val roles = teamRoles ?: return null
+        if (!openRoom || tile.isSelf || tile.isScreen || !OpenRoom.canRemove(myRole, roles[tile.userId])) return null
+        return { removing = tile }
+    }
     LaunchedEffect(inCall) { while (inCall) { elapsed = (android.os.SystemClock.elapsedRealtime() - rtc.callStartedAt) / 1000; delay(1000) } }
     // Leaving the screen (back gesture included) always ends the call and the foreground service.
     DisposableEffect(Unit) {
@@ -211,10 +247,18 @@ fun CallScreen(
 
     Column(Modifier.fillMaxSize().background(c.chatCanvas).navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().background(c.card).statusBarsPadding().padding(horizontal = Spacing.lg, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (openRoom) {
+                Icon(CoveStyledIcons.Headphones, null, tint = c.textMuted, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(Spacing.md))
+            }
             Column(Modifier.weight(1f)) {
                 Text(channelName, color = c.textPrimary, fontSize = CoveType.title.fontSize, fontWeight = FontWeight.Bold, maxLines = 1)
                 val line = if (status.isNotBlank() && status != "Connected") status else "%d:%02d  ·  %d in call".format(elapsed / 60, elapsed % 60, participants.size)
-                Text(line, color = if (status == "Connected" || status.isBlank()) c.textMuted else c.warning, fontSize = CoveType.label.fontSize, maxLines = 1)
+                // In the room the count sits at the end of the bar; this line is only for connection trouble.
+                if (!openRoom || (status.isNotBlank() && status != "Connected")) Text(line, color = if (status == "Connected" || status.isBlank()) c.textMuted else c.warning, fontSize = CoveType.label.fontSize, maxLines = 1)
+            }
+            if (openRoom && participants.isNotEmpty()) {
+                Text(if (participants.size == 1) "1 person" else "${participants.size} people", color = c.textMuted, fontSize = CoveType.label.fontSize, maxLines = 1)
             }
             if (udpCall) {
                 CoveIconButton(CoveStyledIcons.Info, "Call statistics", { showStats = !showStats }, variant = IconButtonVariant.Ghost, size = 40.dp, iconSize = 22.dp)
@@ -232,16 +276,16 @@ fun CallScreen(
                 val rest = tiles.filter { it.key != focusTile.key }
                 if (landscape) {
                     Row(Modifier.fillMaxSize().padding(Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        CallTileView(focusTile, speaking, receive, rtc.eglBase, frontCamera, Modifier.weight(1f).fillMaxHeight(), { tileClick(focusTile) }, { viewer = focusTile })
+                        CallTileView(focusTile, speaking, receive, rtc.eglBase, frontCamera, Modifier.weight(1f).fillMaxHeight(), { tileClick(focusTile) }, { viewer = focusTile }, onRemove = removeAction(focusTile))
                         if (rest.isNotEmpty()) LazyColumn(Modifier.width(150.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            items(rest, key = { it.key }) { t -> CallTileView(t, speaking, receive, rtc.eglBase, frontCamera, Modifier.fillMaxWidth().aspectRatio(4f / 3f), { tileClick(t) }, { viewer = t }, compact = true) }
+                            items(rest, key = { it.key }) { t -> CallTileView(t, speaking, receive, rtc.eglBase, frontCamera, Modifier.fillMaxWidth().aspectRatio(4f / 3f), { tileClick(t) }, { viewer = t }, compact = true, onRemove = removeAction(t)) }
                         }
                     }
                 } else {
                     Column(Modifier.fillMaxSize().padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        CallTileView(focusTile, speaking, receive, rtc.eglBase, frontCamera, Modifier.weight(1f).fillMaxWidth(), { tileClick(focusTile) }, { viewer = focusTile })
+                        CallTileView(focusTile, speaking, receive, rtc.eglBase, frontCamera, Modifier.weight(1f).fillMaxWidth(), { tileClick(focusTile) }, { viewer = focusTile }, onRemove = removeAction(focusTile))
                         if (rest.isNotEmpty()) LazyRow(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            items(rest, key = { it.key }) { t -> CallTileView(t, speaking, receive, rtc.eglBase, frontCamera, Modifier.fillMaxHeight().aspectRatio(4f / 3f), { tileClick(t) }, { viewer = t }, compact = true) }
+                            items(rest, key = { it.key }) { t -> CallTileView(t, speaking, receive, rtc.eglBase, frontCamera, Modifier.fillMaxHeight().aspectRatio(4f / 3f), { tileClick(t) }, { viewer = t }, compact = true, onRemove = removeAction(t)) }
                         }
                     }
                 }
@@ -253,7 +297,7 @@ fun CallScreen(
                         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             row.forEach { t ->
                                 key(t.key) {
-                                    CallTileView(t, speaking, receive, rtc.eglBase, frontCamera, Modifier.weight(1f).fillMaxHeight(), { tileClick(t) }, { viewer = t }, compact = tiles.size > 2)
+                                    CallTileView(t, speaking, receive, rtc.eglBase, frontCamera, Modifier.weight(1f).fillMaxHeight(), { tileClick(t) }, { viewer = t }, compact = tiles.size > 2, onRemove = removeAction(t))
                                 }
                             }
                         }
@@ -273,11 +317,25 @@ fun CallScreen(
             CoveIconButton(if (videoOn) CoveStyledIcons.Video else CoveStyledIcons.VideoOff, if (videoOn) "Turn camera off" else "Turn camera on", { toggleCamera() }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp, selected = videoOn, selectedColor = prim)
             CoveIconButton(if (sharing) CoveStyledIcons.StopShare else CoveStyledIcons.ScreenShare, if (sharing) "Stop sharing" else "Share screen", { toggleShare() }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp, selected = sharing, selectedColor = prim)
             CoveIconButton(CoveStyledIcons.More, "More call options", { showMore = true }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp)
-            CoveIconButton(CoveStyledIcons.EndCall, "Leave call", { onCallEnded() }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp, selected = true, selectedColor = err)
+            CoveIconButton(CoveStyledIcons.EndCall, "Leave call", { end() }, variant = IconButtonVariant.Filled, size = 56.dp, iconSize = 26.dp, selected = true, selectedColor = err)
         }
     }
 
     if (showMore) CallOptionsSheet(onDismiss = { showMore = false })
+    removing?.let { tile ->
+        CoveConfirmDialog(
+            title = "Remove from the room",
+            message = t("Remove {name} from the room?").replace("{name}", isolate(tile.name)) + " " + t("They can come back in 5 minutes."),
+            confirmLabel = "Remove", destructive = true,
+            onDismiss = { removing = null },
+            onConfirm = {
+                removing = null
+                scope.launch {
+                    CoveApp.instance.apiClient.removeFromOpenRoom(tile.userId).onFailure { toast(OpenRoom.removeErrorText(it.message)) }
+                }
+            }
+        )
+    }
     viewer?.let { v ->
         // Re-resolve so the viewer closes when the share ends.
         val live = tiles.firstOrNull { it.key == v.key }
@@ -309,7 +367,9 @@ internal fun bestCallGridCols(count: Int, width: Float, height: Float, gap: Floa
 @Composable
 internal fun CallTileView(
     tile: CallTile, speaking: Set<String>, receive: ReceiveQuality, egl: EglBase, frontCamera: Boolean,
-    modifier: Modifier, onClick: () -> Unit, onFullscreen: () -> Unit, compact: Boolean = false
+    modifier: Modifier, onClick: () -> Unit, onFullscreen: () -> Unit, compact: Boolean = false,
+    /** Set for someone this person may remove from the open room. */
+    onRemove: (() -> Unit)? = null
 ) {
     val c = CoveTheme.extendedColors
     val talks = !tile.isScreen && tile.userId in speaking
@@ -337,6 +397,9 @@ internal fun CallTileView(
                 Spacer(Modifier.width(4.dp))
             }
             Text(tile.name + if (tile.isSelf) " (you)" else "", color = c.onOverlay, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
+        if (onRemove != null) {
+            CoveIconButton(CoveStyledIcons.UserMinus, "Remove from the room", onRemove, variant = IconButtonVariant.Scrim, size = 40.dp, iconSize = 20.dp, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.xs))
         }
         if (tile.isScreen) {
             CoveIconButton(CoveStyledIcons.Maximize, "Full screen", onFullscreen, variant = IconButtonVariant.Scrim, size = 40.dp, iconSize = 22.dp, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.xs))

@@ -152,7 +152,7 @@ internal fun PollCard(
             body.options.forEachIndexed { i, label ->
                 val mine = i in state.myVotes
                 val count = state.counts[i]
-                val frac by animateFloatAsState(PollLogic.fraction(count, state.totalVoters), tween(400), label = "pollBar")
+                val frac by animateFloatAsState(PollLogic.fraction(count, state.totalVoters), tween(com.cove.chat.ui.theme.Motion.MEDIUM, easing = com.cove.chat.ui.theme.Motion.Out), label = "pollBar")
                 val optionShape = RoundedCornerShape(8.dp)
                 Box(
                     Modifier

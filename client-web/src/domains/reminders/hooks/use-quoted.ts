@@ -4,7 +4,8 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { APIError } from '@/api/client';
-import { hasTextBody } from '@/domains/messages/utils/message-types';
+import { albums } from '@/domains/albums/lazy';
+import { needsBody } from '@/domains/messages/utils/message-types';
 import { pinSnippet } from '@/domains/pins/utils/pins';
 import { useAuthStore, useChannelStore, useCryptoStore } from '@/store/store';
 import type { Channel, Message } from '@/types/api';
@@ -16,7 +17,7 @@ type Quoted = Message & { text?: string };
 
 const readQuoted = async (msg: Message): Promise<Quoted> => ({
 	...msg,
-	text: hasTextBody(msg.type) ? await decryptText(msg.channel_id, msg.ciphertext, msg.nonce) : undefined,
+	text: needsBody(msg.type) ? await decryptText(msg.channel_id, msg.ciphertext, msg.nonce) : undefined,
 });
 
 /** The copy the app already holds, when the chat's history was read. */
@@ -98,6 +99,7 @@ export function useQuoted(target: ReminderTarget | null): QuotedState {
 
 function quotedText(msg: Quoted, t: TFunction): string {
 	if (msg.text === '[encrypted]' || msg.text === '[decryption failed]') return t('scheduled.undecryptable');
+	if (msg.type === 'file') return albums()?.partsLabel([msg]) ?? t('chat.pins.kind.file');
 	const snippet = pinSnippet(msg);
 	if (snippet) return snippet;
 	if (msg.type === 'location' || msg.type === 'contact') return t(msg.type === 'location' ? 'location.label' : 'contacts.label');

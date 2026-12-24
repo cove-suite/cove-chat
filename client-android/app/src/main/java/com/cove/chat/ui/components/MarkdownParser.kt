@@ -16,7 +16,7 @@ sealed interface MdInline {
     /** Maths between `$...$` (inline) or `$$...$$` (display); [value] is the LaTeX source. */
     data class Math(val value: String, val display: Boolean) : MdInline
 
-    enum class Kind { Bold, Italic, Strike }
+    enum class Kind { Bold, Italic, Strike, Underline, Spoiler }
 }
 
 sealed interface MdBlock {
@@ -34,6 +34,20 @@ sealed interface MdBlock {
 enum class MdMode { Chat, Document }
 
 private const val MAX_DEPTH = 4
+private const val MARKS = "*_~+|"
+
+/** A mark found in the source, as offsets: `[start, contentStart)` opens it and `[contentEnd, end)` closes it. */
+data class MdSpan(val mark: MdMark, val start: Int, val contentStart: Int, val contentEnd: Int, val end: Int)
+
+enum class MdMark { Bold, Italic, Strike, Underline, Hidden, Code, Link }
+
+private fun MdInline.Kind.mark() = when (this) {
+    MdInline.Kind.Bold -> MdMark.Bold
+    MdInline.Kind.Italic -> MdMark.Italic
+    MdInline.Kind.Strike -> MdMark.Strike
+    MdInline.Kind.Underline -> MdMark.Underline
+    MdInline.Kind.Spoiler -> MdMark.Hidden
+}
 private const val PUNCT = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 
 /** The URL when it is safe to open (http, https or mailto), otherwise null: `javascript:`, `data:`, `file:`, relative paths… are refused. */
@@ -92,12 +106,16 @@ private fun parseLinkTarget(s: String, open: Int): Pair<String, Int>? {
 
 private fun findClosing(s: String, from: Int, delim: String): Int {
     val intraword = delim[0] == '_'
+    // Underline and hidden text stay on one line and never close in the middle of a word.
+    val strict = delim == "++" || delim == "||"
     var i = from
     while (i < s.length) {
         val c = s[i]
+        if (strict && c == '\n') break
         if (c == '\\') { i += 2; continue }
         if (c == '`') {
             val end = s.indexOf('`', i + 1)
+            if (strict && end != -1 && s.substring(i, end).contains('\n')) break
             if (end != -1) i = end
             i++; continue
         }
@@ -108,6 +126,7 @@ private fun findClosing(s: String, from: Int, delim: String): Int {
         // In a run like `***` the closer is the last two characters, so the inner single marker can close first.
         if (delim.length == 2 && s.getOrNull(i + 2) == delim[0]) { i++; continue }
         if (intraword && isWord(s.getOrNull(i + delim.length))) { i++; continue }
+        if (strict && s.getOrNull(i + delim.length)?.isLetterOrDigit() == true) { i++; continue }
         return i
     }
     return -1
@@ -141,8 +160,11 @@ private fun matchInlineMath(s: String, i: Int): InlineMath? {
     return null
 }
 
-/** Parses inline Markdown; [inLink] is true inside a link label (no auto-links or nested links). */
-fun parseInline(s: String, inLink: Boolean = false, depth: Int = 0): List<MdInline> {
+/**
+ * Parses inline Markdown; [inLink] is true inside a link label (no auto-links or nested links). With [spans], every
+ * mark found is also noted there with its offsets, counted from [base].
+ */
+fun parseInline(s: String, inLink: Boolean = false, depth: Int = 0, spans: MutableList<MdSpan>? = null, base: Int = 0): List<MdInline> {
     val out = ArrayList<MdInline>()
     val buf = StringBuilder()
     fun flush() {
@@ -169,6 +191,7 @@ fun parseInline(s: String, inLink: Boolean = false, depth: Int = 0): List<MdInli
                 var code = s.substring(i + run, end)
                 if (Regex("^ .*[^ ].* $").matches(code)) code = code.substring(1, code.length - 1)
                 flush(); out.add(MdInline.Code(code))
+                spans?.add(MdSpan(MdMark.Code, base + i, base + i + run, base + end, base + end + run))
                 i = end + run; continue
             }
             buf.append(fence); i += run; continue
@@ -185,7 +208,7 @@ fun parseInline(s: String, inLink: Boolean = false, depth: Int = 0): List<MdInli
             buf.append("$".repeat(run)); i += run; continue
         }
 
-        if (!inLink && !isWord(s.getOrNull(i - 1)) && c != '_' && c != '*' && c != '~' && c != '[' && c != '!') {
+        if (!inLink && !isWord(s.getOrNull(i - 1)) && !(c == '+' && s.getOrNull(i + 1) == '+') && c != '_' && c != '*' && c != '~' && c != '[' && c != '!') {
             val hit = matchAutoLinkAt(s, i)
             if (hit != null) {
                 flush()
@@ -220,27 +243,33 @@ fun parseInline(s: String, inLink: Boolean = false, depth: Int = 0): List<MdInli
                 val label = s.substring(i + 1, end)
                 val href = safeHref(target.first)
                 flush()
-                if (href != null && !inLink && label.isNotBlank()) out.add(MdInline.Link(href, parseInline(label, true, depth + 1)))
-                else out.addAll(parseInline(label, true, depth + 1)) // unsafe target: only the label survives
+                spans?.add(MdSpan(MdMark.Link, base + i, base + i + 1, base + end, base + target.second))
+                val children = parseInline(label, true, depth + 1, spans, base + i + 1)
+                if (href != null && !inLink && label.isNotBlank()) out.add(MdInline.Link(href, children))
+                else out.addAll(children) // unsafe target: only the label survives
                 i = target.second; continue
             }
         }
 
-        if ((c == '*' || c == '_' || c == '~') && depth < MAX_DEPTH) {
+        if (c in MARKS && depth < MAX_DEPTH) {
             val double = s.getOrNull(i + 1) == c
             val delim = if (double) "$c$c" else "$c"
-            val kind = when {
-                c == '~' -> if (double) MdInline.Kind.Strike else null
-                double -> MdInline.Kind.Bold
-                else -> MdInline.Kind.Italic
+            val kind = when (c) {
+                '~' -> if (double) MdInline.Kind.Strike else null
+                '+' -> if (double) MdInline.Kind.Underline else null
+                '|' -> if (double) MdInline.Kind.Spoiler else null
+                else -> if (double) MdInline.Kind.Bold else MdInline.Kind.Italic
             }
             val after = s.getOrNull(i + delim.length)
-            val opens = kind != null && !isSpace(after) && after != c && !(c == '_' && isWord(s.getOrNull(i - 1)))
+            val before = s.getOrNull(i - 1)
+            val opens = kind != null && !isSpace(after) && after != c && !(c == '_' && isWord(before)) &&
+                !((c == '+' || c == '|') && before?.isLetterOrDigit() == true)
             if (opens) {
                 val close = findClosing(s, i + delim.length, delim)
                 if (close != -1) {
                     flush()
-                    out.add(MdInline.Styled(kind!!, parseInline(s.substring(i + delim.length, close), inLink, depth + 1)))
+                    spans?.add(MdSpan(kind!!.mark(), base + i, base + i + delim.length, base + close, base + close + delim.length))
+                    out.add(MdInline.Styled(kind!!, parseInline(s.substring(i + delim.length, close), inLink, depth + 1, spans, base + i + delim.length)))
                     i = close + delim.length; continue
                 }
             }
@@ -408,28 +437,40 @@ private fun parseList(lines: List<String>, start: Int, mode: MdMode, depth: Int)
     return MdBlock.ListBlock(ordered, startNum, items) to i
 }
 
-private fun inlineToPlain(nodes: List<MdInline>): String = nodes.joinToString("") {
+private fun inlineToPlain(nodes: List<MdInline>, hidden: String, links: Boolean): String = nodes.joinToString("") {
     when (it) {
         is MdInline.Text -> it.value
-        is MdInline.Code -> it.value
+        is MdInline.Code -> if (links) "`${it.value}`" else it.value
         is MdInline.Auto -> it.value
         is MdInline.Mention -> it.value
         is MdInline.Math -> it.value
-        is MdInline.Styled -> inlineToPlain(it.children)
-        is MdInline.Link -> inlineToPlain(it.children)
+        is MdInline.Styled -> if (it.kind == MdInline.Kind.Spoiler) hidden else inlineToPlain(it.children, hidden, links)
+        is MdInline.Link -> inlineToPlain(it.children, hidden, links) + if (links) " ${it.href} " else ""
     }
 }
 
-private fun blockToPlain(b: MdBlock): String = when (b) {
-    is MdBlock.Text -> inlineToPlain(b.children)
-    is MdBlock.Heading -> inlineToPlain(b.children)
-    is MdBlock.Code -> b.value
-    is MdBlock.Math -> b.value
-    is MdBlock.Quote -> b.children.joinToString(" ") { blockToPlain(it) }
-    is MdBlock.ListBlock -> b.items.joinToString(" ") { item -> item.joinToString(" ") { blockToPlain(it) } }
-    MdBlock.Rule -> ""
+private fun blockToPlain(b: MdBlock, hidden: String, links: Boolean): String {
+    fun inner(c: MdBlock) = blockToPlain(c, hidden, links)
+    return when (b) {
+        is MdBlock.Text -> inlineToPlain(b.children, hidden, links)
+        is MdBlock.Heading -> inlineToPlain(b.children, hidden, links)
+        is MdBlock.Code -> b.value
+        is MdBlock.Math -> b.value
+        is MdBlock.Quote -> b.children.joinToString(" ") { inner(it) }
+        is MdBlock.ListBlock -> b.items.joinToString(" ") { item -> item.joinToString(" ") { inner(it) } }
+        MdBlock.Rule -> ""
+    }
 }
 
-/** Strips Markdown markers for one-line previews (reply bars, notifications) so `**hi**` shows as `hi`. */
-fun stripMarkdown(source: String): String =
-    parseMarkdown(source, MdMode.Chat).joinToString(" ") { blockToPlain(it) }.replace(Regex("\\s+"), " ").trim()
+/**
+ * Strips Markdown markers for one-line previews so `**hi**` shows as `hi`. Hidden text becomes [hidden]; with [links]
+ * the addresses and code marks stay, so what is left can be searched for links.
+ */
+fun stripMarkdown(source: String, hidden: String = t("Hidden text"), links: Boolean = false): String =
+    parseMarkdown(source, MdMode.Chat).joinToString(" ") { blockToPlain(it, hidden, links) }.replace(Regex("\\s+"), " ").trim()
+
+/** A message's text for any place that only shows it (lists, quotes, notifications, search): never the hidden parts. */
+fun plainPreview(source: String): String = stripMarkdown(source)
+
+/** The source with hidden text taken out, for looking up links and invites. Text without hidden parts is returned as is. */
+fun visibleSource(source: String): String = if ("||" in source) stripMarkdown(source, "", true) else source

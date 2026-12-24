@@ -32,7 +32,7 @@ export interface QueuedAttachment {
 }
 
 /** Length (audio, video) and ID3 title and artist (audio) to send along, so the message can show them. Best effort. */
-async function describeMedia(file: File, asDocument?: boolean): Promise<{ duration?: number; title?: string; artist?: string }> {
+export async function describeMedia(file: File, asDocument?: boolean): Promise<{ duration?: number; title?: string; artist?: string }> {
 	if (asDocument && !isAudioFile(file)) return {};
 	try {
 		if (isAudioFile(file)) {
@@ -118,7 +118,8 @@ export function useAttachments(channelId: string) {
 						continue;
 					}
 
-					await wsSendMessage(channelId, uploaded.metadata(await describeMedia(f.file, f.asDocument)), 'file', 'zstd');
+					const metadata = uploaded.metadata(await describeMedia(f.file, f.asDocument));
+					if (!(await wsSendMessage(channelId, metadata, 'file', 'zstd'))) throw new Error(t('composer.errors.file_failed'));
 					// The sent picture is now in the feed. A picture's card goes at once, so the chat never shows the same image twice
 					// (a card below the message); other files keep their compact "Uploaded" pill for a moment.
 					if (!f.asDocument && fileKind(f.file.name, f.file.type) === 'image') {

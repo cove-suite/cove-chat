@@ -8,7 +8,7 @@ export default function NotFoundPage() {
 	const { t } = useTranslation();
 	return (
 		<div className="flex h-screen w-full flex-col items-center justify-center overflow-y-auto bg-background px-6 py-8 text-foreground">
-			<main className="flex w-full max-w-md animate-in fade-in flex-col items-center text-center duration-500">
+			<main className="flex w-full max-w-md flex-col items-center text-center">
 				<div className="mb-6 w-full max-w-[340px]">
 					<NotFoundDoodle surface="background" className="max-h-60" />
 				</div>

@@ -12,10 +12,10 @@ type EmojiStyleResponse struct {
 	Attribution string `json:"attribution"`
 	Source      string `json:"source"`
 	// Version is a content hash of the sheet and index.
-	Version string `json:"version" example:"3fa9c1d2e4b7"`
-	CellSize int   `json:"cell_size" example:"64"`
-	Width    int   `json:"width" example:"4096"`
-	Height   int   `json:"height" example:"3776"`
+	Version  string `json:"version" example:"3fa9c1d2e4b7"`
+	CellSize int    `json:"cell_size" example:"64"`
+	Width    int    `json:"width" example:"4096"`
+	Height   int    `json:"height" example:"3776"`
 	// Count is how many emoji the sheet covers; the client falls back to the device font for the rest.
 	Count      int    `json:"count" example:"3750"`
 	SheetURL   string `json:"sheet_url" example:"/api/emoji/styles/noto/3fa9c1d2e4b7/sheet.webp"`
@@ -107,6 +107,8 @@ type PackResponse struct {
 	OwnerName   string `json:"owner_name,omitempty"`
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
+	// PluginID is set for a pack a plugin added; only the plugin changes it.
+	PluginID string `json:"plugin_id,omitempty"`
 	// Version changes whenever the pack's contents change.
 	Version     string `json:"version"`
 	License     string `json:"license,omitempty"`

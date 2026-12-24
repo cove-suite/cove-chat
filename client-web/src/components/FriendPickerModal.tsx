@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/store';
 import { useChannelStore } from '@/store/channels.slice';
 import { wsSendMessage } from '@/ws';
+import { toast } from 'sonner';
 import { encodeInvite } from '@/domains/channels/utils/invite-message';
 import { logger } from '@/utils/logger';
 import { useServerCapabilities } from '@/domains/system/api/use-server-capabilities';
@@ -80,7 +81,7 @@ export const FriendPickerModal: React.FC<FriendPickerModalProps> = ({
 				const dmChannel =
 					findDirectChannel(channels, friendId) ?? (await createChannel('', [friendId], true));
 				if (dmChannel) {
-					await wsSendMessage(dmChannel.id, inviteText, 'invite');
+					if (!(await wsSendMessage(dmChannel.id, inviteText, 'invite'))) throw new Error('not sent');
 				}
 			}
 
@@ -92,6 +93,7 @@ export const FriendPickerModal: React.FC<FriendPickerModalProps> = ({
 			}, 1500);
 		} catch (err) {
 			logger.error('Failed to send invite links', { error: String(err) });
+			toast.error(t('composer.errors.send_failed'));
 		} finally {
 			setIsSending(false);
 		}

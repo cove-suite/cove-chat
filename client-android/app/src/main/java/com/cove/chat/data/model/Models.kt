@@ -253,7 +253,11 @@ data class Message(
     /** Set by the server on a `contact` message that is the sender's own card: only then may its phone and email be shown. */
     val self: Boolean = false,
     /** The moving state of an `sos` message (SOS or emergency-contact request) as history lists it; `sos_update` events change it. */
-    @SerialName("sos_state") val sosState: com.cove.chat.sos.SosState? = null
+    @SerialName("sos_state") val sosState: com.cove.chat.sos.SosState? = null,
+    /** Set together on a `file` message sent with others (see Groups.kt). */
+    @SerialName("group_id") val groupId: String? = null,
+    @SerialName("group_pos") val groupPos: Int = 0,
+    @SerialName("group_size") val groupSize: Int = 0
 )
 
 /** Payload of the `message_delete` WebSocket event. */
@@ -287,7 +291,9 @@ data class OutboundEditPayload(
 @Serializable
 data class OutboundDeletePayload(
     @SerialName("channel_id") val channelId: String,
-    @SerialName("message_id") val messageId: String
+    @SerialName("message_id") val messageId: String,
+    /** Every message of the group that the person may delete. */
+    val group: Boolean? = null
 )
 
 @Serializable
@@ -310,7 +316,11 @@ data class OutboundChatMessagePayload(
     /** Encrypted link preview for a text message (see LinkPreviewPayload); omitted when null. */
     val preview: String? = null,
     /** Poll settings, set only for `type = "poll"`. */
-    val poll: com.cove.chat.polls.PollSettings? = null
+    val poll: com.cove.chat.polls.PollSettings? = null,
+    /** All three or none, on `file` messages sent together. */
+    @SerialName("group_id") val groupId: String? = null,
+    @SerialName("group_pos") val groupPos: Int? = null,
+    @SerialName("group_size") val groupSize: Int? = null
 )
 
 // ── WebRTC SFU Signaling Models ──────────────────────────────────────────────
@@ -431,7 +441,12 @@ data class FileMeta(
     val duration: Int? = null,
     @SerialName("processing_status") val processingStatus: String? = null,
     /** A GIF picked from the GIF picker: shown as a looping animation (a first frame behind a tap under reduced motion). */
-    val gif: Boolean? = null
+    val gif: Boolean? = null,
+    /** Pixel size of a picture or video, for the shape of its box in a group. */
+    val width: Int? = null,
+    val height: Int? = null,
+    /** Words sent with the file (formatting and hidden text as in a text message). */
+    val caption: String? = null
 )
 
 /** Body of `PATCH /api/users/me`; only non-null fields are sent (backend treats them as optional). */

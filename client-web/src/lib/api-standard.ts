@@ -78,6 +78,7 @@ export type Capability =
 	| 'webrtc_sfu'
 	| 'raw_udp_voice'
 	| 'raw_udp_media'
+	| 'message_groups'
 	| 'emoji_packs'
 	| 'custom_emoji'
 	| 'stickers'
@@ -85,6 +86,7 @@ export type Capability =
 	| 'bots'
 	| 'federation'
 	| 'bot_uploads'
+	| 'plugins'
 	| 'bot_code'
 	| 'location'
 	| 'maps'
@@ -93,6 +95,8 @@ export type Capability =
 	| 'two_factor'
 	| 'passkeys'
 	| 'chat_folders'
+	| 'server_room'
+	| 'email_alerts'
 	| 'reminders';
 
 /** Payload of {@link CLIENT_OUTDATED_EVENT}. */

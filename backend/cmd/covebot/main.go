@@ -1,11 +1,12 @@
-// Command covebot builds, checks and signs Cove bot packages (.covebot).
+// Command covebot builds, checks and signs Cove bot packages (.covebot) and plugins (.coveplugin).
 //
 //	covebot build <dir> [-o file] [-key private.key]   compile (Go bots) and pack a bot directory
 //	covebot pack  <dir> [-o file] [-key private.key]   pack a directory that already holds bot.wasm
 //	covebot check <file.covebot> [-public base64]      validate a package the way a server does
 //	covebot keygen <private.key>                       make a signing key; prints the public key
 //
-// See docs/design/bot-packages.md.
+// build and check also take a plugin folder (one with a plugin.json), and check takes a .coveplugin file.
+// See docs/design/bot-packages.md and docs/plugins.md.
 package main
 
 import (
@@ -21,6 +22,7 @@ import (
 
 	"cove/backend/internal/botpkg"
 	"cove/backend/internal/marketplace"
+	"cove/backend/internal/plugin"
 )
 
 func main() {
@@ -45,13 +47,13 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: covebot build|pack <dir> [-o out.covebot] [-key private.key] | check <file> [-public base64] | keygen <file>")
+	fmt.Fprintln(os.Stderr, "usage: covebot build|pack <dir> [-o out] [-key private.key] | check <file or plugin dir> [-public base64] | keygen <file>")
 	os.Exit(2)
 }
 
 func build(args []string) error {
 	fs := flag.NewFlagSet("build", flag.ExitOnError)
-	out := fs.String("o", "", "output file (default <dir name>.covebot next to the directory)")
+	out := fs.String("o", "", "output file (default <dir name>.covebot or .coveplugin next to the directory)")
 	keyFile := fs.String("key", "", "ed25519 private key file from `covebot keygen`, to sign the package")
 	dir, rest := splitArgs(args)
 	if err := fs.Parse(rest); err != nil || dir == "" {
@@ -69,6 +71,9 @@ func build(args []string) error {
 		}
 		key = ed25519.PrivateKey(raw)
 	}
+	if isPluginDir(dir) {
+		return buildPlugin(dir, *out, key)
+	}
 	data, err := botpkg.PackDir(context.Background(), dir, key)
 	if err != nil {
 		return err
@@ -78,15 +83,72 @@ func build(args []string) error {
 	if err != nil {
 		return err
 	}
-	name := *out
-	if name == "" {
-		abs, _ := filepath.Abs(dir)
-		name = filepath.Join(filepath.Dir(abs), filepath.Base(abs)+".covebot")
-	}
+	name := outputName(*out, dir, ".covebot")
 	if err := os.WriteFile(name, data, 0o644); err != nil {
 		return err
 	}
 	fmt.Printf("%s  %s %s (%s), %d KB\n", name, pkg.Manifest.ID, pkg.Manifest.Version, pkg.Manifest.Kind, len(data)>>10)
+	return nil
+}
+
+func outputName(out, dir, ext string) string {
+	if out != "" {
+		return out
+	}
+	abs, _ := filepath.Abs(dir)
+	return filepath.Join(filepath.Dir(abs), filepath.Base(abs)+ext)
+}
+
+func isPluginDir(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, plugin.FileManifest))
+	return err == nil
+}
+
+func pluginOptions(key ed25519.PublicKey) plugin.Options {
+	return plugin.Options{PublicKey: key, Bot: botpkg.Options{Limits: botpkg.DefaultLimits(32)}}
+}
+
+func buildPlugin(dir, out string, key ed25519.PrivateKey) error {
+	data, err := plugin.PackDir(context.Background(), dir, key)
+	if err != nil {
+		return err
+	}
+	pkg, err := plugin.Read(data, pluginOptions(nil))
+	if err != nil {
+		return err
+	}
+	name := outputName(out, dir, plugin.Ext)
+	if err := os.WriteFile(name, data, 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("%s  %s %s, %d KB\n", name, pkg.Manifest.ID, pkg.Manifest.Version, len(data)>>10)
+	return nil
+}
+
+func checkPlugin(data []byte, key ed25519.PublicKey) error {
+	pkg, err := plugin.Read(data, pluginOptions(key))
+	if err != nil {
+		return err
+	}
+	m := pkg.Manifest
+	fmt.Printf("%s %s by %s\n", m.ID, m.Version, m.Author)
+	if pkg.Bot != nil {
+		b := pkg.Bot.Manifest
+		fmt.Printf("  bot:      %s %s (%s)\n  events:   %s\n  actions:  %s\n", b.ID, b.Version, b.Kind, strings.Join(b.Permissions.Events, ", "), strings.Join(b.Permissions.Actions, ", "))
+		if b.Permissions.Network != nil {
+			fmt.Printf("  network:  %s\n", strings.Join(b.Permissions.Network.Allow, ", "))
+		}
+	}
+	for _, t := range pkg.Themes {
+		fmt.Printf("  theme:    %s\n", t.ID)
+	}
+	for _, p := range pkg.Packs {
+		fmt.Printf("  stickers: %s (%d)\n", p.Name, len(p.Items))
+	}
+	if len(pkg.Emoji) > 0 {
+		fmt.Printf("  emoji:    %d\n", len(pkg.Emoji))
+	}
+	fmt.Printf("  signature: present=%v valid=%v\n", pkg.SignaturePresent, pkg.Signed)
 	return nil
 }
 
@@ -112,15 +174,26 @@ func check(args []string) error {
 	if err := fs.Parse(rest); err != nil || file == "" {
 		usage()
 	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return err
-	}
 	opt := botpkg.Options{Limits: botpkg.DefaultLimits(32)}
+	var err error
 	if *public != "" {
 		if opt.PublicKey, err = marketplace.ParsePublicKey(*public); err != nil {
 			return err
 		}
+	}
+	if isPluginDir(file) {
+		data, err := plugin.PackDir(context.Background(), file, nil)
+		if err != nil {
+			return err
+		}
+		return checkPlugin(data, opt.PublicKey)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	if strings.EqualFold(filepath.Ext(file), plugin.Ext) {
+		return checkPlugin(data, opt.PublicKey)
 	}
 	pkg, err := botpkg.Read(data, opt)
 	if err != nil {

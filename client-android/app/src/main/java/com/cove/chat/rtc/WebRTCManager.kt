@@ -419,6 +419,8 @@ class WebRTCManager(
                 }
             }
             "call_error" -> _status.value = str(p, "error") ?: "Call error"
+            // The server took us out (the open room): it has already left for us.
+            "call_ended" -> if (str(p, "channel_id") == channelId) cleanup()
         }
     }
 

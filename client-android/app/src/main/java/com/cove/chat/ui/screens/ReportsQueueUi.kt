@@ -95,7 +95,9 @@ fun ReportsQueue(channelId: String? = null) {
     fun close(r: ReportItem, action: String, note: String? = null) {
         busyId = r.id
         scope.launch {
-            api.closeReport(r.id, action, note).fold({
+            // A reported file that was sent with others goes with them: they are one message.
+            val group = if (action == "delete_message" && CoveApp.instance.serverFeatures.messageGroups.value) true else null
+            api.closeReport(r.id, action, note, group).fold({
                 toast(context, adm("reports.queue.done"))
             }, {
                 toast(context, adminError(it.message))

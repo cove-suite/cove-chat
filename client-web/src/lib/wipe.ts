@@ -1,6 +1,7 @@
 import { db } from './db';
 import { whisperDb } from './whisperDb';
 import { resetCacheKey } from './cacheCrypto';
+import { albums } from '@/domains/albums/lazy';
 import { logger } from '@/utils/logger';
 
 /** Empties the persistent map tile cache and the tiles in memory (loaded on demand: the map code is a lazy chunk). */
@@ -21,6 +22,8 @@ async function clearMapTiles(): Promise<void> {
  * this profile finds nothing. Failures are logged, never thrown, so sign-out always completes.
  */
 export async function wipeLocalData(): Promise<void> {
+	// First, so that an upload that ends from here on writes nothing back.
+	albums()?.reset();
 	resetCacheKey();
 	await Promise.all([
 		db.clearCategory('all').catch((err: unknown) => logger.warn('wipe: could not clear message cache', { err })),

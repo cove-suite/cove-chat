@@ -64,6 +64,8 @@ type Pack struct {
 	Enabled bool `json:"enabled"`
 	// Default marks the one server pack the picker opens on (at most one stored pack is default).
 	Default bool `json:"default,omitempty"`
+	// PluginID names the plugin that added the pack; only the plugin changes it.
+	PluginID string `json:"plugin_id,omitempty"`
 	// Order sorts server packs in the picker (low first).
 	Order     int       `json:"order"`
 	CreatedAt time.Time `json:"created_at"`
@@ -79,13 +81,16 @@ type PackItem struct {
 	// FileID is the stored image (a channel-less models.File readable by any signed-in user, like an avatar).
 	FileID string `json:"file_id"`
 	// Emoji is the emoji a sticker stands for, used to suggest it while typing; empty for custom emoji.
-	Emoji     string `json:"emoji,omitempty"`
-	Order     int    `json:"order"`
-	Animated  bool   `json:"animated,omitempty"`
-	MIME      string `json:"mime"`
-	SizeBytes int64  `json:"size"`
-	Width     int    `json:"width,omitempty"`
-	Height    int    `json:"height,omitempty"`
+	Emoji    string `json:"emoji,omitempty"`
+	Order    int    `json:"order"`
+	Animated bool   `json:"animated,omitempty"`
+	// PluginID names the plugin that added the item; Hidden is set while that plugin is off.
+	PluginID  string    `json:"plugin_id,omitempty"`
+	Hidden    bool      `json:"hidden,omitempty"`
+	MIME      string    `json:"mime"`
+	SizeBytes int64     `json:"size"`
+	Width     int       `json:"width,omitempty"`
+	Height    int       `json:"height,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 

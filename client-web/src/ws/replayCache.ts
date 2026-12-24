@@ -29,6 +29,8 @@ export function createReplayCache() {
 				case 'channel_key':
 					if (channelId) channelKeys.set(channelId, event);
 					break;
+				// voice_state is the open room's (channel_id "server-room"), with the same empty-means-over rule.
+				case 'voice_state':
 				case 'voice_update':
 					if (!channelId) break;
 					if (Array.isArray(users) && users.length > 0) calls.set(channelId, event);

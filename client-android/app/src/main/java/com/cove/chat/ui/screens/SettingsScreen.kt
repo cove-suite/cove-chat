@@ -1,5 +1,13 @@
 package com.cove.chat.ui.screens
 
+import com.cove.chat.ui.theme.rememberReducedMotion
+import com.cove.chat.ui.theme.Motion
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.horizontalScroll
 import dev.cove.kit.icons.CoveStyledIcons
 import com.cove.chat.ui.components.ChatBackgroundIds
@@ -150,101 +158,113 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
         }
     }
 
-    Column(
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val reducedMotion = rememberReducedMotion()
+    Box(
         Modifier
             .fillMaxSize()
-            .background(if (page == null) c.card else c.chatCanvas)
+            .background(c.chatCanvas)
             .navigationBarsPadding()
             // Shrink to the space above the keyboard so a focused field (passcode, name) scrolls into view.
             .imePadding()
     ) {
-        val current = page
-        if (current == null) {
-            Box(Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp)) {
-                Text("USER SETTINGS", color = c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
-                Box(
-                    Modifier.align(Alignment.CenterEnd).size(36.dp).clip(CircleShape).background(c.chatCanvas.copy(alpha = 0.5f)).clickable(onClick = onClose),
-                    contentAlignment = Alignment.Center
-                ) { Icon(CoveStyledIcons.Close, "Close", tint = c.textPrimary, modifier = Modifier.size(20.dp)) }
-            }
-            Column(Modifier.padding(horizontal = 12.dp)) {
-                // Quiet entry, only while a newer version exists (never a dialog).
-                UpdateSettingsEntry { page = SettingsPage.Updates }
-                listOf(SettingsPage.Account, SettingsPage.Friends, SettingsPage.Privacy).plus(if (sosOn) listOf(SettingsPage.Safety) else emptyList()).plus(if (twoFactorOn || passkeysOn || ssoOn) listOf(SettingsPage.SignIn) else emptyList()).plus(SettingsPage.Devices).forEach { item ->
-                    CoveListRow(
-                        title = item.title,
-                        selected = item == SettingsPage.Account,
-                        onClick = { page = item },
-                        titleColor = if (item == SettingsPage.Account) c.textPrimary else c.textMuted,
-                        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.md),
-                        leading = { Icon(item.icon, null, tint = if (item == SettingsPage.Account) c.textPrimary else c.textMuted, modifier = Modifier.size(22.dp)) }
-                    )
-                }
-                Text("APP SETTINGS", color = c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
-                listOf(SettingsPage.Appearance, SettingsPage.Formatting, SettingsPage.Notifications, SettingsPage.Voice, SettingsPage.Storage).plus(if (botsSupported) listOf(SettingsPage.Bots) else emptyList()).plus(if (app.updateManager.enabled) listOf(SettingsPage.Updates) else emptyList()).forEach { item ->
-                    CoveListRow(
-                        title = item.title,
-                        selected = item == SettingsPage.Account,
-                        onClick = { page = item },
-                        titleColor = if (item == SettingsPage.Account) c.textPrimary else c.textMuted,
-                        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.md),
-                        leading = { Icon(item.icon, null, tint = if (item == SettingsPage.Account) c.textPrimary else c.textMuted, modifier = Modifier.size(22.dp)) }
-                    )
-                }
-                if (com.cove.chat.data.model.ServerRoles.isStaff(serverRole)) {
-                    Text(AppLanguage.uppercase(adm("admin.section")), color = c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
-                    CoveListRow(
-                        title = SettingsPage.Admin.title,
-                        onClick = { page = SettingsPage.Admin },
-                        titleColor = c.textMuted,
-                        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.md),
-                        leading = { Icon(SettingsPage.Admin.icon, null, tint = c.textMuted, modifier = Modifier.size(22.dp)) }
-                    )
-                }
-                Spacer(Modifier.height(24.dp))
-                SectionDivider(Modifier.padding(horizontal = 4.dp))
-                Row(
-                    Modifier.fillMaxWidth().clickable { logout() }.padding(horizontal = 12.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(CoveStyledIcons.Logout, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(16.dp))
-                    Text("Log Out", color = MaterialTheme.colorScheme.error, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Medium)
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxWidth().background(c.card).statusBarsPadding()) {
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clickable { page = null }, contentAlignment = Alignment.Center) {
-                    Icon(CoveStyledIcons.ChevronLeft, "Back", tint = c.textPrimary, modifier = Modifier.size(26.dp))
-                }
-                Text(AppLanguage.uppercase(AppLanguage.translate(current.title)), color = c.textMuted, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Bold)
-            }
-            SectionDivider()
-            }
-            val compact = current == SettingsPage.Account
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (compact) 16.dp else 24.dp)) {
-                // The top bar already names the page; the account page drops the second title to save space.
-                if (!compact) {
-                    Text(current.title, color = c.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(24.dp))
-                }
-                when (current) {
-                    SettingsPage.Appearance -> AppearancePage()
-                    SettingsPage.Formatting -> FormattingPage()
-                    SettingsPage.Friends -> FriendsPage(onOpenChat, onStartWhisper)
-                    SettingsPage.Account -> AccountSettings(onLogout = { logout() })
-                    SettingsPage.Privacy -> PrivacySettings()
-                    SettingsPage.Safety -> SafetySettings()
-                    SettingsPage.SignIn -> SignInPage()
-                    SettingsPage.Devices -> DevicesPage()
-                    SettingsPage.Notifications -> NotificationSettings()
-                    SettingsPage.Voice -> VoiceSettings()
-                    SettingsPage.Storage -> StorageSettings()
-                    SettingsPage.Bots -> BotsSettings()
-                    SettingsPage.Admin -> AdminPage(onLogout = { logout() })
-                    SettingsPage.Updates -> UpdatePage()
-                    else -> Text("This section isn't available on mobile yet.", color = c.textMuted, fontSize = CoveType.body.fontSize)
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                if (reducedMotion) EnterTransition.None togetherWith ExitTransition.None
+                else Motion.page(forward = targetState != null, rtl)
+            },
+            label = "settingsPage"
+        ) { current ->
+            Column(Modifier.fillMaxSize().background(if (current == null) c.card else c.chatCanvas)) {
+                if (current == null) {
+                    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp)) {
+                        Text("USER SETTINGS", color = c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
+                        Box(
+                            Modifier.align(Alignment.CenterEnd).size(36.dp).clip(CircleShape).background(c.chatCanvas.copy(alpha = 0.5f)).clickable(onClick = onClose),
+                            contentAlignment = Alignment.Center
+                        ) { Icon(CoveStyledIcons.Close, "Close", tint = c.textPrimary, modifier = Modifier.size(20.dp)) }
+                    }
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 12.dp)) {
+                        // Quiet entry, only while a newer version exists (never a dialog).
+                        UpdateSettingsEntry { page = SettingsPage.Updates }
+                        listOf(SettingsPage.Account, SettingsPage.Friends, SettingsPage.Privacy).plus(if (sosOn) listOf(SettingsPage.Safety) else emptyList()).plus(if (twoFactorOn || passkeysOn || ssoOn) listOf(SettingsPage.SignIn) else emptyList()).plus(SettingsPage.Devices).forEach { item ->
+                            CoveListRow(
+                                title = item.title,
+                                selected = item == SettingsPage.Account,
+                                onClick = { page = item },
+                                titleColor = if (item == SettingsPage.Account) c.textPrimary else c.textMuted,
+                                contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.md),
+                                leading = { Icon(item.icon, null, tint = if (item == SettingsPage.Account) c.textPrimary else c.textMuted, modifier = Modifier.size(22.dp)) }
+                            )
+                        }
+                        Text("APP SETTINGS", color = c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
+                        listOf(SettingsPage.Appearance, SettingsPage.Formatting, SettingsPage.Notifications, SettingsPage.Voice, SettingsPage.Storage).plus(if (botsSupported) listOf(SettingsPage.Bots) else emptyList()).plus(if (app.updateManager.enabled) listOf(SettingsPage.Updates) else emptyList()).forEach { item ->
+                            CoveListRow(
+                                title = item.title,
+                                selected = item == SettingsPage.Account,
+                                onClick = { page = item },
+                                titleColor = if (item == SettingsPage.Account) c.textPrimary else c.textMuted,
+                                contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.md),
+                                leading = { Icon(item.icon, null, tint = if (item == SettingsPage.Account) c.textPrimary else c.textMuted, modifier = Modifier.size(22.dp)) }
+                            )
+                        }
+                        if (com.cove.chat.data.model.ServerRoles.isStaff(serverRole)) {
+                            Text(AppLanguage.uppercase(adm("admin.section")), color = c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
+                            CoveListRow(
+                                title = SettingsPage.Admin.title,
+                                onClick = { page = SettingsPage.Admin },
+                                titleColor = c.textMuted,
+                                contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.md),
+                                leading = { Icon(SettingsPage.Admin.icon, null, tint = c.textMuted, modifier = Modifier.size(22.dp)) }
+                            )
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        SectionDivider(Modifier.padding(horizontal = 4.dp))
+                        Row(
+                            Modifier.fillMaxWidth().clickable { logout() }.padding(horizontal = 12.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(CoveStyledIcons.Logout, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(16.dp))
+                            Text("Log Out", color = MaterialTheme.colorScheme.error, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                } else {
+                    Column(Modifier.fillMaxWidth().background(c.card).statusBarsPadding()) {
+                    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp).clickable { page = null }, contentAlignment = Alignment.Center) {
+                            Icon(CoveStyledIcons.ChevronLeft, "Back", tint = c.textPrimary, modifier = Modifier.size(26.dp))
+                        }
+                        Text(AppLanguage.uppercase(AppLanguage.translate(current.title)), color = c.textMuted, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Bold)
+                    }
+                    SectionDivider()
+                    }
+                    val compact = current == SettingsPage.Account
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (compact) 16.dp else 24.dp)) {
+                        // The top bar already names the page; the account page drops the second title to save space.
+                        if (!compact) {
+                            Text(current.title, color = c.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(24.dp))
+                        }
+                        when (current) {
+                            SettingsPage.Appearance -> AppearancePage()
+                            SettingsPage.Formatting -> FormattingPage()
+                            SettingsPage.Friends -> FriendsPage(onOpenChat, onStartWhisper)
+                            SettingsPage.Account -> AccountSettings(onLogout = { logout() })
+                            SettingsPage.Privacy -> PrivacySettings()
+                            SettingsPage.Safety -> SafetySettings()
+                            SettingsPage.SignIn -> SignInPage()
+                            SettingsPage.Devices -> DevicesPage()
+                            SettingsPage.Notifications -> NotificationSettings()
+                            SettingsPage.Voice -> VoiceSettings()
+                            SettingsPage.Storage -> StorageSettings()
+                            SettingsPage.Bots -> BotsSettings()
+                            SettingsPage.Admin -> AdminPage(onLogout = { logout() })
+                            SettingsPage.Updates -> UpdatePage()
+                            else -> Text("This section isn't available on mobile yet.", color = c.textMuted, fontSize = CoveType.body.fontSize)
+                        }
+                    }
                 }
             }
         }

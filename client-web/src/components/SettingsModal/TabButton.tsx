@@ -20,6 +20,7 @@ export const TabButton = ({
 }: TabButtonProps) => (
 	<button
 		onClick={() => setActiveTab(id)}
+		aria-current={activeTab === id}
 		className={`w-full flex items-center justify-between px-3 py-1.5 rounded-md transition-all text-sm font-medium cursor-pointer select-none ${
 			activeTab === id
 				? 'bg-accent text-accent-foreground shadow-sm'

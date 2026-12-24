@@ -27,6 +27,8 @@ interface CallTileProps {
 	width: number;
 	height: number;
 	onClick?: () => void;
+	/** Extra entries of a remote tile's menu. */
+	menu?: React.ReactNode;
 }
 
 /**
@@ -47,6 +49,7 @@ export const CallTile: React.FC<CallTileProps> = ({
 	width,
 	height,
 	onClick,
+	menu,
 }) => {
 	const { t } = useTranslation();
 	const hasVideo = !!cameraStream && cameraStream.getVideoTracks().length > 0;
@@ -56,7 +59,7 @@ export const CallTile: React.FC<CallTileProps> = ({
 		<div
 			onClick={onClick}
 			style={{ width, height }}
-			className={`relative shrink-0 overflow-hidden rounded-xl bg-card select-none ${onClick ? 'cursor-pointer' : ''}`}
+			className={`relative shrink-0 overflow-hidden rounded-xl bg-secondary select-none ${onClick ? 'cursor-pointer' : ''}`}
 		>
 			{/* Drawn inside the tile (above video) so the whole edge shows and no parent can clip it. */}
 			<div
@@ -121,6 +124,7 @@ export const CallTile: React.FC<CallTileProps> = ({
 					{isLocallyMuted ? <IconVolume className="me-2 h-4 w-4" /> : <IconVolumeOff className="me-2 h-4 w-4" />}
 					{isLocallyMuted ? t('call.unmuteForMe') : t('call.muteForMe')}
 				</ContextMenuItem>
+				{menu}
 			</ContextMenuContent>
 		</ContextMenu>
 	);
@@ -151,7 +155,7 @@ export const ScreenTile: React.FC<ScreenTileProps> = ({ name, stream, width, hei
 
 interface ParticipantTileProps {
 	userId: string;
-	channel: Channel;
+	channel: Channel & { tileMenu?: (userId: string) => React.ReactNode };
 	width: number;
 	height: number;
 	onClick?: () => void;
@@ -190,6 +194,7 @@ export const ParticipantTile: React.FC<ParticipantTileProps> = ({ userId, channe
 			isLocallyMuted={isLocallyMuted}
 			volume={volume ?? 1}
 			cameraStream={cameraStream}
+			menu={channel.tileMenu?.(userId)}
 			width={width}
 			height={height}
 			onClick={onClick}

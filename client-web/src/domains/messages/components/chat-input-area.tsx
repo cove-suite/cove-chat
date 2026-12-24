@@ -38,11 +38,11 @@ import { isWails } from '@/utils/wails';
 import { useTypingSender } from '../hooks/use-typing-sender';
 import { TypingIndicator } from './typing-indicator';
 import { AttachMenu } from '@/components/attach-menu';
+import { FormatBar } from '@/components/format-toolbar-lazy';
 import { useFilePicker } from '@/hooks/use-file-picker';
 import { composerButtonClass, composerButtonOpenClass, COMPOSER_ICON_SIZE } from '@/components/composer-button';
-import { AttachmentPreviews } from './attachment-previews';
 import { ReplyPreview, SendErrorBanner } from './composer-banners';
-import { UploadDropOverlay } from '@/domains/uploads/components/upload-drop-overlay';
+import { Albums, loadAlbums, useAlbums } from '@/domains/albums/lazy';
 import { MentionPopup } from './mention-popup';
 import { ComposerEmojiPanel } from './composer-emoji-panel';
 import { preloadComposerEmojiPanel, preloadComposerEmojiPanelWhenIdle } from '../utils/emoji-panel-loader';
@@ -64,14 +64,19 @@ import { SlashPopup } from '@/domains/bots/components/slash-popup';
 import { useChannelKeyboard } from '@/domains/bots/hooks/use-channel-keyboard';
 import { useSlashCommands } from '@/domains/bots/hooks/use-slash-commands';
 import { ScheduleDialog } from '@/domains/scheduled/components/schedule-dialog';
-import { ScheduledList } from '@/domains/scheduled/components/scheduled-list';
 import { useChannelScheduled, useScheduledActions } from '@/domains/scheduled/hooks/use-scheduled';
 import { scheduleAvailable } from '@/domains/scheduled/utils/scheduled';
+
+// Only a voice message that could not be sent waits here, so this loads when there is one.
+const AttachmentPreviews = React.lazy(() => import('./attachment-previews').then((m) => ({ default: m.AttachmentPreviews })));
 
 // The camera recorder (media capture, encoding) loads when someone opens it.
 const VideoMessageRecorderModal = React.lazy(() =>
 	import('@/domains/recording/components/video-message-recorder-modal').then((m) => ({ default: m.VideoMessageRecorderModal })),
 );
+
+// The list of scheduled messages loads when there is something in it.
+const ScheduledList = React.lazy(() => import('@/domains/scheduled/components/scheduled-list').then((m) => ({ default: m.ScheduledList })));
 
 // The map picker loads on demand.
 const LocationSender = lazyLocation(() => import('@/domains/location/components/location-sender'));
@@ -88,7 +93,7 @@ interface ChatInputAreaProps {
 
 /**
  * The message composer: auto-growing textarea, @mentions, emoji picker,
- * attachments (drag & drop, picker), voice and video messages, replies and
+ * files (drag & drop, picker, paste: all go to the send window), voice and video messages, replies and
  * send-failure feedback.
  */
 export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
@@ -140,7 +145,23 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 	const inputRef = useRef<ComposerInputHandle>(null);
 
 	const attachments = useAttachments(channel.id);
-	const filePicker = useFilePicker(attachments.add);
+	// Picked, dropped and pasted files are shown in the send window before anything goes out.
+	const pickFiles = useCallback(
+		(files: File[], asDocument = false) => {
+			void loadAlbums()
+				.then((albums) => albums.pick(channel.id, files, asDocument))
+				.catch(() => setSendError(t('composer.errors.file_failed')));
+		},
+		[channel.id, t],
+	);
+	const filePicker = useFilePicker(pickFiles);
+	// Ready to type after "Reply". Later than the closing menu, which gives the focus back to the message.
+	const replyId = replyTo?.id;
+	useEffect(() => {
+		if (!replyId) return;
+		const timer = setTimeout(() => inputRef.current?.focus(), 50);
+		return () => clearTimeout(timer);
+	}, [replyId]);
 	const mentions = useMentions(channel.id, inputRef, canMentionAll(channel.user_role, channel.members?.length ?? 0));
 	const sendText = useSendText(channel.id);
 	// Link preview: built on this device (desktop) or through the server when the admin enabled that. Never in
@@ -157,7 +178,11 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 	const shortcodes = useShortcodeAutocomplete();
 	const slash = useSlashCommands(channel, inputText);
 	const botKeyboard = useChannelKeyboard(channel.id);
-	const { isDragging, kind: dropKind, mime: dropMime } = useFileDrop(attachments.add);
+	const { isDragging, kind: dropKind } = useFileDrop(pickFiles);
+	const picking = useAlbums((a) => !!a?.picked(channel.id));
+	// Kept once shown, so that it can close with its motion.
+	const [windowUsed, setWindowUsed] = useState(false);
+	if (picking && !windowUsed) setWindowUsed(true);
 	const { sendVoice, sendVideo } = useSendMedia({
 		channel,
 		channelKey,
@@ -384,13 +409,32 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 		// rows (reply, attachments, errors) and multi-line text grow the bar upwards from that resting height.
 		<div
 			data-testid="composer-bar"
+			onPasteCapture={(e) => {
+				const pasted = Array.from(e.clipboardData?.files ?? []);
+				if (!pasted.length) return;
+				e.preventDefault();
+				e.stopPropagation();
+				pickFiles(pasted);
+			}}
 			className={cn(
 				'relative flex min-h-[52px] shrink-0 flex-col justify-center border-t border-border/50 bg-secondary pb-[max(7px,env(safe-area-inset-bottom))] pt-[6px]',
 				'px-4',
 			)}
 		>
 			<TypingIndicator channel={channel} />
-			{isDragging && <UploadDropOverlay kind={dropKind} mime={dropMime} target={target} maxMB={serverInfo?.max_file_size_mb ?? 100} />}
+			<FormatBar inputRef={inputRef} value={inputText} onChange={setInputText} />
+			{isDragging && <Albums part="drop" kind={dropKind} />}
+			{(picking || windowUsed) && (
+				<Albums
+					part="window"
+					channel={channel}
+					replyToId={replyTo?.id}
+					onSent={() => replyTo && onCancelReply?.()}
+					canGroup={supports('message_groups')}
+					maxMB={serverInfo?.max_file_size_mb ?? 100}
+					waiting={slow.waiting}
+				/>
+			)}
 
 			<SlowModeHint state={slow} />
 			{sendError && <SendErrorBanner message={sendError} onDismiss={() => setSendError(null)} />}
@@ -422,12 +466,10 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 					{t('bots.composer.usage', { usage: slash.hint })}
 				</div>
 			)}
-				{(
-					<AttachmentPreviews
-						items={attachments.files}
-						onRemove={attachments.remove}
-						onRetry={retryFile}
-					/>
+				{attachments.files.length > 0 && (
+					<React.Suspense fallback={null}>
+						<AttachmentPreviews items={attachments.files} onRemove={attachments.remove} onRetry={retryFile} />
+					</React.Suspense>
 				)}
 
 				{preview.url && preview.status !== 'idle' && (
@@ -511,6 +553,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 								size={COMPOSER_ICON_SIZE}
 								renderIdle={(start) => (
 									<ComposerActionButton
+											scope={channel.id}
 										hasContent={hasContent}
 										sending={sending}
 										size={COMPOSER_ICON_SIZE}
@@ -597,7 +640,11 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 				text={scheduleText ?? ''}
 				onConfirm={confirmSchedule}
 			/>
-			<ScheduledList channelId={channel.id} open={scheduledListOpen} onOpenChange={setScheduledListOpen} />
+			{(scheduled.length > 0 || scheduledListOpen) && (
+				<React.Suspense fallback={null}>
+					<ScheduledList channelId={channel.id} open={scheduledListOpen} onOpenChange={setScheduledListOpen} />
+				</React.Suspense>
+			)}
 
 			{showVideoRecorder && (
 				<React.Suspense fallback={null}>

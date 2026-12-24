@@ -78,7 +78,7 @@ export function useSendMedia({
 					return;
 				}
 
-				await wsSendMessage(channel.id, payload, 'voice', 'none', replyTo?.id);
+				if (!(await wsSendMessage(channel.id, payload, 'voice', 'none', replyTo?.id))) throw new Error('not sent');
 				playNotificationSound('message');
 				if (replyTo) onCancelReply?.();
 			} catch (err) {
@@ -124,7 +124,9 @@ export function useSendMedia({
 					return;
 				}
 
-				await wsSendMessage(channel.id, payload, 'video', 'none', replyTo?.id);
+				if (!(await wsSendMessage(channel.id, payload, 'video', 'none', replyTo?.id))) {
+					throw new Error(t('composer.errors.video_failed'));
+				}
 				playNotificationSound('message');
 				if (replyTo) onCancelReply?.();
 			} catch (err) {

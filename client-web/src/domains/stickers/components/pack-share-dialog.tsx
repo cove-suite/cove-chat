@@ -46,7 +46,9 @@ export function PackShareDialog({ packId, onOpenChange }: PackShareDialogProps) 
 		setSending(true);
 		try {
 			const text = encodePackShare(packId);
-			for (const id of selected) await wsSendMessage(id, text, 'text');
+			for (const id of selected) {
+				if (!(await wsSendMessage(id, text, 'text'))) throw new Error('not sent');
+			}
 			toast.success(t('stickers.share.sent', { count: selected.length }));
 			setSelected([]);
 			onOpenChange(false);

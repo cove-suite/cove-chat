@@ -64,10 +64,10 @@ object BotLogic {
         return BotMessageBody(body, rows, plain)
     }
 
-    /** Plain text of a bot message for previews and quotes. */
-    fun preview(text: String?): String {
+    /** Plain text of a bot message for previews and quotes; [keepHidden] is for the owner's export. */
+    fun preview(text: String?, keepHidden: Boolean = false): String {
         val body = parseBotMessage(text) ?: return ""
-        return if (body.plain) body.text else com.cove.chat.ui.components.stripMarkdown(body.text)
+        return if (body.plain || (keepHidden && "||" in body.text)) body.text else com.cove.chat.ui.components.plainPreview(body.text)
     }
 
     private val botName = Regex("^[a-z0-9][a-z0-9_.-]{1,31}$")

@@ -39,6 +39,8 @@ export interface Pack {
 	/** The caller may change it (owner, or an admin). */
 	editable: boolean;
 	item_count: number;
+	/** Set for a pack a plugin added. */
+	plugin_id?: string;
 	cover_url?: string;
 	items?: PackItem[];
 	created_at?: string;

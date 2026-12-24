@@ -549,9 +549,9 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
     }
 
     /** Closes a report: [action] is dismiss, resolve, delete_message or warn (with [note]). 409 `report_closed` if someone did already. */
-    suspend fun closeReport(id: String, action: String, note: String? = null): Result<Unit> = runCatching {
+    suspend fun closeReport(id: String, action: String, note: String? = null, group: Boolean? = null): Result<Unit> = runCatching {
         client.post(url("/api/reports/${id.encodeURLPath()}/close")) {
-            contentType(ContentType.Application.Json); bearer(); setBody(com.cove.chat.data.model.ReportCloseRequest(action, note))
+            contentType(ContentType.Application.Json); bearer(); setBody(com.cove.chat.data.model.ReportCloseRequest(action, note, group))
         }.ok(); Unit
     }
 
@@ -787,6 +787,64 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
                 put("phone", kotlinx.serialization.json.JsonPrimitive(phone))
                 put("email", kotlinx.serialization.json.JsonPrimitive(email))
             })
+        }.ok().body()
+    }
+
+    // ── Email alerts (docs/email.md) ──────────────────────────────────────────────────────────────────────────────
+
+    suspend fun getMyEmail(): Result<com.cove.chat.data.model.MyEmail> = runCatching {
+        client.get(url("/api/me/email")) { bearer() }.ok().body()
+    }
+
+    /** Stores [address] unconfirmed and sends a 6-digit code to it; [password] is empty after a fresh confirmation. */
+    suspend fun setMyEmail(address: String, password: String, language: String): Result<com.cove.chat.data.model.MyEmail> = runCatching {
+        client.post(url("/api/me/email")) {
+            contentType(ContentType.Application.Json); bearer()
+            setBody(kotlinx.serialization.json.buildJsonObject {
+                put("address", kotlinx.serialization.json.JsonPrimitive(address))
+                put("password", kotlinx.serialization.json.JsonPrimitive(password))
+                put("language", kotlinx.serialization.json.JsonPrimitive(language))
+            })
+        }.ok().body()
+    }
+
+    suspend fun confirmMyEmail(code: String): Result<com.cove.chat.data.model.MyEmail> = runCatching {
+        client.post(url("/api/me/email/confirm")) {
+            contentType(ContentType.Application.Json); bearer()
+            setBody(kotlinx.serialization.json.buildJsonObject { put("code", kotlinx.serialization.json.JsonPrimitive(code)) })
+        }.ok().body()
+    }
+
+    /** A choice left null keeps its value. */
+    suspend fun updateMyEmail(enabled: Boolean?, waitMinutes: Int?, onlyDirect: Boolean?): Result<com.cove.chat.data.model.MyEmail> = runCatching {
+        client.patch(url("/api/me/email")) {
+            contentType(ContentType.Application.Json); bearer()
+            setBody(kotlinx.serialization.json.buildJsonObject {
+                enabled?.let { put("enabled", kotlinx.serialization.json.JsonPrimitive(it)) }
+                waitMinutes?.let { put("wait_minutes", kotlinx.serialization.json.JsonPrimitive(it)) }
+                onlyDirect?.let { put("only_direct", kotlinx.serialization.json.JsonPrimitive(it)) }
+            })
+        }.ok().body()
+    }
+
+    suspend fun deleteMyEmail(): Result<Unit> = runCatching {
+        client.delete(url("/api/me/email")) { bearer() }.ok(); Unit
+    }
+
+    suspend fun adminEmail(): Result<com.cove.chat.data.model.EmailServer> = runCatching {
+        client.get(url("/api/admin/email")) { bearer() }.ok().body()
+    }
+
+    suspend fun adminSaveEmail(body: kotlinx.serialization.json.JsonObject): Result<com.cove.chat.data.model.EmailServer> = runCatching {
+        client.put(url("/api/admin/email")) { contentType(ContentType.Application.Json); bearer(); setBody(body) }.ok().body()
+    }
+
+    /** The test mail is written in [com.cove.chat.ui.components.AppLanguage]'s language. */
+    suspend fun adminTestEmail(body: kotlinx.serialization.json.JsonObject): Result<com.cove.chat.data.model.EmailTestSent> = runCatching {
+        client.post(url("/api/admin/email/test")) {
+            contentType(ContentType.Application.Json); bearer()
+            header("Accept-Language", com.cove.chat.ui.components.AppLanguage.code)
+            setBody(body)
         }.ok().body()
     }
 
@@ -1037,6 +1095,77 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
         Unit
     }
 
+    // ── Plugins (docs/plugins.md) ──
+
+    suspend fun adminPlugins(): Result<com.cove.chat.data.model.PluginList> = runCatching {
+        client.get(url("/api/admin/plugins")) { bearer() }.ok().body()
+    }
+
+    /** Checks the file and says what it brings; nothing is stored. */
+    suspend fun inspectPlugin(file: ByteArray): Result<com.cove.chat.data.model.PluginInspection> = runCatching {
+        client.post(url("/api/admin/plugins/inspect")) { bearer(); setBody(pluginForm(file, null)) }.ok().body()
+    }
+
+    /** Installs the file, or updates plugin [id] with it; [approval] is what the admin reviewed. */
+    suspend fun installPlugin(file: ByteArray, approval: com.cove.chat.data.model.PluginApproval, id: String? = null): Result<Unit> = runCatching {
+        val path = if (id == null) "/api/admin/plugins" else "/api/admin/plugins/${id.encodeURLPath()}/update"
+        val body = pluginForm(file, json.encodeToString(com.cove.chat.data.model.PluginApproval.serializer(), approval))
+        client.post(url(path)) { bearer(); setBody(body) }.ok()
+        Unit
+    }
+
+    private fun pluginForm(file: ByteArray, approval: String?) = MultiPartFormDataContent(formData {
+        approval?.let { append("approval", it) }
+        append("file", file, Headers.build {
+            append(HttpHeaders.ContentType, "application/octet-stream")
+            append(HttpHeaders.ContentDisposition, "filename=\"plugin.coveplugin\"")
+        })
+    })
+
+    suspend fun switchPlugin(id: String, enabled: Boolean, password: String? = null): Result<Unit> = runCatching {
+        client.patch(url("/api/admin/plugins/${id.encodeURLPath()}")) {
+            contentType(ContentType.Application.Json); bearer(); setBody(com.cove.chat.data.model.SwitchRequest(enabled, password))
+        }.ok()
+        Unit
+    }
+
+    suspend fun removePlugin(id: String): Result<Unit> = runCatching {
+        client.delete(url("/api/admin/plugins/${id.encodeURLPath()}")) { bearer() }.ok()
+        Unit
+    }
+
+    suspend fun switchBotPackage(botId: String, enabled: Boolean, password: String? = null): Result<Unit> = runCatching {
+        client.patch(url("/api/admin/bot-packages/${botId.encodeURLPath()}")) {
+            contentType(ContentType.Application.Json); bearer(); setBody(com.cove.chat.data.model.SwitchRequest(enabled, password))
+        }.ok()
+        Unit
+    }
+
+    suspend fun removeBotPackage(botId: String): Result<Unit> = runCatching {
+        client.delete(url("/api/admin/bot-packages/${botId.encodeURLPath()}")) { bearer() }.ok()
+        Unit
+    }
+
+    suspend fun switchServerPack(id: String, enabled: Boolean): Result<Unit> = runCatching {
+        client.patch(url("/api/admin/packs/${id.encodeURLPath()}")) {
+            contentType(ContentType.Application.Json); bearer(); setBody(com.cove.chat.data.model.SwitchRequest(enabled))
+        }.ok()
+        Unit
+    }
+
+    suspend fun removeServerPack(id: String): Result<Unit> = runCatching {
+        client.delete(url("/api/admin/packs/${id.encodeURLPath()}")) { bearer() }.ok()
+        Unit
+    }
+
+    /** Themes that plugins put on this server, for everybody signed in. */
+    suspend fun serverThemes(): Result<List<com.cove.chat.data.model.ServerTheme>> = runCatching {
+        client.get(url("/api/themes")) { bearer() }.ok().body<com.cove.chat.data.model.ServerThemeList>().items
+    }
+
+    suspend fun serverThemeFile(id: String, sha256: String): Result<ByteArray> =
+        getBytes("/api/themes/${id.encodeURLPath()}/${sha256.encodeURLPath()}")
+
     /** The encrypted archive bytes, protected by [passphrase]. */
     suspend fun adminBackup(password: String, passphrase: String): Result<ByteArray> = runCatching {
         client.post(url("/api/admin/backup")) {
@@ -1142,6 +1271,16 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
                 })
             }))
         }.ok().body<UploadResponse>().upload
+    }
+
+    /** Moderators and above: takes someone out of the open room; they cannot come back for a few minutes. */
+    suspend fun removeFromOpenRoom(userId: String): Result<Unit> = runCatching {
+        client.post(url("/api/voice/server-room/remove")) {
+            contentType(ContentType.Application.Json)
+            bearer()
+            setBody(kotlinx.serialization.json.buildJsonObject { put("user_id", kotlinx.serialization.json.JsonPrimitive(userId)) })
+        }.ok()
+        Unit
     }
 
     /** Owner only: gracefully restarts the server process; it answers first and goes down a moment later. */

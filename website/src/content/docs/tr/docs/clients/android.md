@@ -21,6 +21,18 @@ make android/build       # debug APK
 make android/install     # install on a connected device or emulator
 ```
 
+## Birden çok dosya
+
+Ataş simgesiyle birkaç dosya seçin veya başka bir uygulamadan Cove ile paylaşın; gönderilmeden önce hepsi birlikte açılır. Burada bazılarını çıkarabilir, basılı tutup sürükleyerek sırasını değiştirebilir, açıklama ekleyebilir ve **Tek mesaj olarak gönder** seçeneğini kullanabilirsiniz. Fotoğraf ve videolar tek bir ızgarada, belgeler tek bir listede görünür. Bir mesaja en çok 10 dosya sığar, fazlası birkaç mesaja bölünür. Biri yüklenemezse diğerleri gönderilir ve yerinde yeniden deneme düğmesi kalır. Grubun dosyaları arasında gezinmek ve yalnızca birini kaydetmek, iletmek veya silmek için bir fotoğrafı açın. Bunun için sunucunun desteklemesi gerekir; eski bir sunucuda her dosya ayrı gönderilir.
+
+## Açık oda
+
+Bir yönetici açık odayı açtığında, oda sohbetlerinizin üstünde görünür ve içeride kimlerin olduğunu gösterir. Konuşmak için **Katıl** düğmesine dokunun; kimsenin telefonu çalmaz. İçerisi diğer aramalar gibidir. Moderatörler ve üstü, birini kutucuğundaki düğmeyle çıkarabilir; o kişi 5 dakika geri gelemez.
+
+## E-posta uyarıları
+
+Sunucu e-posta gönderiyorsa, **Settings > Notifications > E-posta** bölümünden yokken kaçırdığın mesajlar için e-posta alabilirsin. Adresini ekle, gönderilen 6 haneli kodu yaz, sonra ne kadar bekleneceğini ve yalnızca direkt mesajlarla bahsetmelerin sayılıp sayılmayacağını seç. E-posta kimin ne yazdığını asla söylemez ve adresi yalnızca sen görürsün. Sahip ve yöneticiler posta sunucusunu **Server admin > Config** bölümünde ayarlar: önce bir deneme e-postası gönder, sonra uyarıları aç.
+
 ## Güncellemeler
 
 GitHub'dan ya da indirilmiş bir APK'dan kurulan derlemeler kendilerini güncelleyebilir. Uygulama mağazasından gelen derlemeler bunun yerine mağaza tarafından güncellenir.

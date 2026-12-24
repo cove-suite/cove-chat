@@ -10,4 +10,9 @@
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
     </style>
+
+    <style name="CoveDialogMotion">
+        <item name="android:windowEnterAnimation">@anim/cove_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/cove_dialog_exit</item>
+    </style>
 </resources>

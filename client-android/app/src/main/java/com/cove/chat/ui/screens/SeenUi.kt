@@ -1,5 +1,17 @@
 package com.cove.chat.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.remember
+import com.cove.chat.ui.components.MotionRules
+import com.cove.chat.ui.theme.Motion
 import androidx.compose.foundation.background
 import dev.cove.kit.icons.CoveStyledIcons
 import com.cove.chat.ui.components.chatCard
@@ -59,23 +71,33 @@ private fun whenLabel(at: Long): String = DateFormat.getDateTimeInstance(DateFor
 fun OwnStatus(info: SeenLogic.Info?, onClick: () -> Unit, modifier: Modifier = Modifier, pending: String? = null) {
     val c = CoveTheme.extendedColors
     val tone = com.cove.chat.ui.components.LocalBubbleMeta.current ?: c.textMuted.copy(alpha = 0.7f)
-    if (pending != null) {
-        val failed = pending == "failed"
-        Icon(
-            if (failed) CoveStyledIcons.AlertCircle else CoveStyledIcons.Clock,
-            contentDescription = t(if (failed) "Couldn't send" else "Sending"),
-            tint = if (failed) MaterialTheme.colorScheme.error else tone,
-            modifier = modifier.size(12.dp)
-        )
-        return
+    val state = pending ?: if (info != null && info.seenBy.isNotEmpty()) "seen" else "sent"
+    val reduced = com.cove.chat.ui.theme.rememberReducedMotion()
+    val born = remember { android.os.SystemClock.uptimeMillis() }
+    // Cross-fade with a small pop, but only for a change seen happening: a chat that just opened only fills in.
+    AnimatedContent(
+        state,
+        modifier.then(if (pending == null && info != null) Modifier.clickable(onClick = onClick) else Modifier),
+        transitionSpec = {
+            if (!MotionRules.settled(android.os.SystemClock.uptimeMillis() - born)) EnterTransition.None togetherWith ExitTransition.None
+            else (fadeIn(tween(Motion.FAST)) + scaleIn(Motion.move(reduced, Motion.FAST, Motion.Pop), initialScale = if (reduced) 1f else 0.6f)) togetherWith
+                (fadeOut(tween(Motion.QUICK)) + scaleOut(Motion.move(reduced, Motion.QUICK), targetScale = if (reduced) 1f else 0.6f))
+        },
+        contentAlignment = Alignment.Center,
+        label = "status"
+    ) { shown ->
+        when (shown) {
+            "seen", "sent" -> Icon(
+                if (shown == "seen") CoveStyledIcons.CheckCheck else CoveStyledIcons.Check,
+                contentDescription = t(if (shown == "seen") "Seen" else "Sent"), tint = tone, modifier = Modifier.size(16.dp)
+            )
+            else -> Icon(
+                if (shown == "failed") CoveStyledIcons.AlertCircle else CoveStyledIcons.Clock,
+                contentDescription = t(if (shown == "failed") "Couldn't send" else "Sending"),
+                tint = if (shown == "failed") MaterialTheme.colorScheme.error else tone, modifier = Modifier.size(12.dp)
+            )
+        }
     }
-    val seen = info != null && info.seenBy.isNotEmpty()
-    Icon(
-        if (seen) CoveStyledIcons.CheckCheck else CoveStyledIcons.Check,
-        contentDescription = t(if (seen) "Seen" else "Sent"),
-        tint = tone,
-        modifier = modifier.size(16.dp).then(if (info != null) Modifier.clickable(onClick = onClick) else Modifier)
-    )
 }
 
 /**

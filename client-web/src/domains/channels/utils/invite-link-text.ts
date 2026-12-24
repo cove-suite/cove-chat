@@ -1,3 +1,5 @@
+import { visibleSource } from '@/lib/markdown';
+
 /** An invite link inside a typed message: its code, and the text to show next to the invite card. */
 export interface InviteInText {
 	code: string;
@@ -20,7 +22,8 @@ const STRAY = '[\\\\.,;:!?]*';
  */
 export function findInvite(text: string | undefined): InviteInText | null {
 	const code = text?.match(INVITE_CODE)?.[1];
-	if (!text || !code) return null;
+	// An invite in hidden text gets no card.
+	if (!text || !code || !visibleSource(text).includes(`/join/${code}`)) return null;
 	// A whole link (with a scheme, a host, or a bare /join/ path) standing on its own between spaces.
 	const link = `(?:(?:https?://|www\\.)[^\\s<>()]*?|[\\w-]+(?:\\.[\\w-]+)+(?::\\d+)?)?/join/${code}/?(?:[?#]\\S*?)?${STRAY}`;
 	const shown = text.replace(new RegExp(`^\\s*${link}(?=\\s|$)`), '').replace(new RegExp(`(^|\\s)${link}\\s*$`), '').trim();

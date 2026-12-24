@@ -213,7 +213,7 @@ object ChatExportLogic {
         if (undecryptable) return base
         base = when (msg.type) {
             "text" -> base.copy(text = text)
-            "bot" -> base.copy(text = BotLogic.preview(text))
+            "bot" -> base.copy(text = BotLogic.preview(text, keepHidden = true))
             "poll" -> {
                 val body = PollLogic.decodeBody(text)
                 if (body == null) base else base.copy(

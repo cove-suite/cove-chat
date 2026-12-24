@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	Dialog,
@@ -23,6 +23,11 @@ import { lazySos } from '@/domains/sos/lazy';
 import { lazySignIn } from '@/domains/sign-in/lazy';
 import type { SettingsTab } from './SettingsModal/types';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { enterFromSide } from '@/lib/motion/side';
+import { closePlugins, usePluginsNav } from '@/domains/plugins/nav';
+
+/** The tabs in the order the sidebar lists them: the direction the content comes from. */
+const TAB_ORDER: SettingsTab[] = ['account', 'friends', 'privacy', 'signin', 'safety', 'appearance', 'emoji', 'formatting', 'bots', 'notifications', 'voice', 'storage', 'admin'];
 
 // Settings > Safety has its own chunk and words.
 const SafetyTab = lazySos(() => import('@/domains/sos/components/safety-tab'));
@@ -44,6 +49,31 @@ export default function SettingsModal({ onClose, initialTab = 'account' }: Setti
 	const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
 	const [isViewingContent, setIsViewingContent] = useState(false);
 	const isMobile = useMediaQuery('(max-width: 768px)');
+	const contentRef = useRef<HTMLDivElement>(null);
+	const pageRef = useRef<HTMLDivElement>(null);
+	const shown = useRef({ tab: activeTab, viewing: isViewingContent });
+	// Opening the settings keeps still (the dialog itself moves); picking a tab brings its content in.
+	useLayoutEffect(() => {
+		const before = shown.current;
+		shown.current = { tab: activeTab, viewing: isViewingContent };
+		if (isViewingContent && !before.viewing) {
+			if (contentRef.current) enterFromSide(contentRef.current, 1);
+		} else if (activeTab !== before.tab && pageRef.current) {
+			enterFromSide(pageRef.current, TAB_ORDER.indexOf(activeTab) - TAB_ORDER.indexOf(before.tab));
+		}
+	}, [activeTab, isViewingContent]);
+	// "Open Plugins" on a refused change; the admin tab then shows that page.
+	useEffect(() => {
+		const stop = usePluginsNav.subscribe(({ target }) => {
+			if (!target) return;
+			setActiveTab('admin');
+			setIsViewingContent(true);
+		});
+		return () => {
+			stop();
+			closePlugins();
+		};
+	}, []);
 	// The moderation queue asks for the settings to get out of the way when it jumps to a reported message.
 	useEffect(() => {
 		window.addEventListener('cove:close-overlays', onClose);
@@ -92,7 +122,7 @@ export default function SettingsModal({ onClose, initialTab = 'account' }: Setti
 					)}
 
 					{(!isMobile || isViewingContent) && (
-						<div className="flex min-w-0 flex-1 flex-col bg-background relative animate-in slide-in-from-right-4 rtl:slide-in-from-left-4 duration-200">
+						<div ref={contentRef} className="flex min-w-0 flex-1 flex-col bg-background relative">
 							{isMobile && (
 								<div className="flex items-center gap-2 p-2 border-b border-border bg-secondary/30 pt-safe">
 									<button
@@ -121,6 +151,7 @@ export default function SettingsModal({ onClose, initialTab = 'account' }: Setti
 							)}
 
 							<div
+								ref={pageRef}
 								className={`flex-1 overflow-y-auto custom-scrollbar pb-20 ${
 									isMobile ? 'p-6' : 'p-10 pt-12'
 								} ${

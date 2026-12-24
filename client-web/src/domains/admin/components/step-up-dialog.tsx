@@ -1,4 +1,4 @@
-import { Suspense, useContext, useState } from 'react';
+import { Suspense, useContext, useState, type ReactNode } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -22,7 +22,7 @@ export interface StepUpDialogProps {
 	onOpenChange: (open: boolean) => void;
 	/** Already-translated title and explanation of what is about to happen. */
 	title: string;
-	description: string;
+	description?: string;
 	confirmLabel: string;
 	destructive?: boolean;
 	/** When set, the admin must type this exact text before the button enables. */
@@ -33,6 +33,10 @@ export interface StepUpDialogProps {
 	needsFile?: boolean;
 	/** Asks for a password to set (accounts that have none yet). */
 	needsNewPassword?: boolean;
+	/** Fields of the caller's own, shown first. */
+	children?: ReactNode;
+	/** Those fields are not filled in yet. */
+	incomplete?: boolean;
 	/** Runs the action; a thrown error is shown inside the dialog and keeps it open. */
 	onSubmit: (values: StepUpValues) => Promise<void>;
 }
@@ -53,6 +57,8 @@ export function StepUpDialog({
 	needsPassphrase,
 	needsFile,
 	needsNewPassword,
+	children,
+	incomplete,
 	onSubmit,
 }: StepUpDialogProps) {
 	const { t } = useTranslation();
@@ -69,6 +75,7 @@ export function StepUpDialog({
 	const canAsk = useContext(QueryClientContext) !== undefined;
 
 	const ready =
+		!incomplete &&
 		(passwordless || password.length > 0) &&
 		(!needsNewPassword || newPassword.length >= MIN_PASSWORD_LENGTH) &&
 		(!phrase || typed === phrase) &&
@@ -130,6 +137,7 @@ export function StepUpDialog({
 					if (ready && !busy) void submit();
 				}}
 			>
+				{children}
 				{!passwordless && (
 					<FormField label={t('admin.step_up.password')} required>
 						{(control) => (

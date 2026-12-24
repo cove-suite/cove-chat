@@ -61,7 +61,10 @@ data class MessageError(
     val code: String = "",
     val error: String = "",
     /** With `slow_mode`: how long the sender still has to wait, in milliseconds. */
-    @SerialName("retry_after_ms") val retryAfterMs: Long = 0
+    @SerialName("retry_after_ms") val retryAfterMs: Long = 0,
+    /** Which part of a group was refused. */
+    @SerialName("group_id") val groupId: String? = null,
+    @SerialName("group_pos") val groupPos: Int = 0
 )
 
 /** Payload of the `poll_vote` request: my WHOLE new selection (empty = retract). */

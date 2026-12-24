@@ -3,6 +3,7 @@ package com.cove.chat
 import android.app.Application
 import com.cove.chat.data.local.LocalData
 import com.cove.chat.data.local.PreferencesManager
+import com.cove.chat.data.model.fileMeta
 import com.cove.chat.data.remote.ApiClient
 import com.cove.chat.data.remote.WebSocketManager
 import com.cove.chat.data.remote.inviteRefusedText
@@ -45,6 +46,14 @@ class CoveApp : Application() {
     val serverFeatures = com.cove.chat.data.remote.ServerFeatures()
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Files on their way into chats; made on first use, on the main thread. */
+    val outbox by lazy {
+        com.cove.chat.data.outbox.Outbox(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), com.cove.chat.ui.screens.AndroidOutboxIo(this))
+    }
+
+    /** The server's open room: whether there is one and who is in it. */
+    val openRoom = com.cove.chat.rtc.OpenRoomState()
+
     /** Unsent text per chat, kept on this phone at once and synced (encrypted) with the user's other devices. */
     lateinit var draftSync: com.cove.chat.data.DraftSync
         private set
@@ -78,6 +87,10 @@ class CoveApp : Application() {
         com.cove.chat.push.PushRegistration.forget(this)
         whisperManager.reset()
         serverFeatures.reset()
+        openRoom.reset()
+        outbox.clear()
+        com.cove.chat.data.model.GroupMemory.clear()
+        com.cove.chat.ui.screens.tileCache.evictAll()
         com.cove.chat.data.remote.ProtectionState.end()
         preferencesManager.clearAuth()
         LocalData.wipe(this)
@@ -97,6 +110,9 @@ class CoveApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // The newer Cut and Copy bubble cannot be kept off the formatting bar (KeepFormatBarFree).
+        @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+        run { androidx.compose.foundation.ComposeFoundationFlags.isNewContextMenuEnabled = false }
 
         preferencesManager = PreferencesManager(this)
         apiClient = ApiClient(preferencesManager)
@@ -129,6 +145,15 @@ class CoveApp : Application() {
                 if (preferencesManager.notificationsEnabled) notificationHelper.showWhisperMessage(session.id, session.peerName)
             }
         }
+        appScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            webSocketManager.messageFlow.collect { m ->
+                // My own file came back: its place among the files on their way is given up.
+                if (m.type == "file" && m.senderId == preferencesManager.userId && outbox.batches.value.isNotEmpty()) m.fileMeta()?.let { outbox.onEcho(m.channelId, it.fileId) }
+            }
+        }
+        appScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            webSocketManager.messageErrorFlow.collect { e -> outbox.onError(e.channelId, e.code, e.groupId, e.groupPos) }
+        }
         appScope.launch {
             webSocketManager.messageFlow.collect { m ->
                 // My own live location came back from the server: start sending positions for it.
@@ -137,10 +162,14 @@ class CoveApp : Application() {
                 if (m.type == "reminder") launch { notifyIncoming(m) } else notifyIncoming(m)
             }
         }
+        appScope.launch {
+            webSocketManager.ownReadFlow.collect { notificationHelper.readElsewhere(it.channelId, it.unreadCount) }
+        }
         // The server's capability list (on connect, and again when an admin switches Whisper): hide its UI at once.
         appScope.launch {
             webSocketManager.capabilitiesFlow.collect { caps ->
                 serverFeatures.update(caps)
+                openRoom.onCapabilities(caps)
                 // Every hello (also after a reconnect) may follow changes this phone missed.
                 // The reminders load on their own, so a slow answer does not hold up what follows.
                 if (serverFeatures.reminders.value) launch { com.cove.chat.data.ReminderStore.refresh { apiClient.getReminders() } }
@@ -150,6 +179,12 @@ class CoveApp : Application() {
                 if (!serverFeatures.whisper.value) withContext(Dispatchers.Main) { whisperManager.dropPendingInvites() }
             }
         }
+        appScope.launch(Dispatchers.Main.immediate) {
+            webSocketManager.signalingFlow.collect { (type, payload) ->
+                (payload as? kotlinx.serialization.json.JsonObject)?.let { openRoom.onServerEvent(type, it) }
+            }
+        }
+        appScope.launch { webSocketManager.connectionState.collect { up -> if (!up) openRoom.onDisconnected() } }
         // The map credit line and offline-area settings ride in the same hello: a changed setting shows without a version fetch.
         appScope.launch { webSocketManager.mapsHelloFlow.collect { serverFeatures.applyMapsHello(it) } }
         appScope.launch {

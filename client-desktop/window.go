@@ -62,6 +62,7 @@ func (a *App) showWindow() {
 	wruntime.WindowUnminimise(a.ctx)
 	wruntime.Show(a.ctx)
 	wruntime.WindowShow(a.ctx)
+	a.refreshUnread()
 	wruntime.EventsEmit(a.ctx, windowVisibilityEvent, map[string]bool{"visible": true})
 }
 

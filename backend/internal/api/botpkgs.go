@@ -79,9 +79,11 @@ type BotPackageCommand struct {
 
 // BotPackageItem is an uploaded bot on this server.
 type BotPackageItem struct {
-	BotID       string `json:"bot_id"`
-	Username    string `json:"username"`
-	AvatarID    string `json:"avatar_id,omitempty"`
+	BotID    string `json:"bot_id"`
+	Username string `json:"username"`
+	AvatarID string `json:"avatar_id,omitempty"`
+	// PluginID is set for a bot that a plugin brought; switch it off, update and remove it with the plugin.
+	PluginID    string `json:"plugin_id,omitempty"`
 	PackageID   string `json:"package_id"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -110,9 +112,9 @@ type BotPackageItem struct {
 
 // BotPackagePolicy tells the admin screen what this server allows and who may do it.
 type BotPackagePolicy struct {
-	Enabled          bool `json:"enabled"`
-	CodeEnabled      bool `json:"code_enabled"`
-	CanInstallCode   bool `json:"can_install_code"`
+	Enabled        bool `json:"enabled"`
+	CodeEnabled    bool `json:"code_enabled"`
+	CanInstallCode bool `json:"can_install_code"`
 	// CanInstall is true for admins and the owner; moderators see the list read-only.
 	CanInstall       bool `json:"can_install"`
 	MaxPackageMB     int  `json:"max_package_mb"`
@@ -205,7 +207,7 @@ func (h *Handler) packageView(rec *models.BotPackage) (BotPackageItem, bool) {
 	}
 	values, _ := h.packageSettingValues(rec)
 	item := BotPackageItem{
-		BotID: rec.BotID, Username: u.Username, AvatarID: u.AvatarID, PackageID: rec.PackageID, Name: rec.Name,
+		BotID: rec.BotID, Username: u.Username, AvatarID: u.AvatarID, PluginID: b.PluginID, PackageID: rec.PackageID, Name: rec.Name,
 		Description: rec.Description, Author: rec.Author, Homepage: rec.Homepage, Version: rec.Version, Kind: rec.Kind,
 		HasCode: rec.HasCode(), Signed: rec.Signed, Enabled: !b.Disabled, Listed: b.Listed, DisabledReason: rec.DisabledReason,
 		Permissions: rec.Approved, Limits: botrt.Clamp(rec.Limits, m.Limits, rec.Approved, h.uploadPolicy()),
@@ -429,21 +431,47 @@ func (h *Handler) openPackage(w http.ResponseWriter, r *http.Request, data []byt
 		pkgFailure(w, err)
 		return nil
 	}
-	if m := pkg.Manifest; m.Cove != "" && !h.IsDev && marketplace.CompareVersions(h.serverVersion(), m.Cove) < 0 {
-		apistd.WriteError(w, http.StatusConflict, apistd.CodeConflict, "admin.errors.bot_package_server_too_old", map[string]string{"min_server_version": m.Cove})
+	if refuse := h.checkBotRunnable(r.Context(), pkg); refuse != nil {
+		refuse(w)
 		return nil
+	}
+	return pkg
+}
+
+// refusal answers a request that was turned down; nil means go on. It lets the plugin installer run the same checks
+// and writes as the bot routes.
+type refusal func(w http.ResponseWriter)
+
+func refuseCode(status int, code, key string) refusal {
+	return func(w http.ResponseWriter) { writeErrorCode(w, status, code, key) }
+}
+
+func refuseInternal(op string, err error, key string) refusal {
+	return func(w http.ResponseWriter) { writeInternal(w, op, err, key) }
+}
+
+// checkBotRunnable says whether this server can run a package that was read: its version and its code.
+func (h *Handler) checkBotRunnable(ctx context.Context, pkg *botpkg.Package) refusal {
+	if m := pkg.Manifest; m.Cove != "" && !h.IsDev && marketplace.CompareVersions(h.serverVersion(), m.Cove) < 0 {
+		return func(w http.ResponseWriter) {
+			apistd.WriteError(w, http.StatusConflict, apistd.CodeConflict, "admin.errors.bot_package_server_too_old", map[string]string{"min_server_version": m.Cove})
+		}
 	}
 	if pkg.Manifest.HasCode() {
 		if h.BotRT == nil {
-			writeErrorCode(w, http.StatusServiceUnavailable, apistd.CodeUnavailable, "admin.errors.bot_code_unavailable")
-			return nil
+			return refuseCode(http.StatusServiceUnavailable, apistd.CodeUnavailable, "admin.errors.bot_code_unavailable")
 		}
-		if _, err := h.BotRT.Compile(r.Context(), pkg.Wasm); err != nil {
-			apistd.WriteError(w, http.StatusBadRequest, apistd.CodeValidationFailed, "admin.errors.bot_package_"+botpkg.CodeWasmInvalid, map[string]string{"detail": err.Error()})
-			return nil
+		if _, err := h.BotRT.Compile(ctx, pkg.Wasm); err != nil {
+			return wasmRefusal(err)
 		}
 	}
-	return pkg
+	return nil
+}
+
+func wasmRefusal(err error) refusal {
+	return func(w http.ResponseWriter) {
+		apistd.WriteError(w, http.StatusBadRequest, apistd.CodeValidationFailed, "admin.errors.bot_package_"+botpkg.CodeWasmInvalid, map[string]string{"detail": err.Error()})
+	}
 }
 
 // ---- Inspect ------------------------------------------------------------------------------------------------------ //
@@ -704,118 +732,17 @@ func (h *Handler) BotPackageInstall(w http.ResponseWriter, r *http.Request) {
 	if m.HasCode() && !h.confirmPassword(w, actor, appr.Password) {
 		return
 	}
-	if appr.PackageSHA256 != pkg.SHA256 {
-		writeErrorCode(w, http.StatusConflict, apistd.CodeConflict, "admin.errors.bot_package_changed")
+	plan, refuse := h.planBotInstall(r.Context(), pkg, appr)
+	if refuse != nil {
+		refuse(w)
 		return
 	}
-	perm := m.PermissionsOf()
-	if !samePermissions(appr.Permissions, perm) {
-		writeErrorCode(w, http.StatusConflict, apistd.CodeConflict, "admin.errors.bot_package_permissions_not_approved")
+	u, b, rec, refuse := h.createPackageBot(actor, pkg, plan, botIDs{})
+	if refuse != nil {
+		refuse(w)
 		return
 	}
-	recs, err := h.Store.ListBotPackages()
-	if err != nil {
-		writeInternal(w, "bot packages: list", err, "admin.errors.bot_package_failed")
-		return
-	}
-	if len(recs) >= h.uploadPolicy().MaxInstalled {
-		writeErrorCode(w, http.StatusConflict, apistd.CodeConflict, "admin.errors.bot_package_limit")
-		return
-	}
-	for _, rec := range recs {
-		if rec.PackageID == m.ID {
-			writeErrorCode(w, http.StatusConflict, apistd.CodeConflict, "admin.errors.bot_package_already_installed")
-			return
-		}
-	}
-	appr.Username = strings.TrimSpace(appr.Username)
-	if appr.Username != "" && !bots.ValidBotName(appr.Username) {
-		writeErrorCode(w, http.StatusBadRequest, apistd.CodeValidationFailed, "apiErrors.bot_name_invalid")
-		return
-	}
-	def := m.SettingsDefinition(pkg.Rules)
-	all, err := def.ValidateConfig(appr.Settings, h.botChannelOK)
-	if err != nil {
-		configFailure(w, err)
-		return
-	}
-	channels := dedupe(appr.Channels)
-	for _, ch := range channels {
-		if !h.botChannelOK(ch) {
-			apistd.WriteError(w, http.StatusBadRequest, apistd.CodeValidationFailed, "admin.errors.bot_package_channel_invalid", map[string]string{"channel": ch})
-			return
-		}
-		if installs, _ := h.Store.ListChannelInstalls(ch); len(installs) >= maxBotsPerChannel {
-			writeErrorCode(w, http.StatusConflict, apistd.CodeConflict, "apiErrors.bot_channel_limit")
-			return
-		}
-	}
-	limits := botrt.Grant(m.Limits, perm, h.uploadPolicy())
-	if m.HasCode() {
-		if err := h.BotRT.Check(r.Context(), pkg.Wasm, limits); err != nil {
-			apistd.WriteError(w, http.StatusBadRequest, apistd.CodeValidationFailed, "admin.errors.bot_package_"+botpkg.CodeWasmInvalid, map[string]string{"detail": err.Error()})
-			return
-		}
-	}
-
-	// Everything checked: create things, and undo them all if a step fails.
-	u, b, err := h.createMarketplaceBot(actor, marketplace.Entry{Username: suggestedUsername(m), Short: shortDescription(m.Description)}, appr.Username)
-	switch {
-	case errors.Is(err, store.ErrUsernameTaken):
-		writeErrorCode(w, http.StatusConflict, apistd.CodeConflict, "apiErrors.username_taken")
-		return
-	case err != nil:
-		writeInternal(w, "bot packages: create bot", err, "apiErrors.bot_create_failed")
-		return
-	}
-	var wasmPath string
-	rec := &models.BotPackage{
-		BotID: b.ID, PackageID: m.ID, Name: m.Name, Version: m.Version, Description: m.Description, Author: m.Author,
-		Homepage: m.Homepage, Kind: m.Kind, Manifest: pkg.ManifestRaw, Rules: pkg.RulesRaw, WasmSHA256: pkg.WasmSHA256,
-		PackageSHA256: pkg.SHA256, Signed: pkg.Signed, Approved: perm, Limits: limits, InstalledBy: actor.ID, InstalledAt: time.Now().UTC(),
-	}
-	fail := func(op string, err error) {
-		h.discardPackageBot(b, wasmPath, rec.AvatarFileID)
-		writeInternal(w, "bot packages: "+op+" "+b.ID, err, "apiErrors.bot_create_failed")
-	}
-	if rec.SettingsSealed, err = botrt.SealSettings(h.KEK, all); err != nil {
-		fail("seal settings", err)
-		return
-	}
-	if m.HasCode() {
-		if wasmPath, err = h.saveBlob(pkg.Wasm); err != nil {
-			fail("store code", err)
-			return
-		}
-		rec.WasmPath = wasmPath
-	}
-	rec.AvatarFileID = h.setPackageAvatar(actor, u, pkg.Avatar, "")
-	b.PackageID, b.PackageVersion, b.Description = m.ID, m.Version, shortDescription(m.Description)
-	b.Listed = appr.Listed == nil || *appr.Listed
-	if pkg.Rules != nil {
-		in := h.rulesInstall(b.ID, m, pkg.Rules, splitSettings(m, all))
-		b.MarketplaceID, b.MarketplaceVersion = in.MarketplaceID, m.Version
-		if err := h.Store.SaveMarketplaceInstall(in); err != nil {
-			fail("save rules", err)
-			return
-		}
-	}
-	if err := h.Store.SaveBotPackage(rec); err != nil {
-		fail("save package", err)
-		return
-	}
-	if err := h.Store.SaveBot(b); err != nil {
-		fail("save bot", err)
-		return
-	}
-	if err := h.Store.ReplaceBotCommands(b.ID, store.GlobalScope, packageCommands(b.ID, m, pkg.Rules)); err != nil {
-		fail("register commands", err)
-		return
-	}
-	scopes := packageScopes(rec)
-	for _, ch := range channels {
-		h.installPackageBotInChannel(actor, b, ch, scopes)
-	}
+	h.addPackageBotToChats(actor, b, rec, plan.channels)
 	h.syncPackageVerified(b.ID, pkg.Official)
 	h.audit(actor, "botpkg.install", m.ID+"@"+m.Version+" "+u.Username+" "+m.Kind+listedNote(b.Listed))
 	if rec.HasCode() && h.BotRT != nil {
@@ -823,6 +750,130 @@ func (h *Handler) BotPackageInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	item, _ := h.packageView(rec)
 	writeJSON(w, http.StatusCreated, item)
+}
+
+// botPlan is an approved install that passed every check and has written nothing yet.
+type botPlan struct {
+	appr     BotPackageApproval
+	perm     models.BotPermissions
+	settings map[string]any
+	channels []string
+	limits   models.BotLimits
+}
+
+// botIDs are choices a plugin makes for its bot: ids noted before anything exists, so a crash leaves nothing
+// behind, and the plugin's mark, which keeps the bot off until the whole plugin is in.
+type botIDs struct {
+	bot, wasm, avatar, plugin string
+}
+
+func (h *Handler) planBotInstall(ctx context.Context, pkg *botpkg.Package, appr BotPackageApproval) (*botPlan, refusal) {
+	m := pkg.Manifest
+	if appr.PackageSHA256 != pkg.SHA256 {
+		return nil, refuseCode(http.StatusConflict, apistd.CodeConflict, "admin.errors.bot_package_changed")
+	}
+	perm := m.PermissionsOf()
+	if !samePermissions(appr.Permissions, perm) {
+		return nil, refuseCode(http.StatusConflict, apistd.CodeConflict, "admin.errors.bot_package_permissions_not_approved")
+	}
+	recs, err := h.Store.ListBotPackages()
+	if err != nil {
+		return nil, refuseInternal("bot packages: list", err, "admin.errors.bot_package_failed")
+	}
+	if len(recs) >= h.uploadPolicy().MaxInstalled {
+		return nil, refuseCode(http.StatusConflict, apistd.CodeConflict, "admin.errors.bot_package_limit")
+	}
+	for _, rec := range recs {
+		if rec.PackageID == m.ID {
+			return nil, refuseCode(http.StatusConflict, apistd.CodeConflict, "admin.errors.bot_package_already_installed")
+		}
+	}
+	appr.Username = strings.TrimSpace(appr.Username)
+	if appr.Username != "" && !bots.ValidBotName(appr.Username) {
+		return nil, refuseCode(http.StatusBadRequest, apistd.CodeValidationFailed, "apiErrors.bot_name_invalid")
+	}
+	def := m.SettingsDefinition(pkg.Rules)
+	all, err := def.ValidateConfig(appr.Settings, h.botChannelOK)
+	if err != nil {
+		return nil, func(w http.ResponseWriter) { configFailure(w, err) }
+	}
+	channels := dedupe(appr.Channels)
+	for _, ch := range channels {
+		if !h.botChannelOK(ch) {
+			return nil, func(w http.ResponseWriter) {
+				apistd.WriteError(w, http.StatusBadRequest, apistd.CodeValidationFailed, "admin.errors.bot_package_channel_invalid", map[string]string{"channel": ch})
+			}
+		}
+		if installs, _ := h.Store.ListChannelInstalls(ch); len(installs) >= maxBotsPerChannel {
+			return nil, refuseCode(http.StatusConflict, apistd.CodeConflict, "apiErrors.bot_channel_limit")
+		}
+	}
+	limits := botrt.Grant(m.Limits, perm, h.uploadPolicy())
+	if m.HasCode() {
+		if err := h.BotRT.Check(ctx, pkg.Wasm, limits); err != nil {
+			return nil, wasmRefusal(err)
+		}
+	}
+	return &botPlan{appr: appr, perm: perm, settings: all, channels: channels, limits: limits}, nil
+}
+
+// createPackageBot makes the bot account and everything an uploaded bot has, and undoes it all if a step fails.
+func (h *Handler) createPackageBot(actor *models.User, pkg *botpkg.Package, plan *botPlan, ids botIDs) (*models.User, *models.Bot, *models.BotPackage, refusal) {
+	m, appr, all := pkg.Manifest, plan.appr, plan.settings
+	u, b, err := h.createMarketplaceBot(actor, marketplace.Entry{Username: suggestedUsername(m), Short: shortDescription(m.Description)}, appr.Username, ids.bot)
+	switch {
+	case errors.Is(err, store.ErrUsernameTaken):
+		return nil, nil, nil, refuseCode(http.StatusConflict, apistd.CodeConflict, "apiErrors.username_taken")
+	case err != nil:
+		return nil, nil, nil, refuseInternal("bot packages: create bot", err, "apiErrors.bot_create_failed")
+	}
+	var wasmPath string
+	rec := &models.BotPackage{
+		BotID: b.ID, PackageID: m.ID, Name: m.Name, Version: m.Version, Description: m.Description, Author: m.Author,
+		Homepage: m.Homepage, Kind: m.Kind, Manifest: pkg.ManifestRaw, Rules: pkg.RulesRaw, WasmSHA256: pkg.WasmSHA256,
+		PackageSHA256: pkg.SHA256, Signed: pkg.Signed, Approved: plan.perm, Limits: plan.limits, InstalledBy: actor.ID, InstalledAt: time.Now().UTC(),
+	}
+	fail := func(op string, err error) (*models.User, *models.Bot, *models.BotPackage, refusal) {
+		h.discardPackageBot(b, wasmPath, rec.AvatarFileID)
+		return nil, nil, nil, refuseInternal("bot packages: "+op+" "+b.ID, err, "apiErrors.bot_create_failed")
+	}
+	if rec.SettingsSealed, err = botrt.SealSettings(h.KEK, all); err != nil {
+		return fail("seal settings", err)
+	}
+	if m.HasCode() {
+		if wasmPath, err = h.saveBlobAs(ids.wasm, pkg.Wasm); err != nil {
+			return fail("store code", err)
+		}
+		rec.WasmPath = wasmPath
+	}
+	rec.AvatarFileID = h.setAvatar(actor, u, pkg.Avatar, "", ids.avatar, false)
+	b.PackageID, b.PackageVersion, b.Description = m.ID, m.Version, shortDescription(m.Description)
+	b.Listed = appr.Listed == nil || *appr.Listed
+	b.PluginID, b.Disabled = ids.plugin, ids.plugin != ""
+	if pkg.Rules != nil {
+		in := h.rulesInstall(b.ID, m, pkg.Rules, splitSettings(m, all))
+		b.MarketplaceID, b.MarketplaceVersion = in.MarketplaceID, m.Version
+		if err := h.Store.SaveMarketplaceInstall(in); err != nil {
+			return fail("save rules", err)
+		}
+	}
+	if err := h.Store.SaveBotPackage(rec); err != nil {
+		return fail("save package", err)
+	}
+	if err := h.Store.SaveBot(b); err != nil {
+		return fail("save bot", err)
+	}
+	if err := h.Store.ReplaceBotCommands(b.ID, store.GlobalScope, packageCommands(b.ID, m, pkg.Rules)); err != nil {
+		return fail("register commands", err)
+	}
+	return u, b, rec, nil
+}
+
+func (h *Handler) addPackageBotToChats(actor *models.User, b *models.Bot, rec *models.BotPackage, channels []string) {
+	scopes := packageScopes(rec)
+	for _, ch := range channels {
+		h.installPackageBotInChannel(actor, b, ch, scopes)
+	}
 }
 
 func shortDescription(s string) string {
@@ -899,27 +950,41 @@ func (h *Handler) rulesInstall(botID string, m *botpkg.Manifest, rules *botpkg.R
 	}
 }
 
-func (h *Handler) saveBlob(data []byte) (string, error) {
+// saveBlobAs stores data under id, or under a new one when id is empty.
+func (h *Handler) saveBlobAs(id string, data []byte) (string, error) {
 	if h.Storage == nil {
 		return "", errors.New("no blob storage")
 	}
-	path, _, err := h.Storage.Save(uuid.New().String(), bytes.NewReader(data))
+	if id == "" {
+		id = uuid.New().String()
+	}
+	path, _, err := h.Storage.Save(id, bytes.NewReader(data))
 	return path, err
 }
 
 // setPackageAvatar stores the package's avatar as a file owned by the admin and makes it the bot's avatar, through the
 // same file store as an uploaded avatar. It returns the file id ("" when there is no usable image). A previous file
 // that the bot still wears is replaced and removed.
-func (h *Handler) setPackageAvatar(actor *models.User, u *models.User, png []byte, previous string) string {
+// With an id the file record and blob get that id; keepPrevious leaves the old file for the caller to delete.
+func (h *Handler) setAvatar(actor *models.User, u *models.User, png []byte, previous, id string, keepPrevious bool) string {
 	if len(png) == 0 || h.Storage == nil {
 		return previous
 	}
-	path, size, err := h.Storage.Save(uuid.New().String(), bytes.NewReader(png))
+	blob := id
+	if blob == "" {
+		blob = uuid.New().String()
+	}
+	path, size, err := h.Storage.Save(blob, bytes.NewReader(png))
 	if err != nil {
 		logger.Warnf("botpkg: save avatar of %s: %v", u.Username, err)
 		return previous
 	}
-	f, err := h.Store.RegisterFile(actor.ID, "", "image/png", path, size, nil, nil)
+	var f *models.File
+	if id != "" {
+		f, err = &models.File{ID: id}, h.Store.RegisterFileWithID(id, actor.ID, "image/png", path, size)
+	} else {
+		f, err = h.Store.RegisterFile(actor.ID, "", "image/png", path, size, nil, nil)
+	}
 	if err != nil {
 		_ = h.Storage.Delete(path)
 		logger.Warnf("botpkg: register avatar of %s: %v", u.Username, err)
@@ -932,7 +997,9 @@ func (h *Handler) setPackageAvatar(actor *models.User, u *models.User, png []byt
 		logger.Warnf("botpkg: set avatar of %s: %v", u.Username, err)
 		return previous
 	}
-	h.dropFile(previous)
+	if !keepPrevious {
+		h.dropFile(previous)
+	}
 	return f.ID
 }
 
@@ -1015,23 +1082,54 @@ func (h *Handler) BotPackagePatch(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusForbidden, apistd.CodeForbidden, "admin.errors.bot_install_admin_only")
 		return
 	}
+	// A plugin's bot is switched on and off with its plugin.
+	if body.Enabled != nil && ownedByPlugin(w, b.PluginID) {
+		return
+	}
 	if body.Enabled != nil && *body.Enabled && !h.pkgOn(w) {
 		return
 	}
 	if rec.HasCode() && (!disabling || body.Settings != nil) && !h.confirmPassword(w, actor, body.Password) {
 		return
 	}
+	if b.PluginID == "" {
+		if !h.applyBotPackagePatch(w, actor, rec, b, u, body) {
+			return
+		}
+	} else {
+		// A plugin update rewrites this bot: load and save it while none runs.
+		ok := false
+		if refuse := h.withPluginLock(context.WithoutCancel(r.Context()), func() refusal {
+			h.recoverPlugins()
+			if rec, b, u = h.loadPackageBot(w, r); rec != nil {
+				ok = h.applyBotPackagePatch(w, actor, rec, b, u, body)
+			}
+			return nil
+		}); refuse != nil {
+			refuse(w)
+			return
+		}
+		if !ok {
+			return
+		}
+	}
+	item, _ := h.packageView(rec)
+	writeJSON(w, http.StatusOK, item)
+}
+
+// applyBotPackagePatch makes the change to the bot as loaded, and answers for itself when it cannot.
+func (h *Handler) applyBotPackagePatch(w http.ResponseWriter, actor *models.User, rec *models.BotPackage, b *models.Bot, u *models.User, body BotPackagePatchRequest) bool {
 	m, rules, err := parseStored(rec)
 	if err != nil {
 		writeInternal(w, "bot packages: read manifest "+b.ID, err, "admin.errors.bot_package_failed")
-		return
+		return false
 	}
 	restart := false
 	if body.Settings != nil {
 		current, err := h.packageSettingValues(rec)
 		if err != nil {
 			writeInternal(w, "bot packages: open settings "+b.ID, err, "admin.errors.bot_package_failed")
-			return
+			return false
 		}
 		merged := map[string]any{}
 		for k, v := range current {
@@ -1044,17 +1142,17 @@ func (h *Handler) BotPackagePatch(w http.ResponseWriter, r *http.Request) {
 		all, err := def.ValidateConfig(merged, h.botChannelOK)
 		if err != nil {
 			configFailure(w, err)
-			return
+			return false
 		}
 		if rec.SettingsSealed, err = botrt.SealSettings(h.KEK, all); err != nil {
 			writeInternal(w, "bot packages: seal settings "+b.ID, err, "admin.errors.bot_package_failed")
-			return
+			return false
 		}
 		if in, err := h.Store.GetMarketplaceInstall(b.ID); err == nil {
 			in.Config = splitSettings(m, all)
 			if err := h.Store.SaveMarketplaceInstall(in); err != nil {
 				writeInternal(w, "bot packages: save rules settings "+b.ID, err, "admin.errors.bot_package_failed")
-				return
+				return false
 			}
 		}
 		h.audit(actor, "botpkg.config", u.Username)
@@ -1065,7 +1163,7 @@ func (h *Handler) BotPackagePatch(w http.ResponseWriter, r *http.Request) {
 		rec.DisabledReason = ""
 		if err := h.Store.SaveBot(b); err != nil {
 			writeInternal(w, "bot packages: save bot "+b.ID, err, "admin.errors.bot_package_failed")
-			return
+			return false
 		}
 		action := "botpkg.enable"
 		if b.Disabled {
@@ -1080,12 +1178,11 @@ func (h *Handler) BotPackagePatch(w http.ResponseWriter, r *http.Request) {
 	if restart {
 		if err := h.Store.SaveBotPackage(rec); err != nil {
 			writeInternal(w, "bot packages: save package "+b.ID, err, "admin.errors.bot_package_failed")
-			return
+			return false
 		}
 		h.wakePackageBot(rec, b)
 	}
-	item, _ := h.packageView(rec)
-	writeJSON(w, http.StatusOK, item)
+	return true
 }
 
 // wakePackageBot makes the runtime pick up a change: a restart with the new settings, or a stop while the bot is off.
@@ -1140,7 +1237,7 @@ func (h *Handler) BotPackageUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rec, b, u := h.loadPackageBot(w, r)
-	if rec == nil {
+	if rec == nil || ownedByPlugin(w, b.PluginID) {
 		return
 	}
 	var appr BotPackageUpdateApproval
@@ -1184,10 +1281,29 @@ func (h *Handler) BotPackageUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	plan, refuse := h.planBotUpdate(r.Context(), rec, pkg, appr.Settings)
+	if refuse != nil {
+		refuse(w)
+		return
+	}
+	from := rec.Version
+	if refuse := h.applyBotUpdate(actor, b, u, rec, pkg, plan, botIDs{}); refuse != nil {
+		refuse(w)
+		return
+	}
+	h.syncPackageVerified(b.ID, pkg.Official)
+	h.audit(actor, "botpkg.update", u.Username+" "+from+"->"+m.Version)
+	h.wakePackageBot(rec, b)
+	item, _ := h.packageView(rec)
+	writeJSON(w, http.StatusOK, item)
+}
+
+// planBotUpdate checks a new version's settings and code and writes nothing.
+func (h *Handler) planBotUpdate(ctx context.Context, rec *models.BotPackage, pkg *botpkg.Package, settings map[string]any) (*botPlan, refusal) {
+	m := pkg.Manifest
 	current, err := h.packageSettingValues(rec)
 	if err != nil {
-		writeInternal(w, "bot packages: open settings "+b.ID, err, "admin.errors.bot_package_failed")
-		return
+		return nil, refuseInternal("bot packages: open settings "+rec.BotID, err, "admin.errors.bot_package_failed")
 	}
 	def := m.SettingsDefinition(pkg.Rules)
 	merged := map[string]any{}
@@ -1196,39 +1312,44 @@ func (h *Handler) BotPackageUpdate(w http.ResponseWriter, r *http.Request) {
 			merged[f.Key] = v
 		}
 	}
-	for k, v := range appr.Settings {
+	for k, v := range settings {
 		merged[k] = v
 	}
 	all, err := def.ValidateConfig(merged, h.botChannelOK)
 	if err != nil {
-		configFailure(w, err)
-		return
+		return nil, func(w http.ResponseWriter) { configFailure(w, err) }
 	}
+	perm := m.PermissionsOf()
 	limits := botrt.Grant(m.Limits, perm, h.uploadPolicy())
 	if m.HasCode() {
-		if err := h.BotRT.Check(r.Context(), pkg.Wasm, limits); err != nil {
-			apistd.WriteError(w, http.StatusBadRequest, apistd.CodeValidationFailed, "admin.errors.bot_package_"+botpkg.CodeWasmInvalid, map[string]string{"detail": err.Error()})
-			return
+		if err := h.BotRT.Check(ctx, pkg.Wasm, limits); err != nil {
+			return nil, wasmRefusal(err)
 		}
 	}
+	return &botPlan{perm: perm, settings: all, limits: limits}, nil
+}
 
-	from, oldWasm := rec.Version, rec.WasmPath
+// applyBotUpdate writes the new version over rec and b. With preset ids (a plugin) the old code and avatar files
+// stay, because the plugin can still go back to them; it deletes them once its own update is saved.
+func (h *Handler) applyBotUpdate(actor *models.User, b *models.Bot, u *models.User, rec *models.BotPackage, pkg *botpkg.Package, plan *botPlan, ids botIDs) refusal {
+	m, perm, all, limits := pkg.Manifest, plan.perm, plan.settings, plan.limits
+	keep := ids.plugin != ""
+	oldWasm := rec.WasmPath
 	var newWasm string
+	var err error
 	if m.HasCode() {
-		if newWasm, err = h.saveBlob(pkg.Wasm); err != nil {
-			writeInternal(w, "bot packages: store code "+b.ID, err, "admin.errors.bot_package_failed")
-			return
+		if newWasm, err = h.saveBlobAs(ids.wasm, pkg.Wasm); err != nil {
+			return refuseInternal("bot packages: store code "+b.ID, err, "admin.errors.bot_package_failed")
 		}
 	}
 	sealed, err := botrt.SealSettings(h.KEK, all)
 	if err != nil {
 		_ = h.deleteBlob(newWasm)
-		writeInternal(w, "bot packages: seal settings "+b.ID, err, "admin.errors.bot_package_failed")
-		return
+		return refuseInternal("bot packages: seal settings "+b.ID, err, "admin.errors.bot_package_failed")
 	}
 	// The avatar follows the package only while the bot still wears the one the package gave it.
 	if u.AvatarID == rec.AvatarFileID {
-		rec.AvatarFileID = h.setPackageAvatar(actor, u, pkg.Avatar, rec.AvatarFileID)
+		rec.AvatarFileID = h.setAvatar(actor, u, pkg.Avatar, rec.AvatarFileID, ids.avatar, keep)
 	}
 	rec.Name, rec.Version, rec.Description, rec.Author, rec.Homepage = m.Name, m.Version, m.Description, m.Author, m.Homepage
 	rec.Manifest, rec.Rules, rec.WasmSHA256, rec.PackageSHA256, rec.Signed = pkg.ManifestRaw, pkg.RulesRaw, pkg.WasmSHA256, pkg.SHA256, pkg.Signed
@@ -1244,30 +1365,22 @@ func (h *Handler) BotPackageUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 		b.MarketplaceVersion = m.Version
 		if err := h.Store.SaveMarketplaceInstall(in); err != nil {
-			writeInternal(w, "bot packages: save rules "+b.ID, err, "admin.errors.bot_package_failed")
-			return
+			return refuseInternal("bot packages: save rules "+b.ID, err, "admin.errors.bot_package_failed")
 		}
 	}
 	if err := h.Store.SaveBotPackage(rec); err != nil {
-		writeInternal(w, "bot packages: save package "+b.ID, err, "admin.errors.bot_package_failed")
-		return
+		return refuseInternal("bot packages: save package "+b.ID, err, "admin.errors.bot_package_failed")
 	}
 	if err := h.Store.SaveBot(b); err != nil {
-		writeInternal(w, "bot packages: save bot "+b.ID, err, "admin.errors.bot_package_failed")
-		return
+		return refuseInternal("bot packages: save bot "+b.ID, err, "admin.errors.bot_package_failed")
 	}
 	if err := h.Store.ReplaceBotCommands(b.ID, store.GlobalScope, packageCommands(b.ID, m, pkg.Rules)); err != nil {
-		writeInternal(w, "bot packages: register commands "+b.ID, err, "admin.errors.bot_package_failed")
-		return
+		return refuseInternal("bot packages: register commands "+b.ID, err, "admin.errors.bot_package_failed")
 	}
-	if newWasm != "" && oldWasm != "" && oldWasm != newWasm {
+	if !keep && newWasm != "" && oldWasm != "" && oldWasm != newWasm {
 		_ = h.deleteBlob(oldWasm)
 	}
-	h.syncPackageVerified(b.ID, pkg.Official)
-	h.audit(actor, "botpkg.update", u.Username+" "+from+"->"+m.Version)
-	h.wakePackageBot(rec, b)
-	item, _ := h.packageView(rec)
-	writeJSON(w, http.StatusOK, item)
+	return nil
 }
 
 func (h *Handler) deleteBlob(path string) error {
@@ -1298,7 +1411,7 @@ func (h *Handler) BotPackageUninstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rec, b, u := h.loadPackageBot(w, r)
-	if rec == nil {
+	if rec == nil || ownedByPlugin(w, b.PluginID) {
 		return
 	}
 	if h.BotRT != nil {

@@ -21,6 +21,18 @@ make android/build       # debug APK
 make android/install     # install on a connected device or emulator
 ```
 
+## Several files at once
+
+Pick several files with the paperclip, or share them to Cove from another app, and they open together before they are sent. There you can remove some, hold and drag to change the order, add a caption and choose **Send as one message**. Pictures and videos then show as one grid, and documents as one list. A message holds up to 10 files, so more are split into several messages. If one upload fails, the others are sent and a retry button stays in its place. Open a picture to go through the group, and to save, forward or delete just that one. This needs a server that supports it; on an older server each file is sent on its own.
+
+## Open room
+
+When an admin switches the open room on, it sits above your chats and shows who is inside. Tap **Join** to talk; nothing rings for anyone. Inside, it works like any other call. Moderators and above can remove someone with the button on that person's tile, and the person cannot come back for 5 minutes.
+
+## Email alerts
+
+When the server sends email, **Settings > Notifications > Email** lets you get a message when you have missed some while away. Add your address, type the 6-digit code sent to it, then choose how long to wait and whether only direct messages and mentions count. The email never says who wrote or what, and only you can see the address. The owner and admins set up the mail server in **Settings > Server admin > Config**: send a test email first, then switch email alerts on.
+
 ## Updates
 
 Builds installed from GitHub or a downloaded APK can update themselves. Builds from an app store are updated by the store instead.

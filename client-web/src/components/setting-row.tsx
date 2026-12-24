@@ -8,6 +8,7 @@ export interface SettingRowProps {
 	title: string;
 	/** Already-translated explanation under the title. */
 	description?: string;
+	icon?: React.ReactNode;
 	/** The control at the end of the row (`Switch`, `Select`, `Button`, ...). */
 	children: React.ReactNode;
 	className?: string;
@@ -20,11 +21,13 @@ export interface SettingRowProps {
 export const SettingRow: React.FC<SettingRowProps> = ({
 	title,
 	description,
+	icon,
 	children,
 	className,
 }) => (
 	<div className={cn('flex items-center justify-between gap-4 py-3', className)}>
-		<div className="min-w-0">
+		{icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
+		<div className="min-w-0 flex-1">
 			<p className="text-sm font-medium text-foreground">{title}</p>
 			{description && <p className="text-xs text-muted-foreground">{description}</p>}
 		</div>

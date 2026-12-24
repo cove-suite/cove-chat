@@ -1,0 +1,850 @@
+[
+	{
+		"name": "underline",
+		"text": "++text++",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "underline",
+						"children": [
+							{
+								"type": "text",
+								"value": "text"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "hidden",
+		"text": "||text||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "text",
+								"value": "text"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "underline inside a sentence",
+		"text": "a ++b c++ d",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "a "
+					},
+					{
+						"type": "underline",
+						"children": [
+							{
+								"type": "text",
+								"value": "b c"
+							}
+						]
+					},
+					{
+						"type": "text",
+						"value": " d"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "hidden inside a sentence",
+		"text": "Yes! ||The gardener did it||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "Yes! "
+					},
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "text",
+								"value": "The gardener did it"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "double underscore stays bold",
+		"text": "__text__",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "bold",
+						"children": [
+							{
+								"type": "text",
+								"value": "text"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "marks after and before punctuation",
+		"text": "(++a++), \"||b||\".",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "("
+					},
+					{
+						"type": "underline",
+						"children": [
+							{
+								"type": "text",
+								"value": "a"
+							}
+						]
+					},
+					{
+						"type": "text",
+						"value": "), \""
+					},
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "text",
+								"value": "b"
+							}
+						]
+					},
+					{
+						"type": "text",
+						"value": "\"."
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "two hidden parts",
+		"text": "||a|| and ||b||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "text",
+								"value": "a"
+							}
+						]
+					},
+					{
+						"type": "text",
+						"value": " and "
+					},
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "text",
+								"value": "b"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "bold in hidden",
+		"text": "||**a** b||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "bold",
+								"children": [
+									{
+										"type": "text",
+										"value": "a"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"value": " b"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "hidden in bold",
+		"text": "**||a||**",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "bold",
+						"children": [
+							{
+								"type": "spoiler",
+								"children": [
+									{
+										"type": "text",
+										"value": "a"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "underline in italic",
+		"text": "_++a++_",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "italic",
+						"children": [
+							{
+								"type": "underline",
+								"children": [
+									{
+										"type": "text",
+										"value": "a"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "strike in underline",
+		"text": "++~~a~~++",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "underline",
+						"children": [
+							{
+								"type": "strike",
+								"children": [
+									{
+										"type": "text",
+										"value": "a"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "hidden in underline",
+		"text": "++||a||++",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "underline",
+						"children": [
+							{
+								"type": "spoiler",
+								"children": [
+									{
+										"type": "text",
+										"value": "a"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "underline in hidden",
+		"text": "||++a++||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "underline",
+								"children": [
+									{
+										"type": "text",
+										"value": "a"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "code in hidden",
+		"text": "||`a`||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "code",
+								"value": "a"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "pipes inside code in hidden",
+		"text": "||a `||` b||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "text",
+								"value": "a "
+							},
+							{
+								"type": "code",
+								"value": "||"
+							},
+							{
+								"type": "text",
+								"value": " b"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "link in hidden",
+		"text": "||[site](https://example.com)||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "link",
+								"href": "https://example.com",
+								"children": [
+									{
+										"type": "text",
+										"value": "site"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "hidden in link label",
+		"text": "[||site||](https://example.com)",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "link",
+						"href": "https://example.com",
+						"children": [
+							{
+								"type": "spoiler",
+								"children": [
+									{
+										"type": "text",
+										"value": "site"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "bare url in hidden",
+		"text": "||https://example.com||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "url",
+								"value": "https://example.com",
+								"href": "https://example.com"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "mention in hidden",
+		"text": "||@sara||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "mention",
+								"value": "@sara"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "hidden in quote",
+		"text": "> ||a||",
+		"tree": [
+			{
+				"type": "quote",
+				"children": [
+					{
+						"type": "text",
+						"children": [
+							{
+								"type": "spoiler",
+								"children": [
+									{
+										"type": "text",
+										"value": "a"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "underline after a line break",
+		"text": "a\n++b++",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "a\n"
+					},
+					{
+						"type": "underline",
+						"children": [
+							{
+								"type": "text",
+								"value": "b"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "persian hidden",
+		"text": "سلام ||دنیا|| خوب",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "سلام "
+					},
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "text",
+								"value": "دنیا"
+							}
+						]
+					},
+					{
+						"type": "text",
+						"value": " خوب"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "emoji before mark",
+		"text": "🙂||a||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "🙂"
+					},
+					{
+						"type": "spoiler",
+						"children": [
+							{
+								"type": "text",
+								"value": "a"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "a++ and b++",
+		"text": "a++ and b++",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "a++ and b++"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "C++",
+		"text": "C++",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "C++"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "C++ twice",
+		"text": "C++ or C++",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "C++ or C++"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "or expression",
+		"text": "x || y || z",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "x || y || z"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "pipes without spaces between words",
+		"text": "a||b||c",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "a||b||c"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "unclosed underline",
+		"text": "++text",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "++text"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "unclosed hidden",
+		"text": "||text",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "||text"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "underline across a line break",
+		"text": "++a\nb++",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "++a\nb++"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "hidden across a line break",
+		"text": "||a\nb||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "||a\nb||"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "space after opening mark",
+		"text": "++ a++",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "++ a++"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "space before closing mark",
+		"text": "||a ||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "||a ||"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "closing mark followed by a letter",
+		"text": "||a||b",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "||a||b"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "opening mark after a digit",
+		"text": "1++a++",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "1++a++"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "empty marks",
+		"text": "++++ and ||||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "++++ and ||||"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "single marks",
+		"text": "+a+ and |b|",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "+a+ and |b|"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "escaped mark",
+		"text": "\\||a||",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "text",
+						"value": "||a||"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "marks inside code",
+		"text": "`++a++ ||b||`",
+		"tree": [
+			{
+				"type": "text",
+				"children": [
+					{
+						"type": "code",
+						"value": "++a++ ||b||"
+					}
+				]
+			}
+		]
+	},
+	{
+		"name": "marks inside a code block",
+		"text": "```\n||a||\n```",
+		"tree": [
+			{
+				"type": "code",
+				"value": "||a||",
+				"lang": ""
+			}
+		]
+	}
+]

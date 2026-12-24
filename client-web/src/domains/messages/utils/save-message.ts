@@ -28,6 +28,9 @@ interface SaveArgs {
 	currentUserId: string;
 	/** The localized "Saved from". */
 	label: string;
+	/** For the files of one message: each goes with these fields, and the header only before the first. */
+	group?: (targetId: string) => { group_id: string; group_pos: number; group_size: number };
+	header?: boolean;
 }
 
 /**
@@ -45,7 +48,7 @@ export function canSaveMessage(message: CopyableMessage, source: Channel | undef
  * Copies a message into Saved Messages with an attribution header. A text message becomes ONE message (header
  * line, newline, original text); every other type first sends the header as a plain text message, then the copy.
  */
-export async function saveMessageToSaved({ message, source, saved, currentUserId, label }: SaveArgs): Promise<void> {
+export async function saveMessageToSaved({ message, source, saved, currentUserId, label, group, header: withHeader = true }: SaveArgs): Promise<void> {
 	await waitForChannelKey(saved.id);
 	// Fail before sending anything when the message cannot be read.
 	await readMessageBody(message);
@@ -60,6 +63,6 @@ export async function saveMessageToSaved({ message, source, saved, currentUserId
 		await copyMessageToChannel(message, saved.id, { textOverride: (original) => `${header}\n${original}` });
 		return;
 	}
-	await wsSendMessage(saved.id, header, 'text');
-	await copyMessageToChannel(message, saved.id);
+	if (withHeader && !(await wsSendMessage(saved.id, header, 'text'))) throw new Error('not sent');
+	await copyMessageToChannel(message, saved.id, group ? { group } : undefined);
 }

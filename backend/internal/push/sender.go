@@ -23,7 +23,7 @@ const PayloadTypeMessage = "message"
 // device wakes up, fetches the message over its normal authenticated API, decrypts it with the channel key it holds
 // and shows the notification locally. The push itself is encrypted for the device (RFC 8291) on top of that.
 type Payload struct {
-	// Type is "message".
+	// Type is "message", or "read" (see read.go; only the channel id comes with it).
 	Type string `json:"type"`
 	// ChannelID is the chat that has something new.
 	ChannelID string `json:"channel_id"`

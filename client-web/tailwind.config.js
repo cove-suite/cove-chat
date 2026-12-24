@@ -1,4 +1,5 @@
 import preset from '@cove-suite/tokens/preset'
+import motion from './tailwind.motion.js'
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -36,5 +37,5 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [motion],
 }

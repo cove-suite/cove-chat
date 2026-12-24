@@ -182,6 +182,11 @@ export function MessageContextMenu({ children, actions, react, seen, onOpen, dis
 				className="w-60 rounded-2xl border-border/60 bg-popover/95 p-1.5 shadow-xl backdrop-blur-md"
 				// Keep focus handling inside the menu: the row that opened it gets focus back on close (Radix).
 				onClick={(e) => e.stopPropagation()}
+				// Unless the action already put it in a text field ("Reply", "Edit").
+				onCloseAutoFocus={(e) => {
+					const at = document.activeElement;
+					if (at?.matches('input, textarea, [contenteditable="true"]') && !card.current?.contains(at)) e.preventDefault();
+				}}
 			>
 				{react && (
 					<>

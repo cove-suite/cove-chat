@@ -60,6 +60,10 @@ const val SCAN_MAX_PAGES = 100
 private val bodyJson = Json { ignoreUnknownKeys = true }
 private val UNREADABLE = setOf("[encrypted]", "[decryption failed]")
 
+/** Cutting through hidden text would leave it looking like plain text, so a long one is kept without it. */
+private fun indexedText(text: String): String =
+    (if (text.length > MAX_INDEX_TEXT && "||" in text) com.cove.chat.ui.components.plainPreview(text) else text).take(MAX_INDEX_TEXT)
+
 /**
  * Turns one decrypted message into an index entry.
  *
@@ -93,7 +97,7 @@ fun indexMessage(id: String, senderId: String, sentAt: String, type: String, pla
     }
     val links = extractLinks(linkSource).map { it.url }
     if (links.isNotEmpty()) kinds += HasKind.Link.wire
-    return IndexedMessage(id, senderId, sentAt, type, text.take(MAX_INDEX_TEXT), links, kinds)
+    return IndexedMessage(id, senderId, sentAt, type, indexedText(text), links, kinds)
 }
 
 /** Where a scan gets messages and bodies from, so it can be tested without a network or channel keys. */

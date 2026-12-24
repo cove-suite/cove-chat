@@ -23,6 +23,20 @@ type MembershipChecker interface {
 	GetUserChannel(userID, channelID string) (*models.UserChannel, error)
 }
 
+// roomLimiter is an optional part of a MembershipChecker: a room with its own limit of people.
+type roomLimiter interface {
+	RoomLimit(channelID string) (int, bool)
+}
+
+func (r *Router) roomLimit(channelID string) int {
+	if l, ok := r.member.(roomLimiter); ok {
+		if n, own := l.RoomLimit(channelID); own {
+			return n
+		}
+	}
+	return r.cfg.MaxParticipantsPerCall
+}
+
 // Sender delivers signalling to a user's WebSocket connections and announces who is in a call. Implemented by *ws.Hub.
 type Sender interface {
 	SendToUser(userID string, msg *models.WSMessage) bool
@@ -145,6 +159,9 @@ type Router struct {
 	cfg    Config
 	member MembershipChecker
 	sender Sender
+
+	// joinMu is held by a join from the membership check until the session is in.
+	joinMu sync.Mutex
 
 	mu     sync.RWMutex
 	rooms  map[string]*room

@@ -57,7 +57,7 @@ fun AttachmentSheet(actions: List<AttachAction>, container: Color, accent: Color
             items(actions) { a ->
                 Column(
                     Modifier.clip(CoveShapes.inset).alpha(if (a.enabled) 1f else 0.4f).clickable(enabled = a.enabled) { onDismiss(); a.run() }.padding(Spacing.sm).heightIn(min = 88.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top
                 ) {
                     Box(Modifier.size(56.dp).clip(CircleShape).background(a.tint ?: accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                         Icon(a.icon, null, tint = if (a.tint != null) Color.White else accent, modifier = Modifier.size(28.dp))

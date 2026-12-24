@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/klauspost/compress/zstd"
@@ -52,6 +53,10 @@ type chatMessageBody struct {
 	MentionHere     bool               `json:"mention_here"`
 	// Preview is the encrypted link preview (models.Message.Preview); accepted on text messages only.
 	Preview []byte `json:"preview"`
+	// GroupID, GroupPos and GroupSize send a file together with others: all three or none (models/groups.go).
+	GroupID   string `json:"group_id"`
+	GroupPos  *int   `json:"group_pos"`
+	GroupSize *int   `json:"group_size"`
 	// Poll carries the settings of a `poll` message (plaintext; question and options are in the ciphertext).
 	Poll *models.PollSettings `json:"poll"`
 }
@@ -124,6 +129,12 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 		body.Compression = "none"
 	}
 
+	grouped := body.GroupID != "" || body.GroupPos != nil || body.GroupSize != nil
+	groupSize := 0
+	if body.GroupSize != nil {
+		groupSize = *body.GroupSize
+	}
+
 	// Membership check
 	uc, err := h.store.GetUserChannel(s.userID, body.ChannelID)
 	if err != nil || uc.Status != models.StatusActive {
@@ -132,6 +143,9 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 
 	ch, chErr := h.store.GetChannel(body.ChannelID)
 	federated := chErr == nil && ch.IsFederated()
+	if grouped && (body.Type != models.MessageTypeFile || !models.ValidGroup(body.GroupID, body.GroupPos, groupSize)) {
+		return nil, s.reject(body.ChannelID, groupRejection(groupErrInvalid, body))
+	}
 	if body.Type == models.MessageTypeSOS {
 		// Only the server writes SOS messages (POST /api/safety/sos), so nobody can fake an alert or a contact request.
 		// This also keeps them off shared channels and out of scheduling.
@@ -234,6 +248,9 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 		Poll:        pollSettings,
 		Self:        selfContact,
 	}
+	if grouped {
+		msg.GroupID, msg.GroupPos, msg.GroupSize = body.GroupID, body.GroupPos, groupSize
+	}
 	// The preview rides along untouched (and unread) on a text message. It is not forwarded to other servers.
 	if body.Type == models.MessageTypeText && !federated {
 		msg.Preview = body.Preview
@@ -248,19 +265,37 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 	// Slow mode: a plain member of a group channel in slow mode may send once per interval. The turn is taken in the
 	// database (one transaction), so it holds across the servers of a cluster. It is taken only now, after every
 	// other check, so a message refused for another reason does not use it up, and given back if the store fails.
-	slot, wait, serr := h.store.TakeSlowModeSlot(ch, uc, now)
-	if serr != nil {
-		return nil, fmt.Errorf("slow mode: %w", serr)
+	var wait time.Duration
+	if grouped {
+		var gerr error
+		wait, gerr = h.store.SaveGroupMessage(ch, uc, msg)
+		if code := groupErrorCode(gerr); code != "" {
+			return nil, s.reject(body.ChannelID, groupRejection(code, body))
+		}
+		if gerr != nil {
+			return nil, fmt.Errorf("persist message: %w", gerr)
+		}
+	} else {
+		slot, left, serr := h.store.TakeSlowModeSlot(ch, uc, now)
+		if serr != nil {
+			return nil, fmt.Errorf("slow mode: %w", serr)
+		}
+		if wait = left; wait == 0 {
+			if err := h.store.SaveMessage(msg); err != nil {
+				h.store.ReleaseSlowModeSlot(slot)
+				return nil, fmt.Errorf("persist message: %w", err)
+			}
+		}
 	}
 	if wait > 0 {
-		return nil, s.reject(body.ChannelID, &messageRejection{
+		rej := &messageRejection{
 			Code: apistd.CodeSlowMode, Err: "slow mode is on: wait " + wait.Round(time.Second).String() + " before sending again",
 			RetryAfterMS: max(wait.Milliseconds(), 1),
-		})
-	}
-	if err := h.store.SaveMessage(msg); err != nil {
-		h.store.ReleaseSlowModeSlot(slot)
-		return nil, fmt.Errorf("persist message: %w", err)
+		}
+		if grouped {
+			rej.GroupID, rej.GroupPos = body.GroupID, body.GroupPos
+		}
+		return nil, s.reject(body.ChannelID, rej)
 	}
 	if location != nil && location.Live != nil {
 		if err := h.store.StartLiveLocation(body.ChannelID, msg.ID, location); err != nil {
@@ -448,6 +483,8 @@ func (c *Client) handleDeleteMessage(raw *models.WSMessage) error {
 	var body struct {
 		ChannelID string `json:"channel_id"`
 		MessageID string `json:"message_id"`
+		// Group removes every message of the named message's group that the sender may delete.
+		Group bool `json:"group"`
 	}
 	if err := json.Unmarshal(raw.Payload, &body); err != nil {
 		return fmt.Errorf("invalid message_delete payload: %w", err)
@@ -469,28 +506,46 @@ func (c *Client) handleDeleteMessage(raw *models.WSMessage) error {
 		return fmt.Errorf("permission denied: cannot delete someone else's message")
 	}
 
-	if err := c.hub.store.DeleteMessage(body.ChannelID, body.MessageID); err != nil {
+	targets := []*models.Message{msg}
+	if body.Group && msg.GroupID != "" {
+		parts, err := c.hub.store.GroupMessages(body.ChannelID, msg.GroupID)
+		if err != nil {
+			return fmt.Errorf("delete message: %w", err)
+		}
+		targets = slices.DeleteFunc(parts, func(p *models.Message) bool { return p.SenderID != c.UserID })
+	}
+	for _, m := range targets {
+		if err := c.deleteOwnMessage(m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// deleteOwnMessage removes one message of this user and tells everyone who was told about it.
+func (c *Client) deleteOwnMessage(msg *models.Message) error {
+	if err := c.hub.store.DeleteMessage(msg.ChannelID, msg.ID); err != nil {
 		return fmt.Errorf("delete message: %w", err)
 	}
 
 	outPayload, _ := json.Marshal(map[string]any{
-		"channel_id": body.ChannelID,
-		"message_id": body.MessageID,
+		"channel_id": msg.ChannelID,
+		"message_id": msg.ID,
 	})
 	outMsg := &models.WSMessage{Type: "message_delete", Payload: outPayload}
 
 	c.hub.enqueue(&envelope{
-		channelID: body.ChannelID,
+		channelID: msg.ChannelID,
 		senderID:  c.UserID,
 		msg:       outMsg,
 	})
 	if c.hub.federation != nil {
-		if ch, err := c.hub.store.GetChannel(body.ChannelID); err == nil && ch.IsFederated() {
+		if ch, err := c.hub.store.GetChannel(msg.ChannelID); err == nil && ch.IsFederated() {
 			c.hub.federation.Queue(store.FedMessageDelete, ch, msg)
 		}
 	}
 	if c.hub.bots != nil {
-		c.hub.bots.EmitMessageDelete(body.ChannelID, body.MessageID, c.UserID)
+		c.hub.bots.EmitMessageDelete(msg.ChannelID, msg.ID, c.UserID)
 	}
 	return nil
 }
@@ -506,6 +561,7 @@ func (c *Client) handleReadReceipt(raw *models.WSMessage) error {
 	if body.ChannelID == "" {
 		return fmt.Errorf("missing channel_id")
 	}
+	moved := c.hub.hasOtherSession(c) && c.hub.hasUnread(c.UserID, body.ChannelID)
 	// Requires an existing active membership; the read path must never create one.
 	at, err := c.hub.store.MarkChannelRead(c.UserID, body.ChannelID)
 	if err != nil {
@@ -513,6 +569,9 @@ func (c *Client) handleReadReceipt(raw *models.WSMessage) error {
 	}
 	// Tell the other members of a direct message or small group (coalesced, privacy rules applied there).
 	c.hub.shareRead(c.UserID, body.ChannelID, at)
+	if moved {
+		c.hub.shareOwnRead(c, body.ChannelID)
+	}
 	return nil
 }
 

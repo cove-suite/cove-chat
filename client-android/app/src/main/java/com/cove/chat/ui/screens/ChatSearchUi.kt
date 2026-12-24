@@ -258,7 +258,7 @@ fun ChatSearchResultList(
                             color = c.textMuted, fontSize = 12.sp, style = contentDirectionStyle(), maxLines = 1
                         )
                     }
-                    val line = if (m.text.isBlank()) null else snippetAround(m.text, filters.query)
+                    val line = if (m.text.isBlank()) null else snippetAround(com.cove.chat.ui.components.plainPreview(m.text), filters.query)
                     val shown = buildAnnotatedString {
                         if (line == null) append(t(HasKind.entries.firstOrNull { m.has(it) }?.let { kindLabel(it) } ?: "File"))
                         else {

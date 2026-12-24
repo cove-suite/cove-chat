@@ -175,7 +175,7 @@ private fun PhoneRow(phone: String, color: Color, muted: Color) {
         Icon(CoveStyledIcons.Phone, null, tint = muted, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
         Text(com.cove.chat.ui.components.ltr(phone), color = color, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        CoveIconButton(CoveStyledIcons.Copy, "Copy phone number", { copyText(context, phone) }, size = 36.dp, iconSize = 16.dp)
+        com.cove.chat.ui.components.CoveCopyIconButton("Copy phone number", { copyText(context, phone) }, size = 36.dp, iconSize = 16.dp)
     }
 }
 

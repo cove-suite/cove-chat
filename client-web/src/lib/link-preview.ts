@@ -8,6 +8,7 @@
  * the JSON is {@link LinkPreview}. Unknown versions and anything that fails to decrypt or parse give no card.
  */
 import { extractLinks } from './link-extract';
+import { visibleSource } from './markdown';
 
 export const PREVIEW_VERSION = 1;
 const MAX_DESC = 300;
@@ -146,9 +147,9 @@ export async function decodePreview(blob: string | undefined, channelKey: Uint8A
 	}
 }
 
-/** The one link of a message that gets a preview: its first. */
+/** The one link of a message that gets a preview: its first. Links in hidden text get none. */
 export function firstLink(text: string): string | null {
-	return extractLinks(text)[0]?.url ?? null;
+	return extractLinks(visibleSource(text))[0]?.url ?? null;
 }
 
 function sameUrl(a: string, b: string): boolean {

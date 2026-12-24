@@ -45,6 +45,7 @@ type App struct {
 	popupOnce sync.Once
 	popups    *popup.Manager
 	signIn    appSignInState
+	unread    unreadBadge
 }
 
 // NewApp creates the application struct.
@@ -108,6 +109,9 @@ func (a *App) GetServerURL() string {
 
 // SaveServerURL saves the server URL and persists it.
 func (a *App) SaveServerURL(url string) {
+	if url != a.config.ServerURL {
+		a.clearUnread()
+	}
 	a.config.ServerURL = url
 	a.saveConfig()
 }

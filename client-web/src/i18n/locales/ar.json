@@ -196,6 +196,7 @@
     "copied": "تم النسخ",
     "copy_code": "نسخ الشيفرة",
     "show_all_lines": "عرض كل الأسطر ({{count}})",
+    "hidden_text": "نص مخفي",
     "format_help": {
       "bold": "غامق",
       "italic": "مائل",
@@ -215,6 +216,11 @@
       "row_quote": "اقتباس",
       "row_code_block": "كتلة شيفرة",
       "row_math": "رياضيات",
+      "row_underline": "تسطير",
+      "row_hidden": "إخفاء",
+      "underline": "مسطّر",
+      "hidden": "سر",
+      "address": "عنوان الرابط",
       "guide": "افتح الدليل الكامل"
     },
     "message_placeholder": "رسالة…",

@@ -219,6 +219,7 @@
 		"copied": "Copied",
 		"copy_code": "Copy code",
 		"show_all_lines": "Show all {{count}} lines",
+		"hidden_text": "Hidden text",
 		"format_help": {
 			"bold": "bold",
 			"italic": "italic",
@@ -238,6 +239,11 @@
 			"row_quote": "Quote",
 			"row_code_block": "Code block",
 			"row_math": "Maths",
+			"row_underline": "Underline",
+			"row_hidden": "Hidden",
+			"underline": "underline",
+			"hidden": "secret",
+			"address": "Link address",
 			"guide": "Open the full guide"
 		},
 		"message_placeholder": "Message…",

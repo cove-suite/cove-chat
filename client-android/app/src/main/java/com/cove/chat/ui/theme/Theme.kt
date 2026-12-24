@@ -205,7 +205,7 @@ fun WhisperTheme(content: @Composable () -> Unit) {
         LocalCoveExtendedColors provides WhisperExtendedColors,
         androidx.compose.material3.LocalRippleConfiguration provides rippleFor(WhisperExtendedColors)
     ) {
-        MaterialTheme(colorScheme = WhisperColorScheme, typography = coveTypography(), shapes = coveShapes, content = content)
+        MaterialTheme(colorScheme = WhisperColorScheme, motionScheme = CoveMotionScheme, typography = coveTypography(), shapes = coveShapes, content = content)
     }
 }
 
@@ -344,6 +344,7 @@ fun CoveTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
+            motionScheme = CoveMotionScheme,
             typography = coveTypography(),
             shapes = coveShapes
         ) {

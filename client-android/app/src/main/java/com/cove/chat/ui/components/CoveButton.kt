@@ -1,5 +1,17 @@
 package com.cove.chat.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import com.cove.chat.ui.theme.Motion
+import com.cove.chat.ui.theme.rememberReducedMotion
+import dev.cove.kit.icons.CoveStyledIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,8 +67,13 @@ fun CoveButton(
     containerColor: Color = Color.Unspecified,
     contentColor: Color = Color.Unspecified,
     /** For a label of unknown length: one line, cut with an ellipsis. */
-    singleLine: Boolean = false
+    singleLine: Boolean = false,
+    /** Shows a check in place of the label for the moment (a Copy button that has copied); the width stays. */
+    done: Boolean = false
 ) {
+    val source = remember { MutableInteractionSource() }
+    val reduced = rememberReducedMotion()
+    val check = animateFloatAsState(if (done) 1f else 0f, Motion.move(reduced, Motion.FAST, Motion.Pop), label = "buttonDone")
     val c = CoveTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
     var container = when (variant) {
@@ -75,7 +92,8 @@ fun CoveButton(
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = modifier.height(size.height),
+        modifier = modifier.height(size.height).pressDip(source),
+        interactionSource = source,
         shape = CoveShapes.md,
         border = if (variant == ButtonVariant.Outline) BorderStroke(1.dp, c.border) else null,
         contentPadding = PaddingValues(horizontal = if (size == ButtonSize.Sm) Spacing.md else Spacing.lg),
@@ -88,9 +106,10 @@ fun CoveButton(
     ) {
         if (loading) {
             CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(Sizes.icon))
-        } else {
+        } else Box(contentAlignment = Alignment.Center) {
+            if (done) Icon(CoveStyledIcons.Check, t("Copied"), Modifier.size(Sizes.icon).graphicsLayer { scaleX = check.value; scaleY = check.value })
             Text(
-                text, style = if (size == ButtonSize.Sm) CoveType.label else CoveType.body, fontWeight = FontWeight.Medium,
+                text, modifier = Modifier.graphicsLayer { alpha = 1f - check.value.coerceIn(0f, 1f) }, style = if (size == ButtonSize.Sm) CoveType.label else CoveType.body, fontWeight = FontWeight.Medium,
                 maxLines = if (singleLine) 1 else Int.MAX_VALUE, overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip
             )
         }
@@ -117,8 +136,10 @@ fun CoveIconButton(
     enabled: Boolean = true,
     tint: Color = Color.Unspecified,
     selectedColor: Color = Color.Unspecified,
-    mirrorInRtl: Boolean = false
+    mirrorInRtl: Boolean = false,
+    iconModifier: Modifier = Modifier
 ) {
+    val source = remember { MutableInteractionSource() }
     val c = CoveTheme.extendedColors
     val scheme = MaterialTheme.colorScheme
     val shape = if (variant == IconButtonVariant.Scrim || variant == IconButtonVariant.Destructive) CircleShape else RoundedCornerShape(Radius.md)
@@ -139,11 +160,43 @@ fun CoveIconButton(
     Box(
         modifier
             .size(size)
+            .pressDip(source)
             .alpha(if (enabled) 1f else 0.5f)
             .clip(shape)
             .background(bg)
             .let { if (variant == IconButtonVariant.Filled) it.border(1.dp, c.border, shape) else it }
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(interactionSource = source, indication = LocalIndication.current, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { Icon(icon, t(desc), tint = glyph, modifier = Modifier.size(iconSize).let { if (mirrorInRtl) it.mirrorInRtl() else it }) }
+    ) { Icon(icon, t(desc), tint = glyph, modifier = iconModifier.size(iconSize).let { if (mirrorInRtl) it.mirrorInRtl() else it }) }
+}
+
+/** A text Copy button: the label becomes a check for a moment. */
+@Composable
+fun CoveCopyButton(
+    onCopy: () -> Unit,
+    modifier: Modifier = Modifier,
+    text: String = "Copy",
+    variant: ButtonVariant = ButtonVariant.Default,
+    size: ButtonSize = ButtonSize.Sm
+) {
+    val state = rememberCopied()
+    CoveButton(text, { onCopy(); state.mark() }, modifier, variant = variant, size = size, done = state.copied)
+}
+
+/** An icon-only Copy button: the icon becomes a check for a moment. */
+@Composable
+fun CoveCopyIconButton(desc: String, onCopy: () -> Unit, modifier: Modifier = Modifier, size: Dp = 36.dp, iconSize: Dp = Sizes.icon) {
+    val state = rememberCopied()
+    val reduced = rememberReducedMotion()
+    val pop = remember { Animatable(1f) }
+    LaunchedEffect(state.copied) {
+        if (state.times > 0 && !reduced) {
+            pop.snapTo(0.5f)
+            pop.animateTo(1f, tween(Motion.FAST, easing = Motion.Pop))
+        }
+    }
+    CoveIconButton(
+        if (state.copied) CoveStyledIcons.Check else CoveStyledIcons.Copy, desc, { onCopy(); state.mark() }, modifier,
+        size = size, iconSize = iconSize, iconModifier = Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }
+    )
 }

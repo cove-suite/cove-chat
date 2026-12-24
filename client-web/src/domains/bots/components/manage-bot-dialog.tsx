@@ -13,6 +13,7 @@ import { canInstallBots } from '@/domains/admin/lib/roles';
 import { useDeleteBot, useRotateBotToken, useSetBotVerified, useUpdateBot } from '../hooks/use-bots';
 import type { Bot } from '../types/bots.types';
 import { deleteBotMessage } from '../utils/sub-bots';
+import { toastPluginOwned } from '@/domains/plugins/owned';
 
 interface ManageBotDialogProps {
 	bot: Bot | null;
@@ -46,7 +47,8 @@ export function ManageBotDialog({ bot, onClose, onSecret }: ManageBotDialogProps
 				input: {
 					description,
 					public: isPublic,
-					disabled: !enabled,
+					// Only when it was changed: a plugin's bot refuses any switching from here.
+					...(enabled === !(bot.disabled ?? false) ? {} : { disabled: !enabled }),
 					...(webhook.trim() !== (bot.webhook_url ?? '') ? { webhook_url: webhook.trim() } : {}),
 				},
 			});
@@ -54,7 +56,7 @@ export function ManageBotDialog({ bot, onClose, onSecret }: ManageBotDialogProps
 			if (res.webhook_secret) onSecret({ webhookSecret: res.webhook_secret });
 			onClose();
 		} catch (err) {
-			toast.error(errorText(err, t('apiErrors.bot_update_failed')));
+			if (!toastPluginOwned(err)) toast.error(errorText(err, t('apiErrors.bot_update_failed')));
 		}
 	};
 
@@ -94,7 +96,7 @@ export function ManageBotDialog({ bot, onClose, onSecret }: ManageBotDialogProps
 			toast.success(t('bots.manage.deleted'));
 			onClose();
 		} catch (err) {
-			toast.error(errorText(err, t('apiErrors.bot_delete_failed')));
+			if (!toastPluginOwned(err)) toast.error(errorText(err, t('apiErrors.bot_delete_failed')));
 		}
 	};
 

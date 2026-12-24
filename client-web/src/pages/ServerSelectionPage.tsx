@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Button, Label } from '@cove-suite/ui';
 import { setApiBaseUrl } from '@/api/client';
+import { albums } from '@/domains/albums/lazy';
 import { isWails } from '@/utils/wails';
 import { APP_NAME } from '@/lib/brand';
 import { ConnectDoodle } from '@/components/doodles';
@@ -50,6 +51,7 @@ export default function ServerSelectionPage() {
 
 		setUrl(origin);
 		setStatus('success');
+		albums()?.reset();
 		setApiBaseUrl(origin);
 		if (isWails()) await SaveServerURL(origin);
 

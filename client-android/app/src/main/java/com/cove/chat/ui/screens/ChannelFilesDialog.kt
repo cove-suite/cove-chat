@@ -348,7 +348,7 @@ private fun LinkListRow(r: LinkRow, uriHandler: UriHandler, onJump: ((String) ->
         RowTile(primary) { Text(linkInitial(r.domain), color = primary, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(linkTitle(r.message.text, r.url, r.domain), color = c.textPrimary, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(linkTitle(r.message.text.let { if ("||" in it) com.cove.chat.ui.components.plainPreview(it) else it }, r.url, r.domain), color = c.textPrimary, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(r.domain, color = c.textMuted, fontSize = CoveType.caption.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onJump != null) CoveIconButton(CoveStyledIcons.Chat, "Jump to message", { onJump(r.message.id) }, size = 40.dp, iconSize = 18.dp)

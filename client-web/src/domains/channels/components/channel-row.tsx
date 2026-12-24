@@ -59,7 +59,7 @@ const RowBadges = ({ hasVoice, isCollapsed, unreadCount, muted, mentioned }: Row
 		{hasVoice && (
 			<div
 				className={cn(
-					'absolute -top-1 z-10 rounded-full border-2 border-secondary bg-success p-1 text-success-foreground shadow-md animate-in zoom-in duration-200',
+					'absolute -top-1 z-10 rounded-full border-2 border-secondary bg-success p-1 text-success-foreground shadow-md',
 					isCollapsed ? '-start-1' : '-end-1',
 				)}
 			>
