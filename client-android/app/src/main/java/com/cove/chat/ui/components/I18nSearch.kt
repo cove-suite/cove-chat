@@ -8,6 +8,7 @@ package com.cove.chat.ui.components
 
 internal val SearchFa: Map<String, String> = mapOf(
     "Search this chat" to "جستجو در این گفتگو",
+    "Message…" to "پیام…",
     "Type a word or pick a filter." to "کلمه‌ای بنویسید یا فیلتری انتخاب کنید.",
     "No messages match" to "پیامی مطابقت ندارد",
     "Try another word or filter." to "کلمه یا فیلتر دیگری را امتحان کنید.",
@@ -42,6 +43,7 @@ internal val SearchFa: Map<String, String> = mapOf(
 
 internal val SearchAr: Map<String, String> = mapOf(
     "Search this chat" to "البحث في هذه الدردشة",
+    "Message…" to "رسالة…",
     "Type a word or pick a filter." to "اكتب كلمة أو اختر عامل تصفية.",
     "No messages match" to "لا توجد رسائل مطابقة",
     "Try another word or filter." to "جرّب كلمة أخرى أو عامل تصفية آخر.",
@@ -76,6 +78,7 @@ internal val SearchAr: Map<String, String> = mapOf(
 
 internal val SearchRu: Map<String, String> = mapOf(
     "Search this chat" to "Поиск в этом чате",
+    "Message…" to "Сообщение…",
     "Type a word or pick a filter." to "Введите слово или выберите фильтр.",
     "No messages match" to "Подходящих сообщений нет",
     "Try another word or filter." to "Попробуйте другое слово или фильтр.",
@@ -110,6 +113,7 @@ internal val SearchRu: Map<String, String> = mapOf(
 
 internal val SearchTr: Map<String, String> = mapOf(
     "Search this chat" to "Bu sohbette ara",
+    "Message…" to "Mesaj…",
     "Type a word or pick a filter." to "Bir sözcük yazın veya bir filtre seçin.",
     "No messages match" to "Eşleşen mesaj yok",
     "Try another word or filter." to "Başka bir sözcük veya filtre deneyin.",

@@ -245,10 +245,13 @@ fun ChatSearchResultList(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Text(
-                            nameOf(m.senderId), color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-                            style = contentDirectionStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-                        )
+                        // The box takes the free width, so a Latin name stays beside the picture in a right-to-left layout.
+                        Box(Modifier.weight(1f)) {
+                            androidx.compose.material3.Text(
+                                nameOf(m.senderId), color = c.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                                style = contentDirectionStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Spacer(Modifier.width(8.dp))
                         androidx.compose.material3.Text(
                             searchRowDate(m.sentAt, today, zone, locale, yesterday, todayAt),
