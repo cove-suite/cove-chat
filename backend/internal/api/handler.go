@@ -22,6 +22,7 @@ import (
 	"cove/backend/internal/middleware"
 	"cove/backend/internal/models"
 	"cove/backend/internal/packs"
+	"cove/backend/internal/quota"
 	"cove/backend/internal/sso"
 	"cove/backend/internal/storage"
 	"cove/backend/internal/store"
@@ -70,9 +71,11 @@ type Handler struct {
 	// The admin panel switches its mode live.
 	GeoManager *geoip.Manager
 	// LoginNotifications makes the Cove account message a user when they sign in from a new device.
-	LoginNotifications  bool
-	KEK                 []byte
-	Storage             storage.BlobStorage
+	LoginNotifications bool
+	KEK                []byte
+	Storage            storage.BlobStorage
+	// Uploads keeps uploaded files inside the [uploads] limits. Nil means no limits.
+	Uploads             *quota.Guard
 	TokenTTL            time.Duration
 	MaxFileSizeMB       int
 	MaxVideoSizeMB      int

@@ -383,6 +383,40 @@ Default: `"open"`
     "invite_only" a valid invitation code is required
     "closed"      nobody can sign up
 
+### `registration.signups_per_ip_per_day`
+
+Default: `0`
+
+New accounts allowed from one internet address in any 24 hours. `0` means no limit. Accounts made with an invitation code do not count.
+
+## `[uploads]`
+
+Limits the space uploaded files may take. `0` means no limit. Admins can change these in the admin panel, without a restart.
+
+### `uploads.total_gb`
+
+Default: `0`
+
+Space all uploaded files together may take, in GB. Admins get a message at 80%.
+
+### `uploads.user_total_mb`
+
+Default: `0`
+
+Space the files of one account may take, in MB. Deleting sent files gives it back.
+
+### `uploads.user_daily_mb`
+
+Default: `0`
+
+How much one account may upload in any 24 hours, in MB.
+
+### `uploads.min_free_disk_gb`
+
+Default: `0`
+
+Uploads pause while the disk has less free space than this, in GB, whatever fills it. Only for files stored on the server's own disk.
+
 ## `[admin]`
 
 ### `admin.owner_username`

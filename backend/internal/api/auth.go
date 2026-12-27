@@ -124,8 +124,18 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	giveBack := func() {}
+	if !bootstrap && !h.Demo.Enabled && reservedCode == "" {
+		var ok bool
+		if giveBack, ok = h.takeSignup(r); !ok {
+			writeError(w, http.StatusTooManyRequests, "auth.errors.demo_signup_limit")
+			return
+		}
+	}
+
 	u, err := h.Store.CreateUser(body.Username, body.Password, "localhost")
 	if err != nil {
+		giveBack()
 		if reservedCode != "" {
 			h.Store.ReleaseInviteUse(reservedCode)
 		}

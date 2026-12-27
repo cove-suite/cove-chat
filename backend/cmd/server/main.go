@@ -320,6 +320,8 @@ func main() {
 			MaxFileSizeMB:          cfg.Server.MaxFileSizeMB,
 			MaxVideoSizeMB:         cfg.Server.MaxVideoSizeMB,
 			MaxVideoDurationSec:    cfg.Server.MaxVideoDurationSec,
+			Uploads:                cfg.Uploads,
+			SignupsPerIPPerDay:     cfg.Registration.SignupsPerIPPerDay,
 			Emoji:                  cfg.Emoji,
 			Packs:                  cfg.Packs,
 			Bots:                   cfg.Bots,
@@ -448,7 +450,9 @@ func main() {
 	if err != nil {
 		logger.Fatalf("%v", err)
 	}
+	apiHandler.Uploads = apiHandler.NewUploadGuard()
 	fed := federation.New(federation.Deps{
+		Uploads: apiHandler.Uploads,
 		Options: federation.Options{ClientCert: fedCert},
 		Store:   dataStore, KEK: kek, Storage: blobStorage, Hub: hub, Version: version.Version,
 		MaxFileBytes: func() int64 {

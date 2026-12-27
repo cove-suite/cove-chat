@@ -9,8 +9,8 @@
 domain = "chat.covechat.dev"
 http_port = 4000
 frontend_origin = "https://chat.covechat.dev"
-max_file_size_mb = 50
-max_video_size_mb = 50
+max_file_size_mb = 25
+max_video_size_mb = 25
 max_video_duration_sec = 60
 ffmpeg_path = "ffmpeg"
 trust_proxy_headers = true
@@ -45,6 +45,14 @@ embedded_turn_port = 3479
 # shows a "data resets, not private" notice to every user.
 [registration]
 mode = "open"
+signups_per_ip_per_day = 5
+
+# This server is shared with other projects, so uploaded files get a fixed share of the disk.
+[uploads]
+total_gb = 30
+user_total_mb = 500
+user_daily_mb = 100
+min_free_disk_gb = 40
 
 [captcha]
 enabled = true

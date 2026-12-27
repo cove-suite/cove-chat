@@ -526,7 +526,6 @@ definitions:
     type: object
   cove_backend_internal_models.MessageType:
     enum:
-    - bot
     - text
     - file
     - voice
@@ -538,9 +537,9 @@ definitions:
     - contact
     - sos
     - reminder
+    - bot
     type: string
     x-enum-varnames:
-    - MessageTypeBot
     - MessageTypeText
     - MessageTypeFile
     - MessageTypeVoice
@@ -552,6 +551,7 @@ definitions:
     - MessageTypeContact
     - MessageTypeSOS
     - MessageTypeReminder
+    - MessageTypeBot
   cove_backend_internal_models.PollSettings:
     properties:
       anonymous:
@@ -1944,6 +1944,8 @@ definitions:
         - invite_only
         - closed
         type: string
+      registration.signups_per_ip_per_day:
+        type: integer
       retention.messages_days:
         type: integer
       safety.help_channel_id:
@@ -2000,6 +2002,14 @@ definitions:
         type: string
       update.notify_admins:
         type: boolean
+      uploads.min_free_disk_gb:
+        type: integer
+      uploads.total_gb:
+        type: integer
+      uploads.user_daily_mb:
+        type: integer
+      uploads.user_total_mb:
+        type: integer
       voice.embedded_turn_enabled:
         type: boolean
       voice.max_participants_per_call:

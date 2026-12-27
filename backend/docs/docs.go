@@ -15852,7 +15852,6 @@ const docTemplate = `{
         "cove_backend_internal_models.MessageType": {
             "type": "string",
             "enum": [
-                "bot",
                 "text",
                 "file",
                 "voice",
@@ -15863,10 +15862,10 @@ const docTemplate = `{
                 "location",
                 "contact",
                 "sos",
-                "reminder"
+                "reminder",
+                "bot"
             ],
             "x-enum-varnames": [
-                "MessageTypeBot",
                 "MessageTypeText",
                 "MessageTypeFile",
                 "MessageTypeVoice",
@@ -15877,7 +15876,8 @@ const docTemplate = `{
                 "MessageTypeLocation",
                 "MessageTypeContact",
                 "MessageTypeSOS",
-                "MessageTypeReminder"
+                "MessageTypeReminder",
+                "MessageTypeBot"
             ]
         },
         "cove_backend_internal_models.PollSettings": {
@@ -17831,6 +17831,9 @@ const docTemplate = `{
                         "closed"
                     ]
                 },
+                "registration.signups_per_ip_per_day": {
+                    "type": "integer"
+                },
                 "retention.messages_days": {
                     "type": "integer"
                 },
@@ -17910,6 +17913,18 @@ const docTemplate = `{
                 },
                 "update.notify_admins": {
                     "type": "boolean"
+                },
+                "uploads.min_free_disk_gb": {
+                    "type": "integer"
+                },
+                "uploads.total_gb": {
+                    "type": "integer"
+                },
+                "uploads.user_daily_mb": {
+                    "type": "integer"
+                },
+                "uploads.user_total_mb": {
+                    "type": "integer"
                 },
                 "voice.embedded_turn_enabled": {
                     "type": "boolean"

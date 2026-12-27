@@ -5,12 +5,11 @@ go 1.26.0
 toolchain go1.26.10
 
 require (
-	github.com/coreos/go-oidc/v3 v3.22.0
-	golang.org/x/oauth2 v0.38.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/coder/websocket v1.8.17
+	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/dgraph-io/badger/v4 v4.9.6
 	github.com/fxamacker/cbor/v2 v2.9.4
 	github.com/go-webauthn/webauthn v0.18.2
@@ -32,6 +31,7 @@ require (
 	github.com/swaggo/swag v1.16.6
 	github.com/tetratelabs/wazero v1.12.0
 	golang.org/x/crypto v0.62.0
+	golang.org/x/oauth2 v0.38.0
 	golang.org/x/text v0.45.0
 	golang.org/x/time v0.16.0
 )
@@ -112,7 +112,7 @@ require (
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.65.0
 	golang.org/x/sync v0.25.0
-	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/sys v0.51.0
 	golang.org/x/tools v0.53.0 // indirect
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v2 v2.4.0 // indirect

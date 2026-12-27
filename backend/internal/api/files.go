@@ -196,7 +196,27 @@ func (h *Handler) UploadFile(w http.ResponseWriter, r *http.Request) {
 	// Limit upload size
 	maxFileMB, _, _ := h.limits()
 	maxBytes := int64(maxFileMB) << 20
+	if r.ContentLength > maxBytes {
+		// Read the body first, within reason: a connection closed in the middle of an upload hides the answer.
+		_, _ = io.CopyN(io.Discard, r.Body, 2*maxBytes)
+		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("apiErrors.file_too_large: %d", maxFileMB))
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	// Space is held before the body is read, for the whole request (file and preview). An upload that does not say how
+	// big it is holds the largest size allowed.
+	need := r.ContentLength
+	if need < 0 {
+		need = maxBytes
+	}
+	done, ok := h.reserveUpload(w, session.UserID, need)
+	if !ok {
+		// As above: the client only sees the answer once its upload is read.
+		_, _ = io.Copy(io.Discard, r.Body)
+		return
+	}
+	stored := false
+	defer func() { done(stored) }()
 
 	// Only a small part of the form is held in memory; the rest of a large upload spools to a temp file.
 	if err := r.ParseMultipartForm(min(maxBytes, maxUploadMemoryBytes)); err != nil {
@@ -307,6 +327,7 @@ func (h *Handler) UploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	stored = true
 	f.DurationSec = durationSec
 	f.ProcessingStatus = processingStatus
 	if err := h.Store.UpdateFile(f); err != nil {

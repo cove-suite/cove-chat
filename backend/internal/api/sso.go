@@ -397,6 +397,13 @@ func (h *Handler) ssoAccount(r *http.Request, p *models.SSOProvider, identity ss
 			return nil, msg
 		}
 	}
+	giveBack := func() {}
+	if !h.Demo.Enabled {
+		var ok bool
+		if giveBack, ok = h.takeSignup(r); !ok {
+			return nil, "auth.errors.demo_signup_limit"
+		}
+	}
 	u, err := h.Store.CreateSSOUser(sso.Username(identity), "localhost", func(u *models.User) {
 		if h.PrivacyNoticeVersion != "" {
 			accepted := time.Now().UTC()
@@ -404,6 +411,7 @@ func (h *Handler) ssoAccount(r *http.Request, p *models.SSOProvider, identity ss
 		}
 	})
 	if err != nil {
+		giveBack()
 		return broken("create account", err)
 	}
 	other, err := h.Store.LinkSSO(u.ID, p.ID, key, h.now().UTC())

@@ -13,8 +13,11 @@ type SettingsInit struct {
 	MaxFileSizeMB       int
 	MaxVideoSizeMB      int
 	MaxVideoDurationSec int
-	CaptchaEnabled      bool
-	CaptchaDifficulty   string
+	// Uploads and SignupsPerIPPerDay are the space and sign-up limits; zero values mean no limit.
+	Uploads            config.UploadsConfig
+	SignupsPerIPPerDay int
+	CaptchaEnabled     bool
+	CaptchaDifficulty  string
 	// RetentionMessagesDays is the server-wide message retention in days; 0 keeps messages for ever.
 	RetentionMessagesDays int
 	// Emoji and Packs are the live emoji-style and sticker-pack settings (zero values mean the config defaults).
@@ -270,6 +273,20 @@ func (s *Settings) SetLimits(maxFileMB, maxVideoMB, maxVideoSec int) {
 	if maxVideoSec > 0 {
 		s.init.MaxVideoDurationSec = maxVideoSec
 	}
+}
+
+// Uploads returns the space limits of uploaded files and the sign-ups allowed per internet address a day.
+func (s *Settings) Uploads() (config.UploadsConfig, int) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.init.Uploads, s.init.SignupsPerIPPerDay
+}
+
+// SetUploads replaces the upload space limits and the daily sign-up cap.
+func (s *Settings) SetUploads(u config.UploadsConfig, signupsPerIP int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.init.Uploads, s.init.SignupsPerIPPerDay = u, signupsPerIP
 }
 
 // registrationMode is the mode the handlers use; handlers built without

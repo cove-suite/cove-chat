@@ -25,6 +25,7 @@ type Config struct {
 	RateLimit    RateLimitConfig    `toml:"rate_limit"`
 	Voice        VoiceConfig        `toml:"voice"`
 	Registration RegistrationConfig `toml:"registration"`
+	Uploads      UploadsConfig      `toml:"uploads"`
 	Admin        AdminConfig        `toml:"admin"`
 	Demo         DemoConfig         `toml:"demo"`
 	Captcha      CaptchaConfig      `toml:"captcha"`
@@ -155,6 +156,9 @@ const (
 type RegistrationConfig struct {
 	Mode    string         `toml:"mode"`
 	Invites []InviteConfig `toml:"invites"` // static codes seeded at startup
+	// SignupsPerIPPerDay caps the accounts made from one internet address in any 24 hours; 0 means no cap. Accounts
+	// made with an invitation code do not count.
+	SignupsPerIPPerDay int `toml:"signups_per_ip_per_day"`
 }
 
 // InviteConfig is an invitation code declared in config.toml.
@@ -618,6 +622,12 @@ func (c *Config) Validate() error {
 	case RegistrationOpen, RegistrationInviteOnly, RegistrationClosed:
 	default:
 		return fmt.Errorf("config: registration.mode must be %q, %q or %q, got %q", RegistrationOpen, RegistrationInviteOnly, RegistrationClosed, c.Registration.Mode)
+	}
+	if n := c.Registration.SignupsPerIPPerDay; n < 0 || n > maxSignupsPerIPADay {
+		return fmt.Errorf("config: registration.signups_per_ip_per_day must be 0 (no cap) to %d, got %d", maxSignupsPerIPADay, n)
+	}
+	if err := c.Uploads.validate(); err != nil {
+		return err
 	}
 	if err := c.Gifs.validate(); err != nil {
 		return err

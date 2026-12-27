@@ -1222,6 +1222,11 @@
 			"owner_only": "Yalnızca sahip",
 			"needs_restart": "Yeniden başlatma gerekir",
 			"hint_whisper_enabled": "Arkadaşlar arasında uçtan uca şifreli gizli sohbetler. Kapatırsanız Whisper tüm uygulamalarda gizlenir; hiçbir şey silinmez.",
+			"hint_uploads_total_gb": "0 sınır yok demektir. %80 dolunca yöneticilere mesaj gider.",
+			"hint_uploads_user_total_mb": "0 sınır yok demektir.",
+			"hint_uploads_user_daily_mb": "0 sınır yok demektir.",
+			"hint_uploads_min_free_disk_gb": "0 sınır yok demektir.",
+			"hint_registration_signups_per_ip_per_day": "0 sınır yok demektir.",
 			"discard": "Değişiklikleri at",
 			"confirm_title": "Şifrenizle onaylayın",
 			"confirm_description": "Bu ayarlar sunucunun dışa nasıl açıldığını değiştirir. Bunları yalnızca sahip değiştirebilir.",
@@ -1241,6 +1246,15 @@
 				"location": "IP konumu"
 			},
 			"keys": {
+				"uploads": {
+					"total_gb": "Tüm yüklemeler için alan (GB)",
+					"user_total_mb": "Hesap başına yükleme alanı (MB)",
+					"user_daily_mb": "Hesap başına günlük yükleme (MB)",
+					"min_free_disk_gb": "Boş disk alanı bunun altına düşünce yüklemeyi durdur (GB)"
+				},
+				"registration": {
+					"signups_per_ip_per_day": "İnternet adresi başına günlük yeni hesap"
+				},
 				"server": {
 					"max_file_size_mb": "Maksimum dosya boyutu (MB)",
 					"max_video_size_mb": "Maksimum video boyutu (MB)",
@@ -2112,6 +2126,9 @@
 		"file_not_found": "Dosya bulunamadı.",
 		"file_open_failed": "Dosya açılamadı.",
 		"file_too_large": "Dosya çok büyük (en fazla {{detail}} MB).",
+		"upload_user_full": "Yükleme alanın dolu ({{detail}} MB). Gönderdiğin bazı dosyaları silip yeniden dene.",
+		"upload_user_daily": "Günde en fazla {{detail}} MB yükleyebilirsin. Daha sonra yeniden dene.",
+		"upload_server_full": "Sunucuda yer kalmadığı için yüklemeler durduruldu. Mesajlar çalışmaya devam ediyor.",
 		"insufficient_permissions": "Bunu yapma izniniz yok.",
 		"invalid_json": "İstek anlaşılamadı.",
 		"invalid_role": "Rol üye veya yönetici olmalıdır.",

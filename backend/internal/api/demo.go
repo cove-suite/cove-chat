@@ -32,6 +32,15 @@ func (l *signupLimiter) allow(ip string, limit int, now time.Time) bool {
 	return !shared || n <= int64(limit)
 }
 
+// giveBack forgets the latest sign-up of ip on this server, because no account came of it.
+func (l *signupLimiter) giveBack(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if n := len(l.seen[ip]); n > 0 {
+		l.seen[ip] = l.seen[ip][:n-1]
+	}
+}
+
 // allowHere is allow for the sign-ups made on this server.
 func (l *signupLimiter) allowHere(ip string, limit int, now time.Time) bool {
 	l.mu.Lock()
