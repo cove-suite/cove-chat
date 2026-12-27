@@ -319,6 +319,10 @@ func (p *Participant) onSubscribeAnswer(sdp webrtc.SessionDescription) error {
 	}
 	p.flushPendingCandidates(p.subscribePC, &p.pendingSubscribeCandidates)
 
+	// Before the next offer may go out. It must be waited for here, not where offers are made: those also come from
+	// the connection's own work queue, which is what starts it.
+	waitICEStarted(p.subscribePC)
+
 	p.negoMu.Lock()
 	p.negoInFlight = false
 	pending := p.negoPending
@@ -350,7 +354,27 @@ func (p *Participant) clearNegoInFlight() {
 	}
 }
 
+// iceStartWait is the longest waitICEStarted waits. Starting takes microseconds unless the machine is overloaded.
+const iceStartWait = 5 * time.Second
+
+// waitICEStarted waits until a connection that has its first remote description has begun connecting. Pion starts it in
+// the background and only then remembers the other side's ICE credentials. A second description applied before that
+// looks like an ICE restart: this side throws its own credentials and candidates away, or goes on to start with the
+// old ones, and the connection fails 30 seconds later. That person then hears nobody.
+func waitICEStarted(pc *webrtc.PeerConnection) {
+	if pc.CurrentRemoteDescription() == nil {
+		return
+	}
+	for deadline := time.Now().Add(iceStartWait); pc.ICEConnectionState() == webrtc.ICEConnectionStateNew; {
+		if time.Now().After(deadline) {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
 func (p *Participant) onPublishOffer(sdp webrtc.SessionDescription) (webrtc.SessionDescription, error) {
+	waitICEStarted(p.publishPC)
 	if err := p.publishPC.SetRemoteDescription(sdp); err != nil {
 		return webrtc.SessionDescription{}, err
 	}

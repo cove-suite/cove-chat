@@ -187,6 +187,8 @@ func (c *testClient) run() {
 			case MsgSubscribeOffer:
 				var p SDPPayload
 				_ = json.Unmarshal(msg.Payload, &p)
+				// Browsers never mistake a quick second offer for an ICE restart; Pion does.
+				waitICEStarted(c.subscribePC)
 				if err := c.subscribePC.SetRemoteDescription(p.SDP); err != nil {
 					select {
 					case <-c.done:
