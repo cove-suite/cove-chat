@@ -18,7 +18,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -88,6 +87,7 @@ import com.cove.chat.ui.theme.CoveType
 import com.cove.chat.ui.theme.Spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** The host names of this server (see [InviteLinks.ownHosts]), following what the server says about its web address. */
 @Composable
@@ -267,7 +267,7 @@ fun InviteCard(
         @Composable
         fun Title(text: String) = Text(
             text, color = ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, style = TextStyle(textDirection = TextDirection.Content)
+            overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = TextDirection.Content)
         )
         @Composable
         fun Subline(text: String) = Text(text, color = muted, fontSize = 13.sp, lineHeight = 20.sp)
@@ -287,7 +287,7 @@ fun InviteCard(
                 )
                 if (p.description.isNotBlank()) Text(
                     p.description, color = ink, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(textDirection = TextDirection.Content), modifier = Modifier.padding(top = 9.dp)
+                    style = CoveTextStyle.copy(textDirection = TextDirection.Content), modifier = Modifier.padding(top = 9.dp)
                 )
                 joinError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))

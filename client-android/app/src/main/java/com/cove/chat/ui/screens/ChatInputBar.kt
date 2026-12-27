@@ -124,7 +124,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -137,6 +136,7 @@ import com.cove.chat.ui.components.AppLanguage
 import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.mirrorInRtl
 import com.cove.chat.ui.theme.CoveTheme
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** What the reply/edit banner above the input shows. [messageId] lets a tap on the banner jump to the original. */
 class InputContext(val isEdit: Boolean, val author: String, val snippet: String, val messageId: String? = null)
@@ -178,8 +178,7 @@ private fun GraphicsLayerScope.swapAway(away: Float, still: Boolean) {
  * Arabic and Latin; other scripts fall back to the system. The line box is centred and the font padding removed so the
  * text sits on the centre line of the 48dp icon buttons beside it.
  */
-private val composerTextStyle = TextStyle(
-    fontFamily = com.cove.chat.ui.theme.CoveFontFamily,
+private val composerTextStyle = CoveTextStyle.copy(
     fontSize = 16.sp, lineHeight = 24.sp, textDirection = TextDirection.Content,
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
@@ -687,7 +686,7 @@ private fun ReplyBanner(ctx: InputContext, palette: ComposerPalette, onCancel: (
                 if (ctx.isEdit) "Editing message" else "Replying to ${ctx.author}",
                 color = palette.accent, fontSize = CoveType.label.fontSize, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
-            Text(ctx.snippet, color = palette.text.copy(alpha = 0.8f), fontSize = CoveType.label.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+            Text(ctx.snippet, color = palette.text.copy(alpha = 0.8f), fontSize = CoveType.label.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
         }
         CoveIconButton(CoveStyledIcons.Close, "Cancel", onCancel, tint = palette.muted, size = 36.dp, iconSize = 18.dp)
     }

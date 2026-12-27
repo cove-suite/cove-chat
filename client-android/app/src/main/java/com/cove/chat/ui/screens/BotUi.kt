@@ -56,6 +56,7 @@ import com.cove.chat.ui.theme.CoveShapes
 import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.CoveType
 import com.cove.chat.ui.theme.Spacing
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /**
  * The glass look of bot controls (Telegram-style inline keyboard): a translucent pill that sits on the bubble or the
@@ -294,12 +295,12 @@ fun SlashSuggestions(items: List<ChannelCommand>, onPick: (ChannelCommand) -> Un
                 UserAvatar(cmd.botId, size = 32.dp, avatarId = avatars[cmd.botId])
                 Text(
                     BotLogic.usageLine(cmd), color = c.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                    style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                     modifier = Modifier.widthIn(max = 200.dp)
                 )
                 Text(
                     if (manyBots) "${cmd.botUsername} · ${cmd.description}" else cmd.description, color = c.textMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                    style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                     modifier = Modifier.weight(1f)
                 )
             }

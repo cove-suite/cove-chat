@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -40,6 +39,7 @@ import com.cove.chat.ui.theme.CoveType
 import com.cove.chat.ui.theme.Sizes
 import com.cove.chat.ui.theme.Spacing
 import com.cove.chat.ui.theme.ThemeSettings
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** Uppercase small label; [required] appends the red ` *` marker (web rule for required fields). */
 @Composable
@@ -83,7 +83,7 @@ fun CoveTextField(
         onValueChange = onValueChange,
         enabled = enabled,
         singleLine = singleLine,
-        textStyle = TextStyle(
+        textStyle = CoveTextStyle.copy(
             color = c.textPrimary, fontSize = CoveType.body.fontSize, lineHeight = 20.sp,
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
         ),

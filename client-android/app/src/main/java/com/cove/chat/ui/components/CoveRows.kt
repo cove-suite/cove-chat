@@ -42,6 +42,7 @@ import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.CoveType
 import com.cove.chat.ui.theme.Radius
 import com.cove.chat.ui.theme.Spacing
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /**
  * The one list row (conversations, people, search results, menu entries, permission rows). Slots: [leading]
@@ -141,7 +142,7 @@ fun CoveListRow(
  * font padding trimmed, so digits sit optically in the middle of the circle / pill.
  */
 fun badgeTextStyle(fontSize: androidx.compose.ui.unit.TextUnit = 11.sp, weight: FontWeight = FontWeight.Bold): androidx.compose.ui.text.TextStyle =
-    androidx.compose.ui.text.TextStyle(
+    CoveTextStyle.copy(
         fontSize = fontSize,
         fontWeight = weight,
         fontFeatureSettings = "tnum, lnum",

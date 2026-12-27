@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -62,6 +61,7 @@ import com.cove.chat.ui.theme.CoveShapes
 import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.CoveType
 import com.cove.chat.ui.theme.Spacing
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** The account page uses one spacing step between blocks and a smaller one inside them. */
 internal object AccountSpacing {
@@ -106,7 +106,7 @@ internal fun GroupInputRow(
 ) {
     val c = CoveTheme.extendedColors
     var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val style = TextStyle(color = c.textPrimary, fontSize = CoveType.body.fontSize, lineHeight = 20.sp, textDirection = TextDirection.Content, textAlign = inputEndAlign())
+    val style = CoveTextStyle.copy(color = c.textPrimary, fontSize = CoveType.body.fontSize, lineHeight = 20.sp, textDirection = TextDirection.Content, textAlign = inputEndAlign())
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Spacing.md, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)
@@ -135,7 +135,7 @@ internal fun GrowingCountedField(value: String, onValueChange: (String) -> Unit,
     var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     BasicTextField(
         value = value, onValueChange = { onValueChange(it.take(max)) },
-        textStyle = TextStyle(color = c.textPrimary, fontSize = CoveType.body.fontSize, lineHeight = 20.sp, textDirection = TextDirection.Content),
+        textStyle = CoveTextStyle.copy(color = c.textPrimary, fontSize = CoveType.body.fontSize, lineHeight = 20.sp, textDirection = TextDirection.Content),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         decorationBox = { inner ->

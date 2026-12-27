@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material3.Text as RawText
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** What the composer's preview chip shows for the link in the input. */
 sealed interface ChipState {
@@ -211,7 +212,7 @@ fun LinkPreviewCard(channelId: String, card: LinkPreview, modifier: Modifier = M
     val described = t("Link preview: $summary")
     val wide = card.img != null && LinkCardLayout.isWide(card.img.w, card.img.h)
     val video = LinkCardLayout.isVideoLink(card.url)
-    val dir = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+    val dir = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
     val shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 12.dp, bottomEnd = 12.dp)
     Row(
         modifier.widthIn(max = 320.dp).fillMaxWidth().height(IntrinsicSize.Min).clip(shape).then(if (pal.inBubble) Modifier else Modifier.background(accent.copy(alpha = 0.08f)))

@@ -40,13 +40,13 @@ object CoveShapes {
 
 /**
  * Type roles (web: title / body / caption / label). Colour is not set here so call sites choose a theme colour.
- * Font family comes from the theme typography via LocalTextStyle merging at the call site.
+ * They carry the app font: a style passed to a Text replaces the theme's own, so without it the phone's font would show.
  */
 object CoveType {
-    val title = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold)
-    val body = TextStyle(fontSize = 15.sp)
-    val caption = TextStyle(fontSize = 12.sp)
-    val label = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    val title = CoveTextStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    val body = CoveTextStyle.copy(fontSize = 15.sp)
+    val caption = CoveTextStyle.copy(fontSize = 12.sp)
+    val label = CoveTextStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium)
 }
 
 /** Common component heights. */

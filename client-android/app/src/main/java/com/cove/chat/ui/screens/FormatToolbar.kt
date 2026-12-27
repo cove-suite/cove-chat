@@ -37,7 +37,6 @@ import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,6 +48,7 @@ import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.t
 import com.cove.chat.ui.theme.Radius
 import dev.cove.kit.icons.CoveStyledIcons
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** The hardware keyboard's shortcut with Ctrl or Cmd held, or null. */
 internal fun formatShortcut(key: Key, shift: Boolean): Format? = when {
@@ -132,7 +132,7 @@ internal fun FormatToolbar(
             val label = t("Link address")
             BasicTextField(
                 value = link, onValueChange = onLinkChange, singleLine = true,
-                textStyle = TextStyle(color = palette.text, fontSize = 15.sp, textDirection = TextDirection.Ltr),
+                textStyle = CoveTextStyle.copy(color = palette.text, fontSize = 15.sp, textDirection = TextDirection.Ltr),
                 cursorBrush = SolidColor(palette.accent),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onDone = { if (allowed) onLinkDone(link) }),
