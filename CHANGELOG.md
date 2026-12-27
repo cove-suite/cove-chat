@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.13.12](https://github.com/cove-suite/cove-chat/compare/v0.13.11...v0.13.12) (2026-12-27)
+
+
+### Features
+
+* bot limits, bot blocking, admin commands and a new message box ([#305](https://github.com/cove-suite/cove-chat/issues/305)) ([8c2f56b](https://github.com/cove-suite/cove-chat/commit/8c2f56b3e5996c3a9be75ac323a1991ecc4078a9))
+* limits for upload space and new accounts ([8c2f56b](https://github.com/cove-suite/cove-chat/commit/8c2f56b3e5996c3a9be75ac323a1991ecc4078a9))
+
+
+### Bug Fixes
+
+* a read during shutdown no longer crashes the server ([8c2f56b](https://github.com/cove-suite/cove-chat/commit/8c2f56b3e5996c3a9be75ac323a1991ecc4078a9))
+* use the app font for every text on Android ([8c2f56b](https://github.com/cove-suite/cove-chat/commit/8c2f56b3e5996c3a9be75ac323a1991ecc4078a9))
+
 ## [0.13.11](https://github.com/cove-suite/cove-chat/compare/v0.13.10...v0.13.11) (2026-12-24)
 
 
