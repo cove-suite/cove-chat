@@ -134,10 +134,18 @@ func TestBotPackage_CrashingBotIsSwitchedOff(t *testing.T) {
 	if !b.Disabled || rec.DisabledReason != "crashes" {
 		t.Fatalf("disabled=%v reason=%q", b.Disabled, rec.DisabledReason)
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	if len(told) == 0 {
-		t.Fatal("the admins were not told")
+	// The admins are told right after the bot is switched off, so wait for it.
+	for {
+		mu.Lock()
+		n := len(told)
+		mu.Unlock()
+		if n > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the admins were not told")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
