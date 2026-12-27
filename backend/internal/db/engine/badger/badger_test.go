@@ -57,3 +57,17 @@ func TestPortableBackupDetectsDamage(t *testing.T) {
 		t.Fatal("a damaged portable backup was accepted")
 	}
 }
+
+// A read still running when the server shuts down gets an error; it used to bring the process down.
+func TestScanOnAClosedDatabaseFailsWithoutPanic(t *testing.T) {
+	e := newEngine(t)
+	err := e.View(func(r engine.Reader) error {
+		if err := e.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return r.Scan([]byte("a"), engine.ScanOpts{}, func(_, _ []byte) error { return nil })
+	})
+	if err == nil {
+		t.Fatal("a scan of a closed database succeeded")
+	}
+}

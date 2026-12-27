@@ -155,6 +155,20 @@ func (t *txnWrap) Scan(prefix []byte, o engine.ScanOpts, fn func(k, v []byte) er
 	return scan(t.txn, prefix, o, fn)
 }
 
+// newIterator opens an iterator. Badger panics when the database was closed after the transaction began, which a read
+// still running at shutdown can hit; here that is an error like any other read of a closed database.
+func newIterator(txn *bgr.Txn, opts bgr.IteratorOptions) (it *bgr.Iterator, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			if fmt.Sprint(r) != bgr.ErrDBClosed.Error() {
+				panic(r)
+			}
+			err = bgr.ErrDBClosed
+		}
+	}()
+	return txn.NewIterator(opts), nil
+}
+
 func scan(txn *bgr.Txn, prefix []byte, o engine.ScanOpts, fn func(k, v []byte) error) error {
 	opts := bgr.DefaultIteratorOptions
 	opts.PrefetchValues = !o.KeysOnly
@@ -179,7 +193,10 @@ func scan(txn *bgr.Txn, prefix []byte, o engine.ScanOpts, fn func(k, v []byte) e
 			seek = o.From
 		}
 	}
-	it := txn.NewIterator(opts)
+	it, err := newIterator(txn, opts)
+	if err != nil {
+		return err
+	}
 	defer it.Close()
 	n := 0
 	for it.Seek(seek); it.Valid(); it.Next() {
