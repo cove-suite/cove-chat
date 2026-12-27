@@ -609,6 +609,8 @@ func (h *Handler) moderatorDeleteMessage(rep *models.Report, actorID string, gro
 }
 
 func (h *Handler) moderatorDelete(msg *models.Message, actorID string) {
+	// Read before the delete: a bot blocked at that moment is not told, even if it is unblocked right after.
+	tellBots := h.Bots != nil && !h.Store.BotBlockedInChat(msg.ChannelID)
 	if err := h.Store.DeleteMessage(msg.ChannelID, msg.ID); err != nil {
 		return
 	}
@@ -618,9 +620,7 @@ func (h *Handler) moderatorDelete(msg *models.Message, actorID string) {
 	if ch, err := h.Store.GetChannel(msg.ChannelID); err == nil && ch.IsFederated() && h.Federation != nil {
 		h.Federation.Queue(store.FedMessageDelete, ch, msg)
 	}
-	if h.Bots != nil {
-		if !h.Store.BotBlockedInChat(msg.ChannelID) {
-			h.Bots.EmitMessageDelete(msg.ChannelID, msg.ID, actorID)
-		}
+	if tellBots {
+		h.Bots.EmitMessageDelete(msg.ChannelID, msg.ID, actorID)
 	}
 }

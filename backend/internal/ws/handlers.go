@@ -546,6 +546,8 @@ func (c *Client) handleDeleteMessage(raw *models.WSMessage) error {
 
 // deleteOwnMessage removes one message of this user and tells everyone who was told about it.
 func (c *Client) deleteOwnMessage(msg *models.Message) error {
+	// Read before the delete: a bot blocked at that moment is not told, even if it is unblocked right after.
+	tellBots := c.hub.bots != nil && !c.hub.store.BotBlockedInChat(msg.ChannelID)
 	if err := c.hub.store.DeleteMessage(msg.ChannelID, msg.ID); err != nil {
 		return fmt.Errorf("delete message: %w", err)
 	}
@@ -566,7 +568,7 @@ func (c *Client) deleteOwnMessage(msg *models.Message) error {
 			c.hub.federation.Queue(store.FedMessageDelete, ch, msg)
 		}
 	}
-	if c.hub.bots != nil && !c.hub.store.BotBlockedInChat(msg.ChannelID) {
+	if tellBots {
 		c.hub.bots.EmitMessageDelete(msg.ChannelID, msg.ID, c.UserID)
 	}
 	return nil
