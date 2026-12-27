@@ -488,7 +488,7 @@ func (m *Manager) load(botID string) (*loaded, error) {
 	if u, err := m.Store.GetUser(botID); err == nil {
 		username = u.Username
 	}
-	return &loaded{pkg: p, manifest: mf, wasm: wasm, settings: settings, username: username, limits: Clamp(p.Limits, mf.Limits, p.Approved, m.policy())}, nil
+	return &loaded{pkg: p, manifest: mf, wasm: wasm, settings: settings, username: username, limits: Effective(p, mf.Limits, m.policy())}, nil
 }
 
 // ---- Runner ------------------------------------------------------------------------------------------------------- //

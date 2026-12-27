@@ -81,6 +81,7 @@ A `.covebot` is a zip file. Flat: no directories.
 - `permissions.storage.max_kb`: the key-value quota the bot asks for.
 - `limits`: what the bot asks for. The server grants `min(asked, server maximum)`, and its own default for what is left out.
 - `commands`: slash commands. They are registered in every chat the bot is in. A typed `/name args` or `!name args` is delivered as a `command` event.
+  Each may set `access`: `everyone` (default), `chat_admins` or `bot_admins` (see "Restricted commands" below).
 - `settings`: the form the admin fills in at install. Same field types as the marketplace (`string`, `text`, `number`, `select`, `channel`, `bool`) plus `secret: true` (code packages only, one-line strings): the value is never shown again and never put anywhere but the bot's own settings.
 
 A package of kind `rules` has no `permissions`, `limits` or `commands` in the manifest (the rules carry their own commands). Strict
@@ -102,6 +103,18 @@ Failures are reported with a stable code (`bad_zip`, `too_large`, `too_many_file
 `missing_file`, `manifest_invalid`, `rules_invalid`, `wasm_invalid`, `avatar_invalid`, `checksum_mismatch`, `bad_signature`,
 `unsigned`, `server_too_old`).
 
+### Restricted commands
+
+`access` on a manifest command is enforced by the server, for slash commands used in the app and for typed `/name` or `!name`
+alike. `chat_admins` is an admin or the owner of the chat, or a manager of the bot (its owner and server admins); in a direct chat
+with the bot only a manager. `bot_admins` is a manager. For anyone else the command is not listed, using it is `403
+command_not_allowed` with nothing posted, and a typed message naming it reaches the bot neither as a `command` nor as a plain
+`message`. Buttons and action-menu keys are not commands: check the person's roles in the handler.
+
+In a `rules+wasm` package, `rules.json` may not answer a command the manifest restricts (`rules_invalid`): rules commands run for
+everyone. Commands defined in `rules.json` have no `access`. A server older than this feature refuses a manifest with `access` (an
+unknown field), so set `cove` to the first version that has it.
+
 ## Admin flow
 
 1. `POST /api/admin/bot-packages/inspect` (multipart `file`): validates everything, stores nothing, returns what the package
@@ -113,7 +126,7 @@ Failures are reported with a stable code (`bad_zip`, `too_large`, `too_many_file
    seals the settings, adds the bot to the chats.
 3. `GET /api/admin/bot-packages`, `GET /api/admin/bot-packages/{id}`: list and detail (status, version, permissions, limits,
    settings without secrets, commands, chats, usage).
-4. `PATCH /api/admin/bot-packages/{id}`: `enabled` and/or `settings`.
+4. `PATCH /api/admin/bot-packages/{id}`: `enabled`, `settings` and/or `limits` (see "Limit overrides").
 5. `POST /api/admin/bot-packages/{id}/update` (multipart): same id, higher version, same kind. If the new version asks for anything
    the approved set does not cover, the answer is `409 bot_package_permissions_changed` with the difference; the admin sends it
    again with `permissions` set to the full new set to approve it. A shrinking set needs no approval.
@@ -121,9 +134,29 @@ Failures are reported with a stable code (`bad_zip`, `too_large`, `too_many_file
 7. `DELETE /api/admin/bot-packages/{id}`: removes the bot account (and its installs in chats), its key-value data, timers, log,
    usage, sealed settings, avatar file and code. Messages it sent stay.
 
-Audit trail entries: `botpkg.install`, `botpkg.update`, `botpkg.config`, `botpkg.enable`, `botpkg.disable`, `botpkg.uninstall`.
+Audit trail entries: `botpkg.install`, `botpkg.update`, `botpkg.config`, `botpkg.limits`, `botpkg.enable`, `botpkg.disable`, `botpkg.uninstall`.
 `GET /api/server-info` has `bot_uploads` (`code_enabled`, `max_package_mb`) while uploads are on, and `/api/version` lists the
 capabilities `bot_uploads` and `bot_code`.
+
+### Limit overrides
+
+An admin or the owner can change a code bot's limits after the install (the caller's password is needed, as for settings;
+moderators get `403`; a plugin's bot too):
+
+```json
+{ "limits": { "memory_mb": 64, "calls_per_minute": 300, "call_ms": 0 }, "password": "..." }
+```
+
+A positive value sets an override, `0` goes back to the package's value, a field left out stays. The fields are `call_ms`,
+`memory_mb`, `calls_per_minute`, `cpu_sec_per_minute`, `storage_kb`, `http_per_minute`. An override may be higher or lower than
+what the package asked for. A value below the setting's minimum or above the server's current `bots.uploads.max_*` is refused with
+`400 validation_failed` (`details`: `field`, `min`, `max`); nothing is adjusted silently. `storage_kb` can only be overridden for a
+bot approved for storage. A rules-only package has no limits (`400`).
+
+The bot restarts with the new limits at once, on every cluster node. Overrides are kept across updates and are capped again if the
+owner later lowers a maximum. Lowering storage below what the bot already uses deletes nothing: writes get `quota_exceeded`,
+reads and deletes keep working. The item carries `limits` (in effect), `limit_override`, `package_limits` (without the override);
+the list's `policy.limit_ranges` has `{min, max}` per field.
 
 ### Policy (`[bots.uploads]`)
 
@@ -213,10 +246,15 @@ return value means a pointer was out of range.
 | `cancel_timer` | `name` | | |
 | `get_settings` | | the settings object | |
 | `get_info` | | `bot`, `abi`, `limits` | |
+| `get_member` | `channel_id`, `user_id` | `id`, `username`, `is_bot`, `chat_role`, `bot_role?` | any of the events `messages`, `mentions`, `commands`, `member_join`, `reactions`; `not_found` for a non-member |
 | `log` | `level`, `message` | | |
 | `result` | (buffer only) | | |
 
 `format` is `markdown` (the default) or `plain`. Markdown text renders like a person's message, with highlighted code blocks and `$maths$` (see the Bot API guide); `plain` is shown exactly as sent. In the Go SDK, `covebot.SendMessage`, `Reply` and `EditMessage` take an optional `covebot.Plain()` (or `covebot.Markdown()`) argument.
+
+A module that imports a function the server does not have cannot be loaded. `get_member` is newer than the rest of `cove_v1`, so
+the Go SDK imports it only in bots that call `covebot.GetMember` (the linker drops the unused import); such a bot needs a server
+that has it.
 
 Error codes: `invalid_request`, `permission_denied`, `not_found`, `rate_limited`, `quota_exceeded`, `forbidden_host`, `reply_too_large`,
 `network_error`, `not_in_channel`, `internal`.
@@ -226,7 +264,7 @@ Messages go through a per bot and chat rate limit (burst 5, 2 a second).
 
 ### Events (the JSON given to `cove_on_event`)
 
-`{"v":1,"type":"...","bot":{"id","username"},"channel_id","user":{"id","username","is_bot"}, ...}` with one of:
+`{"v":1,"type":"...","bot":{"id","username"},"channel_id","user":{"id","username","is_bot","chat_role","bot_role"?}, ...}` with one of:
 
 | `type` | extra fields | Needs permission event |
 | --- | --- | --- |
@@ -237,7 +275,12 @@ Messages go through a per bot and chat rate limit (burst 5, 2 a second).
 | `member_join` | | `member_join` |
 | `reaction` | `reaction: {message_id,emoji,added}` | `reactions` |
 | `schedule` | `schedule: {name,payload}` | `schedule` |
-| `start` | | none; sent after install, update, enable and a settings change, so a bot can set its timers |
+| `start` | | none; sent after install, update, enable and a settings or limits change, so a bot can set its timers |
+
+`user.chat_role` is `owner`, `admin` or `member` (always `member` in a direct chat). `user.bot_role` is `owner` when the person owns
+the bot, `admin` when they may manage it as server staff, and left out otherwise; people of other servers never have one. The server
+sets both. Identify people by `user.id` and these roles, never by username or message text. The Go SDK has `User.IsBotAdmin()`,
+`IsBotOwner()` and `IsChatAdmin()`.
 
 ### http_fetch rules
 

@@ -29,7 +29,8 @@ import { db } from '@/lib/db';
 import { resolveOldestPending } from '@/utils/pendingMessages';
 import { isDirectMessage } from '@/utils/channel';
 import { ComposerNotice } from '@/domains/messages/components/composer-notice';
-import { composerRestriction } from '@/domains/messages/utils/composer-restriction';
+import { ComposerAction } from '@/domains/messages/components/composer-action';
+import { composerRestriction, hasComposerAction } from '@/domains/messages/utils/composer-restriction';
 import { useTranslation } from 'react-i18next';
 
 import { IconLock } from '@cove-suite/icons';
@@ -125,7 +126,7 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 	const remindersOn = useServerCapabilities().supports('reminders');
 	const isWhisperActive = whisperEnabled && isDM && isWhisperModeActive && Boolean(otherMemberId && whisperPeerId === otherMemberId);
 	const peerBlocked = useAuthStore((state) => Boolean(otherMemberId && state.relationships.some((r) => r.to_user_id === otherMemberId && r.type === 'blocked')));
-	const restriction = composerRestriction(channel, peerBlocked);
+	const restriction = composerRestriction(channel, peerBlocked, otherMemberId);
 	const hasIncomingInviteForPeer = Boolean(isDM && incomingInvite && otherMemberId && incomingInvite.initiatorId === otherMemberId);
 	const isCallActiveInThisChannel = useVoiceStore(
 		(state) => state.isActive && state.activeChannelId === channel.id,
@@ -454,6 +455,8 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 						}}
 						onDelete={() => setConfirmDelete(true)}
 					/>
+				) : restriction && otherMemberId && hasComposerAction(restriction) ? (
+					<ComposerAction key={channel.id} reason={restriction} channel={channel} peerId={otherMemberId} />
 				) : restriction ? (
 					<ComposerNotice reason={restriction} />
 				) : (

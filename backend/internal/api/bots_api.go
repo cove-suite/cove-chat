@@ -159,6 +159,9 @@ func (h *Handler) editBotMessage(ch *models.Channel, bot *models.User, messageID
 	if msg.SenderID != bot.ID {
 		return nil, &botFail{http.StatusForbidden, apistd.CodeForbidden, "apiErrors.cannot_edit_others_message"}
 	}
+	if fail := h.canBotSpeakIn(ch, bot); fail != nil {
+		return nil, fail
+	}
 	typ, plain, _, fail := sealBotMessage(text, buttons, format)
 	if fail != nil {
 		return nil, fail
@@ -509,6 +512,10 @@ func (h *Handler) DeleteBotMessage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "apiErrors.cannot_delete_others_message")
 		return
 	}
+	if fail := h.canBotSpeakIn(ch, u); fail != nil {
+		fail.write(w)
+		return
+	}
 	if err := h.Store.DeleteMessage(ch.ID, msg.ID); err != nil {
 		writeInternal(w, "delete bot message "+msg.ID, err, "apiErrors.message_delete_failed")
 		return
@@ -576,7 +583,7 @@ func (h *Handler) ListBotMessages(w http.ResponseWriter, r *http.Request) {
 // ListBotMembers godoc
 //
 //	@Summary     Channel members for a bot
-//	@Description Paged, ordered by user id. Only id, username and `is_bot`: no roles, avatars or status.
+//	@Description Paged, ordered by user id. Id, username, `is_bot`, `chat_role` and `bot_role`: no avatars or status.
 //	@Description **Access:** Bot with the `members.read` scope in the channel.
 //	@Tags        bot-api
 //	@Produce     json
@@ -605,9 +612,11 @@ func (h *Handler) ListBotMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Slice(members, func(i, j int) bool { return members[i].UserID < members[j].UserID })
 	items := make([]BotMemberResponse, 0, len(members))
+	roles := bots.NewRoles(h.Store, ch.ID)
+	_, bot := BotFromContext(r.Context())
 	for _, m := range members {
 		if u, err := h.Store.GetUser(m.UserID); err == nil {
-			items = append(items, BotMemberResponse{ID: u.ID, Username: u.Username, IsBot: u.IsBot()})
+			items = append(items, botMember(roles, bot.ID, u))
 		}
 	}
 	writePage(w, items, cursor, limit, func(page []BotMemberResponse, next string) BotMemberPageResponse {

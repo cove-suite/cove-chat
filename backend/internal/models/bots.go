@@ -118,6 +118,50 @@ type CommandOption struct {
 	Choices   []CommandChoice `json:"choices,omitempty"`
 }
 
+// Who may use a command (BotCommand.Access). Empty means everyone.
+const (
+	CommandAccessEveryone   = "everyone" // stored as ""
+	CommandAccessChatAdmins = "chat_admins"
+	CommandAccessBotAdmins  = "bot_admins"
+)
+
+// The chat_role and bot_role a bot is told about a person.
+const (
+	ChatRoleOwner  = "owner"
+	ChatRoleAdmin  = "admin"
+	ChatRoleMember = "member"
+	BotRoleOwner   = "owner"
+	BotRoleAdmin   = "admin"
+)
+
+// CommandAllowed reports whether a person with these roles may use a command with this access. A bot manager (any
+// bot role) passes chat_admins too. An unknown access value allows nobody.
+func CommandAllowed(access, chatRole, botRole string) bool {
+	switch access {
+	case "", CommandAccessEveryone:
+		return true
+	case CommandAccessChatAdmins:
+		return botRole != "" || chatRole == ChatRoleOwner || chatRole == ChatRoleAdmin
+	case CommandAccessBotAdmins:
+		return botRole != ""
+	}
+	return false
+}
+
+// BotRoleOf is a person's role towards a bot: "owner" when they own it, "admin" when they may manage it as server
+// staff, else "". People of other servers and bot accounts never have one.
+func BotRoleOf(b *Bot, u *User) string {
+	switch {
+	case b == nil || u == nil || u.IsRemote() || u.IsBot():
+		return ""
+	case b.OwnerID == u.ID:
+		return BotRoleOwner
+	case CanInstallBots(u.ServerRole):
+		return BotRoleAdmin
+	}
+	return ""
+}
+
 // BotCommand is a registered slash command: bcmd:{bot}:{scope}:{name}, where scope is "global" or a channel id.
 type BotCommand struct {
 	BotID       string          `json:"bot_id"`
@@ -125,7 +169,9 @@ type BotCommand struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
 	Options     []CommandOption `json:"options,omitempty"`
-	UpdatedAt   time.Time       `json:"updated_at"`
+	// Access limits who may use the command: "" (everyone), "chat_admins" or "bot_admins".
+	Access    string    `json:"access,omitempty"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Button styles; unknown values render as "secondary".

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { IconCalendarClock, IconContact, IconFileText, IconImage, IconMusic, IconPlus, IconPoll } from '@cove-suite/icons';
+import { IconAttach, IconCalendarClock, IconContact, IconFileText, IconImage, IconMusic, IconPoll } from '@cove-suite/icons';
 
 
 
@@ -24,7 +24,7 @@ interface AttachMenuProps {
 	scheduleDisabled?: boolean;
 }
 
-/** "+" button with the photo/video, audio and document choices. */
+/** Paperclip button with the photo/video, audio and document choices. */
 export const AttachMenu = ({ disabled, onPick, onLocation, onContact, onPoll, onSchedule, scheduleDisabled }: AttachMenuProps) => {
 	const { t } = useTranslation();
 	const itemClass = 'flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium';
@@ -39,7 +39,7 @@ export const AttachMenu = ({ disabled, onPick, onLocation, onContact, onPoll, on
 					title={t('composer.add_attachment')}
 					aria-label={t('composer.add_attachment')}
 				>
-					<IconPlus size={COMPOSER_ICON_SIZE} />
+					<IconAttach size={COMPOSER_ICON_SIZE} />
 				</button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent

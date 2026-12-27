@@ -1502,6 +1502,9 @@
 			"bot_package_not_newer": "Bu sürüm kurulu olandan daha yeni değil.",
 			"bot_package_kind_changed": "Yeni sürüm botun türünü değiştiremez.",
 			"bot_install_admin_only": "Botları yalnızca sunucu yöneticileri kurabilir veya değiştirebilir. Bir yöneticiden ya da sunucu sahibinden isteyin.",
+			"bot_limit_out_of_range": "{{field}} değeri {{min}} ile {{max}} arasında olmalıdır.",
+			"bot_limits_no_code": "Bu botun kodu yok, bu yüzden değiştirilecek bir sınırı da yok.",
+			"bot_limit_no_storage": "Bu bot için depolama onaylanmadı, bu yüzden depolama verilemez.",
 			"admin_only_setting": "Bu ayarı yalnızca yöneticiler ve sahip değiştirebilir.",
 			"role_forbidden": "Bu rolü değiştirme izniniz yok."
 		},
@@ -1837,6 +1840,23 @@
 			"last_error": "son sorun: {{message}}",
 			"never": "hiç",
 			"log": "Günlük",
+			"limits": {
+				"title": "Sınırlar",
+				"hint": "Botun bu sunucuyu ne kadar kullanabileceği. Kaydedince bot yeniden başlar. En yüksek değerleri sunucu sahibi Ayarlar sekmesinde belirler.",
+				"memory_mb": "Bellek",
+				"cpu_sec_per_minute": "Dakikadaki çalışma süresi",
+				"call_ms": "En uzun tek çalışma",
+				"calls_per_minute": "Dakikadaki olay",
+				"http_per_minute": "Dakikadaki web isteği",
+				"storage_kb": "Saklanan veri",
+				"from_package": "Paket değeri {{value}}. En fazla {{max}}.",
+				"range": "{{min}} ile {{max}} arasında bir tam sayı girin.",
+				"reset": "Sıfırla",
+				"reset_one": "Sıfırla: {{name}}",
+				"reset_all": "Tümünü sıfırla",
+				"save": "Sınırları kaydet",
+				"saved_toast": "Sınırlar kaydedildi"
+			},
 			"log_empty": "Bot henüz bir şey yazmadı.",
 			"remove": "Kaldır",
 			"remove_title": "{{name}} kaldırılsın mı?",
@@ -1883,6 +1903,11 @@
 	},
 	"systemChat": {
 		"readOnly": "Bu otomatik bir hesaptır. Yanıtlar iletilmez."
+	},
+	"composerAction": {
+		"blocked": "Engeli kaldır",
+		"blockedBot": "Yeniden başlat",
+		"deleted": "Sohbeti sil"
 	},
 	"composerNotice": {
 		"system": "Bu bir sistem sohbeti. Burada yanıt veremezsiniz.",
@@ -2160,7 +2185,10 @@
 		"command_options_invalid": "Komut seçenekleri geçerli değil.",
 		"command_save_failed": "Komutlar kaydedilemedi.",
 		"command_unknown": "Bu komut mevcut değil.",
+		"command_not_allowed": "Bu komut yalnızca bot yöneticileri veya sohbet yöneticileri içindir.",
 		"dm_not_allowed": "Burada doğrudan mesajlara izin verilmiyor.",
+		"account_deleted": "Bu hesap silindi.",
+		"bot_blocked": "Bu botu engellediniz. Yeniden sohbet etmek için engeli kaldırın.",
 		"interaction_expired": "Bu işlemin süresi doldu.",
 		"interaction_failed": "Bota gönderilemedi.",
 		"interaction_no_message": "Bu işlemin güncellenecek bir mesajı yok.",
@@ -2976,6 +3004,7 @@
 			}
 		},
 		"composer": {
+			"menu": "Menü",
 			"commands": "Komutlar",
 			"usage": "Kullanım: {{usage}}",
 			"offline": "{{bot}} çevrimdışı ve şu anda yanıt veremiyor.",
@@ -3010,6 +3039,7 @@
 			"cleared": "Geçmiş temizlendi",
 			"remove": "Sohbeti kaldır",
 			"remove_message": "{{bot}} ile olan sohbet listenizden kaldırılsın mı? Keşfet > Botlar bölümünden tekrar başlatabilirsiniz; eski mesajlar gizli kalır.",
+			"remove_and_block": "Bu botu da engelle",
 			"removed": "Sohbet kaldırıldı",
 			"block": "Botu engelle",
 			"block_message": "{{bot}} engellensin mi? Engelini kaldırana kadar size mesaj gönderemez veya başlatılamaz.",

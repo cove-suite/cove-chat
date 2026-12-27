@@ -641,7 +641,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Switching a bot off is allowed to every server moderator. Switching it on and changing its settings\nneed an admin or the owner (and, for a code bot, their password).\n**Access:** Server Moderator to switch off; Server Admin for everything else.",
+                "description": "Switching a bot off is allowed to every server moderator. Switching it on and changing its settings\nneed an admin or the owner (and, for a code bot, their password). The same holds for ` + "`" + `limits` + "`" + `, which\noverrides a code bot's resource limits within ` + "`" + `policy.limit_ranges` + "`" + ` and takes effect at once.\n**Access:** Server Moderator to switch off; Server Admin for everything else.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4447,7 +4447,7 @@ const docTemplate = `{
                         "BotAuth": []
                     }
                 ],
-                "description": "Paged, ordered by user id. Only id, username and ` + "`" + `is_bot` + "`" + `: no roles, avatars or status.\n**Access:** Bot with the ` + "`" + `members.read` + "`" + ` scope in the channel.",
+                "description": "Paged, ordered by user id. Id, username, ` + "`" + `is_bot` + "`" + `, ` + "`" + `chat_role` + "`" + ` and ` + "`" + `bot_role` + "`" + `: no avatars or status.\n**Access:** Bot with the ` + "`" + `members.read` + "`" + ` scope in the channel.",
                 "produces": [
                     "application/json"
                 ],
@@ -4515,6 +4515,71 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/bots/me/channels/{id}/members/{uid}": {
+            "get": {
+                "security": [
+                    {
+                        "BotAuth": []
+                    }
+                ],
+                "description": "The member with their roles as they are now (` + "`" + `chat_role` + "`" + `, ` + "`" + `bot_role` + "`" + `), so a bot can check a person again\nbefore a sensitive action. 404 for anyone who is not a member.\n**Access:** Bot with the ` + "`" + `members.read` + "`" + ` scope in the channel.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bot-api"
+                ],
+                "summary": "One channel member for a bot",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "uid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BotMemberResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -6639,7 +6704,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The commands of every enabled bot installed in the channel (or the DM): its global commands, with a\nchannel-specific command of the same name taking precedence. Used by the composer's autocomplete.\nBounded by the install cap and the 100-command limit per bot and scope, so it is not paged.\n**Access:** Channel Member.",
+                "description": "The commands of every enabled bot installed in the channel (or the DM): its global commands, with a\nchannel-specific command of the same name taking precedence. Used by the composer's autocomplete.\nCommands restricted with ` + "`" + `access` + "`" + ` are listed only to the people who may use them.\nBounded by the install cap and the 100-command limit per bot and scope, so it is not paged.\n**Access:** Channel Member.",
                 "produces": [
                     "application/json"
                 ],
@@ -6924,7 +6989,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates an interaction for the bot and hands it to the bot's gateway or webhook; the bot answers with\n` + "`" + `POST /api/interactions/{id}/{token}/callback` + "`" + `. ` + "`" + `type: command` + "`" + ` is validated against the registered\ncommand (types, required options, choices); ` + "`" + `button` + "`" + ` must name a callback button that exists on that\nbot message; ` + "`" + `keyboard` + "`" + ` must name a key of the bot's active keyboard. Using a bot counts as contact, which\nlets the bot message the user afterwards. ` + "`" + `delivered` + "`" + ` is false when the bot is offline and has no webhook.\n**Access:** Channel Member.",
+                "description": "Creates an interaction for the bot and hands it to the bot's gateway or webhook; the bot answers with\n` + "`" + `POST /api/interactions/{id}/{token}/callback` + "`" + `. ` + "`" + `type: command` + "`" + ` is validated against the registered\ncommand (types, required options, choices); ` + "`" + `button` + "`" + ` must name a callback button that exists on that\nbot message; ` + "`" + `keyboard` + "`" + ` must name a key of the bot's active keyboard. Using a bot counts as contact, which\nlets the bot message the user afterwards. ` + "`" + `delivered` + "`" + ` is false when the bot is offline and has no webhook.\nA command restricted with ` + "`" + `access` + "`" + ` is refused for others with 403 ` + "`" + `command_not_allowed` + "`" + `, and a person who\nblocked the bot cannot use it in their direct chat (403).\n**Access:** Channel Member.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6968,6 +7033,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -15088,6 +15159,14 @@ const docTemplate = `{
         "cove_backend_internal_bots.Author": {
             "type": "object",
             "properties": {
+                "bot_role": {
+                    "description": "BotRole is \"owner\" or \"admin\" when the person owns or may manage the receiving bot, else left out.",
+                    "type": "string"
+                },
+                "chat_role": {
+                    "description": "ChatRole is \"owner\", \"admin\" or \"member\": the person's role in the chat of the event.",
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -15356,6 +15435,10 @@ const docTemplate = `{
         "cove_backend_internal_models.BotCommand": {
             "type": "object",
             "properties": {
+                "access": {
+                    "description": "Access limits who may use the command: \"\" (everyone), \"chat_admins\" or \"bot_admins\".",
+                    "type": "string"
+                },
                 "bot_id": {
                     "type": "string"
                 },
@@ -15377,6 +15460,29 @@ const docTemplate = `{
                 },
                 "updated_at": {
                     "type": "string"
+                }
+            }
+        },
+        "cove_backend_internal_models.BotLimitOverride": {
+            "type": "object",
+            "properties": {
+                "call_ms": {
+                    "type": "integer"
+                },
+                "calls_per_minute": {
+                    "type": "integer"
+                },
+                "cpu_sec_per_minute": {
+                    "type": "integer"
+                },
+                "http_per_minute": {
+                    "type": "integer"
+                },
+                "memory_mb": {
+                    "type": "integer"
+                },
+                "storage_kb": {
+                    "type": "integer"
                 }
             }
         },
@@ -15746,6 +15852,7 @@ const docTemplate = `{
         "cove_backend_internal_models.MessageType": {
             "type": "string",
             "enum": [
+                "bot",
                 "text",
                 "file",
                 "voice",
@@ -15756,10 +15863,10 @@ const docTemplate = `{
                 "location",
                 "contact",
                 "sos",
-                "reminder",
-                "bot"
+                "reminder"
             ],
             "x-enum-varnames": [
+                "MessageTypeBot",
                 "MessageTypeText",
                 "MessageTypeFile",
                 "MessageTypeVoice",
@@ -15770,8 +15877,7 @@ const docTemplate = `{
                 "MessageTypeLocation",
                 "MessageTypeContact",
                 "MessageTypeSOS",
-                "MessageTypeReminder",
-                "MessageTypeBot"
+                "MessageTypeReminder"
             ]
         },
         "cove_backend_internal_models.PollSettings": {
@@ -16220,6 +16326,10 @@ const docTemplate = `{
         "internal_api.BotCardCommand": {
             "type": "object",
             "properties": {
+                "access": {
+                    "description": "Access is set on restricted commands.",
+                    "type": "string"
+                },
                 "description": {
                     "type": "string"
                 },
@@ -16369,6 +16479,63 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.BotLimitRange": {
+            "type": "object",
+            "properties": {
+                "max": {
+                    "type": "integer"
+                },
+                "min": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.BotLimitRanges": {
+            "type": "object",
+            "properties": {
+                "call_ms": {
+                    "$ref": "#/definitions/internal_api.BotLimitRange"
+                },
+                "calls_per_minute": {
+                    "$ref": "#/definitions/internal_api.BotLimitRange"
+                },
+                "cpu_sec_per_minute": {
+                    "$ref": "#/definitions/internal_api.BotLimitRange"
+                },
+                "http_per_minute": {
+                    "$ref": "#/definitions/internal_api.BotLimitRange"
+                },
+                "memory_mb": {
+                    "$ref": "#/definitions/internal_api.BotLimitRange"
+                },
+                "storage_kb": {
+                    "$ref": "#/definitions/internal_api.BotLimitRange"
+                }
+            }
+        },
+        "internal_api.BotLimitsPatch": {
+            "type": "object",
+            "properties": {
+                "call_ms": {
+                    "type": "integer"
+                },
+                "calls_per_minute": {
+                    "type": "integer"
+                },
+                "cpu_sec_per_minute": {
+                    "type": "integer"
+                },
+                "http_per_minute": {
+                    "type": "integer"
+                },
+                "memory_mb": {
+                    "type": "integer"
+                },
+                "storage_kb": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_api.BotLocationRequest": {
             "type": "object",
             "properties": {
@@ -16403,6 +16570,14 @@ const docTemplate = `{
         "internal_api.BotMemberResponse": {
             "type": "object",
             "properties": {
+                "bot_role": {
+                    "description": "BotRole is \"owner\" or \"admin\" when the person owns or may manage this bot, else left out.",
+                    "type": "string"
+                },
+                "chat_role": {
+                    "description": "ChatRole is \"owner\", \"admin\" or \"member\".",
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -16489,6 +16664,10 @@ const docTemplate = `{
         "internal_api.BotPackageCommand": {
             "type": "object",
             "properties": {
+                "access": {
+                    "description": "Access is set on restricted commands.",
+                    "type": "string"
+                },
                 "description": {
                     "type": "string"
                 },
@@ -16658,6 +16837,14 @@ const docTemplate = `{
                 "kind": {
                     "type": "string"
                 },
+                "limit_override": {
+                    "description": "LimitOverride is what an admin set over the package's limits (a field that is not overridden is left out);\nPackageLimits is what the bot would run under without it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/cove_backend_internal_models.BotLimitOverride"
+                        }
+                    ]
+                },
                 "limits": {
                     "$ref": "#/definitions/cove_backend_internal_models.BotLimits"
                 },
@@ -16670,6 +16857,9 @@ const docTemplate = `{
                 },
                 "package_id": {
                     "type": "string"
+                },
+                "package_limits": {
+                    "$ref": "#/definitions/cove_backend_internal_models.BotLimits"
                 },
                 "permissions": {
                     "$ref": "#/definitions/cove_backend_internal_models.BotPermissions"
@@ -16736,8 +16926,16 @@ const docTemplate = `{
                 "enabled": {
                     "type": "boolean"
                 },
+                "limits": {
+                    "description": "Limits overrides a code bot's resource limits: a positive field sets it, 0 goes back to the package's value,\na field left out stays as it is.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.BotLimitsPatch"
+                        }
+                    ]
+                },
                 "password": {
-                    "description": "Password is the owner's current password; switching a code bot on or changing its settings needs it.",
+                    "description": "Password is the owner's current password; switching a code bot on or changing its settings or limits needs it.",
                     "type": "string"
                 },
                 "settings": {
@@ -16764,6 +16962,14 @@ const docTemplate = `{
                 },
                 "installed": {
                     "type": "integer"
+                },
+                "limit_ranges": {
+                    "description": "LimitRanges is what an override of each limit may be set to.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.BotLimitRanges"
+                        }
+                    ]
                 },
                 "max_installed": {
                     "type": "integer"
@@ -17363,6 +17569,10 @@ const docTemplate = `{
         "internal_api.CommandResponse": {
             "type": "object",
             "properties": {
+                "access": {
+                    "description": "Access is set on restricted commands (\"chat_admins\" or \"bot_admins\"); only people who may use them see them.",
+                    "type": "string"
+                },
                 "bot_id": {
                     "type": "string"
                 },

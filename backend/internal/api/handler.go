@@ -32,6 +32,8 @@ type ChannelBroadcaster interface {
 	BroadcastChannelUpdated(ch *models.Channel)
 	BroadcastMemberJoined(channelID string, userID string)
 	BroadcastMemberLeft(channelID string, userID string)
+	// BroadcastAccountDeleted tells the members of a direct chat that the other account was deleted.
+	BroadcastAccountDeleted(channelID string, userID string)
 	BroadcastMemberRoleUpdated(channelID string, userID string, role int)
 	BroadcastPresence(userID string, status string)
 	BroadcastRelationshipUpdate(targetUserID string, rel *models.Relationship)
@@ -466,6 +468,7 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("PATCH /api/bots/me/channels/{id}/messages/{mid}", protectBotChannel(models.ScopeMessagesSend, h.EditBotMessage))
 	mux.Handle("DELETE /api/bots/me/channels/{id}/messages/{mid}", protectBotChannel(models.ScopeMessagesSend, h.DeleteBotMessage))
 	mux.Handle("GET /api/bots/me/channels/{id}/members", protectBotChannel(models.ScopeMembersRead, h.ListBotMembers))
+	mux.Handle("GET /api/bots/me/channels/{id}/members/{uid}", protectBotChannel(models.ScopeMembersRead, h.GetBotMember))
 	mux.Handle("PUT /api/bots/me/channels/{id}/keyboard", protectBotChannel(models.ScopeMessagesSend, h.SetKeyboard))
 	mux.Handle("DELETE /api/bots/me/channels/{id}/keyboard", protectBotChannel(models.ScopeMessagesSend, h.DeleteKeyboard))
 	mux.Handle("POST /api/bots/me/dm", protectBot(h.OpenBotDM))

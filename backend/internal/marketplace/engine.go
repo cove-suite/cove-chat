@@ -375,10 +375,11 @@ func (e *Engine) allow(botID, channelID string) bool {
 	return true
 }
 
-// canSpeak checks that the bot is installed in the channel with the right to send.
+// canSpeak checks that the bot is installed in the channel with the right to send, and that the channel is not a
+// direct chat of someone who blocked it.
 func (e *Engine) canSpeak(botID, channelID string) bool {
 	scopes, ok := e.Store.BotChannelScopes(channelID, botID)
-	return ok && store.HasScope(scopes, models.ScopeMessagesSend)
+	return ok && store.HasScope(scopes, models.ScopeMessagesSend) && !e.Store.BotBlockedInChat(channelID)
 }
 
 // say posts a text message as the bot. Anything refused (not installed there, too fast) is dropped quietly.

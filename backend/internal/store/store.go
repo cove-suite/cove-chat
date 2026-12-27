@@ -1055,6 +1055,9 @@ func (s *Store) CanAddToChannel(actorID, targetID string) (bool, string) {
 	if err != nil {
 		return false, "User not found"
 	}
+	if target.Status == db.DeletedAccountStatus {
+		return false, "This account has been deleted"
+	}
 	if target.IsRemote() {
 		return false, "Users of other servers cannot be added to channels"
 	}
@@ -1087,6 +1090,13 @@ func (s *Store) CanSendDM(senderID, recipientID string) (bool, string) {
 	recipient, err := s.GetUser(recipientID)
 	if err != nil {
 		return false, "User not found"
+	}
+	if recipient.Status == db.DeletedAccountStatus {
+		return false, "This account has been deleted"
+	}
+	// Someone who blocked a bot does not write to it either, until they unblock it.
+	if recipient.IsBot() && s.IsBlocked(senderID, recipientID) {
+		return false, "You have blocked this bot"
 	}
 	pref := recipient.DMPermission
 	if pref == "" {

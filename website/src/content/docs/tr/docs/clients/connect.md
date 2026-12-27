@@ -43,7 +43,7 @@ Tüm alan adı için eksiksiz bir Caddy kurulumu:
 
 ```text title="Caddyfile"
 chat.example.com {
-    @backend path /api/* /ws /fed/* /.well-known/cove/*
+    @backend path /api/* /ws /gateway/* /fed/* /.well-known/cove/*
     handle @backend {
         reverse_proxy cove-server:4000
     }

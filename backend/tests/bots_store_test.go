@@ -132,14 +132,15 @@ func TestBotStore_InstallUninstallDelete(t *testing.T) {
 	if err := s.InstallBot(ch.ID, &models.BotInstall{BotID: u.ID, Scopes: []string{models.ScopeMessagesSend}, InstalledBy: owner.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DeleteBot(u.ID); err != nil {
+	if _, _, err := s.DeleteBot(u.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.GetBot(u.ID); !errors.Is(err, store.ErrBotNotFound) {
 		t.Fatal("bot record should be gone")
 	}
-	if _, err := s.GetUser(u.ID); err == nil {
-		t.Fatal("bot user should be gone")
+	// The bot was in a chat, so an anonymized record stays for its old messages and frees the username.
+	if tomb, err := s.GetUser(u.ID); err != nil || tomb.Status != "deleted" || tomb.Username != "Deleted Account" || !tomb.IsBot() || tomb.OwnerID != "" {
+		t.Fatalf("expected an anonymized bot record, got %+v %v", tomb, err)
 	}
 }
 

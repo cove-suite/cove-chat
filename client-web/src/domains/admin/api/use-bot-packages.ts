@@ -12,7 +12,7 @@ import {
 	botPackageUpdate,
 	type BotPackageUpdateApproval,
 } from './bot-packages.api';
-import type { BotPackageApproval } from '../types/bot-packages.types';
+import type { BotLimitsPatch, BotPackageApproval } from '../types/bot-packages.types';
 import type { MarketplaceConfig } from '../types/marketplace.types';
 
 /** The list refreshes every 15 seconds while the panel is open, so usage and a bot switched off by the server show up. */
@@ -41,7 +41,7 @@ export const useBotPackageUpdate = () =>
 		botPackageUpdate(v.botId, v.file, v.approval),
 	);
 export const useBotPackagePatch = () =>
-	useBotPackageMutation((v: { botId: string; enabled?: boolean; settings?: MarketplaceConfig; password?: string }) =>
-		botPackagePatch(v.botId, { enabled: v.enabled, settings: v.settings, password: v.password }),
+	useBotPackageMutation((v: { botId: string; enabled?: boolean; settings?: MarketplaceConfig; limits?: BotLimitsPatch; password?: string }) =>
+		botPackagePatch(v.botId, { enabled: v.enabled, settings: v.settings, limits: v.limits, password: v.password }),
 	);
 export const useBotPackageUninstall = () => useBotPackageMutation((botId: string) => botPackageUninstall(botId));

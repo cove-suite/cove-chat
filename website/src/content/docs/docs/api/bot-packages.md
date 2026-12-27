@@ -50,7 +50,8 @@ Unknown fields in the manifest are errors, so a typo cannot silently drop a perm
 - `permissions.events`: `messages`, `mentions`, `commands`, `member_join`, `reactions`, `schedule`.
 - `permissions.actions`: `send_message`, `react`, `edit_own_messages`, `delete_own_messages`, `manage_pins`, `create_sub_bots`.
 - `permissions.network.allow`: host names, no IP addresses. An entry may start with `*.` to cover every subdomain of a domain (`*.googleusercontent.com`, not the domain itself). A bare `*` or a wildcard over a public suffix such as `*.com` or `*.github.io` is refused. The admin sees the wildcard when approving.
-- `limits`: what you ask for. The server gives you the smaller of that and its own maximum.
+- `limits`: what you ask for. The server gives you the smaller of that and its own maximum. A server admin can later override each limit for your bot, up to the server maximum; `get_info` returns the limits in effect.
+- `commands[].access`: `everyone` (default), `chat_admins` or `bot_admins`. The server enforces it, also for typed `/name` and `!name`; see [Owner and admin commands](/docs/api/bots/#owner-and-admin-commands). A `rules+wasm` package may not also answer a restricted command in `rules.json`.
 - `settings`: a form the admin fills in. Types are `string`, `text`, `number`, `select`, `channel` and `bool`. `secret: true` hides the value for good.
 
 The admin sees every permission and approves it. A later version that asks for more has to be approved again.
@@ -93,6 +94,8 @@ Your `cove_on_event(ptr, len)` gets one JSON event:
 | `start` | | nothing; sent after install, update, switching on and a settings change |
 
 In the web app a command argument with spaces has to be written in quotes, for example `/echo "hello there"`.
+
+Every `user` carries `chat_role` (`owner`, `admin`, `member`) and, when the person owns or manages your bot, `bot_role` (`owner`, `admin`). Check these or `user.id`, never a username or message text. In Go: `ev.User.IsBotAdmin()`, `ev.User.IsChatAdmin()`, and `covebot.GetMember(channelID, userID)` to check someone again (host call `get_member`, needs one of the events about people; a bot that calls it needs a server that has it).
 
 ## Host API `cove_v1`
 

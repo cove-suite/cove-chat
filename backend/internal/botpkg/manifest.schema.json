@@ -93,6 +93,10 @@
         "properties": {
           "name": { "type": "string", "pattern": "^[a-z0-9_-]{1,32}$" },
           "description": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "access": {
+            "enum": ["everyone", "chat_admins", "bot_admins"],
+            "description": "Who may use the command: everyone (default), admins of the chat (and the bot's managers), or only the bot's owner and server admins. The server enforces it."
+          },
           "options": {
             "type": "array",
             "maxItems": 5,

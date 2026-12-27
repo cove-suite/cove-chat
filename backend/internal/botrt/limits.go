@@ -67,3 +67,30 @@ func Clamp(l models.BotLimits, asked *botpkg.Limits, perm models.BotPermissions,
 	out.StorageKB = min(out.StorageKB, pol.MaxStorageKB)
 	return out
 }
+
+// Effective is what an installed bot runs under: the package's own limits (Clamp) with the admin's override applied.
+func Effective(rec *models.BotPackage, asked *botpkg.Limits, pol config.BotUploadsConfig) models.BotLimits {
+	return Override(Clamp(rec.Limits, asked, rec.Approved, pol), rec.LimitOverride, rec.Approved, pol)
+}
+
+// Override applies an admin's override: each set field replaces the package's value, up or down, but never above the
+// server's current maximum. Storage is only overridden for a bot that was approved for storage.
+func Override(l models.BotLimits, o *models.BotLimitOverride, perm models.BotPermissions, pol config.BotUploadsConfig) models.BotLimits {
+	if o == nil {
+		return l
+	}
+	apply := func(v *int, want, limit int) {
+		if want > 0 {
+			*v = min(want, limit)
+		}
+	}
+	apply(&l.CallMS, o.CallMS, pol.MaxCallMS)
+	apply(&l.MemoryMB, o.MemoryMB, pol.MaxMemoryMB)
+	apply(&l.CallsPerMinute, o.CallsPerMinute, pol.MaxCallsPerMinute)
+	apply(&l.CPUSecPerMinute, o.CPUSecPerMinute, pol.MaxCPUSecPerMinute)
+	apply(&l.HTTPPerMinute, o.HTTPPerMinute, pol.MaxHTTPPerMinute)
+	if perm.StorageKB > 0 {
+		apply(&l.StorageKB, o.StorageKB, pol.MaxStorageKB)
+	}
+	return l
+}

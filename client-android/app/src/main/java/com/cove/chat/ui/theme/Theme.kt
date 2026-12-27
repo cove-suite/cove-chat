@@ -25,6 +25,7 @@ import androidx.core.view.WindowCompat
 import android.app.Activity
 import com.cove.chat.R
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.cove.chat.themes.ResolvedTheme
 import com.cove.chat.themes.ThemeColor
 import com.cove.chat.themes.ThemeMode
@@ -71,7 +72,14 @@ data class CoveExtendedColors(
     val accentBrandForeground: Color = CoveAccentBrandForegroundDark,
     /** The verified-bot badge's seal: fixed per mode, never the theme accent. */
     val verified: Color = CoveVerifiedDark,
-)
+) {
+    /**
+     * A list that opens above the message box (bot commands): the box's own fill, a shade lighter, with a darker edge.
+     * Derived from [card] like the web `--bar-raised` / `--bar-edge`, so a theme never has to set them.
+     */
+    val barRaised: Color get() = lerp(card, Color.White, if (dark) 0.03f else 0.6f)
+    val barEdge: Color get() = lerp(card, Color.Black, if (dark) 0.55f else 0.26f)
+}
 
 private val DarkExtendedColors = CoveExtendedColors(
     chatCanvas = CoveBackgroundDark,

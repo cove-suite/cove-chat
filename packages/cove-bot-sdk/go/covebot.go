@@ -52,6 +52,38 @@ type User struct {
 	ID       string `json:"id"`
 	Username string `json:"username"`
 	IsBot    bool   `json:"is_bot"`
+	// ChatRole is "owner", "admin" or "member": the person's role in the chat ("member" for both sides of a direct chat).
+	ChatRole string `json:"chat_role"`
+	// BotRole is "owner" when the person owns this bot, "admin" when they may manage it as server staff, else "".
+	BotRole string `json:"bot_role,omitempty"`
+}
+
+// IsBotOwner reports whether the person owns this bot.
+func (u *User) IsBotOwner() bool { return u != nil && u.BotRole == "owner" }
+
+// IsBotAdmin reports whether the person may manage this bot: its owner or a server admin. It matches the command
+// access "bot_admins". Identify people by these roles or by ID, never by username or by what a message says.
+func (u *User) IsBotAdmin() bool { return u != nil && u.BotRole != "" }
+
+// IsChatAdmin reports whether the person passes the command access "chat_admins": an admin or the owner of the chat,
+// or a manager of this bot.
+func (u *User) IsChatAdmin() bool {
+	return u != nil && (u.ChatRole == "owner" || u.ChatRole == "admin" || u.IsBotAdmin())
+}
+
+// GetMember returns a member of a chat the bot is in, with the roles they have now. Use it to check a person again
+// before a sensitive action that happens later than their event. A person who is not a member is a not_found error.
+// A bot that calls it only loads on servers that have get_member.
+func GetMember(channelID, userID string) (*User, error) {
+	raw, err := getMember(map[string]string{"channel_id": channelID, "user_id": userID})
+	if err != nil {
+		return nil, err
+	}
+	var u User
+	if err := decodeReply(raw, &u); err != nil {
+		return nil, err
+	}
+	return &u, nil
 }
 
 // Message is a chat message as the bot sees it.
@@ -173,6 +205,11 @@ func call(name string, req, result any) error {
 	if err != nil {
 		return err
 	}
+	return decodeReply(raw, result)
+}
+
+// decodeReply reads the {"ok":...} envelope of a host call.
+func decodeReply(raw []byte, result any) error {
 	var env struct {
 		OK     bool            `json:"ok"`
 		Result json.RawMessage `json:"result"`

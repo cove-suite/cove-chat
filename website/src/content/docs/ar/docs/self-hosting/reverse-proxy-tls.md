@@ -22,7 +22,7 @@ description: ضع Cove خلف Caddy أو nginx مع HTTPS، وما الذي يج
 
 ```text title="Caddyfile"
 chat.example.com {
-    @backend path /api/* /ws /fed/* /.well-known/cove/*
+    @backend path /api/* /ws /gateway/* /fed/* /.well-known/cove/*
     handle @backend {
         reverse_proxy localhost:4000
     }
@@ -43,7 +43,7 @@ server {
     # ssl_certificate / ssl_certificate_key from certbot or your CA
 
     # The REST API, the WebSocket (/ws) and, for federation, /fed/ and /.well-known/cove/ go to the server.
-    location ~ ^/(api/|ws$|fed/|\.well-known/cove/) {
+    location ~ ^/(api/|ws$|gateway/|fed/|\.well-known/cove/) {
         proxy_pass http://127.0.0.1:4000;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;

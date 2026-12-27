@@ -397,6 +397,17 @@ export function initWebSocket() {
 			void qc?.invalidateQueries({ queryKey: botKeys.channel(channel_id) });
 			void qc?.invalidateQueries({ queryKey: botKeys.keyboards(channel_id) });
 		}
+		// The other side of a direct chat was deleted: its cached profile is stale, and a deleted bot takes its
+		// commands and keyboard with it. The list refetched below carries the new name.
+		if (type === 'account_deleted' && channel_id) {
+			const qc = (window as any).queryClient;
+			void qc?.invalidateQueries({ queryKey: ['users'] });
+			void qc?.invalidateQueries({ queryKey: ['channels', channel_id, 'members'] });
+			void qc?.invalidateQueries({ queryKey: botKeys.all });
+			void qc?.invalidateQueries({ queryKey: botKeys.commands(channel_id) });
+			void qc?.invalidateQueries({ queryKey: botKeys.channel(channel_id) });
+			void qc?.invalidateQueries({ queryKey: botKeys.keyboards(channel_id) });
+		}
 		if (type === 'settings_updated' && channel_id) {
 			useChannelStore.getState().updateChannelSettings(channel_id, {
 				name,
@@ -494,6 +505,10 @@ export function initWebSocket() {
 		if (code === 'location_invalid' || code === 'federation_unsupported_type') {
 			void location().then((m) => m.onLocationRefused(code, (payload as { channel_id?: string }).channel_id));
 			if (code === 'location_invalid') return;
+		}
+		if (code === 'account_deleted' || code === 'bot_blocked') {
+			toast.error(i18n.t(`apiErrors.${code}`));
+			return;
 		}
 		if (code === 'contact_invalid') {
 			toast.error(i18n.t('apiErrors.contact_invalid'));

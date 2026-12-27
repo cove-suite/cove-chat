@@ -116,6 +116,38 @@ describe('BotPackagesPanel', () => {
 		expect(screen.getByText(/hello from the bot/)).toBeInTheDocument();
 	});
 
+	const limits = { call_ms: 1000, memory_mb: 32, calls_per_minute: 120, cpu_sec_per_minute: 10, storage_kb: 16, http_per_minute: 60 };
+	const range = { min: 1, max: 256 };
+	const ranges = { call_ms: { min: 50, max: 60000 }, memory_mb: { min: 8, max: 256 }, calls_per_minute: range, cpu_sec_per_minute: range, storage_kb: range, http_per_minute: range };
+	const openLimits = (over: Partial<BotPackageItem> = {}, pol = {}) => {
+		state.list = { policy: { ...policy, limit_ranges: ranges, ...pol }, items: [item({ package_limits: limits, ...over })] };
+		render(<BotPackagesPanel />);
+		fireEvent.click(screen.getByText('Echo'));
+	};
+	const field = (k: string) => screen.getByLabelText<HTMLInputElement>(`admin.bot_packages.limits.${k}`);
+
+	it('saves only the changed limits, after the password, and 0 for a value put back', async () => {
+		openLimits({ limits: { ...limits, http_per_minute: 20 }, limit_override: { http_per_minute: 20 } });
+		const save = screen.getByText('admin.bot_packages.limits.save');
+		expect(save).toBeDisabled();
+		fireEvent.change(field('memory_mb'), { target: { value: '512' } });
+		expect(save).toBeDisabled();
+		fireEvent.change(field('memory_mb'), { target: { value: '128' } });
+		fireEvent.change(field('http_per_minute'), { target: { value: '60' } });
+		fireEvent.click(save);
+		expect(patch).not.toHaveBeenCalled();
+		fireEvent.change(document.querySelector('input[type=password]')!, { target: { value: 'pw' } });
+		fireEvent.click(screen.getByText('common.confirm'));
+		await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.objectContaining({ botId: 'b1', limits: { memory_mb: 128, http_per_minute: 0 }, password: 'pw' })));
+	});
+
+	it('shows a moderator the limits without letting them change any, and no storage row for a bot without storage', () => {
+		openLimits({ permissions: { events: [], actions: [], network_allow: [], storage_kb: 0 } }, { can_install: false });
+		expect(field('memory_mb')).toBeDisabled();
+		expect(screen.queryByText('admin.bot_packages.limits.save')).not.toBeInTheDocument();
+		expect(screen.queryByLabelText('admin.bot_packages.limits.storage_kb')).not.toBeInTheDocument();
+	});
+
 	it('refuses a file that is not a .covebot without asking the server', async () => {
 		render(<BotPackagesPanel />);
 		fireEvent.click(screen.getByText('admin.bot_packages.upload'));

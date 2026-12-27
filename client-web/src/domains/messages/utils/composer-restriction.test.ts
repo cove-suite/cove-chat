@@ -15,4 +15,12 @@ describe('composerRestriction', () => {
 	it('explains a blocked person', () => {
 		expect(composerRestriction(base, true)).toBe('blocked');
 	});
+	const dm = (extra: object) => ({ id: 'c3', name: '', members: ['me', 'x'], ...extra }) as unknown as Channel;
+	it('tells a blocked bot from a blocked person', () => {
+		expect(composerRestriction(dm({ member_bots: { x: true } }), true, 'x')).toBe('blockedBot');
+		expect(composerRestriction(dm({}), true, 'x')).toBe('blocked');
+	});
+	it('puts a deleted account before a block', () => {
+		expect(composerRestriction(dm({ member_statuses: { x: 'deleted' }, member_bots: { x: true } }), true, 'x')).toBe('deleted');
+	});
 });

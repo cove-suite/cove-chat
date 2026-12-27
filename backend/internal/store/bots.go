@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"cove/backend/internal/db"
+	"cove/backend/internal/logger"
 	"cove/backend/internal/models"
 	"github.com/google/uuid"
 )
@@ -247,27 +248,76 @@ func (s *Store) RotateBotToken(id string) (string, error) {
 	return id + "." + secret, nil
 }
 
-// DeleteBot removes the bot with its user account, installs (and the memberships they created), commands,
-// keyboards and contacts. The channels it was in are returned so callers can tell them it left. Messages it sent
-// stay in the history.
-func (s *Store) DeleteBot(id string) ([]string, error) {
+// DeleteBot removes the bot: its record and token, installs (and the memberships they created), commands, keyboards,
+// contacts and package data. Its direct chats stay, the way a deleted person's do: the account is kept anonymized
+// (same id, "Deleted Account", which frees the username) and remains a member of them. A bot that was never in a chat
+// leaves no record at all. left are the channels it is no longer a member of and dms the direct chats with it, so
+// callers can tell the people in them. Messages it sent stay in the history.
+func (s *Store) DeleteBot(id string) (left, dms []string, err error) {
 	b, err := s.GetBot(id)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	installs, _ := s.ListBotInstalls(id)
-	var channels []string
+	hadChat, err := s.db.HasMembershipRow(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	memberships, err := s.db.ListActiveMemberships(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, uc := range memberships {
+		ch, err := s.db.GetChannel(uc.ChannelID)
+		if err != nil && !errors.Is(err, db.ErrNotFound) {
+			return nil, nil, err
+		}
+		if ch != nil {
+			members, err := s.db.ListChannelMembers(ch.ID)
+			if err != nil {
+				return nil, nil, err
+			}
+			// A bot is never installed in a direct chat, so an unnamed channel of two with an install is a group.
+			if _, ierr := s.GetBotInstall(ch.ID, id); ierr != nil && ch.IsDM(len(members)) {
+				dms = append(dms, ch.ID)
+				if err := s.DeleteKeyboard(ch.ID, id); err != nil {
+					return nil, nil, err
+				}
+				continue
+			}
+		}
+		left = append(left, uc.ChannelID)
+	}
+	installs, err := s.ListBotInstalls(id)
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, in := range installs {
-		channels = append(channels, in.ChannelID)
 		if err := s.RemoveBotFromChannel(in.ChannelID, id); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	// DM memberships (no install row): leave them so the DM does not keep a dangling member.
-	if memberships, err := s.db.ListActiveMemberships(id); err == nil {
-		for _, uc := range memberships {
-			_ = s.db.DeleteUserChannel(id, uc.ChannelID)
+	// Memberships without an install (an uninstalled one stays on record as "left").
+	for _, ch := range left {
+		if uc, err := s.db.GetUserChannel(id, ch); err == nil && uc.Status == models.StatusActive {
+			if err := s.db.DeleteUserChannel(id, ch); err != nil {
+				return nil, nil, err
+			}
 		}
+	}
+	tomb, err := s.db.GetUser(id)
+	if err != nil && !errors.Is(err, db.ErrNotFound) {
+		return nil, nil, err
+	}
+	if tomb != nil && hadChat {
+		tomb = &models.User{
+			ID: id, Username: db.DeletedAccountName, Status: db.DeletedAccountStatus, Kind: models.UserKindBot,
+			Domain: tomb.Domain, CreatedAt: tomb.CreatedAt,
+		}
+	} else {
+		tomb = nil
+	}
+	if err := s.db.DeletePresence(id); err != nil {
+		logger.Warnf("store: DeleteBot(%s): failed to clear presence: %v", id, err)
 	}
 	err = s.db.Tx(func(tx *db.Tx) error {
 		for _, p := range []string{db.BotCommandsOfPrefix(id), db.BotContactPrefix(id)} {
@@ -285,9 +335,14 @@ func (s *Store) DeleteBot(id string) ([]string, error) {
 		if err := deleteBotPackageData(tx, id); err != nil {
 			return err
 		}
-		keys := []string{db.BotKey(id), db.BotOwnerKey(b.OwnerID, id), db.UserRecordKey(id), db.MarketplaceKey(id)}
+		keys := []string{db.BotKey(id), db.BotOwnerKey(b.OwnerID, id), db.MarketplaceKey(id)}
 		if b.ParentBotID != "" {
 			keys = append(keys, db.BotSubKey(b.ParentBotID, id))
+		}
+		if tomb == nil {
+			keys = append(keys, db.UserRecordKey(id))
+		} else if err := tx.Set(db.UserRecordKey(id), tomb); err != nil {
+			return err
 		}
 		for _, k := range keys {
 			if err := tx.Delete(k); err != nil {
@@ -296,8 +351,30 @@ func (s *Store) DeleteBot(id string) ([]string, error) {
 		}
 		return nil
 	})
-	return channels, err
+	return left, dms, err
 }
+
+// BotBlockedInChat reports whether the channel is a direct chat whose person blocked the bot on the other side. The
+// bot may then not write there and hears nothing from it.
+func (s *Store) BotBlockedInChat(channelID string) bool {
+	ch, err := s.db.GetChannel(channelID)
+	if err != nil {
+		return false
+	}
+	members, err := s.db.ListChannelMembers(channelID)
+	if err != nil || !ch.IsDM(len(members)) {
+		return false
+	}
+	for i, m := range members {
+		if u, err := s.db.GetUser(m.UserID); err == nil && u.IsBot() && s.IsBlocked(members[1-i].UserID, m.UserID) {
+			return true
+		}
+	}
+	return false
+}
+
+// RepairDeletedBotDMs puts back, once, the direct chats that deleting a bot used to break (see db.RepairDeletedBotDMs).
+func (s *Store) RepairDeletedBotDMs() (int, error) { return s.db.RepairDeletedBotDMs() }
 
 // ---- Installs ---------------------------------------------------------------------------------------------------- //
 

@@ -144,6 +144,29 @@
   --selected-card: color-mix(in srgb, hsl(var(--foreground)) var(--state-selected-mix), hsl(var(--card)));
   --selected-popover: color-mix(in srgb, hsl(var(--foreground)) var(--state-selected-mix), hsl(var(--popover)));
 }
+/*
+ * Message box: --bar-edge is the thin darker line on top of it and --bar-raised the lighter list above it (bot
+ * commands). Both come from the theme's --secondary (the bar itself), so a theme never has to set them.
+ * bar-tokens.test.ts checks that they stay visible and readable.
+ */
+.dark,
+.whisper-mode,
+.light .whisper-mode {
+  --bar-edge-mix: 55%;
+  --bar-raised-mix: 3%;
+}
+.light {
+  --bar-edge-mix: 26%;
+  --bar-raised-mix: 60%;
+}
+:root,
+.dark,
+.light,
+.whisper-mode {
+  --bar-edge: color-mix(in srgb, #000 var(--bar-edge-mix, 55%), hsl(var(--secondary)));
+  --bar-raised: color-mix(in srgb, #fff var(--bar-raised-mix, 3%), hsl(var(--secondary)));
+  --bar-raised-hover: color-mix(in srgb, hsl(var(--primary)) 16%, var(--bar-raised));
+}
 /* Whisper mode's accent is near-white, which would hide the white icon. */
 .whisper-mode {
   --swipe-reply: 12 70% 46%;

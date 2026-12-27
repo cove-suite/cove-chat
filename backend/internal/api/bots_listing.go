@@ -107,6 +107,8 @@ func (h *Handler) AdminSetBotListed(w http.ResponseWriter, r *http.Request) {
 type BotCardCommand struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	// Access is set on restricted commands.
+	Access string `json:"access,omitempty"`
 }
 
 // BotCardResponse is what members see of a bot: the body of the bot profile.
@@ -163,8 +165,13 @@ func (h *Handler) botCard(b *models.Bot, u *models.User, caller *models.User, de
 		c.Online = h.Bots.Online(b.ID)
 	}
 	if cmds, err := h.Store.ListBotCommands(b.ID, store.GlobalScope); err == nil {
+		// A profile has no chat, so restricted commands are shown to the bot's managers only.
+		role := models.BotRoleOf(b, caller)
 		for _, cmd := range cmds {
-			c.Commands = append(c.Commands, BotCardCommand{Name: cmd.Name, Description: cmd.Description})
+			if !models.CommandAllowed(cmd.Access, models.ChatRoleMember, role) {
+				continue
+			}
+			c.Commands = append(c.Commands, BotCardCommand{Name: cmd.Name, Description: cmd.Description, Access: cmd.Access})
 		}
 		sort.Slice(c.Commands, func(i, j int) bool { return c.Commands[i].Name < c.Commands[j].Name })
 	}

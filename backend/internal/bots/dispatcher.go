@@ -304,11 +304,12 @@ func (d *Dispatcher) EmitMessage(eventType string, msg *models.Message) {
 		return
 	}
 	d.enqueue(func() {
+		roles := NewRoles(d.cfg.Store, msg.ChannelID)
 		for _, b := range d.botMembers(msg.ChannelID) {
 			if b.user.ID == msg.SenderID {
 				continue
 			}
-			dto := BuildMessageDTO(d.cfg.Store, d.cfg.KEK, msg, b.user)
+			dto := buildMessageDTO(d.cfg.Store, d.cfg.KEK, msg, b.user, roles)
 			if !store.HasScope(b.scopes, models.ScopeMessagesRead) && !dto.Mentioned {
 				continue
 			}
@@ -343,12 +344,15 @@ func (d *Dispatcher) EmitReaction(channelID, messageID, userID, emoji string, ad
 		if err != nil {
 			return
 		}
+		roles := NewRoles(d.cfg.Store, channelID)
 		ev := ReactionEvent{ChannelID: channelID, MessageID: messageID, User: Author{ID: u.ID, Username: u.Username, IsBot: u.IsBot()}, Emoji: emoji, Added: added}
 		for _, b := range d.botMembers(channelID) {
 			if b.user.ID == userID || !store.HasScope(b.scopes, models.ScopeMessagesRead) {
 				continue
 			}
-			d.internal(b.user.ID, EventReactionUpdate, ev)
+			own := ev
+			own.User = roles.For(ev.User, b.user.ID)
+			d.internal(b.user.ID, EventReactionUpdate, own)
 		}
 	})
 }
@@ -363,11 +367,13 @@ func (d *Dispatcher) EmitMember(eventType, channelID, userID string) {
 		if err != nil {
 			return
 		}
+		roles := NewRoles(d.cfg.Store, channelID)
+		person := Author{ID: u.ID, Username: u.Username, IsBot: u.IsBot()}
 		for _, b := range d.botMembers(channelID) {
 			if b.user.ID == userID || !store.HasScope(b.scopes, models.ScopeMembersRead) {
 				continue
 			}
-			d.Deliver(b.user.ID, eventType, MemberEvent{ChannelID: channelID, User: Author{ID: u.ID, Username: u.Username, IsBot: u.IsBot()}})
+			d.Deliver(b.user.ID, eventType, MemberEvent{ChannelID: channelID, User: roles.For(person, b.user.ID)})
 		}
 	})
 }

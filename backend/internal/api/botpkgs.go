@@ -75,6 +75,8 @@ type BotPackageSetting struct {
 type BotPackageCommand struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	// Access is set on restricted commands.
+	Access string `json:"access,omitempty"`
 }
 
 // BotPackageItem is an uploaded bot on this server.
@@ -100,10 +102,14 @@ type BotPackageItem struct {
 	DisabledReason string                `json:"disabled_reason,omitempty"`
 	Permissions    models.BotPermissions `json:"permissions"`
 	Limits         models.BotLimits      `json:"limits"`
-	Settings       []BotPackageSetting   `json:"settings"`
-	Commands       []BotPackageCommand   `json:"commands"`
-	Channels       []string              `json:"channels"`
-	Usage          models.BotUsage       `json:"usage"`
+	// LimitOverride is what an admin set over the package's limits (a field that is not overridden is left out);
+	// PackageLimits is what the bot would run under without it.
+	LimitOverride models.BotLimitOverride `json:"limit_override"`
+	PackageLimits models.BotLimits        `json:"package_limits"`
+	Settings      []BotPackageSetting     `json:"settings"`
+	Commands      []BotPackageCommand     `json:"commands"`
+	Channels      []string                `json:"channels"`
+	Usage         models.BotUsage         `json:"usage"`
 	// StorageLimitBytes is the bot's storage quota, for the usage bar.
 	StorageLimitBytes int64     `json:"storage_limit_bytes"`
 	InstalledAt       time.Time `json:"installed_at"`
@@ -121,6 +127,8 @@ type BotPackagePolicy struct {
 	MaxInstalled     int  `json:"max_installed"`
 	Installed        int  `json:"installed"`
 	RequireSignature bool `json:"require_signature"`
+	// LimitRanges is what an override of each limit may be set to.
+	LimitRanges BotLimitRanges `json:"limit_ranges"`
 }
 
 // BotPackageListResponse lists the uploaded bots.
@@ -134,6 +142,7 @@ func (h *Handler) policyView(actor *models.User, installed int) BotPackagePolicy
 	return BotPackagePolicy{
 		Enabled: c.Enabled, CodeEnabled: c.CodeEnabled, CanInstallCode: c.CodeEnabled && mayInstall(actor), CanInstall: mayInstall(actor),
 		MaxPackageMB: c.MaxPackageMB, MaxInstalled: c.MaxInstalled, Installed: installed, RequireSignature: c.RequireSignature,
+		LimitRanges: limitRanges(c),
 	}
 }
 
@@ -167,7 +176,7 @@ func packageSettings(m *botpkg.Manifest, rules *botpkg.Rules, values map[string]
 func manifestCommands(m *botpkg.Manifest, rules *botpkg.Rules) []BotPackageCommand {
 	out := []BotPackageCommand{}
 	for _, c := range m.Commands {
-		out = append(out, BotPackageCommand{Name: c.Name, Description: c.Description})
+		out = append(out, BotPackageCommand{Name: c.Name, Description: c.Description, Access: c.Access})
 	}
 	if rules != nil {
 		for _, c := range rules.Definition.Commands {
@@ -210,9 +219,13 @@ func (h *Handler) packageView(rec *models.BotPackage) (BotPackageItem, bool) {
 		BotID: rec.BotID, Username: u.Username, AvatarID: u.AvatarID, PluginID: b.PluginID, PackageID: rec.PackageID, Name: rec.Name,
 		Description: rec.Description, Author: rec.Author, Homepage: rec.Homepage, Version: rec.Version, Kind: rec.Kind,
 		HasCode: rec.HasCode(), Signed: rec.Signed, Enabled: !b.Disabled, Listed: b.Listed, DisabledReason: rec.DisabledReason,
-		Permissions: rec.Approved, Limits: botrt.Clamp(rec.Limits, m.Limits, rec.Approved, h.uploadPolicy()),
-		Settings: packageSettings(m, rules, values), Commands: manifestCommands(m, rules), Channels: []string{},
+		Permissions: rec.Approved, Limits: botrt.Effective(rec, m.Limits, h.uploadPolicy()),
+		PackageLimits: botrt.Clamp(rec.Limits, m.Limits, rec.Approved, h.uploadPolicy()),
+		Settings:      packageSettings(m, rules, values), Commands: manifestCommands(m, rules), Channels: []string{},
 		InstalledAt: rec.InstalledAt, UpdatedAt: rec.UpdatedAt,
+	}
+	if rec.LimitOverride != nil {
+		item.LimitOverride = *rec.LimitOverride
 	}
 	item.StorageLimitBytes = int64(item.Limits.StorageKB) << 10
 	item.Usage = h.botUsage(rec.BotID)
@@ -1043,7 +1056,10 @@ func (h *Handler) installPackageBotInChannel(actor *models.User, b *models.Bot, 
 type BotPackagePatchRequest struct {
 	Enabled  *bool          `json:"enabled,omitempty"`
 	Settings map[string]any `json:"settings,omitempty"`
-	// Password is the owner's current password; switching a code bot on or changing its settings needs it.
+	// Limits overrides a code bot's resource limits: a positive field sets it, 0 goes back to the package's value,
+	// a field left out stays as it is.
+	Limits *BotLimitsPatch `json:"limits,omitempty"`
+	// Password is the owner's current password; switching a code bot on or changing its settings or limits needs it.
 	Password string `json:"password,omitempty"`
 }
 
@@ -1051,7 +1067,8 @@ type BotPackagePatchRequest struct {
 //
 //	@Summary     Switch an uploaded bot on or off, or change its settings
 //	@Description Switching a bot off is allowed to every server moderator. Switching it on and changing its settings
-//	@Description need an admin or the owner (and, for a code bot, their password).
+//	@Description need an admin or the owner (and, for a code bot, their password). The same holds for `limits`, which
+//	@Description overrides a code bot's resource limits within `policy.limit_ranges` and takes effect at once.
 //	@Description **Access:** Server Moderator to switch off; Server Admin for everything else.
 //	@Tags        bot-packages
 //	@Accept      json
@@ -1078,7 +1095,7 @@ func (h *Handler) BotPackagePatch(w http.ResponseWriter, r *http.Request) {
 	}
 	disabling := body.Enabled != nil && !*body.Enabled
 	// A moderator may only switch a bot off; everything else needs an admin or the owner.
-	if !mayInstall(actor) && (!disabling || body.Settings != nil) {
+	if !mayInstall(actor) && (!disabling || body.Settings != nil || body.Limits != nil) {
 		writeErrorCode(w, http.StatusForbidden, apistd.CodeForbidden, "admin.errors.bot_install_admin_only")
 		return
 	}
@@ -1089,7 +1106,11 @@ func (h *Handler) BotPackagePatch(w http.ResponseWriter, r *http.Request) {
 	if body.Enabled != nil && *body.Enabled && !h.pkgOn(w) {
 		return
 	}
-	if rec.HasCode() && (!disabling || body.Settings != nil) && !h.confirmPassword(w, actor, body.Password) {
+	if body.Limits != nil && !rec.HasCode() {
+		writeError(w, http.StatusBadRequest, "admin.errors.bot_limits_no_code")
+		return
+	}
+	if rec.HasCode() && (!disabling || body.Settings != nil || body.Limits != nil) && !h.confirmPassword(w, actor, body.Password) {
 		return
 	}
 	if b.PluginID == "" {
@@ -1125,6 +1146,14 @@ func (h *Handler) applyBotPackagePatch(w http.ResponseWriter, actor *models.User
 		return false
 	}
 	restart := false
+	// The limits are checked before anything is written.
+	var override *models.BotLimitOverride
+	if body.Limits != nil {
+		var ok bool
+		if override, ok = h.patchedLimits(w, rec, *body.Limits); !ok {
+			return false
+		}
+	}
 	if body.Settings != nil {
 		current, err := h.packageSettingValues(rec)
 		if err != nil {
@@ -1173,6 +1202,11 @@ func (h *Handler) applyBotPackagePatch(w http.ResponseWriter, actor *models.User
 			}
 		}
 		h.audit(actor, action, u.Username)
+		restart = true
+	}
+	if body.Limits != nil {
+		rec.LimitOverride = override
+		h.audit(actor, "botpkg.limits", u.Username+limitsNote(override))
 		restart = true
 	}
 	if restart {

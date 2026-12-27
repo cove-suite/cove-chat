@@ -188,6 +188,12 @@ func main() {
 		} else if n > 0 {
 			logger.Infof("roles: %d existing admin(s) are now moderators; the owner can make admins again in Server admin > Team", n)
 		}
+		// Deleting a bot used to leave its direct chats with one member, shown as a group.
+		if n, err := dataStore.RepairDeletedBotDMs(); err != nil {
+			logger.Warnf("bots: could not repair the chats of deleted bots: %v", err)
+		} else if n > 0 {
+			logger.Infof("bots: repaired %d direct chat(s) with deleted bots", n)
+		}
 		// Files and messages written before File.MessageID existed are linked once.
 		if n, err := dataStore.BackfillFileMessages(kek); err != nil {
 			logger.Warnf("files: could not link existing files to their messages: %v", err)

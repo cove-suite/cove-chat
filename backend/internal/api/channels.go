@@ -134,6 +134,16 @@ func (h *Handler) CreateChannel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// A bot the caller blocked is not started again (an existing chat was returned above, so it can be opened).
+	if isDM {
+		for _, id := range memberSet {
+			if id != session.UserID && h.isBotUser(id) && h.Store.IsBlocked(session.UserID, id) {
+				writeError(w, http.StatusForbidden, "apiErrors.bot_blocked")
+				return
+			}
+		}
+	}
+
 	// Filter non-creator members by privacy setting. A user of another server is not added here at all: they are
 	// invited once the channel exists.
 	var allowedMembers, remoteMembers []string

@@ -174,6 +174,9 @@ func Read(data []byte, opt Options) (*Package, error) {
 			return nil, fail(CodeRulesInvalid, "%s", err.Error())
 		}
 	}
+	if err := m.checkRulesCommands(pkg.Rules); err != nil {
+		return nil, fail(CodeRulesInvalid, "%s", err.Error())
+	}
 	if err := m.CheckSettings(pkg.Rules); err != nil {
 		return nil, fail(CodeManifestInvalid, "%s", err.Error())
 	}

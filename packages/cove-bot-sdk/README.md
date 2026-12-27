@@ -71,3 +71,7 @@ all it needs.
 
 Anything that compiles to WebAssembly (WASI preview 1, reactor style) works: Rust (`wasm32-wasip1`, a `cdylib`),
 Zig, C. Implement the exports and imports from the spec; the Go SDK in `go/` is a short reference implementation.
+
+## Who is asking
+
+`ev.User` carries `ChatRole` and `BotRole`, set by the server. Use `IsBotAdmin()`, `IsBotOwner()` and `IsChatAdmin()`, or `GetMember` to check someone again before a sensitive action. Limit a command with `"access": "bot_admins"` or `"chat_admins"` in the manifest. Never identify a person by username or message text. `GetMember` needs a server that has the `get_member` host call; a bot that does not call it does not import it.

@@ -1502,6 +1502,9 @@
 			"bot_package_not_newer": "That version is not newer than the installed one.",
 			"bot_package_kind_changed": "A new version cannot change what kind of bot this is.",
 			"bot_install_admin_only": "Only server admins can install or change bots. Ask an admin or the server owner.",
+			"bot_limit_out_of_range": "{{field}} must be between {{min}} and {{max}}.",
+			"bot_limits_no_code": "This bot has no code, so it has no limits to change.",
+			"bot_limit_no_storage": "This bot was not approved for storage, so it cannot be given any.",
 			"admin_only_setting": "Only admins and the owner can change this setting.",
 			"role_forbidden": "You are not allowed to change this role."
 		},
@@ -1837,6 +1840,23 @@
 			"last_error": "last problem: {{message}}",
 			"never": "never",
 			"log": "Log",
+			"limits": {
+				"title": "Limits",
+				"hint": "How much of this server the bot may use. Saving restarts the bot. The server owner sets the highest values in the Settings tab.",
+				"memory_mb": "Memory",
+				"cpu_sec_per_minute": "Run time per minute",
+				"call_ms": "Longest single run",
+				"calls_per_minute": "Events per minute",
+				"http_per_minute": "Web requests per minute",
+				"storage_kb": "Stored data",
+				"from_package": "Package value {{value}}. Up to {{max}}.",
+				"range": "Enter a whole number from {{min}} to {{max}}.",
+				"reset": "Reset",
+				"reset_one": "Reset {{name}}",
+				"reset_all": "Reset all",
+				"save": "Save limits",
+				"saved_toast": "Limits saved"
+			},
 			"log_empty": "The bot has not written anything yet.",
 			"remove": "Remove",
 			"remove_title": "Remove {{name}}?",
@@ -1883,6 +1903,11 @@
 	},
 	"systemChat": {
 		"readOnly": "This is an automated account. Replies aren't delivered."
+	},
+	"composerAction": {
+		"blocked": "Unblock",
+		"blockedBot": "Restart",
+		"deleted": "Delete chat"
 	},
 	"composerNotice": {
 		"system": "This is a system conversation. You can't reply here.",
@@ -2160,7 +2185,10 @@
 		"command_options_invalid": "The command options are not valid.",
 		"command_save_failed": "Couldn't save the commands.",
 		"command_unknown": "That command doesn't exist.",
+		"command_not_allowed": "That command is only for the bot's admins or the chat's admins.",
 		"dm_not_allowed": "Direct messages are not allowed here.",
+		"account_deleted": "This account has been deleted.",
+		"bot_blocked": "You blocked this bot. Unblock it to chat with it again.",
 		"interaction_expired": "This action has expired.",
 		"interaction_failed": "Couldn't send that to the bot.",
 		"interaction_no_message": "That action has no message to update.",
@@ -2976,6 +3004,7 @@
 			}
 		},
 		"composer": {
+			"menu": "Menu",
 			"commands": "Commands",
 			"usage": "Usage: {{usage}}",
 			"offline": "{{bot}} is offline and cannot answer right now.",
@@ -3010,6 +3039,7 @@
 			"cleared": "History cleared",
 			"remove": "Remove conversation",
 			"remove_message": "Remove the chat with {{bot}} from your list? You can start it again from Explore > Bots; the old messages stay hidden.",
+			"remove_and_block": "Also block this bot",
 			"removed": "Conversation removed",
 			"block": "Block bot",
 			"block_message": "Block {{bot}}? It can no longer message you or be started until you unblock it.",

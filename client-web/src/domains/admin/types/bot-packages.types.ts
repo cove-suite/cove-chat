@@ -17,6 +17,14 @@ export interface BotLimits {
 	http_per_minute: number;
 }
 
+export type BotLimitKey = keyof BotLimits;
+export interface BotLimitRange {
+	min: number;
+	max: number;
+}
+/** Changes to a bot's limits: a number sets it, 0 goes back to the package's own value, a missing key stays as it is. */
+export type BotLimitsPatch = Partial<BotLimits>;
+
 /** A setting of the package; `secret` ones never come back with a value. */
 export interface BotPackageSetting extends MarketplaceField {
 	secret: boolean;
@@ -64,7 +72,12 @@ export interface BotPackageItem {
 	/** `crashes` or `timeouts` when the server switched the bot off itself. */
 	disabled_reason?: string;
 	permissions: BotPermissions;
+	/** What the bot runs under now. */
 	limits: BotLimits;
+	/** What an admin set over the package's own limits; absent on older servers. */
+	limit_override?: BotLimitsPatch;
+	/** What it would run under without that; absent on older servers. */
+	package_limits?: BotLimits;
 	settings: BotPackageSetting[];
 	commands: BotPackageCommand[];
 	channels: string[];
@@ -75,6 +88,8 @@ export interface BotPackageItem {
 }
 
 export interface BotPackagePolicy {
+	/** What each limit may be set to; absent on older servers. */
+	limit_ranges?: Record<BotLimitKey, BotLimitRange>;
 	enabled: boolean;
 	code_enabled: boolean;
 	/** The caller may install, update and remove bots (admin or owner). Moderators only view them. */
