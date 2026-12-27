@@ -251,6 +251,13 @@ func ValidateCommand(c *models.BotCommand) error {
 	if n := utf8.RuneCountInString(c.Description); n < 1 || n > 100 || !cleanText(c.Description) {
 		return bad("command %q needs a description of 1 to 100 characters", c.Name)
 	}
+	switch c.Access {
+	case models.CommandAccessEveryone:
+		c.Access = ""
+	case "", models.CommandAccessChatAdmins, models.CommandAccessBotAdmins:
+	default:
+		return bad("command %q has an unknown access %q (everyone, chat_admins or bot_admins)", c.Name, c.Access)
+	}
 	if len(c.Options) > MaxOptions {
 		return bad("command %q has more than %d options", c.Name, MaxOptions)
 	}

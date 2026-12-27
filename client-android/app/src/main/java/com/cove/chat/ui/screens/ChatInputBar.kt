@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.produceState
 import androidx.compose.foundation.layout.offset
+import com.cove.chat.ui.components.centreLetters
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
@@ -33,7 +34,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.draw.rotate
 import android.os.Build
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -124,7 +124,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -137,6 +136,7 @@ import com.cove.chat.ui.components.AppLanguage
 import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.mirrorInRtl
 import com.cove.chat.ui.theme.CoveTheme
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** What the reply/edit banner above the input shows. [messageId] lets a tap on the banner jump to the original. */
 class InputContext(val isEdit: Boolean, val author: String, val snippet: String, val messageId: String? = null)
@@ -178,16 +178,15 @@ private fun GraphicsLayerScope.swapAway(away: Float, still: Boolean) {
  * Arabic and Latin; other scripts fall back to the system. The line box is centred and the font padding removed so the
  * text sits on the centre line of the 48dp icon buttons beside it.
  */
-private val composerTextStyle = TextStyle(
-    fontFamily = com.cove.chat.ui.theme.CoveFontFamily,
+private val composerTextStyle = CoveTextStyle.copy(
     fontSize = 16.sp, lineHeight = 24.sp, textDirection = TextDirection.Content,
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
 )
 
 /**
- * Telegram-style message composer shared by the chat and Whisper. One rounded pill holds the reply strip, the emoji
- * toggle, the text and the attach button; a separate round button on its end is a mic while the field is empty (hold
+ * Telegram-style message composer shared by the chat and Whisper. One rounded pill holds the reply strip, a bot's
+ * Menu button, the attach button, the text and the emoji toggle; a separate round button on its end is a mic while the field is empty (hold
  * = push-to-talk, slide towards the start edge = cancel, slide up = lock, short tap = hands-free) and a send
  * button once there is text, swapping with a short scale animation. The emoji panel replaces the keyboard instead of
  * stacking with it, at the keyboard's own height so the layout does not jump. Emoji insert at the cursor and the
@@ -241,6 +240,9 @@ fun ChatInputBar(
     onOpenScheduled: () -> Unit = {},
     /** Slow mode: seconds a plain member still has to wait; above 0 the send button is disabled and shows the countdown. */
     slowModeWaitSeconds: Int = 0,
+    /** Whether the bot's command list is open; null hides the Menu button (no bot, or one without commands). */
+    commandMenuOpen: Boolean? = null,
+    onToggleCommandMenu: () -> Unit = {},
     /** The text field gained or lost focus (the chat uses it to sync the draft and not to overwrite typing). */
     onFocusChange: (Boolean) -> Unit = {}
 ) {
@@ -373,19 +375,26 @@ fun ChatInputBar(
                     } else if (recording) {
                         RecordingRow(palette, locked, rtl, dragHint, discardT, liveLevels, ::cancelAnimated, onStopRecording, Modifier.weight(1f))
                     } else {
-                        CoveIconButton(
-                            if (emojiOpen) CoveStyledIcons.Keyboard else CoveStyledIcons.Smile, if (emojiOpen) "Show keyboard" else "Add emoji",
-                            { if (emojiOpen) { emojiOpen = false; keyboard?.show() } else { emojiOpen = true; keyboard?.hide() } },
-                            tint = if (emojiOpen) palette.accent else palette.muted, size = 48.dp, iconSize = 24.dp
-                        )
-                        // One 48dp line like the icon buttons around it: the field, its placeholder and the icons all sit on
-                        // the same centre line. The placeholder uses exactly the field's text style (same face, 24sp line,
-                        // centred in the line box, no font padding), otherwise its glyphs sit a pixel or two off.
-                        Box(Modifier.weight(1f).heightIn(min = 48.dp, max = 174.dp).padding(vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
+                        // A bot's commands. It gives its room to the text while something is being written.
+                        if (commandMenuOpen != null && (commandMenuOpen || field.text.isEmpty())) CommandMenuButton(commandMenuOpen) {
+                            if (!commandMenuOpen) { emojiOpen = false; keyboard?.hide() }
+                            onToggleCommandMenu()
+                        }
+                        Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = !uploading) {
+                            emojiOpen = false
+                            if (onAttach != null) onAttach() else sheetOpen = true
+                        }, contentAlignment = Alignment.Center) {
+                            if (uploading) CircularProgressIndicator(color = palette.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                            else Icon(CoveStyledIcons.Attach, "Add attachment", tint = palette.muted, modifier = Modifier.size(24.dp))
+                        }
+                        // One 48dp line like the buttons around it: the letters of the text and of the placeholder sit on
+                        // the same centre line as the icons. Both use the same style, so they share a baseline.
+                        Box(Modifier.weight(1f).heightIn(min = 48.dp, max = 174.dp), contentAlignment = Alignment.TopStart) {
+                            val shown = field.text.ifEmpty { t(placeholder) }
                             if (field.text.isEmpty()) {
                                 Text(
                                     placeholder, color = palette.muted, style = composerTextStyle,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth()
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().centreLetters(shown, 16.sp, 48.dp)
                                 )
                             }
                             val press = remember { MutableInteractionSource() }
@@ -399,7 +408,7 @@ fun ChatInputBar(
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                 maxLines = 6,
                                 interactionSource = press,
-                                modifier = Modifier.fillMaxWidth().focusRequester(composerFocus)
+                                modifier = Modifier.fillMaxWidth().centreLetters(shown, 16.sp, 48.dp).focusRequester(composerFocus)
                                     .onPreviewKeyEvent { e ->
                                         val f = if (e.type == KeyEventType.KeyDown && (e.isCtrlPressed || e.isMetaPressed)) formatShortcut(e.key, e.isShiftPressed) else null
                                         if (f == null || field.selection.collapsed) false else { format(f); true }
@@ -411,13 +420,11 @@ fun ChatInputBar(
                             Icon(CoveStyledIcons.Clock, t("Scheduled messages"), tint = palette.accent, modifier = Modifier.size(24.dp))
                             com.cove.chat.ui.components.CoveBadge(scheduledCount, brand = false, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 4.dp))
                         }
-                        Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = !uploading) {
-                            emojiOpen = false
-                            if (onAttach != null) onAttach() else sheetOpen = true
-                        }, contentAlignment = Alignment.Center) {
-                            if (uploading) CircularProgressIndicator(color = palette.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-                            else Icon(CoveStyledIcons.Attach, "Add attachment", tint = palette.muted, modifier = Modifier.size(24.dp).rotate(45f))
-                        }
+                        CoveIconButton(
+                            if (emojiOpen) CoveStyledIcons.Keyboard else CoveStyledIcons.Smile, if (emojiOpen) "Show keyboard" else "Add emoji",
+                            { if (emojiOpen) { emojiOpen = false; keyboard?.show() } else { emojiOpen = true; keyboard?.hide() } },
+                            tint = if (emojiOpen) palette.accent else palette.muted, size = 48.dp, iconSize = 24.dp
+                        )
                     }
                 }
             }
@@ -679,8 +686,25 @@ private fun ReplyBanner(ctx: InputContext, palette: ComposerPalette, onCancel: (
                 if (ctx.isEdit) "Editing message" else "Replying to ${ctx.author}",
                 color = palette.accent, fontSize = CoveType.label.fontSize, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
-            Text(ctx.snippet, color = palette.text.copy(alpha = 0.8f), fontSize = CoveType.label.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+            Text(ctx.snippet, color = palette.text.copy(alpha = 0.8f), fontSize = CoveType.label.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
         }
         CoveIconButton(CoveStyledIcons.Close, "Cancel", onCancel, tint = palette.muted, size = 36.dp, iconSize = 18.dp)
+    }
+}
+
+/** Opens and closes the bot's command list from the start of the message box (web `CommandMenuButton`). */
+@Composable
+private fun CommandMenuButton(open: Boolean, onClick: () -> Unit) {
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    val state = t(if (open) "Close menu" else "Open menu")
+    Box(Modifier.height(48.dp).padding(start = 4.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.height(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = state, onClick = onClick).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (open) Icon(CoveStyledIcons.Close, null, tint = onPrimary, modifier = Modifier.size(16.dp))
+            Text("Menu", color = onPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.centreLetters(t("Menu"), 14.sp, 40.dp))
+        }
     }
 }

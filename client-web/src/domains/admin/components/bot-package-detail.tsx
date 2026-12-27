@@ -7,7 +7,7 @@ import { ConfirmModal } from '@/components/ConfirmModal';
 import { ModalShell } from '@/components/modal-shell';
 import { Button, Progress } from '@cove-suite/ui';
 import { useBotPackageLogs, useBotPackagePatch, useBotPackageUninstall } from '../api/use-bot-packages';
-import type { BotPackageItem, BotPackagePolicy } from '../types/bot-packages.types';
+import type { BotLimitsPatch, BotPackageItem, BotPackagePolicy } from '../types/bot-packages.types';
 import {
 	buildPackageConfig,
 	currentValues,
@@ -19,6 +19,7 @@ import {
 	storagePercent,
 } from '../utils/bot-packages';
 import { initialDraft, type MarketplaceDraft } from '../utils/marketplace';
+import { BotLimitsForm } from './bot-limits-form';
 import { BotListedToggle } from './bot-listed-switch';
 import { BotPackagePermissions } from './bot-package-permissions';
 import { BotPackageUpload } from './bot-package-upload';
@@ -40,8 +41,15 @@ interface Props {
 export function BotPackageDetail({ item, policy, canInstall, onClose, owned = false }: Props) {
 	if (!item) return null;
 	// A fresh form after the saved settings or the version changed.
-	const key = [item.bot_id, item.version, item.updated_at].join('|');
+	const key = [item.bot_id, item.version, item.updated_at, JSON.stringify(item.limit_override ?? {})].join('|');
 	return <Body key={key} item={item} policy={policy} canInstall={canInstall} onClose={onClose} owned={owned} />;
+}
+
+/** One change to the bot: switched on or off, its settings saved, or its limits. */
+interface Change {
+	enabled?: boolean;
+	save?: boolean;
+	limits?: BotLimitsPatch;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -61,20 +69,20 @@ function Body({ item, policy, canInstall, onClose, owned }: Required<Omit<Props,
 	const [formError, setFormError] = useState<{ key: string; message: string } | undefined>();
 	const [confirmRemove, setConfirmRemove] = useState(false);
 	const [updating, setUpdating] = useState(false);
-	const [password, setPassword] = useState<null | { enabled?: boolean; save?: boolean }>(null);
+	const [password, setPassword] = useState<null | Change>(null);
 	const canChange = canInstall;
 	// A moderator may only switch a running bot off.
 	const canSwitchOff = !owned && (canInstall || item.enabled);
 	const busy = patch.isPending || uninstall.isPending;
 	const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(i18n.language) : t('admin.bot_packages.never'));
 
-	const apply = async (body: { enabled?: boolean; save?: boolean }, pw: string) => {
+	const apply = async (body: Change, pw: string) => {
 		const settings = body.save ? buildPackageConfig(item.settings, draft, 'configure') : undefined;
-		await patch.mutateAsync({ botId: item.bot_id, enabled: body.enabled, settings, password: pw || undefined });
-		toast.success(t(body.save ? 'admin.bot_packages.saved_toast' : body.enabled ? 'admin.bot_packages.enabled_toast' : 'admin.bot_packages.disabled_toast'));
+		await patch.mutateAsync({ botId: item.bot_id, enabled: body.enabled, settings, limits: body.limits, password: pw || undefined });
+		toast.success(t(body.limits ? 'admin.bot_packages.limits.saved_toast' : body.save ? 'admin.bot_packages.saved_toast' : body.enabled ? 'admin.bot_packages.enabled_toast' : 'admin.bot_packages.disabled_toast'));
 	};
 	// Changing code asks for the password again; rules do not. Switching off never does.
-	const act = async (body: { enabled?: boolean; save?: boolean }) => {
+	const act = async (body: Change) => {
 		if (body.save) {
 			const miss = firstMissing(item.settings, draft);
 			if (miss) {
@@ -83,7 +91,7 @@ function Body({ item, policy, canInstall, onClose, owned }: Required<Omit<Props,
 			}
 			setFormError(undefined);
 		}
-		const needsPassword = item.has_code && (body.save || body.enabled === true);
+		const needsPassword = item.has_code && (body.save || body.limits !== undefined || body.enabled === true);
 		if (needsPassword) {
 			setPassword(body);
 			return;
@@ -178,6 +186,8 @@ function Body({ item, policy, canInstall, onClose, owned }: Required<Omit<Props,
 							</p>
 						</section>
 					)}
+
+					<BotLimitsForm item={item} policy={policy} canChange={canChange} busy={busy} onSave={(limits) => void act({ limits })} />
 
 					<section className="space-y-2">
 						<h3 className="text-sm font-semibold text-foreground">{t('admin.bot_packages.permissions')}</h3>

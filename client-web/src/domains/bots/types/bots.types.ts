@@ -38,6 +38,9 @@ export interface CommandOption {
 	choices?: CommandChoice[];
 }
 
+/** Who may use a restricted command: chat admins (and the bot's managers) or only the bot's owner and server admins. */
+export type CommandAccess = 'everyone' | 'chat_admins' | 'bot_admins';
+
 /** A slash command usable in a channel (`GET /api/channels/{id}/commands`). */
 export interface ChannelCommand {
 	bot_id: string;
@@ -45,6 +48,8 @@ export interface ChannelCommand {
 	name: string;
 	description: string;
 	options?: CommandOption[];
+	/** Set on restricted commands; the server only lists those the caller may use. */
+	access?: CommandAccess;
 }
 
 /** A bot account as its owner (or a channel admin choosing one to install) sees it. */
@@ -166,6 +171,7 @@ export type BotKind = 'marketplace' | 'package' | 'user';
 export interface BotCardCommand {
 	name: string;
 	description: string;
+	access?: CommandAccess;
 }
 
 /** What members see of a bot: the body of the bot profile (`GET /api/bots/{id}/profile`). */

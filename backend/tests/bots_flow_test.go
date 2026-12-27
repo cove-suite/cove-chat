@@ -226,8 +226,8 @@ func TestBotMembers_OnlyIdentity(t *testing.T) {
 	}
 	for _, m := range raw.Items {
 		for k := range m {
-			if k != "id" && k != "username" && k != "is_bot" {
-				t.Errorf("a bot must only see id, username and is_bot, got field %q", k)
+			if k != "id" && k != "username" && k != "is_bot" && k != "chat_role" && k != "bot_role" {
+				t.Errorf("a bot must only see identity and roles, got field %q", k)
 			}
 		}
 	}

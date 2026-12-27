@@ -19,6 +19,7 @@ import (
 	"cove/backend/internal/config"
 	"cove/backend/internal/logger"
 	"cove/backend/internal/models"
+	"cove/backend/internal/quota"
 	"cove/backend/internal/storage"
 	"cove/backend/internal/store"
 )
@@ -59,6 +60,8 @@ type Deps struct {
 	Hub     Hub
 	// MaxFileBytes is the largest file accepted from another server.
 	MaxFileBytes func() int64
+	// Uploads keeps files copied from other servers inside the upload limits. Nil means no limits.
+	Uploads *quota.Guard
 	// RetentionDays is the server-wide message retention default in days (0 = keep for ever), read on every use.
 	// It caps what mirrors of this server's channels keep.
 	RetentionDays func() int

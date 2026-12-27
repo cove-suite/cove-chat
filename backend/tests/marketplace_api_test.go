@@ -527,8 +527,9 @@ func TestMarketplace_UninstallRemovesTheBotAndItsData(t *testing.T) {
 	if _, err := m.store.GetBot(bot.BotID); err == nil {
 		t.Fatal("the bot is still there")
 	}
-	if _, err := m.store.GetUser(bot.BotID); err == nil {
-		t.Fatal("the bot account is still there")
+	// It was in a chat, so an anonymized record stays for its old messages.
+	if u, err := m.store.GetUser(bot.BotID); err != nil || u.Status != "deleted" || u.Username != "Deleted Account" {
+		t.Fatalf("the bot account was not anonymized: %+v %v", u, err)
 	}
 	if _, err := m.store.GetMarketplaceInstall(bot.BotID); err == nil {
 		t.Fatal("the install record is still there")

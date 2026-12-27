@@ -36,7 +36,7 @@ POST /api/bots            (signed in)
 ## 3. Authentication, errors, limits
 
 - `Authorization: Bot <bot_id>.<secret>` on every bot request. Any malformed, unknown or wrong token is the same `401 unauthorized`. A disabled bot gets `403 forbidden`; a server with bots off gets `403 bots_disabled`.
-- Errors use the standard envelope `{ "error", "code", "details" }`. Codes added for bots: `bots_disabled`, `bot_limit_reached` (409), `bot_install_required`, `bot_contact_required` (403), `command_invalid` (400), `webhook_url_invalid` (400), `interaction_expired` (404).
+- Errors use the standard envelope `{ "error", "code", "details" }`. Codes added for bots: `bots_disabled`, `bot_limit_reached` (409), `bot_install_required`, `bot_contact_required` (403), `command_invalid` (400), `command_not_allowed` (403), `webhook_url_invalid` (400), `interaction_expired` (404).
 - A channel the bot has no access to is always **404**, never 403, so ids cannot be probed. A missing scope inside an installed channel is 403.
 
 | Limit | Value |
@@ -60,7 +60,7 @@ POST /api/bots            (signed in)
 |---|---|
 | `messages.send` | post, edit and delete **its own** messages; set the action menu; answer interactions |
 | `messages.read` | receive every message of the channel and list its history. Without it the bot only receives messages that **mention** it (`@name`), **reply** to it, and everything in a **DM** with it, plus the interactions addressed to it |
-| `members.read` | list the members (id, username, `is_bot` only) and receive `member_join` / `member_leave` |
+| `members.read` | list and look up the members (id, username, `is_bot`, `chat_role`, `bot_role`) and receive `member_join` / `member_leave` |
 
 A bot is always a plain member: it cannot kick, promote, ban or call any admin route.
 
@@ -111,12 +111,12 @@ Verify the signature over the **raw body** with a constant-time compare and reje
 
 | `type` | Payload | Sent to |
 |---|---|---|
-| `message_create` / `message_update` | `{id, channel_id, author{id,username,is_bot}, type, content, buttons?, reply_to_id?, group_id?, group_pos?, group_size?, sent_at, edited_at?, mentioned?}` | bots with `messages.read`, or when mentioned / replied to / in a DM |
+| `message_create` / `message_update` | `{id, channel_id, author{id,username,is_bot,chat_role,bot_role?}, type, content, buttons?, reply_to_id?, group_id?, group_pos?, group_size?, sent_at, edited_at?, mentioned?}` | bots with `messages.read`, or when mentioned / replied to / in a DM |
 | `message_delete` | `{channel_id, message_id}` | bots with `messages.read` |
-| `interaction_create` | `{id, token, type, channel_id, message_id?, invocation_id?, user{id,username}, data, expires_at}` | the addressed bot only |
-| `member_join` / `member_leave` | `{channel_id, user{id,username,is_bot}}` | bots with `members.read` |
+| `interaction_create` | `{id, token, type, channel_id, message_id?, invocation_id?, user{id,username,is_bot,chat_role,bot_role?}, data, expires_at}` | the addressed bot only |
+| `member_join` / `member_leave` | `{channel_id, user{id,username,is_bot,chat_role,bot_role?}}` | bots with `members.read` |
 | `bot_install` / `bot_uninstall` | `{channel_id, scopes?}` | the bot that was added or removed |
-| `bot_start` | `{channel_id, user{id,username}}` | the bot a person just started from Explore; `channel_id` is the DM, where the bot may write at once |
+| `bot_start` | `{channel_id, user{id,username,is_bot,chat_role,bot_role?}}` | the bot a person just started from Explore; `channel_id` is the DM, where the bot may write at once |
 
 For a `location` message `content` is empty and the event carries `location: {lat, lng, acc?, name?, address?, live?}` instead. `live: true` means the person shares their position live; the bot only gets the first position, never the moving updates.
 
@@ -140,6 +140,7 @@ All under `Authorization: Bot`. `{id}` is a channel id.
 | `PATCH` / `DELETE /api/bots/me/channels/{id}/messages/{mid}` | `messages.send` | edit or delete one of its own messages (403 for anyone else's) |
 | `GET /api/bots/me/channels/{id}/messages` | `messages.read` | history, newest first, plaintext (paged) |
 | `GET /api/bots/me/channels/{id}/members` | `members.read` | members (paged) |
+| `GET /api/bots/me/channels/{id}/members/{uid}` | `members.read` | one member with their current roles (404 for anyone else) |
 | `PUT` / `DELETE /api/bots/me/channels/{id}/keyboard` | `messages.send` | show or remove the action menu |
 | `POST /api/bots/me/dm` | contact | open a DM with a user who used the bot |
 | `POST` / `GET /api/bots/me/sub-bots`, `GET` / `PATCH` / `DELETE /api/bots/me/sub-bots/{id}`, `POST /api/bots/me/sub-bots/{id}/token` | - | create, list, change, delete and re-token the bot's own [sub-bots](#12-sub-bots) |
@@ -198,6 +199,34 @@ Button presses and action-menu keys arrive the same way with `type: "button"` (p
 | `ack` | acknowledge silently; one follow-up `message` may come later |
 
 The token lives 15 minutes and takes two answers; afterwards `404 interaction_expired`. If a bot is offline and has no webhook, the person who used the command is told so (`delivered: false` in the response of `POST /api/channels/{id}/interactions`).
+
+### Owner and admin commands
+
+A command can be limited to the people who run the bot or the chat. You write what the command does; the server says who the person is and refuses everyone else. Set `access` on a command when you register it (global or per channel):
+
+```http
+PUT /api/bots/me/commands
+{ "commands": [ { "name": "stats", "description": "Usage numbers", "access": "bot_admins" },
+                { "name": "mute",  "description": "Mute the bot here", "access": "chat_admins" },
+                { "name": "help",  "description": "What I can do" } ] }
+```
+
+| `access` | Who may use it |
+|---|---|
+| `everyone` (default) | anyone in the chat |
+| `chat_admins` | admins and the owner of that chat, and the bot's managers. In a direct chat with the bot: the bot's managers only |
+| `bot_admins` | the bot's managers only: its owner and the server's admins and owner |
+
+Any other value is refused with `command_invalid`. The server enforces it: others do not get the command from `GET /api/channels/{id}/commands` or see it on the bot's profile (a profile has no chat, so it shows restricted commands to the bot's managers only), and `POST /api/channels/{id}/interactions` answers `403 command_not_allowed` before anything is posted in the chat or sent to your bot.
+
+**Who a person is.** Wherever your bot is told about a person (message `author`, interaction `user`, `member_join` / `member_leave`, `bot_start`, the members endpoints) they carry:
+
+- `chat_role`: `owner`, `admin` or `member`, their role in that chat (`member` for both sides of a direct chat);
+- `bot_role`: `owner` when they own your bot, `admin` when they may manage it as server staff, left out otherwise. It is about **your** bot, so another bot in the same chat may see something else. People of other servers never have one.
+
+Both come from the server's own records when the event is made, never from the client. Identify people by `user.id` and these roles. **Never treat message text or a username as proof of identity**: anyone can type "I am the owner".
+
+A message someone types is only text to a bot on the gateway or a webhook: `access` applies to slash commands used through the app. If your bot also reacts to typed `/stats` or `!stats`, check `author.bot_role` yourself. The same goes for buttons and action-menu keys: everyone in the chat can press them, so check `user.bot_role` or `user.chat_role` in the handler. Before a sensitive action that happens later, ask again with `GET /api/bots/me/channels/{id}/members/{uid}` (`members.read`).
 
 ## 9. The action menu (reply keyboard)
 

@@ -140,6 +140,7 @@ var handlers = map[string]handler{
 	"cancel_timer":   hCancelTimer,
 	"get_settings":   hSettings,
 	"get_info":       hInfo,
+	"get_member":     hGetMember,
 	"log":            hLog,
 }
 

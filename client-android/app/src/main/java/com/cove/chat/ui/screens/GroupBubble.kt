@@ -57,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** One file of a grouped bubble: a message that is here, or a file still on its way. */
 data class AlbumTile(
@@ -241,7 +242,7 @@ fun AlbumRows(
                     }
                     Column(Modifier.padding(start = 10.dp).widthIn(max = 220.dp)) {
                         Text(tile.name, color = textColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = androidx.compose.ui.text.TextStyle(textDirection = TextDirection.Content))
+                            style = CoveTextStyle.copy(textDirection = TextDirection.Content))
                         Text(ltr(UploadLogic.sizeLabel(tile.size)), color = metaColor, fontSize = 12.sp)
                     }
                 }

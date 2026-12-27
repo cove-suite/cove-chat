@@ -54,6 +54,10 @@ Open a bot in the list to see whether it is running, its version, how much it us
 - Change its **settings**. Secret settings, such as tokens, are never shown again; leave them empty to keep the saved value.
 - **Remove**: deletes the bot, what it stored, its settings and its log. Messages it already sent stay in the chats.
 
+## Change a bot's limits
+
+Admins and the owner can give an installed bot with code more or less than it asked for: the time per event, memory, events per minute, CPU seconds per minute, storage and web calls per minute. Your password is asked again. A value cannot go above the server maximum (only the owner changes those), and storage can only be changed for a bot that asked for storage. Set a value back to go to what the package asked for. The bot restarts with the new limits at once, and they are kept when you update the bot. If you lower storage below what the bot already uses, nothing is deleted; it just cannot store more.
+
 ## When a bot misbehaves
 
 Every bot runs in a sandbox with a time limit for each event, a memory limit and a budget per minute. The time limit counts only the time the bot's own code runs; waiting for a web answer (an AI service, for example) does not count, but the whole event is cut off after the longest total time (120 seconds by default). A bot that is too slow or runs out of memory is stopped for that event only. If it fails five times within ten minutes (you can change both numbers), the server switches it off, writes a line in its log and sends a notice to the server admins. Check the log, then switch it on again when it is fixed.

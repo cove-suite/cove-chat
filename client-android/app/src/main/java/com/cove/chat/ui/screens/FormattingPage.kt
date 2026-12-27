@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +29,7 @@ import com.cove.chat.ui.components.SectionDivider
 import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.t
 import com.cove.chat.ui.theme.CoveTheme
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** The full formatting guide on the website, in the given language when the site has it (English sits at the root). */
 internal fun formattingGuideUrl(language: String): String {
@@ -91,7 +91,7 @@ private fun SyntaxRow(name: String, syntax: String, result: @Composable () -> Un
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, color = c.textPrimary, fontSize = 14.sp, modifier = Modifier.weight(0.28f).padding(end = 8.dp))
         androidx.compose.material3.Text(
-            syntax, color = c.textMuted, fontSize = 13.sp, style = TextStyle(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+            syntax, color = c.textMuted, fontSize = 13.sp, style = CoveTextStyle.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
             modifier = Modifier.weight(0.40f).padding(end = 8.dp)
         )
         Box(Modifier.weight(0.32f)) { result() }

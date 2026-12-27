@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.sp
 import com.cove.chat.ui.components.UserAvatar
@@ -54,6 +53,7 @@ import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.components.mirrorInRtl
 import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.CoveType
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** How many marks the bar shows at once; with more pins the window slides with the current one. */
 private const val MAX_MARKS = 4
@@ -96,7 +96,7 @@ internal fun PinnedBar(
                     )
                     Text(
                         textOf(pins[current]), color = c.textPrimary, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, style = TextStyle(textDirection = TextDirection.Content)
+                        overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = TextDirection.Content)
                     )
                 }
             }
@@ -175,7 +175,7 @@ internal fun PinnedListSheet(
                                     }
                                     Text(
                                         textOf(pin), color = c.textPrimary.copy(alpha = 0.86f), fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis, style = TextStyle(textDirection = TextDirection.Content)
+                                        overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = TextDirection.Content)
                                     )
                                 }
                             }

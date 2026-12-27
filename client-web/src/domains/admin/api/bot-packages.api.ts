@@ -1,5 +1,5 @@
 import { apiClient, request } from '@/api/client';
-import type { BotLogLine, BotPackageApproval, BotPackageInspect, BotPackageItem, BotPackageList } from '../types/bot-packages.types';
+import type { BotLimitsPatch, BotLogLine, BotPackageApproval, BotPackageInspect, BotPackageItem, BotPackageList } from '../types/bot-packages.types';
 import type { MarketplaceConfig } from '../types/marketplace.types';
 
 export const botPackageKeys = {
@@ -36,7 +36,7 @@ export interface BotPackageUpdateApproval {
 export const botPackageUpdate = (botId: string, file: File, approval: BotPackageUpdateApproval) =>
 	request<BotPackageItem>(apiClient.post(`/api/admin/bot-packages/${encodeURIComponent(botId)}/update`, form(file, approval), multipart));
 
-export const botPackagePatch = (botId: string, body: { enabled?: boolean; settings?: MarketplaceConfig; password?: string }) =>
+export const botPackagePatch = (botId: string, body: { enabled?: boolean; settings?: MarketplaceConfig; limits?: BotLimitsPatch; password?: string }) =>
 	request<BotPackageItem>(apiClient.patch(`/api/admin/bot-packages/${encodeURIComponent(botId)}`, body));
 
 export const botPackageLogs = (botId: string) =>

@@ -248,8 +248,11 @@ func (a *Actions) Edit(botID, channelID, messageID, text, format string) error {
 	if err != nil {
 		return err
 	}
-	_, msg, err := a.ownMessage(botID, channelID, messageID)
+	ch, msg, err := a.ownMessage(botID, channelID, messageID)
 	if err != nil {
+		return err
+	}
+	if err := a.dmAllowed(ch, botID); err != nil {
 		return err
 	}
 	nonce, ct, err := bots.Seal(a.Store, a.KEK, channelID, plain)
@@ -272,8 +275,11 @@ func (a *Actions) Edit(botID, channelID, messageID, text, format string) error {
 
 // Delete removes one of the bot's own messages.
 func (a *Actions) Delete(botID, channelID, messageID string) error {
-	_, msg, err := a.ownMessage(botID, channelID, messageID)
+	ch, msg, err := a.ownMessage(botID, channelID, messageID)
 	if err != nil {
+		return err
+	}
+	if err := a.dmAllowed(ch, botID); err != nil {
 		return err
 	}
 	if err := a.Store.DeleteMessage(channelID, msg.ID); err != nil {
@@ -332,7 +338,11 @@ func (a *Actions) React(botID, channelID, messageID, emoji string, add bool) err
 // Pin pins or unpins a message. The admin approved the manage_pins permission when installing the bot, which stands
 // in for the channel role a person needs.
 func (a *Actions) Pin(botID, channelID, messageID string, pin bool) error {
-	if _, err := a.channelFor(botID, channelID); err != nil {
+	ch, err := a.channelFor(botID, channelID)
+	if err != nil {
+		return err
+	}
+	if err := a.dmAllowed(ch, botID); err != nil {
 		return err
 	}
 	if pin {

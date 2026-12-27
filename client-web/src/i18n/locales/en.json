@@ -1222,6 +1222,11 @@
 			"owner_only": "Owner only",
 			"needs_restart": "Needs restart",
 			"hint_whisper_enabled": "End-to-end encrypted secret chats between friends. Turning it off hides Whisper in every app; nothing is deleted.",
+			"hint_uploads_total_gb": "0 means no limit. Admins get a message when 80% is used.",
+			"hint_uploads_user_total_mb": "0 means no limit.",
+			"hint_uploads_user_daily_mb": "0 means no limit.",
+			"hint_uploads_min_free_disk_gb": "0 means no limit.",
+			"hint_registration_signups_per_ip_per_day": "0 means no limit.",
 			"discard": "Discard changes",
 			"confirm_title": "Confirm with your password",
 			"confirm_description": "These settings change how the server is exposed. Only the owner can change them.",
@@ -1241,6 +1246,15 @@
 				"location": "IP location"
 			},
 			"keys": {
+				"uploads": {
+					"total_gb": "Space for all uploads (GB)",
+					"user_total_mb": "Upload space per account (MB)",
+					"user_daily_mb": "Uploads per account per day (MB)",
+					"min_free_disk_gb": "Pause uploads below this free disk space (GB)"
+				},
+				"registration": {
+					"signups_per_ip_per_day": "New accounts per internet address per day"
+				},
 				"server": {
 					"max_file_size_mb": "Max file size (MB)",
 					"max_video_size_mb": "Max video size (MB)",
@@ -1502,6 +1516,9 @@
 			"bot_package_not_newer": "That version is not newer than the installed one.",
 			"bot_package_kind_changed": "A new version cannot change what kind of bot this is.",
 			"bot_install_admin_only": "Only server admins can install or change bots. Ask an admin or the server owner.",
+			"bot_limit_out_of_range": "{{field}} must be between {{min}} and {{max}}.",
+			"bot_limits_no_code": "This bot has no code, so it has no limits to change.",
+			"bot_limit_no_storage": "This bot was not approved for storage, so it cannot be given any.",
 			"admin_only_setting": "Only admins and the owner can change this setting.",
 			"role_forbidden": "You are not allowed to change this role."
 		},
@@ -1837,6 +1854,23 @@
 			"last_error": "last problem: {{message}}",
 			"never": "never",
 			"log": "Log",
+			"limits": {
+				"title": "Limits",
+				"hint": "How much of this server the bot may use. Saving restarts the bot. The server owner sets the highest values in the Settings tab.",
+				"memory_mb": "Memory",
+				"cpu_sec_per_minute": "Run time per minute",
+				"call_ms": "Longest single run",
+				"calls_per_minute": "Events per minute",
+				"http_per_minute": "Web requests per minute",
+				"storage_kb": "Stored data",
+				"from_package": "Package value {{value}}. Up to {{max}}.",
+				"range": "Enter a whole number from {{min}} to {{max}}.",
+				"reset": "Reset",
+				"reset_one": "Reset {{name}}",
+				"reset_all": "Reset all",
+				"save": "Save limits",
+				"saved_toast": "Limits saved"
+			},
 			"log_empty": "The bot has not written anything yet.",
 			"remove": "Remove",
 			"remove_title": "Remove {{name}}?",
@@ -1883,6 +1917,11 @@
 	},
 	"systemChat": {
 		"readOnly": "This is an automated account. Replies aren't delivered."
+	},
+	"composerAction": {
+		"blocked": "Unblock",
+		"blockedBot": "Restart",
+		"deleted": "Delete chat"
 	},
 	"composerNotice": {
 		"system": "This is a system conversation. You can't reply here.",
@@ -2087,6 +2126,9 @@
 		"file_not_found": "File not found.",
 		"file_open_failed": "Couldn't open the file.",
 		"file_too_large": "File is too large (max {{detail}} MB).",
+		"upload_user_full": "Your upload space is full ({{detail}} MB). Delete some files you sent, then try again.",
+		"upload_user_daily": "You can upload up to {{detail}} MB a day. Try again later.",
+		"upload_server_full": "Uploads are paused because the server is out of space. Messages still work.",
 		"insufficient_permissions": "You don't have permission to do that.",
 		"invalid_json": "The request was not understood.",
 		"invalid_role": "Role must be member or admin.",
@@ -2160,7 +2202,10 @@
 		"command_options_invalid": "The command options are not valid.",
 		"command_save_failed": "Couldn't save the commands.",
 		"command_unknown": "That command doesn't exist.",
+		"command_not_allowed": "That command is only for the bot's admins or the chat's admins.",
 		"dm_not_allowed": "Direct messages are not allowed here.",
+		"account_deleted": "This account has been deleted.",
+		"bot_blocked": "You blocked this bot. Unblock it to chat with it again.",
 		"interaction_expired": "This action has expired.",
 		"interaction_failed": "Couldn't send that to the bot.",
 		"interaction_no_message": "That action has no message to update.",
@@ -2976,6 +3021,7 @@
 			}
 		},
 		"composer": {
+			"menu": "Menu",
 			"commands": "Commands",
 			"usage": "Usage: {{usage}}",
 			"offline": "{{bot}} is offline and cannot answer right now.",
@@ -3010,6 +3056,7 @@
 			"cleared": "History cleared",
 			"remove": "Remove conversation",
 			"remove_message": "Remove the chat with {{bot}} from your list? You can start it again from Explore > Bots; the old messages stay hidden.",
+			"remove_and_block": "Also block this bot",
 			"removed": "Conversation removed",
 			"block": "Block bot",
 			"block_message": "Block {{bot}}? It can no longer message you or be started until you unblock it.",

@@ -4,6 +4,7 @@
 //
 //   - connecting to the gateway (or receiving signed webhooks) and reconnecting with backoff,
 //   - registering slash commands (/ping, /help, /roll, /poll, /counter, /menu, /spawn),
+//   - an owner-only command (/stats): the server enforces it and the handler checks the bot_role again,
 //   - answering interactions with a message, an edited message (update_message) and an acknowledgement,
 //   - buttons on a message (a counter and a poll) and the keyboard-replacing action menu,
 //   - creating a sub-bot (/spawn <name>): a bot of its own that shows "via @thisbot" and counts toward bots.max_sub_bots_per_bot,
@@ -113,7 +114,10 @@ type interaction struct {
 	ChannelID string `json:"channel_id"`
 	MessageID string `json:"message_id"`
 	User      struct {
+		ID       string `json:"id"`
 		Username string `json:"username"`
+		// BotRole is "owner" or "admin" for people who may manage this bot; the server sets it.
+		BotRole string `json:"bot_role"`
 	} `json:"user"`
 	Data struct {
 		Name     string         `json:"name"`
@@ -267,12 +271,26 @@ func roll(sides int) int {
 	return rand.Intn(sides) + 1
 }
 
+// stats is for the bot's owner and server admins only. The command is registered with access "bot_admins", so the
+// server already refuses everyone else; checking bot_role again keeps it safe if the registration ever changes. Never
+// decide this by username or by what a message says.
+func (b *bot) stats(botRole string) string {
+	if botRole == "" {
+		return "Only my owner and the server admins can see that."
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return fmt.Sprintf("Since I started: %d counters and %d polls.", len(b.counters), len(b.polls))
+}
+
 func (b *bot) onInteraction(ctx context.Context, in interaction) {
 	switch in.Type {
 	case "command":
 		switch in.Data.Name {
 		case "ping":
 			b.answer(ctx, in, "message", message{Text: "Pong! Hello, " + in.User.Username + "."})
+		case "stats":
+			b.answer(ctx, in, "message", message{Text: b.stats(in.User.BotRole)})
 		case "help":
 			b.answer(ctx, in, "message", message{Text: helpText})
 		case "roll":

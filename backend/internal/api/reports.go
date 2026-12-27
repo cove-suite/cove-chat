@@ -619,6 +619,8 @@ func (h *Handler) moderatorDelete(msg *models.Message, actorID string) {
 		h.Federation.Queue(store.FedMessageDelete, ch, msg)
 	}
 	if h.Bots != nil {
-		h.Bots.EmitMessageDelete(msg.ChannelID, msg.ID, actorID)
+		if !h.Store.BotBlockedInChat(msg.ChannelID) {
+			h.Bots.EmitMessageDelete(msg.ChannelID, msg.ID, actorID)
+		}
 	}
 }

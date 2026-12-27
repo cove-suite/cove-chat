@@ -37,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -77,6 +76,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** A message to scroll to once its chat is on screen (the reminder card, the list, or a reminder notification). */
 object PendingMessageJump {
@@ -229,8 +229,8 @@ internal fun ReminderCard(
                 Row(Modifier.height(IntrinsicSize.Min)) {
                     Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(accent))
                     Column(Modifier.padding(start = 8.dp)) {
-                        Text(quoted.author, color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(textDirection = TextDirection.Content))
-                        androidx.compose.material3.Text(body, color = textColor, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, style = TextStyle(textDirection = TextDirection.Content))
+                        Text(quoted.author, color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = TextDirection.Content))
+                        androidx.compose.material3.Text(body, color = textColor, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = TextDirection.Content))
                     }
                 }
             }

@@ -25,6 +25,7 @@ import androidx.core.view.WindowCompat
 import android.app.Activity
 import com.cove.chat.R
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.cove.chat.themes.ResolvedTheme
 import com.cove.chat.themes.ThemeColor
 import com.cove.chat.themes.ThemeMode
@@ -71,7 +72,14 @@ data class CoveExtendedColors(
     val accentBrandForeground: Color = CoveAccentBrandForegroundDark,
     /** The verified-bot badge's seal: fixed per mode, never the theme accent. */
     val verified: Color = CoveVerifiedDark,
-)
+) {
+    /**
+     * A list that opens above the message box (bot commands): the box's own fill, a shade lighter, with a darker edge.
+     * Derived from [card] like the web `--bar-raised` / `--bar-edge`, so a theme never has to set them.
+     */
+    val barRaised: Color get() = lerp(card, Color.White, if (dark) 0.03f else 0.6f)
+    val barEdge: Color get() = lerp(card, Color.Black, if (dark) 0.55f else 0.26f)
+}
 
 private val DarkExtendedColors = CoveExtendedColors(
     chatCanvas = CoveBackgroundDark,
@@ -223,7 +231,10 @@ object ThemeSettings {
     val dark: Boolean get() = ThemeState.resolved.mode == ThemeMode.Dark
 }
 
-/** Vazirmatn variable font, the same face the web client ships (client-web/public). */
+/**
+ * Vazirmatn variable font, the same face the web client ships (client-web/public). Only its line metrics differ: ascent
+ * 1.1405em and descent 0.4215em, the values the web sets in its @font-face, so capitals sit in the middle of a line.
+ */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 val CoveFontFamily = FontFamily(
     listOf(400, 500, 600, 700).map { w ->
@@ -236,18 +247,28 @@ val CoveFontFamily = FontFamily(
 )
 
 /**
+ * The style every text starts from. Use `CoveTextStyle.copy(...)` instead of a new `TextStyle(...)`: a style without the
+ * font family falls back to the phone's font, which shows in Persian and Arabic.
+ */
+val CoveTextStyle = TextStyle(
+    fontFamily = CoveFontFamily,
+    lineHeight = 1.35.em,
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+)
+
+/**
  * When the layout direction differs from the language's text direction, every UI string takes its paragraph direction
  * from its own content, so an English sentence keeps its punctuation in a right-to-left layout and the reverse. Alignment
  * still follows the layout start. When they agree this is empty, so nothing changes.
  */
 /** The UI-string base style of the current layout direction; [com.cove.chat.ui.components.Text] merges it under its own style. */
-val LocalUiTextBase = staticCompositionLocalOf { TextStyle() }
+val LocalUiTextBase = staticCompositionLocalOf { CoveTextStyle }
 
 internal fun uiTextBase(): TextStyle {
     val lang = com.cove.chat.ui.components.AppLanguage
     val mismatch = lang.isRtl != lang.languageTextIsRtl(lang.code)
-    return if (!mismatch) TextStyle()
-    else TextStyle(
+    return if (!mismatch) CoveTextStyle
+    else CoveTextStyle.copy(
         textDirection = androidx.compose.ui.text.style.TextDirection.Content,
         textAlign = if (lang.isRtl) androidx.compose.ui.text.style.TextAlign.Right else androidx.compose.ui.text.style.TextAlign.Left
     )
@@ -256,12 +277,7 @@ internal fun uiTextBase(): TextStyle {
 private fun coveTypography(): Typography {
     val base = Typography()
     val dir = uiTextBase()
-    fun TextStyle.f() = merge(dir).copy(
-        fontFamily = CoveFontFamily,
-        lineHeight = 1.35.em,
-        // Vazirmatn has tall, asymmetric ascent/descent; centre glyphs in the line box so text sits centred in inputs and bars.
-        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
-    )
+    fun TextStyle.f() = merge(dir)
     return Typography(
         displayLarge = base.displayLarge.f(), displayMedium = base.displayMedium.f(), displaySmall = base.displaySmall.f(),
         headlineLarge = base.headlineLarge.f(), headlineMedium = base.headlineMedium.f(), headlineSmall = base.headlineSmall.f(),

@@ -22,6 +22,7 @@ import (
 	"cove/backend/internal/middleware"
 	"cove/backend/internal/models"
 	"cove/backend/internal/packs"
+	"cove/backend/internal/quota"
 	"cove/backend/internal/sso"
 	"cove/backend/internal/storage"
 	"cove/backend/internal/store"
@@ -32,6 +33,8 @@ type ChannelBroadcaster interface {
 	BroadcastChannelUpdated(ch *models.Channel)
 	BroadcastMemberJoined(channelID string, userID string)
 	BroadcastMemberLeft(channelID string, userID string)
+	// BroadcastAccountDeleted tells the members of a direct chat that the other account was deleted.
+	BroadcastAccountDeleted(channelID string, userID string)
 	BroadcastMemberRoleUpdated(channelID string, userID string, role int)
 	BroadcastPresence(userID string, status string)
 	BroadcastRelationshipUpdate(targetUserID string, rel *models.Relationship)
@@ -68,9 +71,11 @@ type Handler struct {
 	// The admin panel switches its mode live.
 	GeoManager *geoip.Manager
 	// LoginNotifications makes the Cove account message a user when they sign in from a new device.
-	LoginNotifications  bool
-	KEK                 []byte
-	Storage             storage.BlobStorage
+	LoginNotifications bool
+	KEK                []byte
+	Storage            storage.BlobStorage
+	// Uploads keeps uploaded files inside the [uploads] limits. Nil means no limits.
+	Uploads             *quota.Guard
 	TokenTTL            time.Duration
 	MaxFileSizeMB       int
 	MaxVideoSizeMB      int
@@ -466,6 +471,7 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("PATCH /api/bots/me/channels/{id}/messages/{mid}", protectBotChannel(models.ScopeMessagesSend, h.EditBotMessage))
 	mux.Handle("DELETE /api/bots/me/channels/{id}/messages/{mid}", protectBotChannel(models.ScopeMessagesSend, h.DeleteBotMessage))
 	mux.Handle("GET /api/bots/me/channels/{id}/members", protectBotChannel(models.ScopeMembersRead, h.ListBotMembers))
+	mux.Handle("GET /api/bots/me/channels/{id}/members/{uid}", protectBotChannel(models.ScopeMembersRead, h.GetBotMember))
 	mux.Handle("PUT /api/bots/me/channels/{id}/keyboard", protectBotChannel(models.ScopeMessagesSend, h.SetKeyboard))
 	mux.Handle("DELETE /api/bots/me/channels/{id}/keyboard", protectBotChannel(models.ScopeMessagesSend, h.DeleteKeyboard))
 	mux.Handle("POST /api/bots/me/dm", protectBot(h.OpenBotDM))

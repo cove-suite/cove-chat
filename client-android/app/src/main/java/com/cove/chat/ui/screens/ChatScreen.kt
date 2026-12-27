@@ -81,7 +81,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -121,6 +120,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.cove.chat.ui.theme.CoveTextStyle
 
 private val TimeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH)
 private val DateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
@@ -619,7 +619,9 @@ fun ChatScreen(
     val isDm = channel?.isDirectMessage == true
     var peerBlocked by remember(channelId) { mutableStateOf(false) }
     // A direct chat with someone the user blocked keeps the composer bar but cannot send (re-read after the profile closes).
-    LaunchedEffect(channelId, isDm, showProfile) {
+    // Bumped after a block or unblock made in this chat, to read the relation again.
+    var relationsVersion by remember(channelId) { mutableStateOf(0) }
+    LaunchedEffect(channelId, isDm, showProfile, relationsVersion) {
         val peer = channel?.takeIf { it.isDirectMessage }?.members?.firstOrNull { it != me }
         if (peer != null) app.apiClient.getRelationships().onSuccess { rels -> peerBlocked = rels.any { it.type == "blocked" && it.toUserId == peer } }
         else peerBlocked = false
@@ -634,7 +636,10 @@ fun ChatScreen(
     val typingText = TypingLogic.summary(typerIds.map { names[it] })
     val appStarted = rememberIsStarted()
     LaunchedEffect(appStarted) { if (!appStarted) drafts.flushAll() }
-    val restriction = ComposerRestriction.of(channel?.isSystemChat == true, peerBlocked)
+    val restriction = channel.let { ch ->
+        val peer = ch?.takeIf { it.isDirectMessage }?.members?.firstOrNull { it != me }
+        ComposerRestriction.of(ch?.isSystemChat == true, peerBlocked, ch?.memberBots?.get(peer) == true, ch?.memberStatuses?.get(peer) == "deleted")
+    }
     val composerShown = restriction == null && editing == null
     val typingSender = remember(channelId) { TypingLogic.Sender({ System.currentTimeMillis() }, { app.preferencesManager.sendTypingIndicators }) }
     LaunchedEffect(input, appStarted, composerShown) {
@@ -1278,6 +1283,19 @@ fun ChatScreen(
             isSaved = isSaved,
             typingText = typingText,
             restriction = restriction,
+            onRestrictionAction = { r, done ->
+                val peer = channel?.members?.firstOrNull { it != me }
+                if (r == ComposerRestriction.Deleted || peer == null) { botConfirm = "delete"; done() }
+                else scope.launch {
+                    app.apiClient.relationshipAction(peer, "unblock").onSuccess {
+                        peerBlocked = false
+                        relationsVersion++
+                        // Restarting a bot also tells it the person is back, like its Start button.
+                        if (r == ComposerRestriction.BlockedBot) app.apiClient.startBot(peer).onFailure { toast(it.message ?: "Couldn't start the bot.") }
+                    }.onFailure { toast(it.message ?: "Couldn't unblock.") }
+                    done()
+                }
+            },
             sharedWith = sharedWith,
             title = title,
             myRole = myRole,
@@ -1339,6 +1357,7 @@ fun ChatScreen(
         botConfirmState = botConfirmState,
         channelId = channelId,
         onBack = onBack,
+        onBlocked = { relationsVersion++ },
         onStartCall = onStartCall,
         onStartWhisper = onStartWhisper,
         onOpenChat = onOpenChat,
@@ -1724,6 +1743,8 @@ private fun ChatSync(
             when (e.code) {
                 "location_invalid" -> { com.cove.chat.location.LiveShareManager.cancelExpected(channelId); toast("That location could not be sent.") }
                 "federation_unsupported_type" -> { com.cove.chat.location.LiveShareManager.cancelExpected(channelId); toast("Locations cannot be sent to chats shared with another server.") }
+                "account_deleted" -> toast("This account has been deleted.")
+                "bot_blocked" -> toast("You blocked this bot. Unblock it to chat with it again.")
                 "poll_unsupported" -> toast("Polls aren't available in shared chats.")
                 "poll_invalid" -> toast("That poll isn't valid.")
                 "slow_mode" -> {
@@ -2332,6 +2353,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatComposer(
     isSaved: Boolean,
     typingText: String,
     restriction: ComposerRestriction?,
+    onRestrictionAction: (ComposerRestriction, () -> Unit) -> Unit,
     sharedWith: List<String>,
     title: String,
     myRole: Int,
@@ -2386,9 +2408,21 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatComposer(
 
     // Slash-command suggestions: tapping one inserts it.
     val slashTyped = if (botsSupported && mentionQuery == null) com.cove.chat.bots.BotLogic.slashQuery(input) else null
-    val slashMatches = slashTyped?.let { com.cove.chat.bots.BotLogic.filterCommands(commands, it) }.orEmpty()
+    // The bot's Menu button lists every command. The text it was opened on is kept: typing anything closes it.
+    val peerBot = channel?.takeIf { it.isDirectMessage }?.let { ch -> ch.members.firstOrNull { it != me && ch.memberBots[it] == true } }
+    val hasMenu = botsSupported && peerBot != null && commands.isNotEmpty() && editing == null && restriction == null && !recording && pendingVoice == null && !keyboardView.showMenu
+    var menuFor by remember(channel?.id) { mutableStateOf<String?>(null) }
+    val menuOpen = hasMenu && menuFor == input
+    val slashMatches = if (menuOpen) commands else slashTyped?.let { com.cove.chat.bots.BotLogic.filterCommands(commands, it) }.orEmpty()
+    androidx.activity.compose.BackHandler(enabled = menuOpen) { menuFor = null }
     if (slashMatches.isNotEmpty()) {
-        SlashSuggestions(slashMatches, onPick = { input = com.cove.chat.bots.BotLogic.commandInsertText(it, commands) })
+        SlashSuggestions(slashMatches, avatars = channel?.memberAvatars.orEmpty(), onPick = { cmd ->
+            menuFor = null
+            // Picked from the Menu, a command that takes nothing is sent at once.
+            if (menuOpen && cmd.options.isEmpty()) scope.launch {
+                interact(com.cove.chat.bots.InteractionRequest(type = "command", botId = cmd.botId, command = cmd.name), cmd.botUsername, null)
+            } else input = com.cove.chat.bots.BotLogic.commandInsertText(cmd, commands)
+        })
     }
     // A persistent action menu the user closed comes back from this strip.
     if (keyboardView.showToggle && activeKeyboard != null) {
@@ -2404,7 +2438,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatComposer(
         }
     }
 
-    if (restriction != null) {
+    if (restriction?.isAction == true) {
+        var busy by remember(restriction) { mutableStateOf(false) }
+        ComposerAction(restriction, busy, onClick = { busy = true; onRestrictionAction(restriction) { busy = false } })
+    } else if (restriction != null) {
         ComposerNotice(restriction)
     } else if (keyboardView.showMenu && activeKeyboard != null) {
         // The bot's action menu REPLACES the composer's input area until the user switches back to typing.
@@ -2462,6 +2499,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatComposer(
         scheduledCount = scheduledHere.size,
         onOpenScheduled = { scheduledListOpen = true },
         slowModeWaitSeconds = slowRemaining,
+        commandMenuOpen = if (hasMenu) menuOpen else null,
+        onToggleCommandMenu = { menuFor = if (menuOpen) null else input },
         onFocusChange = { composerFocused = it }
     )
 }
@@ -2508,6 +2547,7 @@ private fun ChatDialogs(
     botConfirmState: androidx.compose.runtime.MutableState<String?>,
     channelId: String,
     onBack: () -> Unit,
+    onBlocked: () -> Unit,
     onStartCall: (Boolean) -> Unit,
     onStartWhisper: (String, String) -> Unit,
     onOpenChat: (String, String) -> Unit,
@@ -2584,7 +2624,7 @@ private fun ChatDialogs(
                 messages = emptyList(); olderCursor = null; hasMore = false
                 com.cove.chat.data.local.ClientCache.writeMessages(channelId, emptyList())
             },
-            channelId = channelId, scope = scope, onBack = onBack
+            channelId = channelId, scope = scope, onBack = onBack, onBlocked = onBlocked
         )
     }
 
@@ -2782,23 +2822,35 @@ private fun ChatConfirmDialog(
     onCleared: () -> Unit,
     channelId: String,
     scope: kotlinx.coroutines.CoroutineScope,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onBlocked: () -> Unit
 ) {
+    var alsoBlock by remember(action) { mutableStateOf(false) }
     val api = CoveApp.instance.apiClient
     val context = LocalContext.current
     fun toast(msg: String) = I18nToast.make(context, msg, Toast.LENGTH_SHORT).show()
     val botPeerId = channel?.members?.firstOrNull { it != me }.orEmpty()
     val botName = channel?.memberNames?.get(botPeerId) ?: "the bot"
     com.cove.chat.ui.components.CoveConfirmDialog(
-        title = when (action) { "clear" -> "Clear history"; "remove" -> "Remove conversation"; else -> "Block bot" },
+        title = when (action) { "clear" -> "Clear history"; "remove" -> "Remove conversation"; "delete" -> "Delete chat"; else -> "Block bot" },
         message = when (action) {
             "clear" -> if (isSaved) "Clear everything in Saved Messages? This can't be undone."
                 else "Clear your messages with $botName? This only affects your side; $botName keeps its own copy. The chat stays in your list."
             "remove" -> "Remove the chat with $botName from your list? You can start it again from Explore > Bots; the old messages stay hidden."
+            "delete" -> "Delete this chat from your list? This account no longer exists, so you can't start it again."
             else -> "Block $botName? It can no longer message you or be started until you unblock it."
         },
-        confirmLabel = when (action) { "clear" -> "Clear history"; "remove" -> "Remove conversation"; else -> "Block bot" },
+        confirmLabel = when (action) { "clear" -> "Clear history"; "remove" -> "Remove conversation"; "delete" -> "Delete chat"; else -> "Block bot" },
         destructive = true,
+        extra = if (action == "remove") ({
+            Row(
+                Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Checkbox) { alsoBlock = !alsoBlock }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                androidx.compose.material3.Checkbox(checked = alsoBlock, onCheckedChange = null)
+                Text("Also block this bot", fontSize = 14.sp, color = CoveTheme.extendedColors.textPrimary)
+            }
+        }) else null,
         onDismiss = onDismiss,
         onConfirm = {
             onDismiss()
@@ -2808,9 +2860,12 @@ private fun ChatConfirmDialog(
                         onCleared()
                         toast("History cleared")
                     }.onFailure { toast(it.message ?: "Couldn't clear the history.") }
-                    "remove" -> api.deleteChannel(channelId).onSuccess { toast("Conversation removed"); onBack() }
+                    "remove", "delete" -> (if (alsoBlock) api.relationshipAction(botPeerId, "block") else Result.success(Unit))
+                        // Blocked first: if that fails the chat is still here to try again.
+                        .mapCatching { api.deleteChannel(channelId).getOrThrow() }
+                        .onSuccess { toast("Conversation removed"); onBack() }
                         .onFailure { toast(it.message ?: "Couldn't remove the conversation.") }
-                    else -> api.relationshipAction(botPeerId, "block").onSuccess { toast("$botName blocked") }
+                    else -> api.relationshipAction(botPeerId, "block").onSuccess { onBlocked(); toast("$botName blocked") }
                         .onFailure { toast(it.message ?: "Couldn't block the bot.") }
                 }
             }
@@ -3276,7 +3331,7 @@ private fun MessageRow(
                                                 Text(
                                                     author, color = com.cove.chat.ui.components.senderNameColor(m.senderId, c.dark), fontSize = 13.sp,
                                                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                                    style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+                                                    style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
                                                 )
                                                 if (isBot) { Spacer(Modifier.width(6.dp)); com.cove.chat.ui.components.BotBadge(parent = botParent, verified = botVerified) }
                                                 if (remoteDomain != null) { Spacer(Modifier.width(6.dp)); com.cove.chat.ui.components.RemoteBadge(remoteDomain) }
@@ -3288,8 +3343,8 @@ private fun MessageRow(
                                                 ) {
                                                     Box(Modifier.width(3.dp).fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(accent))
                                                     Column(Modifier.padding(start = 8.dp)) {
-                                                        Text(quotedAuthor ?: "Original message", color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
-                                                        Text(quoted?.let { quoteOf(it) } ?: "Tap to find the original", color = bubbleFg.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                                                        Text(quotedAuthor ?: "Original message", color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                                                        Text(quoted?.let { quoteOf(it) } ?: "Tap to find the original", color = bubbleFg.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
                                                     }
                                                 }
                                             }
@@ -3400,8 +3455,8 @@ private fun MessageRow(
                         Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.padding(vertical = 6.dp)) {
-                            Text(quotedAuthor ?: "Original message", color = MaterialTheme.colorScheme.primary, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, maxLines = 1, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
-                            Text(quoted?.let { quoteOf(it) } ?: "Tap to find the original", color = c.textMuted, fontSize = CoveType.caption.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                            Text(quotedAuthor ?: "Original message", color = MaterialTheme.colorScheme.primary, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, maxLines = 1, style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                            Text(quoted?.let { quoteOf(it) } ?: "Tap to find the original", color = c.textMuted, fontSize = CoveType.caption.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
                         }
                     }
                 }

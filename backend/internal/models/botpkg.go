@@ -31,6 +31,17 @@ type BotLimits struct {
 	HTTPPerMinute   int `json:"http_per_minute"`
 }
 
+// BotLimitOverride is what a server admin set for a code bot's limits after the install. A field that is 0 is not
+// overridden: the bot gets what its package asked for. A set field is capped by the server's current maximum.
+type BotLimitOverride struct {
+	CallMS          int `json:"call_ms,omitempty"`
+	MemoryMB        int `json:"memory_mb,omitempty"`
+	CallsPerMinute  int `json:"calls_per_minute,omitempty"`
+	CPUSecPerMinute int `json:"cpu_sec_per_minute,omitempty"`
+	StorageKB       int `json:"storage_kb,omitempty"`
+	HTTPPerMinute   int `json:"http_per_minute,omitempty"`
+}
+
 // BotUsage is what the runtime measured, saved about every half minute by the node that runs the bot.
 type BotUsage struct {
 	Calls        int64      `json:"calls"`
@@ -71,6 +82,8 @@ type BotPackage struct {
 
 	Approved BotPermissions `json:"approved"`
 	Limits   BotLimits      `json:"limits"`
+	// LimitOverride is the admin's override of the limits; nil when there is none. It is kept across updates.
+	LimitOverride *BotLimitOverride `json:"limit_override,omitempty"`
 	// SettingsSealed is the settings JSON sealed with the server key (nonce+ciphertext). Never returned as is.
 	SettingsSealed []byte `json:"settings_sealed,omitempty"`
 

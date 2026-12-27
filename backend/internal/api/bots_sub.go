@@ -50,7 +50,8 @@ func (h *Handler) removeBotTree(actor *models.User, b *models.Bot) error {
 	return h.removeBot(actor, b)
 }
 
-// removeBot deletes one bot: closes its connections, removes its data and tells the channels it left.
+// removeBot deletes one bot: closes its connections, removes its data and tells the channels it left and the people
+// in its direct chats, which now read as chats with a deleted account.
 func (h *Handler) removeBot(actor *models.User, b *models.Bot) error {
 	name := b.ID
 	if u, err := h.Store.GetUser(b.ID); err == nil {
@@ -59,13 +60,16 @@ func (h *Handler) removeBot(actor *models.User, b *models.Bot) error {
 	if h.Bots != nil {
 		h.Bots.DisconnectBot(b.ID)
 	}
-	channels, err := h.Store.DeleteBot(b.ID)
+	channels, dms, err := h.Store.DeleteBot(b.ID)
 	if err != nil {
 		return err
 	}
 	if h.Hub != nil {
 		for _, ch := range channels {
 			h.Hub.BroadcastMemberLeft(ch, b.ID)
+		}
+		for _, ch := range dms {
+			h.Hub.BroadcastAccountDeleted(ch, b.ID)
 		}
 	}
 	if actor != nil {

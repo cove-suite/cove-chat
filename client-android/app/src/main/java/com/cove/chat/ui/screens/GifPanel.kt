@@ -59,7 +59,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.cove.chat.ui.components.BubbleTimeOverlay
@@ -82,6 +81,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /**
  * Whether the server has the GIF picker on, asked once per few minutes. Null means off (or unreachable): the panel then
@@ -232,7 +232,7 @@ fun GifTab(info: GifInfo?, onGif: (GifResult) -> Unit) {
             Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) Text("Search GIFs", color = c.textMuted, fontSize = 14.sp)
                 BasicTextField(
-                    query, { query = it.take(GifLogic.MAX_QUERY) }, singleLine = true, textStyle = TextStyle(color = c.textPrimary, fontSize = 15.sp),
+                    query, { query = it.take(GifLogic.MAX_QUERY) }, singleLine = true, textStyle = CoveTextStyle.copy(color = c.textPrimary, fontSize = 15.sp),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth().semantics { contentDescription = t("Search GIFs") },
                 )
             }

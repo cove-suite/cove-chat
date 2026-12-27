@@ -33,17 +33,17 @@ type Timer struct {
 //	reaction     channel_id, reaction{message_id,emoji,added}, user
 //	schedule     schedule{name,payload}
 type guestEvent struct {
-	V         int            `json:"v"`
-	Type      string         `json:"type"`
-	Bot       guestBot       `json:"bot"`
-	ChannelID string         `json:"channel_id,omitempty"`
-	User      *bots.Author   `json:"user,omitempty"`
-	Message   *guestMessage  `json:"message,omitempty"`
+	V         int               `json:"v"`
+	Type      string            `json:"type"`
+	Bot       guestBot          `json:"bot"`
+	ChannelID string            `json:"channel_id,omitempty"`
+	User      *bots.Author      `json:"user,omitempty"`
+	Message   *guestMessage     `json:"message,omitempty"`
 	Location  *bots.LocationDTO `json:"location,omitempty"`
 	Contact   *bots.ContactDTO  `json:"contact,omitempty"`
-	Command   *guestCommand  `json:"command,omitempty"`
-	Reaction  *guestReaction `json:"reaction,omitempty"`
-	Schedule  *Timer         `json:"schedule,omitempty"`
+	Command   *guestCommand     `json:"command,omitempty"`
+	Reaction  *guestReaction    `json:"reaction,omitempty"`
+	Schedule  *Timer            `json:"schedule,omitempty"`
 }
 
 type guestBot struct {
@@ -72,19 +72,20 @@ type guestReaction struct {
 
 // translator turns dispatcher events into guest events, for the events the bot asked for and the admin approved.
 type translator struct {
-	bot      guestBot
-	events   map[string]bool
-	commands map[string]bool
+	bot    guestBot
+	events map[string]bool
+	// commands maps each command of the manifest to its access ("" = everyone).
+	commands map[string]string
 }
 
 func newTranslator(botID, username string, perm models.BotPermissions, m *botpkg.Manifest) *translator {
-	t := &translator{bot: guestBot{ID: botID, Username: username}, events: map[string]bool{}, commands: map[string]bool{}}
+	t := &translator{bot: guestBot{ID: botID, Username: username}, events: map[string]bool{}, commands: map[string]string{}}
 	for _, e := range perm.Events {
 		t.events[e] = true
 	}
 	if m != nil {
 		for _, c := range m.Commands {
-			t.commands[c.Name] = true
+			t.commands[c.Name] = c.Access
 		}
 	}
 	return t
@@ -119,7 +120,12 @@ func (t *translator) translate(eventType string, payload json.RawMessage) ([]byt
 			break
 		}
 		ev.Message = &guestMessage{ID: m.ID, Text: m.Content, ReplyTo: m.ReplyToID, Mentioned: m.Mentioned}
-		if name, args, ok := t.typedCommand(m.Content); ok && t.events[botpkg.EventCommands] {
+		name, args, typed := t.typedCommand(m.Content)
+		// A restricted command from someone else reaches the bot neither as a command nor as a plain message.
+		if typed && !t.allowed(name, m.Author) {
+			return nil, false
+		}
+		if typed && t.events[botpkg.EventCommands] {
 			ev.Type, ev.Command = "command", &guestCommand{Name: name, Args: args}
 			break
 		}
@@ -136,7 +142,10 @@ func (t *translator) translate(eventType string, payload json.RawMessage) ([]byt
 			Name    string         `json:"name"`
 			Options map[string]any `json:"options"`
 		}
-		if json.Unmarshal(in.Data, &d) != nil || !t.commands[d.Name] {
+		if json.Unmarshal(in.Data, &d) != nil {
+			return nil, false
+		}
+		if _, known := t.commands[d.Name]; !known || !t.allowed(d.Name, in.User) {
 			return nil, false
 		}
 		args, _ := d.Options["args"].(string)
@@ -174,6 +183,11 @@ func (t *translator) translate(eventType string, payload json.RawMessage) ([]byt
 	return out, err == nil
 }
 
+// allowed reports whether the person may use the command; their roles are the server's, set for this bot.
+func (t *translator) allowed(command string, who bots.Author) bool {
+	return models.CommandAllowed(t.commands[command], who.ChatRole, who.BotRole)
+}
+
 // typedCommand recognises a message that starts with ! or / and the name of one of the bot's commands.
 func (t *translator) typedCommand(text string) (name, args string, ok bool) {
 	text = strings.TrimSpace(text)
@@ -185,7 +199,7 @@ func (t *translator) typedCommand(text string) (name, args string, ok bool) {
 		name, args = name[:i], name[i+1:]+" "+args
 	}
 	name = strings.ToLower(name)
-	if !t.commands[name] {
+	if _, known := t.commands[name]; !known {
 		return "", "", false
 	}
 	return name, strings.TrimSpace(args), true

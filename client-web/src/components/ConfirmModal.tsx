@@ -11,6 +11,8 @@ interface ConfirmModalProps {
 	onConfirm: () => void;
 	title: string;
 	message: string;
+	/** Extra content under the message, such as a checkbox. */
+	children?: React.ReactNode;
 	confirmText?: string;
 	cancelText?: string;
 	variant?: 'danger' | 'primary';
@@ -29,6 +31,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 	onConfirm,
 	title,
 	message,
+	children,
 	confirmText,
 	cancelText,
 	variant = 'primary',
@@ -65,6 +68,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 				)}
 				<p className="text-sm leading-relaxed text-muted-foreground">{message}</p>
 			</div>
+			{children}
 		</ModalShell>
 	);
 };

@@ -27,6 +27,9 @@ import { Folders } from '@/domains/folders/lazy';
 import { CHAT_DRAG_TYPE } from '@/domains/folders/utils/drag';
 import type { AuthUser, Channel } from '@/types/api';
 
+/** The `Name: ` a message preview starts with, or an empty string. */
+const previewSender = (preview: string) => /^[^:\n]{1,40}: /.exec(preview)?.[0] ?? '';
+
 interface ChannelRowProps {
 	ch: Channel;
 	isGroup: boolean;
@@ -135,6 +138,8 @@ export const ChannelRow = memo(
 					? ch.description || t('sidebar.members_count', { count: ch.members?.length ?? 0 })
 					: t(`status.${normalizeStatus(otherStatus)}`));
 
+		const sender = subtitle === ch.last_message_preview ? previewSender(subtitle) : '';
+
 		const avatarNode = (
 			<div className="pointer-events-none relative shrink-0">
 				{saved ? (
@@ -235,21 +240,33 @@ export const ChannelRow = memo(
 						// push its punctuation and ellipsis to the wrong end. A draft keeps the UI's direction for its
 						// prefix and isolates the typed text (bdi) instead.
 						dir={draft ? undefined : 'auto'}
+						data-testid="row-line"
 						className={cn(
-							'mt-0.5 align-ui-start truncate text-xs leading-4',
+							// As wide as its text and at the row's start, so it sits under the name in any script.
+							'mt-0.5 flex max-w-full self-start text-xs leading-4',
 							hasVoice ? 'font-medium text-success' : isActive ? 'text-foreground/75' : 'text-muted-foreground/80',
 						)}
 					>
 						{/* Previews are plain text; emoji go through the same renderer as chat messages so they never show as boxes. */}
 						{draft ? (
 							<>
-								<span className="font-medium text-draft">{t('drafts.prefix')}</span>{' '}
-								<bdi data-testid="row-draft">
+								<span className="shrink-0 whitespace-pre font-medium text-draft">{`${t('drafts.prefix')} `}</span>
+								<bdi data-testid="row-draft" className="min-w-0 truncate">
 									<EmojiText text={draft} em={1.25} />
 								</bdi>
 							</>
 						) : (
-							<EmojiText text={subtitle} em={1.25} />
+							<>
+								{/* Apart from the text: in one line, "You: " before a long Farsi message would cut off its beginning, not its end. */}
+								{sender && (
+									<span className="max-w-32 shrink-0 overflow-hidden text-ellipsis whitespace-pre">
+										<EmojiText text={sender} em={1.25} />
+									</span>
+								)}
+								<span dir="auto" className="min-w-0 truncate">
+									<EmojiText text={subtitle.slice(sender.length)} em={1.25} />
+								</span>
+							</>
 						)}
 					</span>
 				</div>

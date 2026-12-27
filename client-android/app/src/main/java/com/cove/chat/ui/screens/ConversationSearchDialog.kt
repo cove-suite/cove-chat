@@ -56,7 +56,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +80,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.cove.chat.ui.theme.CoveTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.cove.chat.ui.theme.CoveTextStyle
 
 internal enum class SearchFilter { All, Dms, Channels, Explore, Bots }
 
@@ -243,7 +243,7 @@ fun ConversationSearchDialog(
                 }
                 BasicTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
-                    textStyle = TextStyle(color = c.textPrimary, fontSize = CoveType.body.fontSize),
+                    textStyle = CoveTextStyle.copy(color = c.textPrimary, fontSize = CoveType.body.fontSize),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus)
                 )

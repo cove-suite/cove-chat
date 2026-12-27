@@ -60,6 +60,7 @@ import { useShortcodeAutocomplete } from '@/domains/emoji/hooks/use-shortcode-au
 import { ShortcodePopup } from '@/domains/emoji/components/shortcode-popup';
 import type { PackItem } from '@/domains/stickers/types/stickers.types';
 import { ActionMenu } from '@/domains/bots/components/action-menu';
+import { CommandMenuButton } from '@/domains/bots/components/command-menu-button';
 import { SlashPopup } from '@/domains/bots/components/slash-popup';
 import { useChannelKeyboard } from '@/domains/bots/hooks/use-channel-keyboard';
 import { useSlashCommands } from '@/domains/bots/hooks/use-slash-commands';
@@ -194,6 +195,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 	});
 
 	const isDirect = isDirectMessage(channel);
+	const botPeer = isDirect ? channel.members?.find((id) => id !== user?.id && channel.member_bots?.[id]) : undefined;
 	const displayName = getChannelDisplayName(channel, user?.id || '');
 	const target = isSavedChannel(channel) ? displayName : `${isDirect ? '@' : '#'}${displayName}`;
 
@@ -259,7 +261,16 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 	};
 
 	const insertCommand = (c: Parameters<typeof slash.pick>[0]) => {
-		const text = slash.pick(c);
+		let text = slash.pick(c);
+		if (slash.menuOpen) {
+			slash.closeMenu();
+			// Picked from the Menu: a command that takes nothing is sent at once, and what was typed stays.
+			if (!c.options?.length) {
+				void slash.run(text);
+				return;
+			}
+			if (!inputText.startsWith('/')) text += inputText;
+		}
 		setInputText(text);
 		setTimeout(() => {
 			inputRef.current?.focus();
@@ -417,8 +428,8 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 				pickFiles(pasted);
 			}}
 			className={cn(
-				'relative flex min-h-[52px] shrink-0 flex-col justify-center border-t border-border/50 bg-secondary pb-[max(7px,env(safe-area-inset-bottom))] pt-[6px]',
-				'px-4',
+				'relative flex min-h-[52px] shrink-0 flex-col justify-center border-t border-bar-edge bg-secondary pb-[max(7px,env(safe-area-inset-bottom))] pt-[6px]',
+				'px-3',
 			)}
 		>
 			<TypingIndicator channel={channel} />
@@ -457,9 +468,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 				/>
 			) : (
 			<div
-				className={cn(
-					'relative flex min-h-[38px] flex-col justify-center overflow-hidden rounded-[19px] border border-field hover:border-input bg-background text-flat transition-colors',
-				)}
+				className="relative flex min-h-[38px] flex-col justify-center"
 			>
 			{slash.hint && (
 				<div className="border-b border-border/60 px-4 py-1 text-xs text-muted-foreground" dir="auto">
@@ -476,8 +485,17 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 					<LinkPreviewChip url={preview.url} status={preview.status} page={preview.page} onRemove={preview.dismiss} />
 				)}
 
-				<div className="flex items-end gap-1 px-0.5">
+				<div className="flex items-end gap-1">
 					<div className="flex h-9 shrink-0 items-center">
+						{botPeer && slash.hasCommands && (
+							<CommandMenuButton
+								open={slash.isOpen}
+								onToggle={(byKeyboard) => {
+									slash.toggleMenu();
+									if (byKeyboard) inputRef.current?.focus();
+								}}
+							/>
+						)}
 						<AttachMenu
 							onPick={filePicker.open}
 							onLocation={canLocation ? () => setLocationOpen(true) : undefined}
@@ -573,7 +591,7 @@ export const ChatInputArea: React.FC<ChatInputAreaProps> = ({
 			)}
 
 			{slash.isOpen && (
-				<SlashPopup items={slash.matches} selectedIndex={slash.selectedIndex} onHover={slash.setSelectedIndex} onPick={insertCommand} />
+				<SlashPopup items={slash.matches} avatars={channel.member_avatars} selectedIndex={slash.selectedIndex} onHover={slash.setSelectedIndex} onPick={insertCommand} onDismiss={slash.closeMenu} />
 			)}
 
 			{mentions.isOpen && (

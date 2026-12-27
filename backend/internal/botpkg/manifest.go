@@ -133,6 +133,8 @@ type Command struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
 	Options     []CommandOption `json:"options,omitempty"`
+	// Access is who may use the command: "everyone" (default), "chat_admins" or "bot_admins".
+	Access string `json:"access,omitempty"`
 }
 
 // CommandOption is one argument of a command: string, integer or boolean.
@@ -364,6 +366,11 @@ func (m *Manifest) validateCommands() error {
 		if c.Description == "" || runes(c.Description) > 100 || hasControl(c.Description) {
 			return bad(f+".description", "must be 1-100 characters")
 		}
+		switch c.Access {
+		case "", models.CommandAccessEveryone, models.CommandAccessChatAdmins, models.CommandAccessBotAdmins:
+		default:
+			return bad(f+".access", "must be everyone, chat_admins or bot_admins")
+		}
 		if len(c.Options) > maxCommandOpts {
 			return bad(f+".options", "has more than %d options", maxCommandOpts)
 		}
@@ -551,11 +558,32 @@ func DiffPermissions(approved, asked models.BotPermissions) Diff {
 	return d
 }
 
+// checkRulesCommands refuses rules that answer a command the manifest restricts: rules commands run for everyone, so
+// a typed !name would get around the restriction.
+func (m *Manifest) checkRulesCommands(rules *Rules) error {
+	if rules == nil {
+		return nil
+	}
+	restricted := map[string]bool{}
+	for _, c := range m.Commands {
+		restricted[c.Name] = c.Access != "" && c.Access != models.CommandAccessEveryone
+	}
+	for _, c := range rules.Definition.Commands {
+		if restricted[c.Name] {
+			return bad("commands", "%q is restricted in the manifest and also answered by rules.json, which runs for everyone", c.Name)
+		}
+	}
+	return nil
+}
+
 // CommandsFor returns the slash commands to register for the manifest's own commands.
 func (m *Manifest) CommandsFor(botID string) []*models.BotCommand {
 	var out []*models.BotCommand
 	for _, c := range m.Commands {
-		bc := &models.BotCommand{BotID: botID, Name: c.Name, Description: c.Description}
+		bc := &models.BotCommand{BotID: botID, Name: c.Name, Description: c.Description, Access: c.Access}
+		if bc.Access == models.CommandAccessEveryone {
+			bc.Access = ""
+		}
 		for _, o := range c.Options {
 			bc.Options = append(bc.Options, models.CommandOption{Name: o.Name, Description: o.Description, Type: o.Type, Required: o.Required, Sensitive: o.Sensitive})
 		}

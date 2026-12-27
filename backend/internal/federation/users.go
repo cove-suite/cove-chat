@@ -234,6 +234,11 @@ func (s *Service) replaceAvatar(ctx context.Context, a *active, p *store.Federat
 		if mime == "" {
 			return
 		}
+		done, err := s.deps.Uploads.Reserve(u.ID, int64(len(data)), time.Now())
+		if err != nil {
+			return
+		}
+		defer done(true)
 		newID = store.FederatedID("avatar", p.Domain, u.RemoteID, remoteID)
 		path, size, err := s.deps.Storage.Save(newID, bytes.NewReader(data))
 		if err != nil {

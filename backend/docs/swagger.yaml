@@ -33,6 +33,14 @@ definitions:
     type: object
   cove_backend_internal_bots.Author:
     properties:
+      bot_role:
+        description: BotRole is "owner" or "admin" when the person owns or may manage
+          the receiving bot, else left out.
+        type: string
+      chat_role:
+        description: 'ChatRole is "owner", "admin" or "member": the person''s role
+          in the chat of the event.'
+        type: string
       id:
         type: string
       is_bot:
@@ -216,6 +224,10 @@ definitions:
     type: object
   cove_backend_internal_models.BotCommand:
     properties:
+      access:
+        description: 'Access limits who may use the command: "" (everyone), "chat_admins"
+          or "bot_admins".'
+        type: string
       bot_id:
         type: string
       channel_id:
@@ -231,6 +243,21 @@ definitions:
         type: array
       updated_at:
         type: string
+    type: object
+  cove_backend_internal_models.BotLimitOverride:
+    properties:
+      call_ms:
+        type: integer
+      calls_per_minute:
+        type: integer
+      cpu_sec_per_minute:
+        type: integer
+      http_per_minute:
+        type: integer
+      memory_mb:
+        type: integer
+      storage_kb:
+        type: integer
     type: object
   cove_backend_internal_models.BotLimits:
     properties:
@@ -837,6 +864,9 @@ definitions:
     type: object
   internal_api.BotCardCommand:
     properties:
+      access:
+        description: Access is set on restricted commands.
+        type: string
       description:
         type: string
       name:
@@ -942,6 +972,43 @@ definitions:
       channel_id:
         type: string
     type: object
+  internal_api.BotLimitRange:
+    properties:
+      max:
+        type: integer
+      min:
+        type: integer
+    type: object
+  internal_api.BotLimitRanges:
+    properties:
+      call_ms:
+        $ref: '#/definitions/internal_api.BotLimitRange'
+      calls_per_minute:
+        $ref: '#/definitions/internal_api.BotLimitRange'
+      cpu_sec_per_minute:
+        $ref: '#/definitions/internal_api.BotLimitRange'
+      http_per_minute:
+        $ref: '#/definitions/internal_api.BotLimitRange'
+      memory_mb:
+        $ref: '#/definitions/internal_api.BotLimitRange'
+      storage_kb:
+        $ref: '#/definitions/internal_api.BotLimitRange'
+    type: object
+  internal_api.BotLimitsPatch:
+    properties:
+      call_ms:
+        type: integer
+      calls_per_minute:
+        type: integer
+      cpu_sec_per_minute:
+        type: integer
+      http_per_minute:
+        type: integer
+      memory_mb:
+        type: integer
+      storage_kb:
+        type: integer
+    type: object
   internal_api.BotLocationRequest:
     properties:
       address:
@@ -964,6 +1031,13 @@ definitions:
     type: object
   internal_api.BotMemberResponse:
     properties:
+      bot_role:
+        description: BotRole is "owner" or "admin" when the person owns or may manage
+          this bot, else left out.
+        type: string
+      chat_role:
+        description: ChatRole is "owner", "admin" or "member".
+        type: string
       id:
         type: string
       is_bot:
@@ -1021,6 +1095,9 @@ definitions:
     type: object
   internal_api.BotPackageCommand:
     properties:
+      access:
+        description: Access is set on restricted commands.
+        type: string
       description:
         type: string
       name:
@@ -1135,6 +1212,12 @@ definitions:
         type: string
       kind:
         type: string
+      limit_override:
+        allOf:
+        - $ref: '#/definitions/cove_backend_internal_models.BotLimitOverride'
+        description: |-
+          LimitOverride is what an admin set over the package's limits (a field that is not overridden is left out);
+          PackageLimits is what the bot would run under without it.
       limits:
         $ref: '#/definitions/cove_backend_internal_models.BotLimits'
       listed:
@@ -1145,6 +1228,8 @@ definitions:
         type: string
       package_id:
         type: string
+      package_limits:
+        $ref: '#/definitions/cove_backend_internal_models.BotLimits'
       permissions:
         $ref: '#/definitions/cove_backend_internal_models.BotPermissions'
       plugin_id:
@@ -1189,9 +1274,15 @@ definitions:
     properties:
       enabled:
         type: boolean
+      limits:
+        allOf:
+        - $ref: '#/definitions/internal_api.BotLimitsPatch'
+        description: |-
+          Limits overrides a code bot's resource limits: a positive field sets it, 0 goes back to the package's value,
+          a field left out stays as it is.
       password:
         description: Password is the owner's current password; switching a code bot
-          on or changing its settings needs it.
+          on or changing its settings or limits needs it.
         type: string
       settings:
         additionalProperties: {}
@@ -1211,6 +1302,10 @@ definitions:
         type: boolean
       installed:
         type: integer
+      limit_ranges:
+        allOf:
+        - $ref: '#/definitions/internal_api.BotLimitRanges'
+        description: LimitRanges is what an override of each limit may be set to.
       max_installed:
         type: integer
       max_package_mb:
@@ -1668,6 +1763,10 @@ definitions:
     type: object
   internal_api.CommandResponse:
     properties:
+      access:
+        description: Access is set on restricted commands ("chat_admins" or "bot_admins");
+          only people who may use them see them.
+        type: string
       bot_id:
         type: string
       bot_username:
@@ -1845,6 +1944,8 @@ definitions:
         - invite_only
         - closed
         type: string
+      registration.signups_per_ip_per_day:
+        type: integer
       retention.messages_days:
         type: integer
       safety.help_channel_id:
@@ -1901,6 +2002,14 @@ definitions:
         type: string
       update.notify_admins:
         type: boolean
+      uploads.min_free_disk_gb:
+        type: integer
+      uploads.total_gb:
+        type: integer
+      uploads.user_daily_mb:
+        type: integer
+      uploads.user_total_mb:
+        type: integer
       voice.embedded_turn_enabled:
         type: boolean
       voice.max_participants_per_call:
@@ -5120,7 +5229,8 @@ paths:
       - application/json
       description: |-
         Switching a bot off is allowed to every server moderator. Switching it on and changing its settings
-        need an admin or the owner (and, for a code bot, their password).
+        need an admin or the owner (and, for a code bot, their password). The same holds for `limits`, which
+        overrides a code bot's resource limits within `policy.limit_ranges` and takes effect at once.
         **Access:** Server Moderator to switch off; Server Admin for everything else.
       parameters:
       - description: Bot ID
@@ -8010,7 +8120,7 @@ paths:
   /api/bots/me/channels/{id}/members:
     get:
       description: |-
-        Paged, ordered by user id. Only id, username and `is_bot`: no roles, avatars or status.
+        Paged, ordered by user id. Id, username, `is_bot`, `chat_role` and `bot_role`: no avatars or status.
         **Access:** Bot with the `members.read` scope in the channel.
       parameters:
       - description: Channel ID
@@ -8060,6 +8170,51 @@ paths:
       security:
       - BotAuth: []
       summary: Channel members for a bot
+      tags:
+      - bot-api
+  /api/bots/me/channels/{id}/members/{uid}:
+    get:
+      description: |-
+        The member with their roles as they are now (`chat_role`, `bot_role`), so a bot can check a person again
+        before a sensitive action. 404 for anyone who is not a member.
+        **Access:** Bot with the `members.read` scope in the channel.
+      parameters:
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: User ID
+        in: path
+        name: uid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.BotMemberResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BotAuth: []
+      summary: One channel member for a bot
       tags:
       - bot-api
   /api/bots/me/channels/{id}/messages:
@@ -9176,6 +9331,7 @@ paths:
       description: |-
         The commands of every enabled bot installed in the channel (or the DM): its global commands, with a
         channel-specific command of the same name taking precedence. Used by the composer's autocomplete.
+        Commands restricted with `access` are listed only to the people who may use them.
         Bounded by the install cap and the 100-command limit per bot and scope, so it is not paged.
         **Access:** Channel Member.
       parameters:
@@ -9383,6 +9539,8 @@ paths:
         command (types, required options, choices); `button` must name a callback button that exists on that
         bot message; `keyboard` must name a key of the bot's active keyboard. Using a bot counts as contact, which
         lets the bot message the user afterwards. `delivered` is false when the bot is offline and has no webhook.
+        A command restricted with `access` is refused for others with 403 `command_not_allowed`, and a person who
+        blocked the bot cannot use it in their direct chat (403).
         **Access:** Channel Member.
       parameters:
       - description: Channel ID
@@ -9409,6 +9567,10 @@ paths:
             $ref: '#/definitions/internal_api.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/internal_api.ErrorResponse'
         "404":

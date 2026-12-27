@@ -56,7 +56,7 @@ func (h *Handler) StartBot(w http.ResponseWriter, r *http.Request) {
 	}
 	// Someone who blocked the bot must unblock it first; the bot-side rules (DM permission) apply as for any user.
 	if h.Store.IsBlocked(caller.ID, botUser.ID) {
-		writeError(w, http.StatusForbidden, "apiErrors.dm_not_allowed")
+		writeError(w, http.StatusForbidden, "apiErrors.bot_blocked")
 		return
 	}
 	if ok, _ := h.Store.CanSendDM(caller.ID, botUser.ID); !ok {
@@ -99,7 +99,7 @@ func (h *Handler) StartBot(w http.ResponseWriter, r *http.Request) {
 	delivered := false
 	if h.Bots != nil {
 		delivered = h.Bots.Deliver(b.ID, bots.EventBotStart, bots.StartEvent{
-			ChannelID: ch.ID, User: bots.Author{ID: caller.ID, Username: caller.Username},
+			ChannelID: ch.ID, User: h.botAuthor(b, caller, ch),
 		})
 	}
 	status := http.StatusOK

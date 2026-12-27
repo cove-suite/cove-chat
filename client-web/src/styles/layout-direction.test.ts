@@ -27,6 +27,28 @@ afterEach(() => {
 });
 
 describe('layout direction text alignment', () => {
+	it.each(['rtl', 'ltr'] as const)('aligns text inside a text-start button to the start of a forced %s layout', (dir) => {
+		build(dir);
+		document.body.innerHTML = '<button class="text-start"><span id="status">آنلاین</span></button><p class="text-center"><span id="centred">x</span></p>';
+		const selector = withoutHas(alignRules.find((r) => r.align === (dir === 'rtl' ? 'right' : 'left'))!.selector);
+		expect(document.getElementById('status')!.matches(selector)).toBe(true);
+		expect(document.getElementById('centred')!.matches(selector)).toBe(false);
+	});
+
+	it.each([
+		['rtl', 'right'],
+		['ltr', 'left'],
+	] as const)('starts an empty message box on the start side of a %s layout, and leaves a filled one to its text', (dir, align) => {
+		document.documentElement.setAttribute('dir', dir);
+		document.body.innerHTML = '<div id="box" role="textbox" dir="auto" data-placeholder="پیام"></div>';
+		const rule = [...css.matchAll(/(html[^{}]*:empty) \{\s*direction: (rtl|ltr);\s*text-align: (left|right);\s*\}/g)].find((m) => m[2] === dir)!;
+		expect(rule[3]).toBe(align);
+		const box = document.getElementById('box')!;
+		expect(box.matches(rule[1])).toBe(true);
+		box.textContent = 'Hi';
+		expect(box.matches(rule[1])).toBe(false);
+	});
+
 	it('has one alignment rule per forced direction', () => {
 		expect(alignRules.map((r) => r.align).sort()).toEqual(['left', 'right']);
 	});

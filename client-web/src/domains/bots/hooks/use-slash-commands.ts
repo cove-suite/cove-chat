@@ -13,11 +13,12 @@ import { useGetChannelCommands, useSendInteraction } from './use-bots';
 export type SlashRun = 'none' | 'handled';
 
 /**
- * Slash commands in the composer: the `/` autocomplete popup and running a typed command as an interaction.
+ * Slash commands in the composer: the `/` autocomplete popup, the bot's Menu button that lists every command, and running a typed command as an interaction.
  *
  * @param channel - The channel being typed in (its commands and members are used).
  * @param text - The current composer text.
- * @returns Popup state (`isOpen`, `matches`, `selectedIndex`), keyboard handling, `pick` (the text to insert for a
+ * @returns Popup state (`isOpen`, `matches`, `selectedIndex`), `toggleMenu` and `closeMenu` for the Menu button
+ * (`menuOpen` tells the full list from typed suggestions), keyboard handling, `pick` (the text to insert for a
  * chosen command), `hint` (usage of the command being typed) and `run` (sends the command; `none` when the text is
  * not a known command and should be sent as a normal message).
  */
@@ -29,13 +30,32 @@ export function useSlashCommands(channel: Channel, text: string) {
 	const [selectedIndex, setSelectedIndex] = useState(0);
 	const [dismissedFor, setDismissedFor] = useState<string | null>(null);
 
+	// The chat and text the Menu was opened on: typing anything, or another chat, closes it.
+	const here = `${channel.id}\n${text}`;
+	const [menuFor, setMenuFor] = useState<string | null>(null);
+	const menuOpen = menuFor === here && commands.length > 0;
+
 	const query = slashQuery(text);
 	const matches = useMemo(
-		() => (query === null || commands.length === 0 ? [] : filterCommands(commands, query)),
-		[query, commands],
+		() => (menuOpen ? commands : query === null || commands.length === 0 ? [] : filterCommands(commands, query)),
+		[menuOpen, query, commands],
 	);
-	const isOpen = matches.length > 0 && dismissedFor !== text;
-	const index = Math.min(selectedIndex, Math.max(matches.length - 1, 0));
+	const isOpen = matches.length > 0 && (menuOpen || dismissedFor !== text);
+	const closeMenu = useCallback(() => {
+		setMenuFor(null);
+		setDismissedFor(text);
+	}, [text]);
+	/** Shows every command, or closes whichever list is open. */
+	const toggleMenu = () => {
+		if (isOpen) {
+			closeMenu();
+			return;
+		}
+		// Nothing is chosen until the pointer or an arrow key points at it.
+		setSelectedIndex(-1);
+		setMenuFor(here);
+	};
+	const index = Math.min(menuOpen ? selectedIndex : Math.max(selectedIndex, 0), Math.max(matches.length - 1, 0));
 
 	const hint = useMemo(() => {
 		const m = /^\/([a-zA-Z0-9_-]+)(?:@[a-zA-Z0-9_.-]+)?\s/.exec(text);
@@ -71,21 +91,22 @@ export function useSlashCommands(channel: Channel, text: string) {
 					return 'handled';
 				case 'ArrowUp':
 					e.preventDefault();
-					setSelectedIndex((index - 1 + matches.length) % matches.length);
+					setSelectedIndex((Math.max(index, 0) - 1 + matches.length) % matches.length);
 					return 'handled';
 				case 'Enter':
 				case 'Tab':
+					if (index < 0) return undefined;
 					e.preventDefault();
 					return { pick: matches[index] };
 				case 'Escape':
 					e.preventDefault();
-					setDismissedFor(text);
+					closeMenu();
 					return 'handled';
 				default:
 					return undefined;
 			}
 		},
-		[isOpen, matches, index, text],
+		[isOpen, matches, index, closeMenu],
 	);
 
 	const run = useCallback(
@@ -113,5 +134,5 @@ export function useSlashCommands(channel: Channel, text: string) {
 		[commands, resolveUser, interaction, t],
 	);
 
-	return { isOpen, matches, selectedIndex: index, setSelectedIndex, handleKey, pick, hint, run, hasCommands: commands.length > 0 };
+	return { isOpen, menuOpen, toggleMenu, closeMenu, matches, selectedIndex: index, setSelectedIndex, handleKey, pick, hint, run, hasCommands: commands.length > 0 };
 }

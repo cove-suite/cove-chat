@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { ConfirmModal } from '@/components/ConfirmModal';
-import { IconButton, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@cove-suite/ui';
+import { Checkbox, IconButton, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@cove-suite/ui';
 import { apiClearHistory, apiDeleteChannel } from '@/api/client';
 import { pinsKey } from '@/domains/pins/hooks/use-pins';
 import { useAuthStore, useChannelStore } from '@/store/store';
@@ -33,6 +33,11 @@ export function BotChatMenu({ channel, botId, botName }: BotChatMenuProps) {
 	const refreshChannels = useChannelStore((s) => s.refreshChannels);
 	const relationshipAction = useAuthStore((s) => s.relationshipAction);
 	const [pending, setPending] = useState<Action | null>(null);
+	const [alsoBlock, setAlsoBlock] = useState(false);
+	const ask = (action: Action) => {
+		setAlsoBlock(false);
+		setPending(action);
+	};
 
 	const run = async () => {
 		const action = pending;
@@ -45,6 +50,8 @@ export function BotChatMenu({ channel, botId, botName }: BotChatMenuProps) {
 				void refreshChannels();
 				toast.success(t('bots.chat.cleared'));
 			} else if (action === 'remove') {
+				// Blocked first: if that fails the chat is still here to try again.
+				if (alsoBlock) await relationshipAction(botId, 'block');
 				await apiDeleteChannel(channel.id, false);
 				removeChannel(channel.id);
 				setActiveChannel(null);
@@ -73,18 +80,18 @@ export function BotChatMenu({ channel, botId, botName }: BotChatMenuProps) {
 					</IconButton>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-52">
-					<DropdownMenuItem className="cursor-pointer gap-2" onSelect={() => setPending('clear')}>
+					<DropdownMenuItem className="cursor-pointer gap-2" onSelect={() => ask('clear')}>
 						<IconEraser size={16} />
 						{t('bots.chat.clear')}
 					</DropdownMenuItem>
-					<DropdownMenuItem className="cursor-pointer gap-2" onSelect={() => setPending('remove')}>
+					<DropdownMenuItem className="cursor-pointer gap-2" onSelect={() => ask('remove')}>
 						<IconTrash size={16} />
 						{t('bots.chat.remove')}
 					</DropdownMenuItem>
 					<DropdownMenuSeparator />
 					<DropdownMenuItem
 						className="cursor-pointer gap-2 text-destructive focus:bg-destructive/10 focus:text-destructive"
-						onSelect={() => setPending('block')}
+						onSelect={() => ask('block')}
 					>
 						<IconBan size={16} />
 						{t('bots.chat.block')}
@@ -99,7 +106,14 @@ export function BotChatMenu({ channel, botId, botName }: BotChatMenuProps) {
 				message={pending ? copy[pending].message : ''}
 				confirmText={pending ? copy[pending].confirm : undefined}
 				variant="danger"
-			/>
+			>
+				{pending === 'remove' && (
+					<label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+						<Checkbox checked={alsoBlock} onCheckedChange={(v) => setAlsoBlock(v === true)} />
+						{t('bots.chat.remove_and_block')}
+					</label>
+				)}
+			</ConfirmModal>
 		</>
 	);
 }

@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
@@ -65,6 +64,7 @@ import com.cove.chat.ui.theme.Motion
 import com.cove.chat.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** Files chosen for the send window. [asDocument] sends pictures and videos untouched. */
 data class SendRequest(val uris: List<Uri>, val asDocument: Boolean, val caption: String = "")
@@ -264,7 +264,7 @@ private fun Preview(
                         } else Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                             DocumentIcon(item.name, Modifier.size(40.dp))
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                Text(item.name, color = c.textPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(textDirection = TextDirection.Content))
+                                Text(item.name, color = c.textPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = TextDirection.Content))
                                 Text(ltr(UploadLogic.sizeLabel(item.size)), color = c.textMuted, fontSize = 12.sp)
                             }
                             CoveIconButton(CoveStyledIcons.Close, remove, { onRemove(item.id) })
@@ -308,7 +308,7 @@ private fun CaptionField(field: TextFieldValue, onChange: (TextFieldValue) -> Un
                 if (field.text.isEmpty()) Text("Add a caption", color = c.textMuted, fontSize = 16.sp, maxLines = 1)
                 KeepFormatBarFree(top) { BasicTextField(
                     field, onChange, maxLines = 4,
-                    textStyle = TextStyle(color = c.textPrimary, fontSize = 16.sp, textDirection = TextDirection.Content),
+                    textStyle = CoveTextStyle.copy(color = c.textPrimary, fontSize = 16.sp, textDirection = TextDirection.Content),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint }

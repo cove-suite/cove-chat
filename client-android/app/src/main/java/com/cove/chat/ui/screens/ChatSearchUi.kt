@@ -44,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -92,6 +91,7 @@ import androidx.compose.ui.text.withStyle
 import com.cove.chat.ui.components.AppLanguage
 import com.cove.chat.ui.doodles.Doodle
 import com.cove.chat.ui.doodles.DoodleImage
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /*
  * In-chat search, matching the web client at phone width: the search takes over the chat header (a borderless field, a
@@ -101,7 +101,7 @@ import com.cove.chat.ui.doodles.DoodleImage
 
 private val dateFormat: java.time.format.DateTimeFormatter = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
 
-private val searchTextStyle = TextStyle(
+private val searchTextStyle = CoveTextStyle.copy(
     fontSize = 16.sp, lineHeight = 22.sp, textDirection = TextDirection.Content,
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 )

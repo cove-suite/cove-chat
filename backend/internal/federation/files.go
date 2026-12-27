@@ -146,6 +146,17 @@ func (s *Service) fetchFile(ctx context.Context, a *active, p *store.FederationP
 	if res.ContentLength > limit {
 		return nil, errFileTooLarge
 	}
+	need := res.ContentLength
+	if need < 0 {
+		need = limit
+	}
+	// Like a file that is too large: it is left out, so the messages behind it still arrive.
+	done, err := s.deps.Uploads.Reserve(ownerID, need, time.Now())
+	if err != nil {
+		return nil, errFileTooLarge
+	}
+	stored := false
+	defer func() { done(stored) }()
 	counted := &countingReader{r: res.Body, max: limit}
 	mime, body, err := sniff(counted)
 	if err != nil {
@@ -175,6 +186,7 @@ func (s *Service) fetchFile(ctx context.Context, a *active, p *store.FederationP
 		_ = s.deps.Storage.Delete(path)
 		return nil, err
 	}
+	stored = true
 	return f, nil
 }
 

@@ -216,6 +216,10 @@ func (h *Hub) sendChat(s chatSender, body chatMessageBody, presetID string) (*mo
 			if otherUserID != "" {
 				canSend, reason := h.store.CanSendDM(s.userID, otherUserID)
 				if !canSend {
+					// Two refusals the sender can act on carry their own code, which clients show.
+					if code := h.dmRefusalCode(s.userID, otherUserID); code != "" {
+						return nil, s.reject(body.ChannelID, &messageRejection{Code: code, Err: "cannot send direct message: " + reason})
+					}
 					return nil, s.refuse("dm_not_allowed", "cannot send direct message: "+reason)
 				}
 			}
@@ -441,6 +445,9 @@ func (c *Client) handleEditMessage(raw *models.WSMessage) error {
 	if err != nil {
 		return fmt.Errorf("channel not found")
 	}
+	if c.hub.store.BotBlockedInChat(ch.ID) {
+		return c.rejectMessage(body.ChannelID, &messageRejection{Code: "bot_blocked", Err: "you have blocked this bot"})
+	}
 	if ch.IsFederated() {
 		if rej := c.hub.checkFederatedSend(ch, msg.Type); rej != nil {
 			return c.rejectMessage(body.ChannelID, rej)
@@ -476,6 +483,21 @@ func (c *Client) handleEditMessage(raw *models.WSMessage) error {
 		c.hub.bots.EmitMessage("message_update", msg)
 	}
 	return nil
+}
+
+// dmRefusalCode names why a direct message to recipient was refused, for the reasons clients explain: a deleted
+// account or a bot the sender blocked. Empty for any other reason.
+func (h *Hub) dmRefusalCode(senderID, recipientID string) string {
+	recipient, err := h.store.GetUser(recipientID)
+	switch {
+	case err != nil:
+		return ""
+	case recipient.Status == "deleted":
+		return "account_deleted"
+	case recipient.IsBot() && h.store.IsBlocked(senderID, recipientID):
+		return "bot_blocked"
+	}
+	return ""
 }
 
 // handleDeleteMessage removes a message from the DB and notifies clients.
@@ -544,7 +566,7 @@ func (c *Client) deleteOwnMessage(msg *models.Message) error {
 			c.hub.federation.Queue(store.FedMessageDelete, ch, msg)
 		}
 	}
-	if c.hub.bots != nil {
+	if c.hub.bots != nil && !c.hub.store.BotBlockedInChat(msg.ChannelID) {
 		c.hub.bots.EmitMessageDelete(msg.ChannelID, msg.ID, c.UserID)
 	}
 	return nil

@@ -458,6 +458,16 @@ func FileChannelIndexPrefix(channelID string) string {
 	return prefixFileByChannel + channelID + ":"
 }
 
+// EachFileSize calls fn with the owner, size (preview included) and upload time of every stored file.
+func (d *DB) EachFileSize(fn func(owner string, size int64, at time.Time)) error {
+	return d.eng.View(func(r engine.Reader) error {
+		return scanAs(r, prefixFile, engine.ScanOpts{}, func(_ string, f *models.File) (bool, error) {
+			fn(f.OwnerID, f.SizeBytes+int64(len(f.ThumbCipher)), f.UploadedAt)
+			return true, nil
+		})
+	})
+}
+
 // ScanChannelFiles calls fn for each file of a channel, in upload order (newest first when newest is true). It starts
 // after the index key `after` (exclusive; empty means from the start) and stops when fn returns stop or an error.
 func (d *DB) ScanChannelFiles(channelID string, newest bool, after string, fn func(key string, f *models.File) (stop bool, err error)) error {

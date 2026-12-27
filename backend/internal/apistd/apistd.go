@@ -91,6 +91,8 @@ const (
 	CodeBotContactRequired = "bot_contact_required"
 	// CodeCommandInvalid means a slash command definition or an invocation does not match its definition.
 	CodeCommandInvalid = "command_invalid"
+	// CodeCommandNotAllowed means the caller may not use this restricted bot command.
+	CodeCommandNotAllowed = "command_not_allowed"
 	// CodeWebhookURLInvalid means a bot webhook URL is not an acceptable HTTPS endpoint.
 	CodeWebhookURLInvalid = "webhook_url_invalid"
 	// CodeInteractionExpired means an interaction token is unknown, expired or already used up.

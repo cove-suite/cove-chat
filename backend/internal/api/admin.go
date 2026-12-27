@@ -78,6 +78,11 @@ type ConfigChanges struct {
 	ServerMaxFileSizeMB    *int    `json:"server.max_file_size_mb,omitempty"`
 	ServerMaxVideoSizeMB   *int    `json:"server.max_video_size_mb,omitempty"`
 	ServerMaxVideoDuration *int    `json:"server.max_video_duration_sec,omitempty"`
+	UploadsTotalGB         *int    `json:"uploads.total_gb,omitempty"`
+	UploadsUserTotalMB     *int    `json:"uploads.user_total_mb,omitempty"`
+	UploadsUserDailyMB     *int    `json:"uploads.user_daily_mb,omitempty"`
+	UploadsMinFreeDiskGB   *int    `json:"uploads.min_free_disk_gb,omitempty"`
+	RegistrationPerIP      *int    `json:"registration.signups_per_ip_per_day,omitempty"`
 	RateLimitGlobalRPS     *int    `json:"rate_limit.global_rps,omitempty"`
 	RateLimitAuthRPS       *int    `json:"rate_limit.auth_rps,omitempty"`
 	VoiceMode              *string `json:"voice.mode,omitempty" enums:"webrtc,raw_udp"`
@@ -551,6 +556,7 @@ func (h *Handler) applyLiveSettings() {
 		h.clearStaleAsked()
 	}
 	h.Settings.SetLimits(cfg.Server.MaxFileSizeMB, cfg.Server.MaxVideoSizeMB, cfg.Server.MaxVideoDurationSec)
+	h.Settings.SetUploads(cfg.Uploads, cfg.Registration.SignupsPerIPPerDay)
 	h.Settings.SetCaptcha(cfg.Captcha.Enabled, cfg.Captcha.Difficulty)
 	if h.GeoManager != nil {
 		h.GeoManager.SetMode(cfg.Sessions.GeoIP)

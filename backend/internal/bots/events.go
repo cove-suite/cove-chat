@@ -43,6 +43,10 @@ type Author struct {
 	ID       string `json:"id"`
 	Username string `json:"username"`
 	IsBot    bool   `json:"is_bot"`
+	// ChatRole is "owner", "admin" or "member": the person's role in the chat of the event.
+	ChatRole string `json:"chat_role,omitempty"`
+	// BotRole is "owner" or "admin" when the person owns or may manage the receiving bot, else left out.
+	BotRole string `json:"bot_role,omitempty"`
 }
 
 // MessageDTO is a message with its plaintext, as delivered to a bot (events and the history endpoint). Content is
@@ -166,8 +170,12 @@ func Seal(s *store.Store, kek []byte, channelID string, plain []byte) (nonce, ci
 }
 
 // BuildMessageDTO turns a stored message into the bot-facing shape. mentionBotID, when set, computes Mentioned for
-// that bot.
+// that bot and the author's roles as that bot sees them.
 func BuildMessageDTO(s *store.Store, kek []byte, msg *models.Message, mentionBot *models.User) MessageDTO {
+	return buildMessageDTO(s, kek, msg, mentionBot, NewRoles(s, msg.ChannelID))
+}
+
+func buildMessageDTO(s *store.Store, kek []byte, msg *models.Message, mentionBot *models.User, roles *Roles) MessageDTO {
 	dto := MessageDTO{
 		ID: msg.ID, ChannelID: msg.ChannelID, Type: string(msg.Type), ReplyToID: msg.ReplyToID,
 		SentAt: msg.SentAt, EditedAt: msg.EditedAt,
@@ -202,6 +210,7 @@ func BuildMessageDTO(s *store.Store, kek []byte, msg *models.Message, mentionBot
 		}
 	}
 	if mentionBot != nil {
+		dto.Author = roles.For(dto.Author, mentionBot.ID)
 		dto.Mentioned = mentions(dto.Content, mentionBot.Username)
 		if !dto.Mentioned && msg.ReplyToID != "" {
 			if parent, err := s.GetMessage(msg.ChannelID, msg.ReplyToID); err == nil && parent.SenderID == mentionBot.ID {

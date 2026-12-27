@@ -29,10 +29,10 @@ const dm = {
 	user_role: 0,
 } as unknown as Channel;
 
-function setup() {
+function setup(over: Partial<Channel> = {}) {
 	return render(
 		<ChannelRow
-			ch={dm}
+			ch={{ ...dm, ...over }}
 			isGroup={false}
 			user={{ id: 'me', username: 'me' } as never}
 			isActive={false}
@@ -64,5 +64,21 @@ describe('ChannelRow whisper indicator', () => {
 		});
 		setup();
 		expect(screen.queryByTestId('whisper-unread-indicator')).not.toBeInTheDocument();
+	});
+});
+
+describe('ChannelRow second line', () => {
+	it('sits at the start of the row under the name, whatever script it is in', () => {
+		setup();
+		expect(screen.getByTestId('row-line')).toHaveClass('self-start', 'max-w-full');
+	});
+
+	it('shortens a Farsi message at its end when an English "You:" stands before it', () => {
+		setup({ last_message_preview: 'You: سلام، شنبه: ساعت پنج' } as never);
+		const [sender, text] = Array.from(screen.getByTestId('row-line').children);
+		expect(sender.textContent).toBe('You: ');
+		expect(text.textContent).toBe('سلام، شنبه: ساعت پنج');
+		expect(text).toHaveAttribute('dir', 'auto');
+		expect(text).toHaveClass('truncate');
 	});
 });

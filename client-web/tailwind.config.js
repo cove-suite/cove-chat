@@ -23,6 +23,11 @@ export default {
       },
     },
     extend: {
+      // The message box's top line and the list above it, derived from the theme in index.css.
+      colors: {
+        "bar-edge": "var(--bar-edge)",
+        "bar-raised": { DEFAULT: "var(--bar-raised)", hover: "var(--bar-raised-hover)" },
+      },
       keyframes: {
         // Brief highlight on a message whose text was just copied, plus the "Copied" pill popping in.
         "copy-flash": { "0%": { backgroundColor: "hsl(var(--primary) / 0.28)" }, "100%": { backgroundColor: "hsl(var(--primary) / 0)" } },

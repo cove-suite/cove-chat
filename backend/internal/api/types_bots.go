@@ -138,6 +138,8 @@ type CommandResponse struct {
 	Name        string                 `json:"name"`
 	Description string                 `json:"description"`
 	Options     []models.CommandOption `json:"options,omitempty"`
+	// Access is set on restricted commands ("chat_admins" or "bot_admins"); only people who may use them see them.
+	Access string `json:"access,omitempty"`
 }
 
 // CommandsResponse lists the commands usable in a channel.
@@ -193,6 +195,10 @@ type BotMemberResponse struct {
 	ID       string `json:"id"`
 	Username string `json:"username"`
 	IsBot    bool   `json:"is_bot"`
+	// ChatRole is "owner", "admin" or "member".
+	ChatRole string `json:"chat_role"`
+	// BotRole is "owner" or "admin" when the person owns or may manage this bot, else left out.
+	BotRole string `json:"bot_role,omitempty"`
 }
 
 // BotMemberPageResponse is a page of channel members for a bot.

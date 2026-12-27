@@ -3,6 +3,7 @@
 package covebot
 
 import (
+	"encoding/json"
 	"errors"
 	"unsafe"
 )
@@ -66,6 +67,20 @@ func hostLog(reqPtr, reqLen, outPtr, outCap uint32) int32
 //go:wasmimport cove_v1 result
 func hostResult(outPtr, outCap uint32) int32
 
+// get_member is imported on its own and is not in imports: a module that imports a function the server does not have
+// cannot be loaded, so only a bot that calls GetMember may import it (the linker drops it otherwise).
+//
+//go:wasmimport cove_v1 get_member
+func hostGetMember(reqPtr, reqLen, outPtr, outCap uint32) int32
+
+func getMember(req any) ([]byte, error) {
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	return invoke(hostGetMember, body)
+}
+
 var imports = map[string]func(reqPtr, reqLen, outPtr, outCap uint32) int32{
 	"send_message": hostSendMessage, "send_location": hostSendLocation, "send_contact": hostSendContact, "edit_message": hostEditMessage, "delete_message": hostDeleteMessage,
 	"react": hostReact, "pin_message": hostPinMessage, "create_sub_bot": hostCreateSubBot,
@@ -90,6 +105,10 @@ func wasmCall(name string, req []byte) ([]byte, error) {
 	if !ok {
 		return nil, errors.New("unknown host function " + name)
 	}
+	return invoke(fn, req)
+}
+
+func invoke(fn func(reqPtr, reqLen, outPtr, outCap uint32) int32, req []byte) ([]byte, error) {
 	out := make([]byte, 4096)
 	n := fn(ptr(req), uint32(len(req)), ptr(out), uint32(len(out)))
 	if n < 0 {

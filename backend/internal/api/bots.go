@@ -705,6 +705,7 @@ type botInChannel struct {
 //	@Summary     List the slash commands usable in a channel
 //	@Description The commands of every enabled bot installed in the channel (or the DM): its global commands, with a
 //	@Description channel-specific command of the same name taking precedence. Used by the composer's autocomplete.
+//	@Description Commands restricted with `access` are listed only to the people who may use them.
 //	@Description Bounded by the install cap and the 100-command limit per bot and scope, so it is not paged.
 //	@Description **Access:** Channel Member.
 //	@Tags        bots
@@ -721,7 +722,12 @@ func (h *Handler) ListChannelCommands(w http.ResponseWriter, r *http.Request) {
 	ch := ChannelFromContext(r.Context())
 	out := CommandsResponse{Items: []CommandResponse{}}
 	if h.botSettings().Enabled {
+		roles := bots.NewRoles(h.Store, ch.ID)
+		uid := auth.SessionFromContext(r.Context()).UserID
+		caller, _ := h.Store.GetUser(uid)
+		chatRole := roles.ChatRole(uid)
 		for _, bc := range h.channelBots(ch) {
+			botRole := models.BotRoleOf(bc.bot, caller)
 			byName := map[string]*models.BotCommand{}
 			for _, scope := range []string{store.GlobalScope, ch.ID} {
 				cmds, err := h.Store.ListBotCommands(bc.bot.ID, scope)
@@ -733,7 +739,10 @@ func (h *Handler) ListChannelCommands(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			for _, c := range byName {
-				out.Items = append(out.Items, CommandResponse{BotID: bc.bot.ID, BotUsername: bc.user.Username, Name: c.Name, Description: c.Description, Options: c.Options})
+				if !models.CommandAllowed(c.Access, chatRole, botRole) {
+					continue
+				}
+				out.Items = append(out.Items, CommandResponse{BotID: bc.bot.ID, BotUsername: bc.user.Username, Name: c.Name, Description: c.Description, Options: c.Options, Access: c.Access})
 			}
 		}
 	}
@@ -817,6 +826,8 @@ func (h *Handler) findBotButton(ch *models.Channel, botID, messageID, customID s
 //	@Description command (types, required options, choices); `button` must name a callback button that exists on that
 //	@Description bot message; `keyboard` must name a key of the bot's active keyboard. Using a bot counts as contact, which
 //	@Description lets the bot message the user afterwards. `delivered` is false when the bot is offline and has no webhook.
+//	@Description A command restricted with `access` is refused for others with 403 `command_not_allowed`, and a person who
+//	@Description blocked the bot cannot use it in their direct chat (403).
 //	@Description **Access:** Channel Member.
 //	@Tags        bots
 //	@Accept      json
@@ -827,6 +838,7 @@ func (h *Handler) findBotButton(ch *models.Channel, botID, messageID, customID s
 //	@Success     202 {object} InteractionResponse
 //	@Failure     400 {object} ErrorResponse
 //	@Failure     401 {object} ErrorResponse
+//	@Failure     403 {object} ErrorResponse
 //	@Failure     404 {object} ErrorResponse
 //	@Failure     429 {object} ErrorResponse
 //	@Failure     500 {object} ErrorResponse
@@ -855,6 +867,13 @@ func (h *Handler) CreateInteraction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	bad := func(msg string) { writeErrorCode(w, http.StatusBadRequest, apistd.CodeCommandInvalid, msg) }
+	// A person who blocked the bot cannot use it in their direct chat (as with Start).
+	if h.Store.IsBlocked(session.UserID, b.ID) {
+		if members, err := h.Store.GetChannelMembers(ch.ID); err != nil || ch.IsDM(len(members)) {
+			writeError(w, http.StatusForbidden, "apiErrors.bot_blocked")
+			return
+		}
+	}
 
 	var data any
 	messageID, invocationID := "", ""
@@ -863,6 +882,12 @@ func (h *Handler) CreateInteraction(w http.ResponseWriter, r *http.Request) {
 		cmd, err := h.Store.FindBotCommand(b.ID, ch.ID, body.Command)
 		if err != nil {
 			bad("apiErrors.command_unknown")
+			return
+		}
+		// Checked before the options, so a refusal says nothing about the command, and before anything is posted.
+		person, _ := h.Store.GetUser(session.UserID)
+		if !models.CommandAllowed(cmd.Access, bots.NewRoles(h.Store, ch.ID).ChatRole(session.UserID), models.BotRoleOf(b, person)) {
+			writeErrorCode(w, http.StatusForbidden, apistd.CodeCommandNotAllowed, "apiErrors.command_not_allowed")
 			return
 		}
 		opts, verr := bots.ValidateInvocation(cmd, body.Options)
@@ -920,10 +945,15 @@ func (h *Handler) CreateInteraction(w http.ResponseWriter, r *http.Request) {
 	if h.Bots != nil && user != nil {
 		delivered = h.Bots.Deliver(b.ID, bots.EventInteractionCreate, bots.InteractionEvent{
 			ID: in.ID, Token: token, Type: in.Type, ChannelID: ch.ID, MessageID: messageID, InvocationID: invocationID,
-			User: bots.Author{ID: user.ID, Username: user.Username}, Data: raw, ExpiresAt: in.ExpiresAt,
+			User: h.botAuthor(b, user, ch), Data: raw, ExpiresAt: in.ExpiresAt,
 		})
 	}
 	writeJSON(w, http.StatusAccepted, InteractionResponse{ID: in.ID, Delivered: delivered})
+}
+
+// botAuthor is a person as the bot is told about them: identity and roles from the server's own records.
+func (h *Handler) botAuthor(bot *models.Bot, user *models.User, ch *models.Channel) bots.Author {
+	return bots.NewRoles(h.Store, ch.ID).For(bots.Author{ID: user.ID, Username: user.Username, IsBot: user.IsBot()}, bot.ID)
 }
 
 // isBotUser reports whether the account exists and is a bot.

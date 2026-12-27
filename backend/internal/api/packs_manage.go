@@ -453,6 +453,13 @@ func (h *Handler) uploadItem(w http.ResponseWriter, r *http.Request, a *packActo
 		return
 	}
 
+	done, ok := h.reserveUpload(w, a.ID, int64(len(out)))
+	if !ok {
+		return
+	}
+	stored := false
+	defer func() { done(stored) }()
+
 	fileID := uuid.New().String()
 	path, size, err := h.Storage.Save(fileID, bytes.NewReader(out))
 	if err != nil {
@@ -465,6 +472,7 @@ func (h *Handler) uploadItem(w http.ResponseWriter, r *http.Request, a *packActo
 		writeInternal(w, "register pack image", err, "Could not save the image")
 		return
 	}
+	stored = true
 
 	var plim store.PackLimits
 	if p.Scope == models.PackScopeUser {

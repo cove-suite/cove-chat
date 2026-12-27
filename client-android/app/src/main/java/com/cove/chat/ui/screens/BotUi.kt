@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,6 +56,7 @@ import com.cove.chat.ui.theme.CoveShapes
 import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.CoveType
 import com.cove.chat.ui.theme.Spacing
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /**
  * The glass look of bot controls (Telegram-style inline keyboard): a translucent pill that sits on the bubble or the
@@ -271,44 +273,36 @@ fun ActionMenuToggle(botName: String, onShow: () -> Unit, modifier: Modifier = M
     }
 }
 
-/** Command list shown above the composer while typing `/name`; tapping one inserts it. */
+/**
+ * The command list above the message box, a rounded card like the box itself: opened by a bot's Menu button or by typing
+ * `/name`. The bot is only named when the commands of more than one are listed.
+ */
 @Composable
-fun SlashSuggestions(items: List<ChannelCommand>, onPick: (ChannelCommand) -> Unit, modifier: Modifier = Modifier) {
+fun SlashSuggestions(items: List<ChannelCommand>, onPick: (ChannelCommand) -> Unit, modifier: Modifier = Modifier, avatars: Map<String, String> = emptyMap()) {
     val c = CoveTheme.extendedColors
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    val manyBots = items.any { it.botId != items.first().botId }
     Column(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .clip(CoveShapes.md)
-            .border(1.dp, c.border, CoveShapes.md)
-            .background(c.popover)
+        modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+            .clip(shape).background(c.barRaised).border(1.dp, c.barEdge, shape)
+            .heightIn(max = 268.dp).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(CoveStyledIcons.Terminal, null, tint = c.textMuted, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Commands", color = c.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        }
-        Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
-            items.forEach { cmd ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onPick(cmd) }.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    UserAvatar(cmd.botId, size = 28.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(BotLogic.usageLine(cmd), color = c.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            Spacer(Modifier.width(6.dp))
-                            BotBadge()
-                        }
-                        // Two lines at most; the usage line above keeps its own line, so a long description never squeezes it.
-                        Text(
-                            "${cmd.botUsername} · ${cmd.description}", color = c.textMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
-                        )
-                    }
-                }
+        items.forEach { cmd ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onPick(cmd) }.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                UserAvatar(cmd.botId, size = 32.dp, avatarId = avatars[cmd.botId])
+                Text(
+                    BotLogic.usageLine(cmd), color = c.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                    modifier = Modifier.widthIn(max = 200.dp)
+                )
+                Text(
+                    if (manyBots) "${cmd.botUsername} · ${cmd.description}" else cmd.description, color = c.textMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }

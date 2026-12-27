@@ -945,6 +945,17 @@ func (h *Hub) BroadcastMemberLeft(channelID string, userID string) {
 	h.sendUsers([]string{userID}, &models.WSMessage{Type: "channel_update", Payload: kickPayload})
 }
 
+// BroadcastAccountDeleted tells the members of a direct chat that the account on the other side was deleted, so
+// clients show it as a deleted account without a reload.
+func (h *Hub) BroadcastAccountDeleted(channelID string, userID string) {
+	payload, _ := json.Marshal(map[string]any{
+		"channel_id": channelID,
+		"user_id":    userID,
+		"type":       "account_deleted",
+	})
+	h.enqueue(&envelope{channelID: channelID, msg: &models.WSMessage{Type: "channel_update", Payload: payload}})
+}
+
 // BroadcastMemberRoleUpdated notifies all members that a user's role has changed.
 // This is important for the affected user to gain/lose permissions in real-time.
 func (h *Hub) BroadcastMemberRoleUpdated(channelID string, userID string, role int) {

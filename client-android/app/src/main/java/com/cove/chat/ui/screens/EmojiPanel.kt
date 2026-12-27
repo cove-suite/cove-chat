@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +71,7 @@ import com.cove.chat.ui.theme.CoveTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** Parsed once per process; the 135 KB asset is read off the main thread the first time the panel opens. */
 private object PickerCache {
@@ -139,7 +139,7 @@ fun EmojiStickerPanel(
                 Box(Modifier.weight(1f).height(36.dp).border(1.dp, com.cove.chat.ui.components.FieldStyle.rest(c), CircleShape).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) Text(if (tab == "stickers") "Search stickers" else "Search emoji", color = c.textMuted, fontSize = 14.sp)
                     BasicTextField(
-                        query, { query = it }, singleLine = true, textStyle = TextStyle(color = c.textPrimary, fontSize = 15.sp),
+                        query, { query = it }, singleLine = true, textStyle = CoveTextStyle.copy(color = c.textPrimary, fontSize = 15.sp),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth().focusRequester(focus)
                     )
                 }

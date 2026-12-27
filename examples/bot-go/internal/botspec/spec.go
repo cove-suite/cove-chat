@@ -24,6 +24,8 @@ var Commands = map[string]any{"commands": []map[string]any{
 		"name": "question", "description": "The question (use quotes for several words)", "type": "string", "required": true,
 	}}},
 	{"name": "counter", "description": "A message with a +1 button"},
+	// Only the bot's owner and server admins see and can use it; the server enforces that.
+	{"name": "stats", "description": "Owner only: what the bot has been doing", "access": "bot_admins"},
 	{"name": "menu", "description": "Show the bot's action menu in this channel"},
 	{"name": "spawn", "description": "Create a sub-bot (a bot of its own, tagged \"via\" this bot)", "options": []map[string]any{{
 		"name": "name", "description": "Username for the new bot (2-32 lowercase letters, digits, _ . -)", "type": "string", "required": true,

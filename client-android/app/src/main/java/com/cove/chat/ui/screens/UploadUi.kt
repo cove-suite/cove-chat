@@ -74,7 +74,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -95,6 +94,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /** Live state of one outgoing file: what was picked, how many bytes went out and the time they took. */
 @Stable
@@ -394,7 +394,7 @@ fun FileUploadPill(u: UploadUi, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth().padding(top = 30.dp, bottom = 14.dp), contentAlignment = Alignment.Center) {
         val full = min(maxWidth.value, 280f)
         val width = (full + (150f - full) * shrink.value).dp
-        val labelStyle = TextStyle(fontSize = PILL_LABEL_SP.sp)
+        val labelStyle = CoveTextStyle.copy(fontSize = PILL_LABEL_SP.sp)
         Box(Modifier.width(width).height(PILL_H)) {
             // Outline layer: capsule and bulges fused into one path, then the inner segment (a single capsule, no divider).
             Box(Modifier.fillMaxSize().drawBehind {
@@ -427,7 +427,7 @@ fun FileUploadPill(u: UploadUi, modifier: Modifier = Modifier) {
                 Text(
                     "$percent%", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
                     color = when (tone) { UploadLogic.PercentTone.Success -> c.success; UploadLogic.PercentTone.Warning -> c.warning; else -> c.textMuted },
-                    style = TextStyle(textDirection = TextDirection.Ltr),
+                    style = CoveTextStyle.copy(textDirection = TextDirection.Ltr),
                     modifier = Modifier.offset(y = (-34).dp).graphicsLayer { alpha = hold.value.coerceIn(0f, 1f) }
                 )
                 DocumentIcon(
@@ -547,7 +547,7 @@ fun DocumentIcon(name: String, modifier: Modifier = Modifier) {
         val fontSp = max(6f, (w.value * 0.2f).roundToInt().toFloat())
         Text(
             UploadLogic.badge(name), color = badgeFg, fontSize = fontSp.sp, lineHeight = fontSp.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-            letterSpacing = 0.4.sp, style = TextStyle(textDirection = TextDirection.Ltr),
+            letterSpacing = 0.4.sp, style = CoveTextStyle.copy(textDirection = TextDirection.Ltr),
             modifier = Modifier.align(Alignment.BottomStart).padding(start = w * 0.12f, bottom = h * 0.10f)
                 .clip(RoundedCornerShape(3.dp)).background(badgeBg).padding(horizontal = (fontSp * 0.28f).dp, vertical = (fontSp * 0.08f).dp)
         )

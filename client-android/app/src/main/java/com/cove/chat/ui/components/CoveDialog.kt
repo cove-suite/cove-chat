@@ -161,7 +161,9 @@ fun CoveConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = false,
-    dismissLabel: String = "Cancel"
+    dismissLabel: String = "Cancel",
+    /** Extra content under the message, such as a checkbox. */
+    extra: (@Composable () -> Unit)? = null
 ) {
     CoveDialog(
         onDismiss = onDismiss, title = title, size = DialogSize.Sm, showClose = false,
@@ -174,5 +176,6 @@ fun CoveConfirmDialog(
         }
     ) {
         Text(message, style = CoveType.body, color = CoveTheme.extendedColors.textMuted, modifier = Modifier.padding(Spacing.lg))
+        extra?.invoke()
     }
 }

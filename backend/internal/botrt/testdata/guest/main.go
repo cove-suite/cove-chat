@@ -71,6 +71,17 @@ func handle(ev *covebot.Event) error {
 	case "card":
 		_, err := covebot.SendContact(ev.ChannelID, arg)
 		return err
+	case "whoami":
+		_, err := covebot.Reply(ev, fmt.Sprintf("chat=%s bot=%s", ev.User.ChatRole, ev.User.BotRole))
+		return err
+	case "member":
+		u, err := covebot.GetMember(ev.ChannelID, arg)
+		if err != nil {
+			_, e := covebot.Reply(ev, "error: "+err.Error())
+			return e
+		}
+		_, e := covebot.Reply(ev, fmt.Sprintf("member chat=%s bot=%s", u.ChatRole, u.BotRole))
+		return e
 	case "say":
 		_, err := covebot.Reply(ev, arg)
 		return err

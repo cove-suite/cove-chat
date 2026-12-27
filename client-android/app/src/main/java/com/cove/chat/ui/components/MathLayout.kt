@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
+import com.cove.chat.ui.theme.CoveTextStyle
 
 /**
  * Draws a parsed formula (see [parseLatex]) with Compose: a box layout like TeX's. Every [MBox] knows its width, the
@@ -406,7 +407,7 @@ class MathInline(private val ctx: MathCtx, private val color: Color, private val
 
     /** How far the body font reaches above the baseline at this size (the line's own ascent). */
     private val fontAscent: Float = runCatching {
-        val r = ctx.measurer.measure("x", androidx.compose.ui.text.TextStyle(fontSize = with(ctx.density) { ctx.basePx.toSp() }))
+        val r = ctx.measurer.measure("x", CoveTextStyle.copy(fontSize = with(ctx.density) { ctx.basePx.toSp() }))
         r.firstBaseline
     }.getOrDefault(ctx.basePx * 0.9f)
 
