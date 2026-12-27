@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.13](https://github.com/cove-suite/cove-chat/compare/v0.13.12...v0.13.13) (2026-12-27)
+
+
+### Bug Fixes
+
+* callers who hear nobody, and deletes told to a blocked bot ([#307](https://github.com/cove-suite/cove-chat/issues/307)) ([cac4e17](https://github.com/cove-suite/cove-chat/commit/cac4e17db3374829790e574da04c5b5b4a377af1))
+* cap upload space on the public demo ([#309](https://github.com/cove-suite/cove-chat/issues/309)) ([51145a1](https://github.com/cove-suite/cove-chat/commit/51145a1384da780f33b4826be40593b0ead97edf))
+
 ## [0.13.12](https://github.com/cove-suite/cove-chat/compare/v0.13.11...v0.13.12) (2026-12-27)
 
 
