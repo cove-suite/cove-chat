@@ -23,9 +23,16 @@ webrtc_port_max = 50100
 public_ip = "auto"
 embedded_turn_enabled = true
 embedded_turn_port = 3478
+turn_shared_secret = "9YVNmVarvvv0efl4BTlAhmyK42HUTC_HWgYKfdSrDnk="
 
 [registration]
 mode = "open"
+
+# The nightly reset empties this again. The disk is shared with other projects.
+[uploads]
+total_gb = 2
+user_total_mb = 100
+min_free_disk_gb = 40
 
 [demo]
 enabled = true
