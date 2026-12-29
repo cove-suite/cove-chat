@@ -441,16 +441,17 @@ phases:
         title: "Bot commands in your language"
         note: "A bot can give its commands a name in each language, so people see and type them in their own."
         date: "2026-12-29"
+      - id: voice-to-text
+        area: chat
+        title: "Voice messages as text"
+        note: "Read what a voice message says. It happens on your own device, and the audio is not sent anywhere."
+        date: "2026-12-29"
 
   - id: now
     title: In progress
     subtitle: Being worked on right now
     status: progress
     items:
-      - id: voice-to-text
-        area: chat
-        title: "Voice messages as text"
-        note: "Read what a voice message says. It happens on your own device, and the audio is not sent anywhere."
       - id: faster-start
         area: platform
         title: "Faster start"
