@@ -251,10 +251,11 @@ object VoicePlayerController {
  * [VoicePlayerController] so the bar at the top of the chat controls it too.
  */
 @Composable
-fun VoiceBubble(channelId: String, meta: FileMeta, keyVersion: Int, author: String = "") = LtrMedia { VoiceBubbleBody(channelId, meta, keyVersion, author) }
+fun VoiceBubble(channelId: String, meta: FileMeta, keyVersion: Int, author: String = "", speech: SpeechSource? = null) =
+    LtrMedia { VoiceBubbleBody(channelId, meta, keyVersion, author, speech) }
 
 @Composable
-private fun VoiceBubbleBody(channelId: String, meta: FileMeta, keyVersion: Int, author: String) {
+private fun VoiceBubbleBody(channelId: String, meta: FileMeta, keyVersion: Int, author: String, speech: SpeechSource?) {
     val c0 = CoveTheme.extendedColors
     val pal = com.cove.chat.ui.components.bubblePalette()
     val c = if (pal.inBubble) c0.copy(textMuted = pal.muted) else c0
@@ -267,59 +268,80 @@ private fun VoiceBubbleBody(channelId: String, meta: FileMeta, keyVersion: Int, 
     val peaks = remember(meta.fileId, keyVersion) { decryptPreview(channelId, meta)?.map { (it.toInt() and 0xFF).coerceIn(0, 100) } }
     val shownSeconds by androidx.compose.runtime.remember(active, meta.fileId) { androidx.compose.runtime.derivedStateOf { if (active && ctl.durationMs > 0) (if (ctl.positionMs > 0) ctl.positionMs / 1000 else ctl.durationMs / 1000).toInt() else meta.duration ?: 0 } }
 
-    Row(
-        if (pal.inBubble) Modifier.width(220.dp) else Modifier
-            .padding(top = 8.dp)
-            .widthIn(max = 320.dp)
-            .fillMaxWidth()
-            .clip(CoveShapes.lg)
-            .background(c.card)
-            .border(1.dp, c.border, CoveShapes.lg)
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val offer = speech != null && rememberSpeechSupported()
+    val frame = if (pal.inBubble) Modifier.width(if (offer) 260.dp else 220.dp) else Modifier
+        .padding(top = 8.dp)
+        .widthIn(max = 320.dp)
+        .fillMaxWidth()
+        .clip(CoveShapes.lg)
+        .background(c.card)
+        .border(1.dp, c.border, CoveShapes.lg)
+        .padding(12.dp)
+
+    val play: @Composable () -> Unit = {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(pal.accent).clickable(enabled = !thisLoading) {
+            ctl.play(context, VoiceTrack(channelId, meta, author.ifBlank { "Voice message" }))
+        },
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(pal.accent).clickable(enabled = !thisLoading) {
-                ctl.play(context, VoiceTrack(channelId, meta, author.ifBlank { "Voice message" }))
-            },
-            contentAlignment = Alignment.Center
-        ) {
-            if (thisLoading) CircularProgressIndicator(color = pal.onAccent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-            else Icon(if (thisPlaying) CoveStyledIcons.Pause else CoveStyledIcons.Play, if (thisPlaying) "Pause" else "Play", tint = pal.onAccent, modifier = Modifier.size(22.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (peaks != null && peaks.isNotEmpty()) {
-                // One canvas for all bars; the playback position is read in the draw lambda, so the 10 Hz position
-                // ticks redraw this strip only and never recompose the card.
-                val playedColor = pal.accent
-                val idleColor = c.textMuted.copy(alpha = 0.3f)
-                Canvas(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 4.dp)) {
-                    val gap = 1.5.dp.toPx()
-                    val barW = ((size.width - gap * (peaks.size - 1)) / peaks.size).coerceAtLeast(1f)
-                    val now = if (active && ctl.durationMs > 0) ctl.positionMs.toFloat() / ctl.durationMs else 0f
-                    peaks.forEachIndexed { i, peak ->
-                        val h = size.height * maxOf(15, peak) / 100f
-                        drawRoundRect(
-                            if (active && now > i.toFloat() / peaks.size) playedColor else idleColor,
-                            topLeft = androidx.compose.ui.geometry.Offset(i * (barW + gap), size.height - h),
-                            size = androidx.compose.ui.geometry.Size(barW, h),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2)
-                        )
-                    }
-                }
-            } else {
-                Box(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c.textMuted.copy(alpha = 0.2f)))
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(mmss(shownSeconds), color = c.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                Icon(
-                    CoveStyledIcons.FileDownload, com.cove.chat.ui.components.t("Download Voice Note"), tint = c.textMuted,
-                    modifier = Modifier.size(14.dp).clickable { scope.launch { openAttachment(context, channelId, meta) } }
+        if (thisLoading) CircularProgressIndicator(color = pal.onAccent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+        else Icon(if (thisPlaying) CoveStyledIcons.Pause else CoveStyledIcons.Play, if (thisPlaying) "Pause" else "Play", tint = pal.onAccent, modifier = Modifier.size(22.dp))
+    }
+    }
+    val wave: @Composable () -> Unit = {
+    if (peaks != null && peaks.isNotEmpty()) {
+        // One canvas for all bars; the playback position is read in the draw lambda, so the 10 Hz position
+        // ticks redraw this strip only and never recompose the card.
+        val playedColor = pal.accent
+        val idleColor = c.textMuted.copy(alpha = 0.3f)
+        Canvas(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 4.dp)) {
+            val gap = 1.5.dp.toPx()
+            val barW = ((size.width - gap * (peaks.size - 1)) / peaks.size).coerceAtLeast(1f)
+            val now = if (active && ctl.durationMs > 0) ctl.positionMs.toFloat() / ctl.durationMs else 0f
+            peaks.forEachIndexed { i, peak ->
+                val h = size.height * maxOf(15, peak) / 100f
+                drawRoundRect(
+                    if (active && now > i.toFloat() / peaks.size) playedColor else idleColor,
+                    topLeft = androidx.compose.ui.geometry.Offset(i * (barW + gap), size.height - h),
+                    size = androidx.compose.ui.geometry.Size(barW, h),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2)
                 )
             }
+        }
+    } else {
+        Box(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c.textMuted.copy(alpha = 0.2f)))
+        }
+    }
+    }
+    val bubble = com.cove.chat.ui.components.LocalBubble.current
+    // One row for the length, the download button and, in a bubble, the message's own time (web `VoiceBubble`).
+    val times: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(mmss(shownSeconds), color = c.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Icon(
+                CoveStyledIcons.FileDownload, com.cove.chat.ui.components.t("Download Voice Note"), tint = c.textMuted,
+                modifier = Modifier.size(14.dp).clickable { scope.launch { openAttachment(context, channelId, meta) } }
+            )
+            Spacer(Modifier.weight(1f))
+            bubble?.time?.invoke()
+        }
+    }
+
+    Column(frame) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            play()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                wave()
+                if (!offer) times()
+            }
+            if (offer) VoiceTextButton(speech, if (pal.inBubble) pal.text else c.textPrimary)
+        }
+        // The time row stands in line with the waveform, or with the text once that is between them.
+        if (offer) {
+            VoiceTextBody(speech, if (pal.inBubble) pal.text else c.textPrimary, if (speech.sentAt == null && pal.inBubble) pal.text else c.link)
+            Box(Modifier.padding(start = if (voiceTextOpen(speech)) 0.dp else 52.dp, top = 4.dp)) { times() }
         }
     }
 }

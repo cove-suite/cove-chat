@@ -207,7 +207,7 @@ fun CoveSwitchRow(
             Text(title, color = c.textPrimary, style = CoveType.body, fontWeight = FontWeight.Medium)
             if (caption != null) Text(caption, color = c.textMuted, style = CoveType.label, fontWeight = FontWeight.Normal)
         }
-        CoveSwitch(checked, onChange, enabled = enabled)
+        CoveSwitch(checked, onChange, modifier = Modifier.padding(start = 12.dp), enabled = enabled)
     }
 }
 

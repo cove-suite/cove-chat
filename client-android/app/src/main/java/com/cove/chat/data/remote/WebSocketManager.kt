@@ -394,7 +394,10 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                 "message_update" -> _messageUpdateFlow.emit(json.decodeFromJsonElement<Message>(payload))
                 "message_delivery" -> _deliveryFlow.emit(json.decodeFromJsonElement<DeliveryUpdate>(payload))
                 "message_delete" -> _messageDeleteFlow.emit(
-                    json.decodeFromJsonElement<MessageDeletePayload>(payload).also { com.cove.chat.data.model.GroupMemory.remove(it.messageId) }
+                    json.decodeFromJsonElement<MessageDeletePayload>(payload).also {
+                        com.cove.chat.data.model.GroupMemory.remove(it.messageId)
+                        com.cove.chat.speech.Speech.messageDeleted(it.messageId)
+                    }
                 )
                 "reaction_update" -> _reactionFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionUpdate>(payload))
                 "reaction_error" -> _reactionErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionError>(payload))

@@ -527,6 +527,8 @@ fun VoiceSettings() {
             else CoveButton("Allow", { askCam.launch(Manifest.permission.CAMERA) }, variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
         })
         Text("Audio devices follow the system output; use Android's media controls to switch to Bluetooth or speaker.", color = c.textMuted, fontSize = CoveType.caption.fontSize)
+        Spacer(Modifier.height(8.dp))
+        VoiceTextSettings()
     }
 }
 
@@ -554,6 +556,8 @@ fun StorageSettings() {
             withContext(Dispatchers.IO) { StorageStats.clear(context.cacheDir, kinds) }
             if (StorageCategory.Images in kinds) { clearImageCache(); TileBitmaps.clearMemory(); MediaCache.clear(); tileCache.evictAll() }
             if (StorageCategory.Messages in kinds) ClientCache.clearMemory()
+            // Voice texts are sorted with the message cache; like the web, clearing voice notes drops them too.
+            if (StorageCategory.Messages in kinds || StorageCategory.Voices in kinds) com.cove.chat.speech.Speech.clearTexts()
             clearing = false
             tick++
         }
@@ -596,6 +600,7 @@ fun StorageSettings() {
             }
         }
         MapStorageCard(tick) { tick++ }
+        VoiceTextStorageCard()
         FieldLabel("Categories")
         rows.forEach { (kind, title, icon) ->
             val used = use?.get(kind) ?: StorageUse()

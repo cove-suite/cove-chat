@@ -49,6 +49,21 @@ class PreferencesManager(context: Context) {
         get() = prefs.getInt("maps_cache_mb", 50).let { if (it in listOf(50, 100, 250)) it else 50 }
         set(value) = prefs.edit().putInt("maps_cache_mb", if (value in listOf(50, 100, 250)) value else 50).apply()
 
+    /** "Show text for new voice messages": reads them with downloaded languages only. Off by default. */
+    var voiceTextAuto: Boolean
+        get() = prefs.getBoolean("voice_text_auto", false)
+        set(value) = prefs.edit().putBoolean("voice_text_auto", value).apply()
+
+    /** "Find the language by itself" for voice messages as text; on by default. */
+    var voiceTextFind: Boolean
+        get() = prefs.getBoolean("voice_text_find", true)
+        set(value) = prefs.edit().putBoolean("voice_text_find", value).apply()
+
+    /** The WebView (its user agent) found unable to run the speech engine; an updated one is tried again. */
+    var voiceTextNoSimd: String
+        get() = prefs.getString("voice_text_no_simd", "") ?: ""
+        set(value) = prefs.edit().putString("voice_text_no_simd", value).apply()
+
     /** "Animated emoji" switch (big single emoji play their animation); on by default. */
     var animatedEmoji: Boolean
         get() = prefs.getBoolean("animated_emoji", true)

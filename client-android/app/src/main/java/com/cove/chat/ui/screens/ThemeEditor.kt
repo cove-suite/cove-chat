@@ -57,6 +57,10 @@ import com.cove.chat.themes.ChatPatternIds
 import com.cove.chat.themes.CoveThemeParser
 import com.cove.chat.themes.ImageFit
 import com.cove.chat.themes.ImagePosition
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.cove.chat.themes.InstallResult
 import com.cove.chat.themes.ThemeAsset
 import com.cove.chat.themes.ThemeColor
@@ -82,6 +86,7 @@ import com.cove.chat.ui.theme.CoveShapes
 import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.CoveType
 import com.cove.chat.ui.theme.Spacing
+import com.cove.chat.ui.theme.ThemeSettings
 import dev.cove.kit.icons.CoveStyledIcons
 import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
@@ -105,7 +110,8 @@ internal fun ThemeEditorDialog(start: ThemeDraft, isNew: Boolean, onClose: () ->
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf(start) }
-    var lightVariant by remember { mutableStateOf(false) }
+    // Opens on the variant that is on screen.
+    var lightVariant by remember { mutableStateOf(!ThemeSettings.dark) }
     var open by remember { mutableStateOf<String?>(null) }
     var share by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
     val light = lightVariant && draft.light != null
@@ -127,6 +133,11 @@ internal fun ThemeEditorDialog(start: ThemeDraft, isNew: Boolean, onClose: () ->
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // The dialog has a window of its own, whose clock and battery icons would stay white on a light page.
+        val view = LocalView.current
+        SideEffect {
+            (view.parent as? DialogWindowProvider)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !ThemeSettings.dark }
+        }
         Column(Modifier.fillMaxSize().background(c.popover).systemBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (isNew) "Create theme" else "Edit theme", color = c.textPrimary, style = CoveType.body, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

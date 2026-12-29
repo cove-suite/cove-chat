@@ -66,6 +66,11 @@ internal fun CreditsDialog(onDismiss: () -> Unit) {
                     }
                 }
             }
+            // Part of the app, so listed whatever the server answers.
+            Column {
+                Text("TinyASR · Apache-2.0", color = c.textPrimary, style = CoveType.label, fontWeight = FontWeight.Medium)
+                Text("github.com/dkaraush/tinyasr", color = c.textMuted, fontSize = CoveType.caption.fontSize)
+            }
         }
     }
 }

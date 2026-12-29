@@ -26,6 +26,7 @@ object ApiErrors {
         "connect_request_invalid" to "This connection request is not valid. Start again from the app.",
         "connect_code_invalid" to "This connection code is no longer valid. Start again from the app.",
         "connect_not_allowed" to "The person who approved this can no longer connect apps.",
+        "connect_admin_only" to "Only server admins can change a connected app’s token or webhook.",
         "connect_bot_disabled" to "This app's bot is turned off. Turn it on first, then connect again.",
         "connect_failed" to "The app could not be connected. Please try again.",
         "account_delete_failed" to "Couldn't delete the account.",
@@ -222,7 +223,7 @@ object ApiErrors {
     val fa: Map<String, String> = mapOf(
         "This connection request is not valid. Start again from the app." to "این درخواست اتصال معتبر نیست. دوباره از داخل برنامه شروع کنید.",
         "This connection code is no longer valid. Start again from the app." to "این کد اتصال دیگر معتبر نیست. دوباره از داخل برنامه شروع کنید.",
-        "The person who approved this can no longer connect apps." to "کسی که این اتصال را تأیید کرده دیگر اجازهٔ وصل کردن برنامه‌ها را ندارد.",
+        "The person who approved this can no longer connect apps." to "کسی که این اتصال را تأیید کرده دیگر اجازهٔ وصل کردن برنامه‌ها را ندارد.", "Only server admins can change a connected app’s token or webhook." to "فقط مدیران سرور می‌توانند توکن یا وب‌هوک برنامهٔ متصل را تغییر دهند.",
         "This app's bot is turned off. Turn it on first, then connect again." to "ربات این برنامه خاموش است. اول آن را روشن کنید و بعد دوباره وصل شوید.",
         "The app could not be connected. Please try again." to "برنامه وصل نشد. دوباره تلاش کنید.",
         "The reminder is not valid." to "یادآوری معتبر نیست.",
@@ -417,7 +418,7 @@ object ApiErrors {
     val ar: Map<String, String> = mapOf(
         "This connection request is not valid. Start again from the app." to "طلب الربط هذا غير صالح. ابدأ من جديد من التطبيق.",
         "This connection code is no longer valid. Start again from the app." to "لم يعد رمز الربط هذا صالحًا. ابدأ من جديد من التطبيق.",
-        "The person who approved this can no longer connect apps." to "لم يعد الشخص الذي وافق على الربط يملك صلاحية ربط التطبيقات.",
+        "The person who approved this can no longer connect apps." to "لم يعد الشخص الذي وافق على الربط يملك صلاحية ربط التطبيقات.", "Only server admins can change a connected app’s token or webhook." to "لا يستطيع تغيير رمز التطبيق المربوط أو خطاف الويب الخاص به إلا مشرفو الخادم.",
         "This app's bot is turned off. Turn it on first, then connect again." to "روبوت هذا التطبيق متوقف. شغّله أولًا ثم أعد الربط.",
         "The app could not be connected. Please try again." to "تعذّر ربط التطبيق. حاول مرة أخرى.",
         "The reminder is not valid." to "التذكير غير صالح.",
@@ -612,7 +613,7 @@ object ApiErrors {
     val ru: Map<String, String> = mapOf(
         "This connection request is not valid. Start again from the app." to "Этот запрос на подключение недействителен. Начните заново из приложения.",
         "This connection code is no longer valid. Start again from the app." to "Этот код подключения больше не действует. Начните заново из приложения.",
-        "The person who approved this can no longer connect apps." to "Тот, кто одобрил подключение, больше не может подключать приложения.",
+        "The person who approved this can no longer connect apps." to "Тот, кто одобрил подключение, больше не может подключать приложения.", "Only server admins can change a connected app’s token or webhook." to "Менять токен и вебхук подключённого приложения могут только администраторы сервера.",
         "This app's bot is turned off. Turn it on first, then connect again." to "Бот этого приложения выключен. Сначала включите его, затем подключите снова.",
         "The app could not be connected. Please try again." to "Не удалось подключить приложение. Попробуйте ещё раз.",
         "The reminder is not valid." to "Неверное напоминание.",
@@ -807,7 +808,7 @@ object ApiErrors {
     val tr: Map<String, String> = mapOf(
         "This connection request is not valid. Start again from the app." to "Bu bağlantı isteği geçerli değil. Uygulamadan yeniden başlayın.",
         "This connection code is no longer valid. Start again from the app." to "Bu bağlantı kodu artık geçerli değil. Uygulamadan yeniden başlayın.",
-        "The person who approved this can no longer connect apps." to "Bunu onaylayan kişi artık uygulama bağlayamıyor.",
+        "The person who approved this can no longer connect apps." to "Bunu onaylayan kişi artık uygulama bağlayamıyor.", "Only server admins can change a connected app’s token or webhook." to "Bağlı bir uygulamanın belirtecini veya web kancasını yalnızca sunucu yöneticileri değiştirebilir.",
         "This app's bot is turned off. Turn it on first, then connect again." to "Bu uygulamanın botu kapalı. Önce açın, sonra yeniden bağlanın.",
         "The app could not be connected. Please try again." to "Uygulama bağlanamadı. Lütfen tekrar deneyin.",
         "The reminder is not valid." to "Hatırlatıcı geçerli değil.",

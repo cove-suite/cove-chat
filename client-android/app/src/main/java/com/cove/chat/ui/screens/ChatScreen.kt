@@ -897,9 +897,9 @@ fun ChatScreen(
             uploading = false
         }
     }
-    // One file is sent at once, as before; several open the send window.
+    // A document or song goes at once. Photos and several files open the send window, for a caption or an edit.
     val pickers = rememberFilePickers { uris, asPhoto ->
-        if (uris.size == 1) upload(uris.first(), asPhoto) else if (uris.isNotEmpty()) albums.sendRequest = SendRequest(uris, asDocument = !asPhoto)
+        if (uris.size == 1 && !asPhoto) upload(uris.first(), false) else if (uris.isNotEmpty()) albums.sendRequest = SendRequest(uris, asDocument = !asPhoto)
     }
     ShareIntake(
         channelId, ready = channel != null, restricted = { restriction != null }, onFiles = { albums.sendRequest = it },
@@ -2283,7 +2283,11 @@ private fun androidx.compose.foundation.layout.BoxScope.ChatListOverlays(
                     .setPrimaryClip(android.content.ClipData.newPlainText("link", link))
                 toast("Copied")
             })
-            val partOf = if (t.type == "text") bodyOf(t) else caption
+            val partOf = when (t.type) {
+                "text" -> bodyOf(t)
+                "voice" -> com.cove.chat.speech.Speech.controller.items[t.id]?.takeIf { it.shown }?.text
+                else -> caption
+            }
             if (!partOf.isNullOrBlank()) add(MessageSheetAction(icons.Type, "Select text") { selectFrom = partOf })
             if (remindersOn && t.type != "reminder") add(MessageSheetAction(icons.Clock, "Remind me") {
                 remindFor = com.cove.chat.data.model.ReminderTarget(channelId, t.id) to "Remind me"
@@ -3116,7 +3120,15 @@ private fun MessageRow(
                     )
                 } else if (fileMeta != null) {
                     when (m.type) {
-                        "voice" -> VoiceBubble(m.channelId, fileMeta, keyVersion, author)
+                        "voice" -> VoiceBubble(
+                            m.channelId, fileMeta, keyVersion, author,
+                            com.cove.chat.ui.screens.SpeechSource(
+                                com.cove.chat.speech.VoiceSource(m.id, persist = true) {
+                                    loadAttachment(m.channelId, fileMeta) ?: throw com.cove.chat.speech.SpeechError(com.cove.chat.speech.SpeechProblem.Failed)
+                                },
+                                sentAt = m.sentAt.takeIf { m.senderId != me }
+                            )
+                        )
                         "video" -> VideoBubble(m.channelId, fileMeta, keyVersion)
                         else -> when {
                             fileMeta.mime.startsWith("video/") -> VideoBubble(m.channelId, fileMeta, keyVersion)
@@ -3303,8 +3315,10 @@ private fun MessageRow(
         val shape = remember(own, grouped, tail) { com.cove.chat.ui.components.BubbleShape(own, grouped, tail) }
         val showName = !own && !isDm && !arrived && showHeader
         val hasHeader = showName || m.replyToId != null
+        // A voice message shows its time in the row with its length, reactions or not.
+        val voiceHasTime = m.type == "voice" && fileMeta != null
         val placement = when {
-            bleed || cardHasTime || textHasTime || caption.isNotBlank() -> com.cove.chat.ui.components.MetaPlacement.None
+            bleed || cardHasTime || textHasTime || caption.isNotBlank() || voiceHasTime -> com.cove.chat.ui.components.MetaPlacement.None
             // A link preview card hangs under the text: the time and ticks go to the row under the card, not up on the text line.
             // An invite card is part of the main content too: a time tucked "after the last line" would cover its action.
             claim == null && plainTextFlow && m.type == "text" && m.preview == null && invite == null -> com.cove.chat.ui.components.MetaPlacement.Flow
@@ -3382,7 +3396,7 @@ private fun MessageRow(
                                     chips = if (!hasChips) null else ({
                                         Box(inset) { ReactionChips(m.reactions, onToggleReaction, onShowWho, ownBubble = own, messageId = m.id) }
                                     }),
-                                    meta = timeContent,
+                                    meta = if (voiceHasTime) ({}) else timeContent,
                                     main = { Column { MessageContent(timeContent) } }
                                 )
                             }

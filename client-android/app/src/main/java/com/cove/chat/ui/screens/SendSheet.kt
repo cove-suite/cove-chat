@@ -83,7 +83,7 @@ internal fun sendTitle(picked: List<Picked>, lang: String = AppLanguage.code): S
     return AppLanguage.translate(words).replace("{what}", groupCount(kinds, picked.size, lang))
 }
 
-/** The window from the bottom where several files are looked over before they go. */
+/** The window from the bottom where photos, or several files, are looked over before they go. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SendSheet(
