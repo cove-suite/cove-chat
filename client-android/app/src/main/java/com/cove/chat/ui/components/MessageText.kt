@@ -80,6 +80,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
+/** Set by a chat row: holding a link then opens the message menu (with "Copy link") instead of copying at once. */
+val LocalLinkHold = androidx.compose.runtime.compositionLocalOf<((String) -> Unit)?> { null }
+
 /** Key of the inline content that carries the end-of-line badge (the federation delivery tick). */
 private const val END_BADGE_ID = "cove:endBadge"
 
@@ -238,6 +241,7 @@ private fun MessageTextBody(
     }
     val uncover = rememberUpdatedState(::uncoverAt)
     val clipboard = LocalClipboardManager.current
+    val linkHold = rememberUpdatedState(LocalLinkHold.current)
     val haptic = LocalHapticFeedback.current
     val timeout = LocalViewConfiguration.current.longPressTimeoutMillis
     val flash = remember { Animatable(0f) }
@@ -302,9 +306,12 @@ private fun MessageTextBody(
                         val offset = layout?.getOffsetForPosition(down.position) ?: -1
                         val link = if (offset >= 0) body.linkAt(offset) else null
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        val hold = linkHold.value
                         if (onLongPress != null && link == null) {
-                            // Holding the text starts message selection (copy lives in the selection bar); links still copy.
+                            // Holding the text opens the message menu; holding a link adds "Copy link" to it.
                             onLongPress()
+                        } else if (hold != null && link != null && !onHidden) {
+                            hold(link)
                         } else if (!onHidden) {
                             clipboard.setText(AnnotatedString(link ?: text))
                             copiedTick++

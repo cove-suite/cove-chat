@@ -58,13 +58,28 @@ fun parseSignInLink(link: String?): Pair<String, String>? {
  * survives the process being killed while the browser is in front and is never written to disk by the app.
  */
 object AppSignIn {
-    private class Pending(val verifier: String, val state: String, val server: String)
+    private class Pending(val verifier: String, val state: String, val server: String, val confirm: Boolean = false)
 
     private var pending: Pending? = null
 
     /** The one-time code a link brought back, until [take] uses it. */
     var code by mutableStateOf<String?>(null)
         private set
+
+    /** True while the waiting sign-in only proves who the signed-in person is. */
+    val confirming: Boolean get() = pending?.confirm == true || confirmCode
+
+    private var confirmCode = false
+
+    /**
+     * A signed-in person proves who they are at a provider: the same browser sign-in, which the server asks the
+     * provider to do afresh. It ends in a new session that the server counts as confirmed.
+     */
+    fun beginSsoConfirm(server: String, providerId: String, random: (Int) -> ByteArray = ::randomBytes): String? {
+        val start = ssoStartUrl(server, providerId) ?: return null
+        val next = waitFor(server, random, confirm = true)
+        return "$start?to=app&confirm=1&challenge=${signInChallenge(next.verifier)}&state=${next.state}&port=android"
+    }
 
     /** Starts a sign-in to [server] and returns the address to open, or null when [signInUrl] is not allowed. */
     fun begin(server: String, signInUrl: String, random: (Int) -> ByteArray = ::randomBytes): String? {
@@ -81,9 +96,9 @@ object AppSignIn {
     }
 
     /** New secrets for one sign-in; an earlier one stops waiting. */
-    private fun waitFor(server: String, random: (Int) -> ByteArray): Pending {
+    private fun waitFor(server: String, random: (Int) -> ByteArray, confirm: Boolean = false): Pending {
         cancel()
-        return Pending(base64Url(random(32)), base64Url(random(16)), server).also { pending = it }
+        return Pending(base64Url(random(32)), base64Url(random(16)), server, confirm).also { pending = it }
     }
 
     /** Takes a link the system handed to the app. One without the waiting state changes nothing. */
@@ -91,17 +106,20 @@ object AppSignIn {
         val waiting = pending ?: return false
         val (received, state) = parseSignInLink(link) ?: return false
         if (!MessageDigest.isEqual(state.toByteArray(), waiting.state.toByteArray())) return false
-        if (signedIn) {
+        // A sign-in is only for someone signed out, a confirmation only for someone signed in.
+        if (signedIn != waiting.confirm) {
             cancel()
             return false
         }
+        confirmCode = waiting.confirm
         code = received
         return true
     }
 
     /** The code and verifier to exchange, once, and only with the server the person started from. */
-    fun take(server: String): AppCodeRequest? {
+    fun take(server: String, confirm: Boolean = false): AppCodeRequest? {
         val received = code ?: return null
+        if (confirm != confirmCode) return null
         val waiting = pending
         cancel()
         return waiting?.takeIf { it.server == server }?.let { AppCodeRequest(received, it.verifier) }
@@ -110,12 +128,15 @@ object AppSignIn {
     fun cancel() {
         pending = null
         code = null
+        confirmCode = false
     }
 
-    fun save(): ArrayList<String>? = pending?.let { arrayListOf(it.verifier, it.state, it.server) }
+    fun save(): ArrayList<String>? = pending?.let {
+        arrayListOf(it.verifier, it.state, it.server).apply { if (it.confirm) add("confirm") }
+    }
 
     fun restore(saved: List<String>?) {
-        if (pending != null || saved?.size != 3) return
-        pending = Pending(saved[0], saved[1], saved[2])
+        if (pending != null || saved == null || saved.size !in 3..4) return
+        pending = Pending(saved[0], saved[1], saved[2], saved.getOrNull(3) == "confirm")
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import com.cove.chat.data.ChatLinks
 import com.cove.chat.data.remote.AppSignIn
 import com.cove.chat.data.remote.ProtectionState
 import com.cove.chat.security.AppLock
@@ -44,8 +45,8 @@ class MainActivity : ComponentActivity() {
         // Before the intent: after the process was killed, the sign-in link needs the saved verifier and state.
         AppSignIn.restore(savedInstanceState?.getStringArrayList(KEY_APP_SIGN_IN))
         if (!CoveApp.instance.preferencesManager.authToken.isNullOrBlank() && !ProtectionState.signedIn) ProtectionState.start()
-        // A share is taken once: not again when the activity is rebuilt or reopened from the recent apps.
-        if (!com.cove.chat.share.ShareInbox.isShare(intent) ||
+        // A share or a chat link is taken once: not again when the activity is rebuilt or reopened from the recent apps.
+        if (!(com.cove.chat.share.ShareInbox.isShare(intent) || isChatLink(intent)) ||
             savedInstanceState == null && intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleOpenIntent(intent)
 
         com.cove.chat.ui.components.ChatBackgroundSettings.id = CoveApp.instance.preferencesManager.chatBackground
@@ -130,7 +131,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun isChatLink(intent: android.content.Intent?): Boolean =
+        intent?.action == android.content.Intent.ACTION_VIEW && intent.data?.scheme == "cove" && intent.data?.host == "open"
+
     private fun handleOpenIntent(intent: android.content.Intent?) {
+        if (isChatLink(intent)) {
+            ChatLinks.receive(intent?.dataString)
+            return
+        }
         if (com.cove.chat.share.ShareInbox.isShare(intent)) {
             if (!CoveApp.instance.preferencesManager.authToken.isNullOrBlank()) com.cove.chat.share.ShareInbox.receive(intent!!, packageName)
             return

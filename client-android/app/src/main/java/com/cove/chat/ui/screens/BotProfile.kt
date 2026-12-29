@@ -145,7 +145,8 @@ fun BotProfileDialog(botId: String, onDismiss: () -> Unit, onOpenChat: (channelI
                     if (b.homepage.isNotBlank()) Fact("Website", b.homepage)
                     if (b.commands.isNotEmpty()) {
                         Text("Commands", color = c.textPrimary, style = CoveType.body, fontWeight = FontWeight.SemiBold)
-                        BotCommandRows(b.commands.map { it.name to it.description })
+                        val lang = com.cove.chat.ui.components.AppLanguage.code
+                        BotCommandRows(b.commands.map { com.cove.chat.bots.BotLogic.labelName(it, lang) to com.cove.chat.bots.BotLogic.labelDescription(it, lang) })
                     }
                     error?.let { ErrorBanner(it) }
                     CoveButton("Message", { message(b) }, loading = busy, enabled = b.canMessage && !busy, modifier = Modifier.fillMaxWidth())

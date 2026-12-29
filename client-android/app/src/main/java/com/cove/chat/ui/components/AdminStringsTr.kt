@@ -2,6 +2,18 @@ package com.cove.chat.ui.components
 
 /** Turkish text for [AdminEn], keyed by the English source; generated from client-web/src/i18n/locales/tr.json. */
 internal val AdminTr: Map<String, String> = mapOf(
+    "connected an app:" to "bir uygulama bağladı:",
+    "reconnected an app:" to "bir uygulamayı yeniden bağladı:",
+    "Verify chain" to "Zinciri doğrula",
+    "Export" to "Dışa aktar",
+    "Chain intact: {count} entries verified." to "Zincir sağlam: {count} kayıt doğrulandı.",
+    "Chain intact: 1 entry verified." to "Zincir sağlam: 1 kayıt doğrulandı.",
+    "Chain broken at entry {id}: it was changed, or the entry before it was removed." to "Zincir {id} kaydında bozulmuş: kayıt değiştirilmiş veya öncesindeki kayıt silinmiş.",
+    "Chain broken: entries at the end of the log were removed." to "Zincir bozulmuş: günlüğün sonundaki kayıtlar silinmiş.",
+    "Could not verify the audit log." to "Denetim günlüğü doğrulanamadı.",
+    "Audit log exported with a .sha256 file." to "Denetim günlüğü .sha256 dosyasıyla birlikte dışa aktarıldı.",
+    "The downloaded file does not match the checksum from the server. Nothing was saved." to "İndirilen dosya sunucudan gelen sağlama toplamıyla eşleşmiyor. Hiçbir şey kaydedilmedi.",
+    "Could not export the audit log." to "Denetim günlüğü dışa aktarılamadı.",
     "Server admin" to "Sunucu yöneticisi",
     "Administration" to "Yönetim",
     "Overview" to "Genel bakış",

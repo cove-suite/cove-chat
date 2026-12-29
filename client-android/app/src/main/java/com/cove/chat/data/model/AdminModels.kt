@@ -253,3 +253,15 @@ object FederationAdminLogic {
     /** A domain as the server expects it: trimmed and lower case. */
     fun cleanDomain(input: String) = input.trim().lowercase()
 }
+
+@Serializable
+data class AuditVerifyResult(
+    val ok: Boolean = false,
+    val entries: Long = 0,
+    @SerialName("first_broken_id") val firstBrokenId: String? = null,
+    /** "entry" when an entry was changed or removed in the middle, "head" when entries at the end are missing. */
+    val reason: String? = null
+)
+
+/** The audit log as the server sent it, with the checksum it computed for that body. */
+class AuditExport(val fileName: String, val bytes: ByteArray, val serverSha256: String)

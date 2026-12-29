@@ -463,7 +463,7 @@ private fun ReviewDialog(review: Review, onDismiss: () -> Unit, onDone: (String)
                         CoveTextField(password, { password = it }, password = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
                     }
                     PasswordStep.Confirmed -> Text("Confirmed it's you", color = c.textPrimary, style = CoveType.label)
-                    PasswordStep.Website -> NoPasswordNote()
+                    PasswordStep.Website -> ConfirmWithoutPassword { recheck++ }
                 }
             }
             error?.let { ErrorBanner(it) }

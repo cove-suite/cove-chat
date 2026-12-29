@@ -1,5 +1,6 @@
 package com.cove.chat.ui.screens
 
+import com.cove.chat.data.linkOrigin
 import com.cove.chat.data.model.MarketField
 import com.cove.chat.data.model.MarketItem
 import com.cove.chat.data.model.MarketTranslation
@@ -78,4 +79,33 @@ object MarketplaceLogic {
     /** The first required field that is still empty, so the form can say so before asking the server. */
     fun missingRequired(fields: List<MarketField>, draft: Map<String, String>): MarketField? =
         fields.firstOrNull { it.required && it.type != "bool" && draft[it.key].orEmpty().isBlank() }
+
+    /** An entry that is connected from the app's own address instead of installed. */
+    fun isApp(item: MarketItem): Boolean = item.kind == "app" && item.connectPath.isNotEmpty()
+
+    /**
+     * The page that starts connecting the app at [typed] (`host` or `host:port`, with or without `https://`; no path,
+     * no user info; http only for localhost), telling it which Cove server ([server]) to connect to.
+     */
+    fun connectAddress(typed: String, connectPath: String, server: String): AppAddress {
+        val text = typed.trim()
+        if (text.isEmpty()) return AppAddress.Problem("address_required")
+        val scheme = if ("://" in text) text.substringBefore("://").lowercase() else "https"
+        val authority = (if ("://" in text) text.substringAfter("://") else text).removeSuffix("/")
+        val origin = (if (scheme == "http" || scheme == "https") linkOrigin("$scheme://$authority") else null)
+            ?: return AppAddress.Problem("bad_address")
+        if (scheme == "http" && origin.substringAfter("://").substringBefore(':') != "localhost") return AppAddress.Problem("needs_https")
+        val safePath = CONNECT_PATH.matches(connectPath) && ".." !in connectPath && "//" !in connectPath
+        val cove = linkOrigin(server.trim().trimEnd('/'))
+        if (!safePath || cove == null) return AppAddress.Problem("bad_address")
+        return AppAddress.Open("$origin$connectPath?server=${java.net.URLEncoder.encode(cove, "UTF-8")}")
+    }
+
+    private val CONNECT_PATH = Regex("/[A-Za-z0-9/_.-]{0,199}")
+}
+
+sealed interface AppAddress {
+    data class Open(val url: String) : AppAddress
+    /** [reason] names the text `admin.marketplace.app_<reason>`. */
+    data class Problem(val reason: String) : AppAddress
 }

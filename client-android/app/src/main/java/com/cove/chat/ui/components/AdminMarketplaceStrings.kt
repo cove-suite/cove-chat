@@ -26,6 +26,14 @@ internal val MarketEn: Map<String, String> = mapOf(
     "admin.errors.marketplace_kind_changed" to "This update changes what kind of bot it is, so it cannot be applied. Remove the bot and install it again.",
     "admin.errors.marketplace_config_invalid" to "One of the settings is not valid.",
     "admin.errors.marketplace_bot_managed" to "This bot is run by the server, so it has no token.",
+    "admin.marketplace.app_runs" to "Runs on its own server",
+    "admin.marketplace.app_address" to "Address of your {name} server",
+    "admin.marketplace.app_next" to "{name} opens next. Confirm there, and it brings you back here to approve.",
+    "admin.marketplace.app_continue" to "Continue",
+    "admin.marketplace.app_address_required" to "Enter the address of the app.",
+    "admin.marketplace.app_bad_address" to "Enter an address like app.example.com, without a path or user name.",
+    "admin.marketplace.app_needs_https" to "The address must use https.",
+    "admin.marketplace.app_no_browser" to "Couldn't open the browser.",
     "admin.marketplace.description" to "Ready-made bots from covechat.dev. They are made of simple rules that this server runs itself: no code from the internet is ever executed. Each one becomes a normal bot account that you own.",
     "admin.marketplace.search" to "Search bots",
     "admin.marketplace.category" to "Category",
@@ -92,6 +100,13 @@ internal val MarketEn: Map<String, String> = mapOf(
 )
 
 internal val MarketFa: Map<String, String> = mapOf(
+    "Runs on its own server" to "روی سرور خودش اجرا می‌شود",
+    "Address of your {name} server" to "نشانی سرور {name} شما",
+    "{name} opens next. Confirm there, and it brings you back here to approve." to "در مرحلهٔ بعد {name} باز می‌شود. همان‌جا تأیید کنید تا برای تأیید نهایی به اینجا برگردید.",
+    "Enter the address of the app." to "نشانی برنامه را وارد کنید.",
+    "Enter an address like app.example.com, without a path or user name." to "نشانی‌ای مانند app.example.com وارد کنید، بدون مسیر و نام کاربری.",
+    "The address must use https." to "نشانی باید https باشد.",
+    "Couldn't open the browser." to "مرورگر باز نشد.",
     "Marketplace" to "بازارچه",
     "Bot Marketplace" to "بازارچه ربات‌ها",
     "Marketplace catalog URL" to "نشانی فهرست بازارچه",
@@ -168,6 +183,13 @@ internal val MarketFa: Map<String, String> = mapOf(
 )
 
 internal val MarketAr: Map<String, String> = mapOf(
+    "Runs on its own server" to "يعمل على خادمه الخاص",
+    "Address of your {name} server" to "عنوان خادم {name} لديك",
+    "{name} opens next. Confirm there, and it brings you back here to approve." to "سيُفتح {name} بعد ذلك. أكّد هناك، وسيعيدك إلى هنا للموافقة.",
+    "Enter the address of the app." to "أدخل عنوان التطبيق.",
+    "Enter an address like app.example.com, without a path or user name." to "أدخل عنوانًا مثل app.example.com، دون مسار أو اسم مستخدم.",
+    "The address must use https." to "يجب أن يستخدم العنوان https.",
+    "Couldn't open the browser." to "تعذّر فتح المتصفح.",
     "Marketplace" to "المتجر",
     "Bot Marketplace" to "متجر الروبوتات",
     "Marketplace catalog URL" to "عنوان فهرس المتجر",
@@ -244,6 +266,13 @@ internal val MarketAr: Map<String, String> = mapOf(
 )
 
 internal val MarketRu: Map<String, String> = mapOf(
+    "Runs on its own server" to "Работает на своём сервере",
+    "Address of your {name} server" to "Адрес вашего сервера {name}",
+    "{name} opens next. Confirm there, and it brings you back here to approve." to "Сейчас откроется {name}. Подтвердите там, и вы вернётесь сюда, чтобы одобрить подключение.",
+    "Enter the address of the app." to "Введите адрес приложения.",
+    "Enter an address like app.example.com, without a path or user name." to "Введите адрес вида app.example.com без пути и имени пользователя.",
+    "The address must use https." to "Адрес должен использовать https.",
+    "Couldn't open the browser." to "Не удалось открыть браузер.",
     "Marketplace" to "Маркетплейс",
     "Bot Marketplace" to "Маркетплейс ботов",
     "Marketplace catalog URL" to "Адрес каталога маркетплейса",
@@ -320,6 +349,13 @@ internal val MarketRu: Map<String, String> = mapOf(
 )
 
 internal val MarketTr: Map<String, String> = mapOf(
+    "Runs on its own server" to "Kendi sunucusunda çalışır",
+    "Address of your {name} server" to "{name} sunucunuzun adresi",
+    "{name} opens next. Confirm there, and it brings you back here to approve." to "Sırada {name} açılacak. Orada onaylayın; onay vermeniz için sizi buraya geri getirecek.",
+    "Enter the address of the app." to "Uygulamanın adresini girin.",
+    "Enter an address like app.example.com, without a path or user name." to "app.example.com gibi, yol ve kullanıcı adı içermeyen bir adres girin.",
+    "The address must use https." to "Adres https kullanmalı.",
+    "Couldn't open the browser." to "Tarayıcı açılamadı.",
     "Marketplace" to "Pazar yeri",
     "Bot Marketplace" to "Bot pazar yeri",
     "Marketplace catalog URL" to "Pazar yeri katalog adresi",

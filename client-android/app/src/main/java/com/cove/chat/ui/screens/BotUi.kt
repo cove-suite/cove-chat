@@ -282,24 +282,28 @@ fun SlashSuggestions(items: List<ChannelCommand>, onPick: (ChannelCommand) -> Un
     val c = CoveTheme.extendedColors
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
     val manyBots = items.any { it.botId != items.first().botId }
+    val lang = com.cove.chat.ui.components.AppLanguage.code
     Column(
         modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
             .clip(shape).background(c.barRaised).border(1.dp, c.barEdge, shape)
             .heightIn(max = 268.dp).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)
     ) {
         items.forEach { cmd ->
+            val description = BotLogic.labelDescription(cmd, lang)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onPick(cmd) }.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 UserAvatar(cmd.botId, size = 32.dp, avatarId = avatars[cmd.botId])
                 Text(
-                    BotLogic.usageLine(cmd), color = c.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                    BotLogic.usageLine(cmd, lang), color = c.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = CoveTextStyle.copy(
+                        textDirection = if (BotLogic.labelName(cmd, lang) == cmd.name) androidx.compose.ui.text.style.TextDirection.Ltr else androidx.compose.ui.text.style.TextDirection.Content
+                    ),
                     modifier = Modifier.widthIn(max = 200.dp)
                 )
                 Text(
-                    if (manyBots) "${cmd.botUsername} · ${cmd.description}" else cmd.description, color = c.textMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    if (manyBots) "${cmd.botUsername} · $description" else description, color = c.textMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                     modifier = Modifier.weight(1f)
                 )

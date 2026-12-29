@@ -119,3 +119,17 @@ data class ItemUploadResponse(val item: PackItem, val pack: Pack)
 
 @Serializable
 data class PackOrderRequest(@SerialName("item_ids") val itemIds: List<String>)
+
+/** One line of `GET /api/packs/attribution`; [kind] is `emoji_style` or `sticker`. */
+@Serializable
+data class AttributionEntry(
+    val id: String,
+    val name: String = "",
+    val kind: String = "",
+    val license: String = "",
+    val attribution: String = "",
+    val source: String = ""
+)
+
+@Serializable
+data class AttributionResponse(val items: List<AttributionEntry> = emptyList())

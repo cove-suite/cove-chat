@@ -93,6 +93,7 @@ private enum class SettingsPage(val title: String) {
     Notifications("Notifications"),
     Voice("Voice & Video"),
     Bots("Bots"),
+    Stickers("My stickers"),
     Storage("Data & Storage"),
     Admin("Server admin"),
     Updates("App updates");
@@ -109,6 +110,7 @@ private enum class SettingsPage(val title: String) {
         Notifications -> CoveStyledIcons.Bell
         Voice -> CoveStyledIcons.SoundWave
         Bots -> CoveStyledIcons.Bot
+        Stickers -> CoveStyledIcons.StickyNote
         Storage -> CoveStyledIcons.HardDrive
         Admin -> CoveStyledIcons.Admin
         Updates -> CoveStyledIcons.SystemUpdate
@@ -133,6 +135,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
     val sosOn by app.serverFeatures.sos.collectAsState()
     val twoFactorOn by app.serverFeatures.twoFactor.collectAsState()
     val passkeysOn by app.serverFeatures.passkeys.collectAsState()
+    val stickersOn by app.serverFeatures.stickers.collectAsState()
     var ssoOn by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         app.apiClient.getVersion().onSuccess {
@@ -199,7 +202,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
                             )
                         }
                         Text("APP SETTINGS", color = c.textMuted, fontSize = CoveType.caption.fontSize, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
-                        listOf(SettingsPage.Appearance, SettingsPage.Formatting, SettingsPage.Notifications, SettingsPage.Voice, SettingsPage.Storage).plus(if (botsSupported) listOf(SettingsPage.Bots) else emptyList()).plus(if (app.updateManager.enabled) listOf(SettingsPage.Updates) else emptyList()).forEach { item ->
+                        listOf(SettingsPage.Appearance, SettingsPage.Formatting, SettingsPage.Notifications, SettingsPage.Voice).plus(if (stickersOn) listOf(SettingsPage.Stickers) else emptyList()).plus(SettingsPage.Storage).plus(if (botsSupported) listOf(SettingsPage.Bots) else emptyList()).plus(if (app.updateManager.enabled) listOf(SettingsPage.Updates) else emptyList()).forEach { item ->
                             CoveListRow(
                                 title = item.title,
                                 selected = item == SettingsPage.Account,
@@ -258,6 +261,7 @@ fun SettingsScreen(onClose: () -> Unit, onLogout: () -> Unit, onOpenChat: (Strin
                             SettingsPage.Devices -> DevicesPage()
                             SettingsPage.Notifications -> NotificationSettings()
                             SettingsPage.Voice -> VoiceSettings()
+                            SettingsPage.Stickers -> MyStickers()
                             SettingsPage.Storage -> StorageSettings()
                             SettingsPage.Bots -> BotsSettings()
                             SettingsPage.Admin -> AdminPage(onLogout = { logout() })

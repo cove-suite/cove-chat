@@ -37,15 +37,26 @@ data class CommandOption(
     val choices: List<CommandChoice> = emptyList()
 )
 
+/**
+ * A command with optional names and descriptions in other languages: `{"fa":{"name","description"}}`. [labels] stays raw
+ * JSON so a malformed value is ignored instead of failing the whole answer.
+ */
+interface LabelledCommand {
+    val name: String
+    val description: String
+    val labels: JsonElement?
+}
+
 /** A slash command usable in a channel (`GET /api/channels/{id}/commands`). */
 @Serializable
 data class ChannelCommand(
     @SerialName("bot_id") val botId: String,
     @SerialName("bot_username") val botUsername: String,
-    val name: String,
-    val description: String = "",
-    val options: List<CommandOption> = emptyList()
-)
+    override val name: String,
+    override val description: String = "",
+    val options: List<CommandOption> = emptyList(),
+    override val labels: JsonElement? = null
+) : LabelledCommand
 
 @Serializable
 data class CommandsResponse(val items: List<ChannelCommand> = emptyList())

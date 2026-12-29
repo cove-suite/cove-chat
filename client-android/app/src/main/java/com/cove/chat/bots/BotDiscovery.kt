@@ -10,7 +10,11 @@ import kotlinx.serialization.Serializable
  */
 
 @Serializable
-data class BotCardCommand(val name: String, val description: String = "")
+data class BotCardCommand(
+    override val name: String,
+    override val description: String = "",
+    override val labels: kotlinx.serialization.json.JsonElement? = null
+) : LabelledCommand
 
 /** What a member sees of a bot: a row of the directory and the body of the profile. */
 @Serializable

@@ -44,7 +44,7 @@ class CoveApp : Application() {
 
     /** Which optional server features are on (Whisper), from the server's capability list. */
     val serverFeatures = com.cove.chat.data.remote.ServerFeatures()
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    internal val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Files on their way into chats; made on first use, on the main thread. */
     val outbox by lazy {

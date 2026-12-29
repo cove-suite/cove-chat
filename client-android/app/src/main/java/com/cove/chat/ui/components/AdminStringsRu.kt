@@ -2,6 +2,18 @@ package com.cove.chat.ui.components
 
 /** Russian text for [AdminEn], keyed by the English source; generated from client-web/src/i18n/locales/ru.json. */
 internal val AdminRu: Map<String, String> = mapOf(
+    "connected an app:" to "подключение приложения:",
+    "reconnected an app:" to "повторное подключение приложения:",
+    "Verify chain" to "Проверить цепочку",
+    "Export" to "Экспорт",
+    "Chain intact: {count} entries verified." to "Цепочка цела: проверено записей: {count}.",
+    "Chain intact: 1 entry verified." to "Цепочка цела: проверено записей: 1.",
+    "Chain broken at entry {id}: it was changed, or the entry before it was removed." to "Цепочка нарушена на записи {id}: она была изменена или предыдущая запись удалена.",
+    "Chain broken: entries at the end of the log were removed." to "Цепочка нарушена: записи в конце журнала были удалены.",
+    "Could not verify the audit log." to "Не удалось проверить журнал аудита.",
+    "Audit log exported with a .sha256 file." to "Журнал аудита экспортирован вместе с файлом .sha256.",
+    "The downloaded file does not match the checksum from the server. Nothing was saved." to "Скачанный файл не совпадает с контрольной суммой сервера. Ничего не сохранено.",
+    "Could not export the audit log." to "Не удалось экспортировать журнал аудита.",
     "Server admin" to "Администрирование сервера",
     "Administration" to "Администрирование",
     "Overview" to "Обзор",

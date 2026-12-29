@@ -101,6 +101,11 @@ class ServerFeatures {
         setMapsArea(h.areaCache, h.radiusKm, h.maxZoom)
     }
 
+    private val _stickers = MutableStateFlow(false)
+
+    /** True while the server has sticker packs (capability "stickers"). */
+    val stickers: StateFlow<Boolean> = _stickers.asStateFlow()
+
     private val _reminders = MutableStateFlow(false)
 
     /** True while the server has message reminders (capability "reminders"). */
@@ -135,6 +140,7 @@ class ServerFeatures {
         _twoFactor.value = ApiStandard.hasCapability(capabilities, "two_factor")
         _passkeys.value = ApiStandard.hasCapability(capabilities, "passkeys")
         _chatFolders.value = ApiStandard.hasCapability(capabilities, "chat_folders")
+        _stickers.value = ApiStandard.hasCapability(capabilities, "stickers")
         _reminders.value = ApiStandard.hasCapability(capabilities, "reminders")
         _emailAlerts.value = ApiStandard.hasCapability(capabilities, "email_alerts")
         _messageGroups.value = ApiStandard.hasCapability(capabilities, "message_groups")
@@ -156,6 +162,7 @@ class ServerFeatures {
         _passkeys.value = false
         _chatFolders.value = false
         _reminders.value = false
+        _stickers.value = false
         _emailAlerts.value = false
         _messageGroups.value = false
         _webAddress.value = ""

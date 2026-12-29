@@ -469,6 +469,19 @@ private fun blockToPlain(b: MdBlock, hidden: String, links: Boolean): String {
 fun stripMarkdown(source: String, hidden: String = t("Hidden text"), links: Boolean = false): String =
     parseMarkdown(source, MdMode.Chat).joinToString(" ") { blockToPlain(it, hidden, links) }.replace(Regex("\\s+"), " ").trim()
 
+/**
+ * A message's text for picking part of it: no Markdown markers, line breaks kept, and hidden parts replaced by
+ * [hidden] so selecting can never copy them out.
+ */
+fun selectableText(source: String, hidden: String = t("Hidden text")): String {
+    fun block(b: MdBlock): String = when (b) {
+        is MdBlock.Quote -> b.children.joinToString("\n") { block(it) }
+        is MdBlock.ListBlock -> b.items.joinToString("\n") { item -> item.joinToString("\n") { block(it) } }
+        else -> blockToPlain(b, hidden, false)
+    }
+    return parseMarkdown(source, MdMode.Chat).joinToString("\n") { block(it) }.trim()
+}
+
 /** A message's text for any place that only shows it (lists, quotes, notifications, search): never the hidden parts. */
 fun plainPreview(source: String): String = stripMarkdown(source)
 

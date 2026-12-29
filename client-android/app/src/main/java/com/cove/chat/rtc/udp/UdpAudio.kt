@@ -27,6 +27,7 @@ data class AudioProcessing(val echoCancel: Boolean, val noiseSuppress: Boolean, 
 class UdpAudioEngine(
     private val processing: () -> AudioProcessing,
     private val onPacket: (data: ByteArray, tsMs: Long) -> Unit,
+    private val microphone: () -> android.media.AudioDeviceInfo? = { null },
 ) {
     private class Remote {
         val jitter = AudioJitterBuffer()
@@ -108,6 +109,7 @@ class UdpAudioEngine(
             if (NoiseSuppressor.isAvailable()) ns = NoiseSuppressor.create(rec.audioSessionId)
             if (AutomaticGainControl.isAvailable()) agc = AutomaticGainControl.create(rec.audioSessionId)
             apply(applied)
+            microphone()?.let { rec.setPreferredDevice(it) }
             rec.startRecording()
         } catch (e: Exception) {
             Log.w(TAG, "microphone unavailable: ${e.javaClass.simpleName}")

@@ -26,7 +26,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -181,7 +186,10 @@ internal fun MarketplacePanel(canInstall: Boolean) {
             items.forEach { item -> MarketCard(item, language) { openId = item.id } }
         }
 
-        data.items.firstOrNull { it.id == openId }?.let { item ->
+        data.items.firstOrNull { it.id == openId && MarketplaceLogic.isApp(it) }?.let { item ->
+            androidx.compose.runtime.key(item.id) { AppConnectDialog(item, canInstall, language, onClose = { openId = null }) }
+        }
+        data.items.firstOrNull { it.id == openId && !MarketplaceLogic.isApp(it) }?.let { item ->
             val ref = item.installs.firstOrNull()
             val mine = ref?.let { r -> installed.data?.firstOrNull { it.botId == r.botId } }
             // A fresh form for another bot and after the saved config or version changed (saving, updating).
@@ -192,6 +200,65 @@ internal fun MarketplacePanel(canInstall: Boolean) {
                     onClose = { openId = null }
                 )
             }
+        }
+    }
+}
+
+/** An app that runs on its own server: the admin types its address and the browser opens there to connect it. */
+@Composable
+private fun AppConnectDialog(item: MarketItem, canInstall: Boolean, language: String, onClose: () -> Unit) {
+    val c = CoveTheme.extendedColors
+    val context = LocalContext.current
+    val text = MarketplaceLogic.text(item, language)
+    var address by remember { mutableStateOf("") }
+    var problem by remember { mutableStateOf<String?>(null) }
+
+    fun open() {
+        when (val result = MarketplaceLogic.connectAddress(address, item.connectPath, CoveApp.instance.preferencesManager.serverUrl)) {
+            is AppAddress.Problem -> problem = result.reason
+            is AppAddress.Open -> runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onSuccess { onClose() }.onFailure { problem = "no_browser" }
+        }
+    }
+
+    CoveDialog(
+        onDismiss = onClose, title = text.name, size = DialogSize.Lg,
+        footer = {
+            CoveButton("Close", onClose, variant = ButtonVariant.Outline, size = ButtonSize.Sm)
+            // Read-only for moderators, like installing.
+            if (canInstall) CoveButton(adm("admin.marketplace.app_continue"), ::open, size = ButtonSize.Sm, enabled = item.compatible)
+        }
+    ) {
+        Column(
+            Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                MarketAvatar(text.name, item.avatarUrl)
+                Text(
+                    adm("admin.marketplace.categories.${item.category}") + " · " + adm("admin.marketplace.app_runs"),
+                    color = c.textMuted, style = CoveType.label
+                )
+            }
+            if (!item.compatible) {
+                Text(adm("admin.marketplace.needs_newer_server", "version" to item.minServerVersion), color = MaterialTheme.colorScheme.error, style = CoveType.label)
+            }
+            Text(text.long, color = c.textPrimary, style = CoveType.body, fontWeight = FontWeight.Normal)
+            FormField(adm("admin.marketplace.app_address", "name" to text.name), error = problem?.let { adm("admin.marketplace.app_$it") }) {
+                // An address reads left to right in every language.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    CoveTextField(
+                        address, { address = it; problem = null },
+                        placeholder = "app.example.com",
+                        enabled = canInstall, isError = problem != null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
+                        keyboardActions = KeyboardActions(onGo = { if (canInstall && item.compatible) open() }),
+                        leading = if ("://" in address) null else ({ Text("https://", color = c.textMuted, style = CoveType.body) })
+                    )
+                }
+            }
+            Text(adm("admin.marketplace.app_next", "name" to text.name), color = c.textMuted, style = CoveType.label, fontWeight = FontWeight.Normal)
         }
     }
 }

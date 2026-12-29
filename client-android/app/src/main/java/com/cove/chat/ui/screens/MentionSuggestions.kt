@@ -127,3 +127,34 @@ fun MentionSuggestions(
         }
     }
 }
+
+/** Custom emoji matching the `:name` being typed, above the composer like the member list. */
+@Composable
+fun ShortcodeSuggestions(query: String, items: List<com.cove.chat.data.model.CustomEmojiItem>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    val c = CoveTheme.extendedColors
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .clip(CoveShapes.md)
+            .border(1.dp, c.border, CoveShapes.md)
+            .background(c.popover)
+    ) {
+        Text(
+            com.cove.chat.ui.components.t("Custom emoji matching :{query}").replace("{query}", query),
+            color = c.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        )
+        Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+            items.forEach { item ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { onPick(item.name) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    com.cove.chat.emoji.CustomEmojiView(item.name, 28.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(com.cove.chat.ui.components.ltr(":${item.name}:"), color = c.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}

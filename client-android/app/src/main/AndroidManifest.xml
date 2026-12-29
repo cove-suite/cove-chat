@@ -73,6 +73,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="cove" android:host="sign-in" />
             </intent-filter>
+            <!-- A link to a chat, message or call. Opened only for the server in use; it never joins anything by itself. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cove" android:host="open" />
+            </intent-filter>
             <!-- Files shared from another app: a chat is picked, then the send window opens. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

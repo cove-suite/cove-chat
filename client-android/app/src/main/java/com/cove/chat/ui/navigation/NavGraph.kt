@@ -3,6 +3,7 @@ package com.cove.chat.ui.navigation
 import com.cove.chat.ui.theme.Motion
 import androidx.compose.runtime.Composable
 import android.widget.Toast
+import com.cove.chat.data.ChatLinks
 import com.cove.chat.data.remote.ApiStandard
 import com.cove.chat.ui.components.I18nToast
 import kotlinx.coroutines.launch
@@ -93,7 +94,7 @@ fun NavGraph() {
 
     // Incoming DM call: in-app dialog while foregrounded; Answer (here or from the notification) opens the call screen.
     val app = CoveApp.instance
-    CallCoordinator.incoming?.let { call ->
+    CallCoordinator.incoming?.takeIf { it.channelId != ChatLinks.askingAbout }?.let { call ->
         if (!prefs.authToken.isNullOrBlank()) {
             IncomingCallDialog(
                 call,
@@ -152,6 +153,10 @@ fun NavGraph() {
     // Screens slide in over the previous one with no alpha at all. The default NavHost transition is a 700 ms crossfade of
     // two full-screen pages, which shows both half-transparent at once (the old screen ghosting through) and reads as a flicker.
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    // Links to this server's chats that are tapped inside the app open here instead of in the browser.
+    val browser = androidx.compose.ui.platform.LocalUriHandler.current
+    val links = remember(browser) { com.cove.chat.ui.screens.ChatLinkUriHandler(browser) }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides links) {
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -280,6 +285,11 @@ fun NavGraph() {
                 onCallEnded = { navController.popBackStack() }
             )
         }
+    }
+    }
+
+    com.cove.chat.ui.screens.ChatLinkHost(navController) { id, name ->
+        openCall("call/$id/${java.net.URLEncoder.encode(name, "UTF-8")}/false", singleTop = true)
     }
 }
 

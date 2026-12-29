@@ -195,6 +195,11 @@ class PreferencesManager(context: Context) {
         get() = com.cove.chat.ui.components.AppLanguage.normalizeDirection(prefs.getString("direction", "ltr"))
         set(value) = prefs.edit().putString("direction", value).apply()
 
+    /** The microphone picked for calls ([com.cove.chat.audio.MicLogic.key]); empty leaves it to Android. */
+    var preferredMic: String
+        get() = prefs.getString("preferred_mic", "").orEmpty()
+        set(value) = prefs.edit().putString("preferred_mic", value).apply()
+
     var authToken: String?
         get() = prefs.getString("auth_token", null)
         set(value) = prefs.edit().putString("auth_token", value).apply()

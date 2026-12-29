@@ -1,5 +1,6 @@
 package com.cove.chat.ui.screens
 
+import androidx.compose.foundation.verticalScroll
 import com.cove.chat.ui.components.ButtonSize
 import dev.cove.kit.icons.CoveStyledIcons
 import com.cove.chat.ui.components.chatCard
@@ -171,6 +172,9 @@ internal fun dayLabel(d: LocalDate, lang: String = AppLanguage.code, today: Loca
         }
     )
 }
+
+/** The link that was held to open the message menu, with its message's id, for "Copy link". */
+private var heldLink: Pair<String, String>? = null
 
 /** Plain text of a message, decrypted client-side; non-text kinds show a placeholder. */
 private fun bodyOf(m: Message): String =
@@ -1023,7 +1027,7 @@ fun ChatScreen(
         val reply = replyTo
         // A known /command goes to its bot as an interaction instead of being posted as a message.
         if (edit == null && botsSupported && text.startsWith("/")) {
-            val parsed = com.cove.chat.bots.BotLogic.parseSlashInput(text, commands) { name ->
+            val parsed = com.cove.chat.bots.BotLogic.parseSlashInput(text, commands, AppLanguage.code) { name ->
                 mentionMembers.firstOrNull { it.username.equals(name, ignoreCase = true) }?.id
             }
             when (parsed) {
@@ -1045,7 +1049,7 @@ fun ChatScreen(
                         com.cove.chat.bots.BotLogic.Reason.UnknownOption -> "Unexpected value \"${parsed.option}\"."
                         com.cove.chat.bots.BotLogic.Reason.NotAChoice -> "\"${parsed.option}\" must be one of its listed choices."
                     }
-                    toast(com.cove.chat.ui.components.t(what) + " " + com.cove.chat.bots.BotLogic.usageLine(parsed.command))
+                    toast(com.cove.chat.ui.components.t(what) + " " + com.cove.chat.bots.BotLogic.usageLine(parsed.command, AppLanguage.code))
                     return
                 }
                 com.cove.chat.bots.BotLogic.Parsed.None -> Unit
@@ -2030,7 +2034,14 @@ private fun ChatFeed(
                 val startsUnread = firstUnread?.id in item
                 if (startsUnread) unreadAnchor?.let { UnreadDivider(it.count) }
                 val album = albums.album(item, albumWidth(), { rootView.originOnScreen() }, scope, context, channelId)
-                MessageRow(
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.cove.chat.ui.components.LocalLinkHold provides { link ->
+                        if (!item.pending) {
+                            if (selecting) selectedIds = toggleSelected(selectedIds, m.id)
+                            else { heldLink = m.id to link; reactTarget = item.message }
+                        }
+                    }
+                ) { MessageRow(
                     m = m,
                     album = album,
                     sending = item.batch != null,
@@ -2079,7 +2090,7 @@ private fun ChatFeed(
                     },
                     // A tap only matters once selecting; starting a selection is a long press, like Telegram.
                     onTap = { if (selecting && !item.pending) selectedIds = toggleSelected(selectedIds, m.id) },
-                    onLongPress = { if (!item.pending) { if (selecting) selectedIds = toggleSelected(selectedIds, m.id) else reactTarget = item.message } },
+                    onLongPress = { if (!item.pending) { if (selecting) selectedIds = toggleSelected(selectedIds, m.id) else { heldLink = null; reactTarget = item.message } } },
                     onToggleReaction = { emoji -> reactTo(m, emoji) },
                     onShowWho = { r -> whoTarget = m.id to r },
                     me = me,
@@ -2097,7 +2108,7 @@ private fun ChatFeed(
                     onReminderGoTo = goToReminded,
                     onReminderSnooze = { remindFor = it to "Snooze" },
                     onForward = { if (!item.pending) { if (isForwardable(m.type)) forwardMsgs = item.parts else toast("This message cannot be forwarded.") } }
-                )
+                ) }
                 // "X pinned a message" lines come from the pin list, drawn under the message they follow.
                 item.parts.forEach { part -> pinEvents[part.id]?.forEach { p -> PinEventLine(nameOf(p.pinnedBy)) { jumpTo(p.messageId) } } }
             }
@@ -2244,6 +2255,8 @@ private fun androidx.compose.foundation.layout.BoxScope.ChatListOverlays(
     var searchRun by searchRunState
     var forwardMsgs by forwardMsgsState
     var remindFor by remindForState
+    var selectFrom by remember(channelId) { mutableStateOf<String?>(null) }
+    selectFrom?.let { SelectTextDialog(it) { selectFrom = null } }
     reactTarget?.let { t ->
         // Long-press sheet: quick reactions on top, then every action that fits this one message.
         val live = messages.firstOrNull { it.id == t.id } ?: t
@@ -2264,6 +2277,14 @@ private fun androidx.compose.foundation.layout.BoxScope.ChatListOverlays(
                     .setPrimaryClip(android.content.ClipData.newPlainText("message", caption))
                 toast("Copied")
             })
+            val link = heldLink?.takeIf { it.first == t.id }?.second
+            if (link != null) add(MessageSheetAction(icons.Link, "Copy link") {
+                (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("link", link))
+                toast("Copied")
+            })
+            val partOf = if (t.type == "text") bodyOf(t) else caption
+            if (!partOf.isNullOrBlank()) add(MessageSheetAction(icons.Type, "Select text") { selectFrom = partOf })
             if (remindersOn && t.type != "reminder") add(MessageSheetAction(icons.Clock, "Remind me") {
                 remindFor = com.cove.chat.data.model.ReminderTarget(channelId, t.id) to "Remind me"
             })
@@ -2406,6 +2427,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatComposer(
         )
     }
 
+    // `:name` suggestions for custom emoji; the list is empty on servers without them.
+    val shortcode = if (mentionQuery == null) com.cove.chat.emoji.Shortcode.query(input) else null
+    if (shortcode != null) {
+        com.cove.chat.emoji.EmojiEngine.epoch // read again when the set changes
+        val matches = com.cove.chat.emoji.Shortcode.filter(com.cove.chat.emoji.EmojiEngine.customItems(), shortcode)
+        if (matches.isNotEmpty()) ShortcodeSuggestions(shortcode, matches, onPick = { input = com.cove.chat.emoji.Shortcode.apply(input, it) })
+    }
+
     // Slash-command suggestions: tapping one inserts it.
     val slashTyped = if (botsSupported && mentionQuery == null) com.cove.chat.bots.BotLogic.slashQuery(input) else null
     // The bot's Menu button lists every command. The text it was opened on is kept: typing anything closes it.
@@ -2413,7 +2442,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatComposer(
     val hasMenu = botsSupported && peerBot != null && commands.isNotEmpty() && editing == null && restriction == null && !recording && pendingVoice == null && !keyboardView.showMenu
     var menuFor by remember(channel?.id) { mutableStateOf<String?>(null) }
     val menuOpen = hasMenu && menuFor == input
-    val slashMatches = if (menuOpen) commands else slashTyped?.let { com.cove.chat.bots.BotLogic.filterCommands(commands, it) }.orEmpty()
+    val slashMatches = if (menuOpen) commands else slashTyped?.let { com.cove.chat.bots.BotLogic.filterCommands(commands, it, AppLanguage.code) }.orEmpty()
     androidx.activity.compose.BackHandler(enabled = menuOpen) { menuFor = null }
     if (slashMatches.isNotEmpty()) {
         SlashSuggestions(slashMatches, avatars = channel?.memberAvatars.orEmpty(), onPick = { cmd ->
@@ -2421,7 +2450,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatComposer(
             // Picked from the Menu, a command that takes nothing is sent at once.
             if (menuOpen && cmd.options.isEmpty()) scope.launch {
                 interact(com.cove.chat.bots.InteractionRequest(type = "command", botId = cmd.botId, command = cmd.name), cmd.botUsername, null)
-            } else input = com.cove.chat.bots.BotLogic.commandInsertText(cmd, commands)
+            } else input = com.cove.chat.bots.BotLogic.commandInsertText(cmd, commands, AppLanguage.code)
         })
     }
     // A persistent action menu the user closed comes back from this strip.
@@ -3525,5 +3554,20 @@ private fun SelectionBar(
         if (actions.canForward) CoveIconButton(CoveStyledIcons.Forward, "Forward", onForward, iconSize = 21.dp)
         if (onSave != null && actions.canSave) CoveIconButton(CoveStyledIcons.Bookmark, "Save", onSave, iconSize = 21.dp)
         if (actions.canDelete(me)) CoveIconButton(CoveStyledIcons.Trash, "Delete", onDelete, iconSize = 21.dp, tint = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** The message's text with the system's own selection handles, for copying a part of it. Hidden text is not in it. */
+@Composable
+private fun SelectTextDialog(source: String, onDismiss: () -> Unit) {
+    val text = com.cove.chat.ui.components.selectableText(source)
+    com.cove.chat.ui.components.CoveDialog(onDismiss = onDismiss, title = "Select text", size = com.cove.chat.ui.components.DialogSize.Md) {
+        androidx.compose.foundation.text.selection.SelectionContainer {
+            androidx.compose.material3.Text(
+                text, color = CoveTheme.extendedColors.textPrimary, fontSize = 16.sp, lineHeight = 22.sp,
+                style = com.cove.chat.ui.theme.CoveTextStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp)
+            )
+        }
     }
 }
