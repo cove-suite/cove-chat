@@ -21,7 +21,7 @@ func TestValidateConnect(t *testing.T) {
 		field string
 	}{
 		{"plain", func(*ConnectParams) {}, false, ""},
-		{"persian name", func(p *ConnectParams) { p.Name = "می‌شود" }, false, ""},
+		{"persian name", func(p *ConnectParams) { p.Name = "می\u200cشود" }, false, ""},
 		{"no name", func(p *ConnectParams) { p.Name = "  " }, false, "name"},
 		{"long name", func(p *ConnectParams) { p.Name = strings.Repeat("a", 65) }, false, "name"},
 		{"name with control", func(p *ConnectParams) { p.Name = "a\nb" }, false, "name"},

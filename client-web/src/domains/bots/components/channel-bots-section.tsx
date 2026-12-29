@@ -20,7 +20,8 @@ import {
 } from '../hooks/use-bots';
 import { initialScopes, type Bot, type BotScope } from '../types/bots.types';
 import { BotBadge } from './bot-badge';
-import { ScopePicker, scopeKey } from './scope-picker';
+import { scopeKey } from '../utils/scope-key';
+import { ScopePicker } from './scope-picker';
 
 function InstallDialog({ channelId, onClose }: { channelId: string; onClose: () => void }) {
 	const { t } = useTranslation();

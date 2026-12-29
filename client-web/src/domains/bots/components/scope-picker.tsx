@@ -2,9 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Checkbox } from '@cove-suite/ui';
 import { ALL_BOT_SCOPES, type BotScope } from '../types/bots.types';
-
-/** `messages.send` -> `messages_send`, the i18n key form (dots would nest). */
-export const scopeKey = (s: BotScope) => s.replace('.', '_');
+import { scopeKey } from '../utils/scope-key';
 
 export function ScopePicker({ value, onChange }: { value: BotScope[]; onChange: (v: BotScope[]) => void }) {
 	const { t } = useTranslation();
