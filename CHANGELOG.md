@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.13.14](https://github.com/cove-suite/cove-chat/compare/v0.13.13...v0.13.14) (2026-12-29)
+
+
+### Features
+
+* bot command names per language ([03415c6](https://github.com/cove-suite/cove-chat/commit/03415c67e8dc13bcbf43fd42071161e8dccb2974))
+* connect apps, chat links, and voice messages as text ([#312](https://github.com/cove-suite/cove-chat/issues/312)) ([03415c6](https://github.com/cove-suite/cove-chat/commit/03415c67e8dc13bcbf43fd42071161e8dccb2974))
+* photo editing, own stickers, theme editor and microphone settings on Android ([03415c6](https://github.com/cove-suite/cove-chat/commit/03415c67e8dc13bcbf43fd42071161e8dccb2974))
+* read voice messages as text, on the device ([03415c6](https://github.com/cove-suite/cove-chat/commit/03415c67e8dc13bcbf43fd42071161e8dccb2974))
+
+
+### Bug Fixes
+
+* larger icons in the message box and a slimmer folder strip ([03415c6](https://github.com/cove-suite/cove-chat/commit/03415c67e8dc13bcbf43fd42071161e8dccb2974))
+* the photo editor saves exactly what it shows ([03415c6](https://github.com/cove-suite/cove-chat/commit/03415c67e8dc13bcbf43fd42071161e8dccb2974))
+
 ## [0.13.13](https://github.com/cove-suite/cove-chat/compare/v0.13.12...v0.13.13) (2026-12-27)
 
 
