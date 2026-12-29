@@ -61,11 +61,11 @@ export class Engine {
 	}
 
 	private withText<T>(text: string, run: (ptr: number) => T): T {
-		return this.with(new TextEncoder().encode(`${text}\0`), use);
+		return this.with(new TextEncoder().encode(`${text}\0`), run);
 	}
 
 	private withOut<T>(len: number, run: (ptr: number) => T): T {
-		return this.with(new Uint8Array(len), use);
+		return this.with(new Uint8Array(len), run);
 	}
 
 	private string(ptr: number): string {
