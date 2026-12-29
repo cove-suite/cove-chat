@@ -31,7 +31,7 @@ internal fun decodeTile(bytes: ByteArray): Bitmap? {
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
-private fun turn(context: Context, uri: Uri, bmp: Bitmap): Bitmap {
+internal fun turn(context: Context, uri: Uri, bmp: Bitmap): Bitmap {
     val degrees = runCatching {
         context.contentResolver.openInputStream(uri)?.use {
             when (android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {

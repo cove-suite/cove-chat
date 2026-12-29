@@ -317,6 +317,7 @@ private fun colorSchemeFor(r: ResolvedTheme): androidx.compose.material3.ColorSc
     return base.copy(
         primary = c("primary"), onPrimary = c("primary-foreground"),
         secondary = c("secondary"), onSecondary = c("secondary-foreground"),
+        secondaryContainer = c("border"), onSecondaryContainer = c("foreground"), // slider tracks
         background = c("background"), onBackground = c("foreground"),
         surface = c("card"), onSurface = c("card-foreground"),
         surfaceVariant = c("popover"), onSurfaceVariant = c("muted-foreground"),

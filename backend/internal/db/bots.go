@@ -32,6 +32,9 @@ func MarketplacePrefix() string { return prefixBotMarket }
 // BotKey is the key of a bot record.
 func BotKey(botID string) string { return prefixBot + botID }
 
+// BotConnectKey names the bot an app connection made, by the hash of the app's redirect address: bconn:{sha256}.
+func BotConnectKey(redirectHash string) string { return "bconn:" + redirectHash }
+
 // BotPrefix is the prefix shared by all bot records.
 func BotPrefix() string { return prefixBot }
 

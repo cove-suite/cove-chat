@@ -7,6 +7,18 @@ package com.cove.chat.ui.components
  */
 
 internal val AdminEn: Map<String, String> = mapOf(
+    "admin.audit.actions.app.connect" to "connected an app:",
+    "admin.audit.actions.app.reconnect" to "reconnected an app:",
+    "admin.audit.verify" to "Verify chain",
+    "admin.audit.export" to "Export",
+    "admin.audit.verify_ok" to "Chain intact: {count} entries verified.",
+    "admin.audit.verify_ok_one" to "Chain intact: 1 entry verified.",
+    "admin.audit.verify_broken" to "Chain broken at entry {id}: it was changed, or the entry before it was removed.",
+    "admin.audit.verify_broken_head" to "Chain broken: entries at the end of the log were removed.",
+    "admin.audit.verify_failed" to "Could not verify the audit log.",
+    "admin.audit.export_done" to "Audit log exported with a .sha256 file.",
+    "admin.audit.export_mismatch" to "The downloaded file does not match the checksum from the server. Nothing was saved.",
+    "admin.audit.export_failed" to "Could not export the audit log.",
     "admin.title" to "Server admin",
     "admin.section" to "Administration",
     "admin.tabs.overview" to "Overview",
@@ -298,6 +310,18 @@ internal val AdminEn: Map<String, String> = mapOf(
 )
 
 internal val AdminFa: Map<String, String> = mapOf(
+    "connected an app:" to "یک برنامه را وصل کرد:",
+    "reconnected an app:" to "یک برنامه را دوباره وصل کرد:",
+    "Verify chain" to "بررسی زنجیره",
+    "Export" to "خروجی گرفتن",
+    "Chain intact: {count} entries verified." to "زنجیره سالم است: {count} رکورد بررسی شد.",
+    "Chain intact: 1 entry verified." to "زنجیره سالم است: ۱ رکورد بررسی شد.",
+    "Chain broken at entry {id}: it was changed, or the entry before it was removed." to "زنجیره در رکورد {id} شکسته است: این رکورد تغییر کرده یا رکورد قبل از آن حذف شده است.",
+    "Chain broken: entries at the end of the log were removed." to "زنجیره شکسته است: رکوردهای انتهای گزارش حذف شده‌اند.",
+    "Could not verify the audit log." to "بررسی گزارش ممیزی ممکن نشد.",
+    "Audit log exported with a .sha256 file." to "گزارش ممیزی همراه با فایل ‎.sha256 ذخیره شد.",
+    "The downloaded file does not match the checksum from the server. Nothing was saved." to "فایل دریافت‌شده با جمع‌کنترلی سرور مطابقت ندارد. چیزی ذخیره نشد.",
+    "Could not export the audit log." to "خروجی گرفتن از گزارش ممیزی ممکن نشد.",
     "Server admin" to "مدیریت سرور",
     "Administration" to "مدیریت",
     "Overview" to "نمای کلی",
@@ -580,6 +604,18 @@ internal val AdminFa: Map<String, String> = mapOf(
 )
 
 internal val AdminAr: Map<String, String> = mapOf(
+    "connected an app:" to "ربط تطبيقًا:",
+    "reconnected an app:" to "أعاد ربط تطبيق:",
+    "Verify chain" to "التحقق من السلسلة",
+    "Export" to "تصدير",
+    "Chain intact: {count} entries verified." to "السلسلة سليمة: تم التحقق من {count} سجلاً.",
+    "Chain intact: 1 entry verified." to "السلسلة سليمة: تم التحقق من سجل واحد.",
+    "Chain broken at entry {id}: it was changed, or the entry before it was removed." to "السلسلة مكسورة عند السجل {id}: تم تعديله أو حذف السجل الذي يسبقه.",
+    "Chain broken: entries at the end of the log were removed." to "السلسلة مكسورة: تم حذف سجلات من نهاية السجل.",
+    "Could not verify the audit log." to "تعذّر التحقق من سجل التدقيق.",
+    "Audit log exported with a .sha256 file." to "تم تصدير سجل التدقيق مع ملف ‎.sha256.",
+    "The downloaded file does not match the checksum from the server. Nothing was saved." to "الملف الذي تم تنزيله لا يطابق المجموع الاختباري من الخادم. لم يتم حفظ أي شيء.",
+    "Could not export the audit log." to "تعذّر تصدير سجل التدقيق.",
     "Server admin" to "إدارة الخادم",
     "Administration" to "الإدارة",
     "Overview" to "نظرة عامة",

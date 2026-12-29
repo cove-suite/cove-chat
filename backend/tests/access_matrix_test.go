@@ -22,6 +22,8 @@ var publicRoutes = map[string]bool{
 	"POST /api/login/passkey/start":  true,
 	"POST /api/login/passkey/finish": true,
 	"POST /api/login/app":            true,
+	// Server to server: the one-time code and the app's verifier are the proof.
+	"POST /api/apps/connect/token": true,
 	// Opened by a browser on the way to and from a sign-in provider; the sealed state and its cookie guard the return.
 	"GET /api/sso/{id}/start": true,
 	"GET /api/sso/done":       true,

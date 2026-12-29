@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 
 import { Avatar } from '@/components/Avatar';
 import { ConfirmModal } from '@/components/ConfirmModal';
-import { IconButton, ListRow, Button, Checkbox, Input } from '@cove-suite/ui';
+import { IconButton, ListRow, Button, Input } from '@cove-suite/ui';
 import { ModalShell } from '@/components/modal-shell';
 import { useDebounce } from '@/hooks/use-debounce';
 import type { Channel } from '@/types/api';
@@ -18,43 +18,17 @@ import {
 	useInstallBot,
 	useUninstallBot,
 } from '../hooks/use-bots';
-import { ALL_BOT_SCOPES, type Bot, type BotScope } from '../types/bots.types';
+import { initialScopes, type Bot, type BotScope } from '../types/bots.types';
 import { BotBadge } from './bot-badge';
-
-/** `messages.send` -> `messages_send`, the i18n key form (dots would nest). */
-const scopeKey = (s: BotScope) => s.replace('.', '_');
-
-function ScopePicker({ value, onChange }: { value: BotScope[]; onChange: (v: BotScope[]) => void }) {
-	const { t } = useTranslation();
-	return (
-		<div className="space-y-2">
-			<p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('bots.channel.permissions')}</p>
-			{ALL_BOT_SCOPES.map((scope) => {
-				const checked = value.includes(scope);
-				return (
-					<label key={scope} className="flex cursor-pointer items-start gap-3 rounded-md p-1.5 hover:bg-accent">
-						<Checkbox
-							checked={checked}
-							onCheckedChange={(c) => onChange(c ? [...value, scope] : value.filter((s) => s !== scope))}
-							className="mt-0.5"
-						/>
-						<span className="min-w-0">
-							<span className="block text-sm font-medium">{t(`bots.scope.${scopeKey(scope)}.label`)}</span>
-							<span className="block text-xs text-muted-foreground">{t(`bots.scope.${scopeKey(scope)}.hint`)}</span>
-						</span>
-					</label>
-				);
-			})}
-		</div>
-	);
-}
+import { scopeKey } from '../utils/scope-key';
+import { ScopePicker } from './scope-picker';
 
 function InstallDialog({ channelId, onClose }: { channelId: string; onClose: () => void }) {
 	const { t } = useTranslation();
 	const [q, setQ] = useState('');
 	const debounced = useDebounce(q.trim(), 300);
 	const mine = useGetBots(false);
-	const found = useDiscoverBots(debounced);
+	const found = useDiscoverBots(debounced, true, channelId);
 	const install = useInstallBot(channelId);
 	const [picked, setPicked] = useState<Bot | null>(null);
 	const [scopes, setScopes] = useState<BotScope[]>(['messages.send']);
@@ -105,7 +79,10 @@ function InstallDialog({ channelId, onClose }: { channelId: string; onClose: () 
 							{list.map((b) => (
 								<ListRow
 									key={b.id}
-									onClick={() => setPicked(b)}
+									onClick={() => {
+										setPicked(b);
+										setScopes(initialScopes(b.app));
+									}}
 									leading={<Avatar userId={b.id} avatarId={b.avatar_id} size={32} />}
 									title={
 										<span className="flex items-center gap-2">

@@ -13,6 +13,39 @@ val cove: Pair<Int, String> = rootProject.projectDir.parentFile.resolve("VERSION
     (major * 10000 + minor * 100 + patch) to v
 }
 
+// The speech engine's WebAssembly is the web client's own file: copied into the assets at build time, one copy in git.
+abstract class CopySpeechEngine : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val wasm: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        wasm.forEach { require(it.isFile) { "Speech engine missing: $it" } }
+        files.sync {
+            from(wasm)
+            into(assets.dir("speech"))
+        }
+    }
+}
+
+val copySpeechEngine = tasks.register<CopySpeechEngine>("copySpeechEngine") {
+    val engine = rootProject.projectDir.parentFile.resolve("client-web/src/domains/speech/engine")
+    wasm.from(engine.resolve("tinyasr.wasm"), engine.resolve("tinyasr-relaxed.wasm"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copySpeechEngine, CopySpeechEngine::assets)
+    }
+}
+
 android {
     namespace = "com.cove.chat"
     compileSdk {

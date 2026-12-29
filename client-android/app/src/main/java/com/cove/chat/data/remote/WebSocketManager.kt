@@ -3,6 +3,7 @@ package com.cove.chat.data.remote
 import com.cove.chat.crypto.CryptoManager
 import com.cove.chat.data.TypingLogic
 import com.cove.chat.data.local.PreferencesManager
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -172,6 +173,10 @@ class WebSocketManager(private val prefs: PreferencesManager) {
     private val _voiceFlow = MutableSharedFlow<Pair<String, List<String>>>(extraBufferCapacity = 64)
     val voiceFlow: SharedFlow<Pair<String, List<String>>> = _voiceFlow.asSharedFlow()
 
+    /** The same, kept: who is in each chat's call now. Emptied by `hello`, after which the server sends the calls again. */
+    private val _callRosters = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val callRosters: StateFlow<Map<String, List<String>>> = _callRosters.asStateFlow()
+
     private val _signalingFlow =MutableSharedFlow<Pair<String, JsonElement>>(extraBufferCapacity = 64)
     val signalingFlow: SharedFlow<Pair<String, JsonElement>> = _signalingFlow.asSharedFlow()
 
@@ -328,11 +333,27 @@ class WebSocketManager(private val prefs: PreferencesManager) {
         }
     }
 
+    /**
+     * The same account moves to a new session: the socket is closed first (the server ends it with the old session,
+     * which must not read as "signed out"), [switch] changes the token, then it connects again. Keys are kept.
+     */
+    suspend fun restart(switch: suspend () -> Unit) {
+        connectionJob?.cancelAndJoin()
+        connectionJob = null
+        activeSession = null
+        try {
+            switch()
+        } finally {
+            connect()
+        }
+    }
+
     /** Stops the reconnect loop and closes the socket (used on logout / server change). */
     fun disconnect() {
         connectionJob?.cancel()
         connectionJob = null
         activeSession = null
+        _callRosters.value = emptyMap()
         CryptoManager.clearKeys()
     }
 
@@ -373,7 +394,10 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                 "message_update" -> _messageUpdateFlow.emit(json.decodeFromJsonElement<Message>(payload))
                 "message_delivery" -> _deliveryFlow.emit(json.decodeFromJsonElement<DeliveryUpdate>(payload))
                 "message_delete" -> _messageDeleteFlow.emit(
-                    json.decodeFromJsonElement<MessageDeletePayload>(payload).also { com.cove.chat.data.model.GroupMemory.remove(it.messageId) }
+                    json.decodeFromJsonElement<MessageDeletePayload>(payload).also {
+                        com.cove.chat.data.model.GroupMemory.remove(it.messageId)
+                        com.cove.chat.speech.Speech.messageDeleted(it.messageId)
+                    }
                 )
                 "reaction_update" -> _reactionFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionUpdate>(payload))
                 "reaction_error" -> _reactionErrorFlow.emit(json.decodeFromJsonElement<com.cove.chat.data.model.ReactionError>(payload))
@@ -416,9 +440,11 @@ class WebSocketManager(private val prefs: PreferencesManager) {
                     val obj = payload.jsonObject
                     val ch = obj["channel_id"]?.jsonPrimitive?.content ?: return
                     val users = (obj["users"] as? kotlinx.serialization.json.JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
+                    _callRosters.update { if (users.isEmpty()) it - ch else it + (ch to users) }
                     _voiceFlow.emit(ch to users)
                 }
                 "hello" -> {
+                    _callRosters.value = emptyMap()
                     val caps = (payload.jsonObject["capabilities"] as? kotlinx.serialization.json.JsonArray)
                         ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
                     if (caps != null) _capabilitiesFlow.emit(caps)

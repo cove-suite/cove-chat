@@ -38,9 +38,9 @@ export function useGetBots(all = false) {
 }
 
 /** Public bots that can be installed; `q` is debounced by the caller. */
-export function useDiscoverBots(q: string, enabled = true) {
+export function useDiscoverBots(q: string, enabled = true, channelId?: string) {
 	const supported = useBotsSupported();
-	return useQuery({ queryKey: botKeys.discover(q), queryFn: () => apiDiscoverBots(q), enabled: supported && enabled });
+	return useQuery({ queryKey: botKeys.discover(q, channelId), queryFn: () => apiDiscoverBots(q, channelId), enabled: supported && enabled });
 }
 
 /** A bot's profile card. A 404 (an unlisted bot in a chat the caller is in) is not retried: the caller falls back to the user record. */

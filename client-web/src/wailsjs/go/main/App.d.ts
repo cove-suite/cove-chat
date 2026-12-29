@@ -91,4 +91,6 @@ export function ShowDesktopNotification(arg1:popup.Request):Promise<void>;
 
 export function ShowNotification(arg1:string,arg2:string):Promise<void>;
 
+export function TakeDeepLink():Promise<Record<string, string>>;
+
 export function Unlock(arg1:string):Promise<void>;

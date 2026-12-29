@@ -14,6 +14,8 @@ object LocalData {
      * [PreferencesManager.clearAuth].
      */
     fun wipe(context: Context) {
+        // Voice messages as text: stop reading and drop what is shown; the saved texts go with cacheDir.
+        com.cove.chat.speech.Speech.clearTexts()
         runCatching { context.cacheDir.listFiles()?.forEach { it.deleteRecursively() } }
         runCatching { File(context.filesDir, "whisper").deleteRecursively() }
         clearImageCache()

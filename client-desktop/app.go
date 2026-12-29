@@ -46,6 +46,7 @@ type App struct {
 	popups    *popup.Manager
 	signIn    appSignInState
 	unread    unreadBadge
+	links     deepLinks
 }
 
 // NewApp creates the application struct.

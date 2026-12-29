@@ -304,6 +304,7 @@ export const FileBubble = memo(({ msg }: FileBubbleProps) => {
 					waveform={waveform}
 					handleDownload={handleDownload}
 					isVoiceNote={msg.type === 'voice'}
+					message={msg}
 				/>
 			) : isImage || isVideo ? (
 				<ImageVideoBubble

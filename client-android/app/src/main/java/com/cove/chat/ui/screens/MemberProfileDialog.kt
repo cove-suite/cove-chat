@@ -137,6 +137,8 @@ fun MemberProfileDialog(
     var showGallery by remember { mutableStateOf(false) }
     var showReport by remember { mutableStateOf(false) }
     val isSelf = userId == me
+    var showReset by remember { mutableStateOf(false) }
+    val canReset = remoteDomain == null && rememberCanResetProtection(userId)
 
     // There is no per-user endpoint: the user search returns the same summary the web profile shows.
     LaunchedEffect(userId) {
@@ -269,6 +271,7 @@ fun MemberProfileDialog(
                 }
                 if (relation != RelationState.Blocked) ProfileRow(CoveStyledIcons.Ban, "Block user", danger, !busy) { confirmBlock = true }
                 if (com.cove.chat.data.model.ReportLogic.canReportUser(userId, me, isSystem)) ProfileRow(CoveStyledIcons.Flag, "Report user", danger, !busy) { showReport = true }
+                if (canReset) ProfileRow(CoveStyledIcons.Lock, "Reset sign-in protection", danger, !busy) { showReset = true }
                 Spacer(Modifier.height(8.dp))
             } else {
                 if (onEditProfile != null) {
@@ -281,6 +284,7 @@ fun MemberProfileDialog(
         }
     }
 
+    if (showReset) ResetProtectionDialog(userId, username) { showReset = false }
     if (showGallery) AvatarGalleryViewer(photos) { showGallery = false }
     if (showReport) ReportDialog(onDismiss = { showReport = false }, channel = reportChannel, userId = userId)
 

@@ -278,21 +278,18 @@ private fun DialogBody(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** An account without a password is never asked for one: the change is made on the website. */
+/** An account without a password is never asked for one: it confirms at its sign-in provider instead. */
 @Composable
 private fun NoPasswordDialog(state: SecurityViewModel) {
-    val context = LocalContext.current
-    val website = rememberWebsite()
-    CoveConfirmDialog(
+    CoveDialog(
+        onDismiss = state::close,
         title = "No password on this account",
-        message = "Make this change on the server's website, in Settings, Sign-in.",
-        confirmLabel = "Open browser",
-        onConfirm = {
-            website?.let { openWebsite(context, it) }
-            state.close()
-        },
-        onDismiss = state::close
-    )
+        size = DialogSize.Sm,
+        footer = { CoveButton("Cancel", state::close, variant = ButtonVariant.Ghost, size = ButtonSize.Sm) }
+    ) {
+        // Once the server counts the session as confirmed, the dialog for the change itself takes over.
+        DialogBody { ConfirmWithoutPassword { state.confirmed = true } }
+    }
 }
 
 /** Where the web client is, for the changes an account without a password makes there. */

@@ -51,7 +51,7 @@ object CallCoordinator {
         if (me in users || app.webRTCManager.isInCall.value) return
         val channel = app.apiClient.getChannels().getOrNull()?.firstOrNull { it.id == channelId } ?: return
         // Group channels show "in voice call" but don't ring, like the web client.
-        if (!channel.isDirectMessage) return
+        if (!channel.isDirectMessage || channelId in handled) return
         val callerId = users.firstOrNull { it != me } ?: return
         if (channel.members.firstOrNull { it != me } != callerId) return
         val name = channel.memberNames[callerId] ?: "Someone"

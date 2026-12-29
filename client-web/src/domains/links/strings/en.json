@@ -1,0 +1,31 @@
+{
+	"links": {
+		"choice_title": "Open this chat in {{app}}",
+		"choice_body": "Someone sent you a link to a chat on {{host}}.",
+		"open_app": "Open in the app",
+		"open_browser": "Continue in the browser",
+		"remember": "Do the same next time",
+		"unavailable_title": "This chat is not available",
+		"unavailable_body": "It may have been deleted, or you are not a member. Ask the person who sent the link to add you.",
+		"open_home": "Open {{app}}",
+		"offline_title": "Could not load this chat",
+		"offline_body": "Check your connection and try again.",
+		"retry": "Try again",
+		"message_gone": "That message is no longer here.",
+		"join_title": "Join the call in {{name}}?",
+		"join_title_dm": "Join the call with {{name}}?",
+		"start_title": "Start a call in {{name}}?",
+		"start_title_dm": "Start a call with {{name}}?",
+		"join_body": "You opened a call link. You are not in the call until you join.",
+		"start_body": "Nobody is in a call here right now. The others in this chat will see that you started one.",
+		"start_body_dm": "Nobody is in a call right now. {{name}} will see that you started one.",
+		"not_now": "Not now",
+		"join": "Join call",
+		"start": "Start call",
+		"in_call_single": "{{names}} is in the call",
+		"in_call_many": "{{names}} are in the call",
+		"other_server": "This link is for another server ({{host}}).",
+		"others_one": "{{count}} other",
+		"others_other": "{{count}} others"
+	}
+}

@@ -121,7 +121,7 @@ private suspend fun readLimited(context: android.content.Context, uri: Uri): Byt
 }
 
 /** Writes [bytes] to the shared-attachment cache and opens the system share sheet for it. */
-private fun shareThemeFile(context: android.content.Context, fileName: String, bytes: ByteArray) {
+internal fun shareThemeFile(context: android.content.Context, fileName: String, bytes: ByteArray) {
     val dir = File(context.cacheDir, "attachments").apply { mkdirs() }
     val file = File(dir, fileName.replace(Regex("[^A-Za-z0-9._-]"), "_"))
     file.writeBytes(bytes)
@@ -171,6 +171,8 @@ fun ThemesSection() {
     var checking by remember { mutableStateOf(false) }
     var shareTarget by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
     var toDelete by remember { mutableStateOf<InstalledTheme?>(null) }
+    // The draft being edited, and whether it is a new theme.
+    var editing by remember { mutableStateOf<Pair<com.cove.chat.themes.ThemeDraft, Boolean>?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -225,6 +227,7 @@ fun ThemesSection() {
                     Text(t.definition.localName(), color = c.textPrimary, style = CoveType.body, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     t.definition.author?.let { Text("by $it", color = c.textMuted, fontSize = CoveType.caption.fontSize) }
                 }
+                SmallIcon(CoveStyledIcons.Edit, "Edit theme") { editing = com.cove.chat.themes.ThemeDraft.from(t.definition, t.assets, asCopy = false) to false }
                 SmallIcon(CoveStyledIcons.Send, "Share to chat") { ThemeState.exportBytes(t.definition)?.let { shareTarget = it } }
                 SmallIcon(CoveStyledIcons.FileDownload, "Export current theme") { ThemeState.exportBytes(t.definition)?.let { (n, b) -> shareThemeFile(context, n, b) } }
                 SmallIcon(CoveStyledIcons.Trash, "Delete", tint = MaterialTheme.colorScheme.error) { toDelete = t }
@@ -233,6 +236,10 @@ fun ThemesSection() {
     }
 
     Spacer(Modifier.height(Spacing.lg))
+    CoveButton("Create theme", {
+        editing = com.cove.chat.themes.ThemeDraft.from(ThemeState.active, ThemeState.effectiveAssets, asCopy = true) to true
+    }, Modifier.fillMaxWidth())
+    Spacer(Modifier.height(Spacing.sm))
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth()) {
         CoveButton("Import .covetheme file", { picker.launch(arrayOf("*/*")) }, Modifier.weight(1f), ButtonVariant.Secondary, loading = checking)
     }
@@ -246,6 +253,7 @@ fun ThemesSection() {
     Spacer(Modifier.height(Spacing.xs))
     Text("Theme files only change colours and backgrounds. They never contain code.", color = c.textMuted, fontSize = CoveType.caption.fontSize)
 
+    editing?.let { (draft, isNew) -> ThemeEditorDialog(draft, isNew) { editing = null } }
     pending?.let { p ->
         ThemeOfferDialog(p, onDismiss = { pending = null }, onDone = { pending = null })
     }

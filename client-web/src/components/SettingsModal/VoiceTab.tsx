@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { IconMic, IconPlay, IconSquare } from '@cove-suite/icons';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@cove-suite/ui';
 import { SwitchRow } from '@/components/setting-row';
+import { Speech } from '@/domains/speech/lazy';
 import { micSettings, openMicrophone } from '@/rtc/live-microphone';
 import { useAppStore } from '@/store/store';
 
@@ -219,6 +220,8 @@ export const VoiceTab = () => {
 						onCheckedChange={(on) => changeSetting(() => setAudioProcessing({ autoGainControl: on }))}
 					/>
 				</section>
+
+				<Speech part="settings" />
 			</div>
 		</div>
 	);

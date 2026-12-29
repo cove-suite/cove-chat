@@ -111,10 +111,13 @@ type MarketplaceItem struct {
 	MinServerVersion string                             `json:"min_server_version,omitempty"`
 	Kind             string                             `json:"kind"`
 	// Compatible is false when this server is older than min_server_version.
-	Compatible bool                    `json:"compatible"`
-	Config     []marketplace.Field     `json:"config"`
-	Commands   []MarketplaceCommand    `json:"commands"`
-	Installs   []MarketplaceInstallRef `json:"installs"`
+	Compatible bool `json:"compatible"`
+	// ConnectPath is set for kind "app": the path on the app's own address where connecting starts. An app is not
+	// installed, so it has no settings, commands or installs.
+	ConnectPath string                  `json:"connect_path,omitempty"`
+	Config      []marketplace.Field     `json:"config"`
+	Commands    []MarketplaceCommand    `json:"commands"`
+	Installs    []MarketplaceInstallRef `json:"installs"`
 }
 
 // MarketplaceListResponse is the catalog with where it came from.
@@ -280,7 +283,7 @@ func (h *Handler) MarketplaceList(w http.ResponseWriter, r *http.Request) {
 			ID: e.ID, Name: e.Name, Username: e.Username, Short: e.Short, Long: e.Long, Translations: e.Translations,
 			Author: e.Author, Version: e.Version, Category: e.Category, AvatarURL: avatars[e.Avatar],
 			MinServerVersion: e.MinServerVersion, Kind: e.Kind, Compatible: h.compatible(e),
-			Config: cfg, Commands: marketCommands(&d), Installs: inst,
+			Config: cfg, Commands: marketCommands(&d), Installs: inst, ConnectPath: d.ConnectPath,
 		})
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -407,7 +410,8 @@ func (h *Handler) createMarketplaceBot(actor *models.User, e marketplace.Entry, 
 //	@Summary     Install a bot from the marketplace
 //	@Description Creates a bot account owned by the caller from a catalog entry, with the given settings (validated against
 //	@Description the entry's settings schema). The bot has no token: the server runs it. Add it to a chat from the chat's Bots
-//	@Description settings, like any bot. Refused with 409 when this server is older than the entry's `min_server_version`.
+//	@Description settings, like any bot. Refused with 409 when this server is older than the entry's `min_server_version`,
+//	@Description and with 400 for an entry of kind `app`, which is connected from the app instead.
 //	@Description **Access:** Server Admin.
 //	@Tags        marketplace
 //	@Accept      json
@@ -433,6 +437,10 @@ func (h *Handler) MarketplaceInstall(w http.ResponseWriter, r *http.Request) {
 	e, ok := res.Find(body.ID)
 	if !ok {
 		writeError(w, http.StatusNotFound, "admin.errors.marketplace_bot_not_found")
+		return
+	}
+	if e.Kind == marketplace.KindApp {
+		writeErrorCode(w, http.StatusBadRequest, apistd.CodeValidationFailed, "admin.errors.marketplace_connect_only")
 		return
 	}
 	if !h.compatible(e) {

@@ -1,4 +1,5 @@
 // auth.slice.ts
+import { pendingLink } from '@/lib/link-path';
 import { queryClient } from '@/lib/query-client';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -75,7 +76,8 @@ export interface AuthSlice {
 function takeSsoReturn(): boolean {
 	const answer = isWails() ? null : new URLSearchParams(window.location.search).get('sso');
 	if (!answer) return false;
-	window.history.replaceState(window.history.state, '', window.location.pathname);
+	// Back from the provider, on to the chat link the visit started with.
+	window.history.replaceState(window.history.state, '', (answer === 'done' && pendingLink()) || window.location.pathname);
 	if (answer === 'confirmed') void import('@/domains/sign-in/utils/toast-sso-error').then((m) => m.toastConfirmed());
 	return answer === 'done';
 }

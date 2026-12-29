@@ -210,6 +210,35 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
         signedIn(resp)
     }
 
+    /**
+     * Finishes a "confirm it's you" at a sign-in provider. It comes back as a new session the server counts as
+     * confirmed. The provider may belong to another account: then that session is closed and nothing changes here.
+     * Otherwise this device moves to the new session and closes the old one.
+     */
+    suspend fun confirmSignIn(request: AppCodeRequest): Result<Unit> = runCatching {
+        val resp: AuthUser = client.post(url("/api/login/app")) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.ok().body()
+        val token = resp.token?.takeIf { it.isNotBlank() } ?: throw ApiException("auth.errors.session_failed", 500)
+        if (resp.id != prefs.userId) {
+            endSession(token)
+            throw ApiException("auth.errors.sso_other_account", 403)
+        }
+        val old = prefs.authToken
+        com.cove.chat.CoveApp.instance.webSocketManager.restart {
+            old?.let { endSession(it) }
+            signedIn(resp)
+        }
+        // Push subscriptions belong to a session.
+        prefs.pushRegistered = false
+        com.cove.chat.push.PushRegistration.register(com.cove.chat.CoveApp.instance)
+    }
+
+    private suspend fun endSession(token: String) {
+        runCatching { client.post(url("/api/logout")) { header("Authorization", "Bearer $token") }.ok() }
+    }
+
     private suspend inline fun <reified T> securityPost(path: String, body: T): HttpResponse =
         client.post(url(path)) {
             bearer()
@@ -916,6 +945,10 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
     suspend fun getCustomEmoji(): Result<CustomEmojiResponse> = runCatching { client.get(url("/api/emoji/custom")) { bearer() }.ok().body() }
 
     /** The caller's sticker picker (built-in, server and added/own user packs) with quota; items are left out. */
+    suspend fun getAttribution(): Result<List<com.cove.chat.data.model.AttributionEntry>> = runCatching {
+        client.get(url("/api/packs/attribution")) { bearer() }.ok().body<com.cove.chat.data.model.AttributionResponse>().items
+    }
+
     suspend fun getPacks(): Result<PackListResponse> = runCatching { client.get(url("/api/packs")) { bearer() }.ok().body() }
 
     /** One pack with its stickers. Any user pack id works (the id is the share link). */
@@ -927,6 +960,15 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
 
     suspend fun createPack(name: String): Result<Pack> = runCatching {
         client.post(url("/api/packs")) { contentType(ContentType.Application.Json); bearer(); setBody(CreatePackRequest(name)) }.ok().body()
+    }
+
+    suspend fun renamePack(id: String, name: String): Result<Unit> = runCatching {
+        client.patch(url("/api/packs/${id.encodeURLPath()}")) { contentType(ContentType.Application.Json); bearer(); setBody(CreatePackRequest(name)) }.ok(); Unit
+    }
+
+    /** Sets the display order; [itemIds] lists every sticker of the pack exactly once. */
+    suspend fun reorderStickers(packId: String, itemIds: List<String>): Result<Unit> = runCatching {
+        client.put(url("/api/packs/${packId.encodeURLPath()}/order")) { contentType(ContentType.Application.Json); bearer(); setBody(com.cove.chat.data.model.PackOrderRequest(itemIds)) }.ok(); Unit
     }
 
     suspend fun deletePack(id: String): Result<Unit> = runCatching { client.delete(url("/api/packs/${id.encodeURLPath()}")) { bearer() }.ok(); Unit }
@@ -1022,6 +1064,25 @@ class ApiClient(private val prefs: PreferencesManager) : SecurityApi {
     suspend fun adminAudit(): Result<List<AuditEntry>> = runCatching {
         // The panel shows the recent trail; the walk is bounded (500 entries) instead of paging on scroll.
         collectAllPages(maxPages = 5) { c -> page<AuditEntry>("/api/admin/audit", c) }
+    }
+
+    /** Removes another person's two-step sign-in and passkeys; [password] is the admin's own. */
+    suspend fun adminResetProtection(userId: String, password: String): Result<Unit> = runCatching {
+        securityPost("/api/admin/users/${userId.encodeURLPath()}/reset-protection", PasswordRequest(password))
+        Unit
+    }
+
+    suspend fun adminAuditVerify(): Result<com.cove.chat.data.model.AuditVerifyResult> = runCatching {
+        client.get(url("/api/admin/audit/verify")) { bearer() }.ok().body()
+    }
+
+    suspend fun adminAuditExport(): Result<com.cove.chat.data.model.AuditExport> = runCatching {
+        val res = client.get(url("/api/admin/audit/export")) { bearer() }.ok()
+        com.cove.chat.data.model.AuditExport(
+            com.cove.chat.ui.screens.AdminSecurityLogic.exportName(res.headers["Content-Disposition"]),
+            res.body<ByteArray>(),
+            res.headers["X-Cove-Export-Sha256"].orEmpty()
+        )
     }
 
     suspend fun adminAdmins(): Result<List<AdminAccount>> = runCatching {

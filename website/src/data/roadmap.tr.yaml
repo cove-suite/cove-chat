@@ -103,3 +103,8 @@ items:
   topics: { title: "Büyük gruplarda konular", note: "Tek grup içinde ayrı konuşmalar." }
   on-device-ai: { title: "Cihazınızda anlama göre arama ve çeviri", note: "İsteğe bağlı indirmeler. Mesajlarınız cihazınızda kalır." }
   app-badge: { title: "Uygulama simgesinde okunmamış sayısı", note: "Masaüstü ve Android uygulamasının simgesinde kaç mesajın beklediğini görün. Bir cihazda okumak diğerlerinde de temizler." }
+  chat-links: { title: "Sohbet, mesaj ve arama bağlantıları", note: "Bir bağlantı; sohbeti, mesajı veya aramayı web, masaüstü ya da Android uygulamasında açabilir. Arama bağlantısı katılmadan önce her zaman sorar." }
+  app-connect: { title: "Başka uygulamaları bağlama", note: "Yönetici, kendi sunucusunda çalışan bir uygulamayı tek adımda Cove'a bağlar ve neye izin verdiğini önceden görür. Bu uygulamalar mağazada da yer alır." }
+  command-labels: { title: "Bot komutları kendi dilinizde", note: "Bir bot komutlarına her dilde ad verebilir; herkes onları kendi dilinde görür ve yazar." }
+  bot-controls: { title: "Botları engelleme ve sınırlama", note: "Mesajını istemediğiniz botu engelleyin. Yöneticiler botlar, yükleme alanı ve yeni hesaplar için sınır koyar." }
+  voice-to-text: { title: "Sesli mesajları yazıya çevirme", note: "Sesli mesajda ne söylendiğini okuyun. İşlem kendi cihazınızda yapılır, ses hiçbir yere gönderilmez." }

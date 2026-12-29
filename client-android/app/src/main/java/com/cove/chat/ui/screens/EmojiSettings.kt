@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import com.cove.chat.CoveApp
 import com.cove.chat.emoji.EmojiEngine
 import com.cove.chat.emoji.EmojiView
+import com.cove.chat.ui.components.ButtonSize
+import com.cove.chat.ui.components.ButtonVariant
+import com.cove.chat.ui.components.CoveButton
 import com.cove.chat.ui.components.CoveListRow
 import com.cove.chat.ui.components.CoveSwitchRow
 import com.cove.chat.ui.components.Text
@@ -79,5 +82,9 @@ fun EmojiSettingsSection() {
         title = "Animated emoji", caption = "A single emoji plays its animation in chat. Turns off when the system removes animations.",
         checked = animated, onChange = { animated = it; prefs.animatedEmoji = it }
     )
+    var credits by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(Spacing.md))
+    CoveButton("Credits and licenses", { credits = true }, variant = ButtonVariant.Outline, size = ButtonSize.Sm)
+    if (credits) CreditsDialog { credits = false }
 }
 

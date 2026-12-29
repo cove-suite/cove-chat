@@ -413,9 +413,9 @@ class UdpCallManager(
     // ── Media session ─────────────────────────────────────────────────────────
 
     private fun startMedia(client: UdpMediaClient, sessionScope: CoroutineScope) {
-        val engine = UdpAudioEngine({ AudioProcessing(prefs.echoCancellation, prefs.noiseSuppression, prefs.automaticGain) }) { data, ts ->
+        val engine = UdpAudioEngine({ AudioProcessing(prefs.echoCancellation, prefs.noiseSuppression, prefs.automaticGain) }, microphone = { com.cove.chat.audio.MicDevices.preferred(context, prefs.preferredMic) }, onPacket = { data, ts ->
             client.sendFrame(Kind.AUDIO, Codec.OPUS, 0, ts, data)
-        }
+        })
         engine.muted = _muted.value
         engine.deafened = _deafened.value
         engine.start()

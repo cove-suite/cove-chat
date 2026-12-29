@@ -15,6 +15,7 @@ import {
 	useChannelStore,
 	useWhisperStore,
 } from '@/store/store';
+const BotChatMenu = lazy(() => import('@/domains/bots/components/bot-chat-menu').then((m) => ({ default: m.BotChatMenu })));
 const GroupSettingsModal = lazy(() => import('./GroupSettingsModal').then((m) => ({ default: m.GroupSettingsModal })));
 import { ChannelInfoModal } from './ChannelInfoModal';
 import { SavedChatMenu } from './SavedChatMenu';
@@ -28,7 +29,6 @@ import { useVoiceStore } from '@/store/voiceStore';
 
 import { UserProfileModal } from '../UserProfileModal';
 import { getFileUrl } from '@/api/client';
-import { BotChatMenu } from '@/domains/bots/components/bot-chat-menu';
 import { VerifiedBadge } from '@/domains/bots/components/verified-badge';
 import { RemoteBadge, SharedBadge } from '@/domains/federation/components/remote-badge';
 import { otherServers } from '@/domains/federation/utils/federation';
@@ -361,7 +361,10 @@ export const ChatTopbar: React.FC<ChatTopbarProps> = ({
 						)}
 
 						{isBotDM && (
-							<BotChatMenu channel={liveChannel} botId={otherMemberId} botName={liveChannel.member_names?.[otherMemberId] ?? ''} />
+							// Its place is kept, so the other buttons do not move.
+							<Suspense fallback={<span className="h-9 w-9 shrink-0" />}>
+								<BotChatMenu channel={liveChannel} botId={otherMemberId} botName={liveChannel.member_names?.[otherMemberId] ?? ''} />
+							</Suspense>
 						)}
 
 						{isSaved && <SavedChatMenu channel={liveChannel} />}

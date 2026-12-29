@@ -11,6 +11,7 @@ import { useAppShellChrome } from '@/domains/desktop/hooks/use-app-shell-chrome'
 import { useNotificationOpen } from '@/domains/desktop/hooks/use-notification-open';
 import { useWindowVisibility } from '@/domains/desktop/hooks/use-window-visibility';
 import { usePushSync } from '@/domains/push/hooks/use-push-sync';
+import { useChatLinks } from '@/domains/links/use-chat-links';
 import RightSidebar from '@/components/Layout/RightSidebar';
 import { NavStrip } from '@/components/Layout/NavStrip';
 import ChatArea from '@/components/ChatArea';
@@ -77,6 +78,8 @@ export default function AppPage() {
 	useWindowVisibility();
 	// Browser push: keeps the subscription registered and opens the chat a notification click asked for.
 	usePushSync();
+	// Links to chats: clicked in a message, or handed over by the desktop app.
+	const linkPrompt = useChatLinks();
 	const {
 		isRightSidebarOpen,
 		setLeftSidebarOpen,
@@ -339,6 +342,7 @@ export default function AppPage() {
 				<VoiceChatController />
 			</ErrorBoundary>
 			<IncomingCallModal />
+			{linkPrompt}
 			{whisperEnabled && (
 				<>
 					<WhisperIncomingToast />

@@ -189,6 +189,7 @@ func (rl *RateLimiter) Limit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := realIP(r)
 		if !rl.allow(r.Context(), ip) {
+			w.Header().Set("Retry-After", "1")
 			apistd.WriteError(w, http.StatusTooManyRequests, apistd.CodeRateLimited, "rate limit exceeded", nil)
 			return
 		}

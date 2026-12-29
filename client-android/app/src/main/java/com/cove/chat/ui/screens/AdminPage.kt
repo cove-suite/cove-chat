@@ -294,7 +294,7 @@ internal fun StepUpDialog(
                     CoveTextField(password, { password = it }, password = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
                 }
                 PasswordStep.Confirmed -> Text("Confirmed it's you", color = c.textPrimary, style = CoveType.label)
-                PasswordStep.Website -> NoPasswordNote()
+                PasswordStep.Website -> ConfirmWithoutPassword { recheck++ }
             }
             if (needsPassphrase) {
                 FormField(adm("admin.step_up.passphrase"), required = true, hint = adm("admin.step_up.passphrase_hint")) {
@@ -348,6 +348,8 @@ private fun OverviewPanel(isOwner: Boolean) {
     if (isOwner) ServerRestartControl()
     Spacer(Modifier.height(Spacing.xl))
     SectionHeader(adm("admin.audit.title"), Modifier.padding(horizontal = 0.dp))
+    AuditIntegrity()
+    Spacer(Modifier.height(Spacing.md))
     audit.Await { entries ->
         if (entries.isEmpty()) {
             Text(adm("admin.audit.empty"), color = c.textMuted, style = CoveType.label)

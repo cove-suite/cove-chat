@@ -7,6 +7,7 @@ import { audioDisplayTitle } from '@/domains/uploads/utils/id3';
 import { formatBytes } from '@/domains/uploads/utils/upload-format';
 import { useBubble, useClaimBubble } from '@/domains/messages/components/bubble-context';
 import { placeholderWaveform } from '@/domains/messages/utils/placeholder-waveform';
+import { Speech } from '@/domains/speech/lazy';
 
 interface FileMetadata {
 	file_id: string;
@@ -28,6 +29,8 @@ interface VoiceBubbleProps {
 	handleDownload: () => void;
 	/** A recorded voice note; anything else is an audio file and also shows its title and size. */
 	isVoiceNote?: boolean;
+	/** The message, for reading a voice note as text. */
+	message?: { id: string; sent_at: string; sender_id: string };
 }
 
 export const VoiceBubble: React.FC<VoiceBubbleProps> = ({
@@ -36,6 +39,7 @@ export const VoiceBubble: React.FC<VoiceBubbleProps> = ({
 	waveform,
 	handleDownload,
 	isVoiceNote = true,
+	message,
 }) => {
 		const { t } = useTranslation();
 	const { track, isPlaying, isLoading, currentTime, duration } =
@@ -75,6 +79,8 @@ export const VoiceBubble: React.FC<VoiceBubbleProps> = ({
 
 	const bubble = useBubble();
 	useClaimBubble(bubble, 'inline');
+	// Recorded voice notes only; a music file has no words to show.
+	const speech = isVoiceNote && message && { message, channelId, meta, own: bubble?.own };
 	if (bubble) {
 		const bars = waveform ?? placeholderWaveform(meta.file_id);
 		return (
@@ -99,8 +105,11 @@ export const VoiceBubble: React.FC<VoiceBubbleProps> = ({
 							);
 						})}
 					</div>
+					{speech && <Speech part="button" {...speech} />}
 				</div>
-				<div className="flex items-center gap-2 ps-14 text-[11px] leading-none">
+				{speech && <Speech part="body" {...speech} />}
+				{/* In line with the waveform, or with the text once that is between them. */}
+				<div dir="ltr" className="flex items-center gap-2 ps-14 text-[11px] leading-none peer-data-[voice-text]:ps-0 peer-data-[voice-text]:pt-1" data-testid="voice-meta">
 					<span className="font-medium tabular-nums opacity-80">
 						<bdi dir="ltr">{formatTime(isActive && currentTime > 0 ? currentTime : displayDuration)}</bdi>
 					</span>
@@ -185,7 +194,13 @@ export const VoiceBubble: React.FC<VoiceBubbleProps> = ({
 						</button>
 					</div>
 				</div>
+				{speech && <Speech part="button" {...speech} />}
 			</div>
+			{speech && (
+				<div className="max-w-[320px] px-1">
+					<Speech part="body" {...speech} />
+				</div>
+			)}
 		</div>
 	);
 };

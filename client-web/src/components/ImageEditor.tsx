@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import ReactCrop, { centerCrop, makeAspectCrop, type Crop, type PixelCrop } from 'react-image-crop';
+import ReactCrop, { centerCrop, convertToPixelCrop, makeAspectCrop, type Crop, type PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import { IconCheck, IconRotateCw, IconZoomIn, IconZoomOut } from '@cove-suite/icons';
 
 import { Button, Slider, IconButton } from '@cove-suite/ui';
 import { ModalShell } from '@/components/modal-shell';
+import { cropTransform, turnedSize } from '@/lib/image-crop';
 
 interface ImageEditorProps {
 	open: boolean;
@@ -59,6 +60,7 @@ export const ImageEditor: React.FC<ImageEditorProps> = ({
 	const [isSvg, setIsSvg] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const imgRef = useRef<HTMLImageElement | null>(null);
+	const originalSrc = useRef('');
 
 	useEffect(() => {
 		if (!file) {
@@ -78,10 +80,13 @@ export const ImageEditor: React.FC<ImageEditorProps> = ({
 		setIsSvg(file.type === 'image/svg+xml' || file.name.endsWith('.svg'));
 		setScale(1);
 		setRotate(0);
+		setCrop(undefined);
+		setCompletedCrop(undefined);
 
 		const reader = new FileReader();
 		reader.addEventListener('load', () => {
-			setImgSrc(reader.result?.toString() || '');
+			originalSrc.current = reader.result?.toString() || '';
+			setImgSrc(originalSrc.current);
 		});
 		reader.readAsDataURL(file);
 	}, [file, maxSizeMB, t]);
@@ -91,8 +96,26 @@ export const ImageEditor: React.FC<ImageEditorProps> = ({
 		if (aspectRatio) setCrop(centerAspectCrop(width, height, aspectRatio));
 	}
 
+	/** Turns the picture itself, always from the original, so the crop box lies on what is shown. */
 	const handleRotate = () => {
-		setRotate((prev) => (prev + 90) % 360);
+		const next = (rotate + 90) % 360;
+		const original = new Image();
+		original.onload = () => {
+			const { width, height } = turnedSize(original.naturalWidth, original.naturalHeight, next);
+			const canvas = document.createElement('canvas');
+			canvas.width = width;
+			canvas.height = height;
+			const ctx = canvas.getContext('2d');
+			if (!ctx) return;
+			ctx.translate(width / 2, height / 2);
+			ctx.rotate((next * Math.PI) / 180);
+			ctx.drawImage(original, -original.naturalWidth / 2, -original.naturalHeight / 2);
+			setRotate(next);
+			setCrop(undefined);
+			setCompletedCrop(undefined);
+			setImgSrc(next === 0 ? originalSrc.current : canvas.toDataURL(file?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.95));
+		};
+		original.src = originalSrc.current;
 	};
 
 	const handleApply = async () => {
@@ -116,44 +139,16 @@ export const ImageEditor: React.FC<ImageEditorProps> = ({
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
 
-		const scaleX = image.naturalWidth / image.width;
-		const scaleY = image.naturalHeight / image.height;
-
-		const pixelCrop = completedCrop || {
-			x: 0,
-			y: 0,
-			width: image.width,
-			height: image.height,
-			unit: 'px',
-		};
-
-		const outputWidth = Math.max(pixelCrop.width * scaleX, 100);
-		const outputHeight = Math.max(pixelCrop.height * scaleY, 100);
-
-		canvas.width = outputWidth;
-		canvas.height = outputHeight;
-
-		ctx.save();
+		const pixelCrop =
+			crop && crop.width > 0 && crop.height > 0
+				? convertToPixelCrop(crop, image.width, image.height)
+				: { x: 0, y: 0, width: image.width, height: image.height };
+		const out = cropTransform(pixelCrop, image, scale);
+		canvas.width = out.width;
+		canvas.height = out.height;
 		ctx.imageSmoothingQuality = 'high';
-
-		// Center canvas for rotation
-		ctx.translate(outputWidth / 2, outputHeight / 2);
-		ctx.rotate((rotate * Math.PI) / 180);
-		ctx.scale(scale, scale);
-		ctx.translate(-outputWidth / 2, -outputHeight / 2);
-
-		ctx.drawImage(
-			image,
-			pixelCrop.x * scaleX,
-			pixelCrop.y * scaleY,
-			pixelCrop.width * scaleX,
-			pixelCrop.height * scaleY,
-			0,
-			0,
-			outputWidth,
-			outputHeight,
-		);
-		ctx.restore();
+		ctx.setTransform(out.scale, 0, 0, out.scale, out.x, out.y);
+		ctx.drawImage(image, 0, 0, image.width, image.height);
 
 		const outMime = isSvg ? 'image/png' : file.type || 'image/jpeg';
 		canvas.toBlob(
@@ -217,7 +212,7 @@ export const ImageEditor: React.FC<ImageEditorProps> = ({
 									alt={t('image_editor.preview_alt')}
 									onLoad={onImageLoad}
 									style={{
-										transform: `scale(${scale}) rotate(${rotate}deg)`,
+										transform: `scale(${scale})`,
 										maxHeight: '300px',
 										objectFit: 'contain',
 									}}

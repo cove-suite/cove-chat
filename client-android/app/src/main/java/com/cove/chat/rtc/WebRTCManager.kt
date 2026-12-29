@@ -196,6 +196,8 @@ class WebRTCManager(
         channelId = channel
         val prefs = CoveApp.instance.preferencesManager
         factory = factoryFor(prefs.echoCancellation, prefs.noiseSuppression)
+        // The module is kept with its factory, so the pick is set again on every join.
+        audioModules[prefs.echoCancellation to prefs.noiseSuppression]?.setPreferredInputDevice(com.cove.chat.audio.MicDevices.preferred(context, prefs.preferredMic))
         _inCall.value = true
         _videoOn.value = enableVideo
         _deafened.value = false
@@ -207,12 +209,15 @@ class WebRTCManager(
         sendJoin()
     }
 
+    private val audioModules = HashMap<Pair<Boolean, Boolean>, JavaAudioDeviceModule>()
+
     /** Switched off means off: the device's own effect is not used either. */
     private fun factoryFor(echo: Boolean, noise: Boolean): PeerConnectionFactory = factories.getOrPut(echo to noise) {
         val audio = JavaAudioDeviceModule.builder(context)
             .setUseHardwareAcousticEchoCanceler(echo && JavaAudioDeviceModule.isBuiltInAcousticEchoCancelerSupported())
             .setUseHardwareNoiseSuppressor(noise && JavaAudioDeviceModule.isBuiltInNoiseSuppressorSupported())
             .createAudioDeviceModule()
+        audioModules[echo to noise] = audio as JavaAudioDeviceModule
         PeerConnectionFactory.builder()
             .setAudioDeviceModule(audio)
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))

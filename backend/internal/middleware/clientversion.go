@@ -31,7 +31,9 @@ func exemptFromMinimum(r *http.Request) bool {
 		// Opened by the browser and the sign-in provider, which send no client header.
 		strings.HasPrefix(p, "/api/sso/") ||
 		// Opened from an email, and posted to by mail providers (one-click unsubscribe).
-		p == "/api/email/stop"
+		p == "/api/email/stop" ||
+		// Called by the server of a connecting app, which is not a Cove client.
+		p == "/api/apps/connect/token"
 }
 
 // ClientVersion stamps X-Cove-API-Version / X-Cove-Server-Version on every response, parses X-Cove-Client, and

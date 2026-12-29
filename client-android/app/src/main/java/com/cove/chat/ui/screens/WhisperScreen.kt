@@ -211,6 +211,11 @@ private fun WhisperScreenContent(sessionId: String, onBack: () -> Unit) {
     val listState = rememberLazyListState()
     fun toast(msg: String) = I18nToast.make(context, msg, android.widget.Toast.LENGTH_SHORT).show()
 
+    // Voice texts of a Whisper live no longer than their messages, or this screen.
+    val messageIds = session?.messages?.map { it.id }.orEmpty()
+    LaunchedEffect(messageIds) { com.cove.chat.speech.Speech.forgetUnsaved(WHISPER_TEXT, messageIds.toSet()) }
+    DisposableEffect(sessionId) { onDispose { com.cove.chat.speech.Speech.forgetUnsaved(WHISPER_TEXT) } }
+
     DisposableEffect(sessionId) {
         manager.openSessionId = sessionId
         manager.ensureMessages(sessionId)

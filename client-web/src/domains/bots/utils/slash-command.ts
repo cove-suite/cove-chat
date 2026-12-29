@@ -1,18 +1,25 @@
 import type { ChannelCommand, CommandOption } from '../types/bots.types';
+import { allLabelNames, findCommand, foldCommand, labelName } from './command-labels';
 
 /** Most suggestions the autocomplete popup shows. */
 export const MAX_SUGGESTIONS = 8;
 
 /**
- * Commands whose name starts with, then merely contains, the typed text, in that order.
+ * Commands whose a-z name or a label (any language) starts with, then merely contains, the typed text, in that order.
  *
  * @param commands - Commands usable in the channel.
  * @param query - What follows the `/` (no spaces).
+ * @param lang - The app language.
  */
-export function filterCommands(commands: ChannelCommand[], query: string): ChannelCommand[] {
-	const q = query.toLowerCase();
-	const starts = commands.filter((c) => c.name.startsWith(q));
-	const contains = commands.filter((c) => !c.name.startsWith(q) && c.name.includes(q));
+export function filterCommands(commands: ChannelCommand[], query: string, lang?: string): ChannelCommand[] {
+	const q = foldCommand(query);
+	const starts: ChannelCommand[] = [];
+	const contains: ChannelCommand[] = [];
+	for (const c of commands) {
+		const names = [c.name, ...[labelName(c, lang), ...allLabelNames(c)].map(foldCommand)];
+		if (names.some((n) => n.startsWith(q))) starts.push(c);
+		else if (names.some((n) => n.includes(q))) contains.push(c);
+	}
 	return [...starts, ...contains].slice(0, MAX_SUGGESTIONS);
 }
 
@@ -21,7 +28,7 @@ export function filterCommands(commands: ChannelCommand[], query: string): Chann
  * was typed or the text is not a slash command.
  */
 export function slashQuery(text: string): string | null {
-	const m = /^\/([a-zA-Z0-9_-]*)$/.exec(text);
+	const m = /^\/([\p{L}\p{M}\p{N}_\u200C-]*)$/u.exec(text);
 	return m ? m[1] : null;
 }
 
@@ -87,23 +94,25 @@ export type ParsedSlash =
 /**
  * Parses `/name arg arg name:value ...` against the channel's commands. Arguments are `option:value` pairs or
  * positional values filled in option order. `/name@bot` picks one bot when two share a command name. Text that does
- * not start with a known command is `none`, so it is sent as an ordinary message.
+ * not start with a known command is `none`, so it is sent as an ordinary message. The command may be typed by its a-z
+ * name or a label in any language; the bot is always sent `command.name`.
  *
  * @param text - The composer text.
  * @param commands - Commands usable in the channel.
  * @param resolveUser - Maps a `@username` typed for a `user` option to a user id (null when unknown).
+ * @param lang - The app language, whose labels win over other languages'.
  */
 export function parseSlashInput(
 	text: string,
 	commands: ChannelCommand[],
 	resolveUser?: (name: string) => string | null,
+	lang?: string,
 ): ParsedSlash {
-	const m = /^\/([a-zA-Z0-9_-]+)(?:@([a-zA-Z0-9_.-]+))?(?:\s+([\s\S]*))?$/.exec(text.trimEnd());
+	const m = /^\/([\p{L}\p{M}\p{N}_\u200C-]+)(?:@([a-zA-Z0-9_.-]+))?(?:\s+([\s\S]*))?$/u.exec(text.trimEnd());
 	if (!m) return { status: 'none' };
 	const [, name, botName, rest = ''] = m;
-	const command = commands.find(
-		(c) => c.name === name.toLowerCase() && (!botName || c.bot_username === botName.toLowerCase()),
-	);
+	const pool = botName ? commands.filter((c) => c.bot_username === botName.toLowerCase()) : commands;
+	const command = findCommand(pool, name, lang);
 	if (!command) return { status: 'none' };
 	const options = command.options ?? [];
 	const values: Record<string, OptionValue> = {};
@@ -136,7 +145,7 @@ export function parseSlashInput(
 }
 
 /** One-line usage hint such as `/roll <sides> [note]`. */
-export function usageLine(command: ChannelCommand): string {
+export function usageLine(command: ChannelCommand, lang?: string): string {
 	const opts = (command.options ?? []).map((o) => (o.required ? `<${o.name}>` : `[${o.name}]`));
-	return ['/' + command.name, ...opts].join(' ');
+	return ['/' + labelName(command, lang), ...opts].join(' ');
 }

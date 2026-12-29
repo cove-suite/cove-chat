@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { IconDownload, IconPause, IconPlay } from '@cove-suite/icons';
 import type { WhisperMessageFile } from '@/store/whisperStore';
 import { useTranslation } from 'react-i18next';
+import { Speech } from '@/domains/speech/lazy';
 
 interface WhisperVoiceBubbleProps {
 	file: WhisperMessageFile;
@@ -60,6 +61,9 @@ export const WhisperVoiceBubble: React.FC<WhisperVoiceBubbleProps> = ({ file }) 
 		if (!isFinite(s) || isNaN(s)) return '0:00';
 		return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 	};
+
+	// The text of a Whisper message is kept in memory only.
+	const speech = file.blobUrl && { blobUrl: file.blobUrl };
 
 	const progress = duration > 0 ? currentTime / duration : 0;
 	const waveform = file.waveform && file.waveform.length > 0
@@ -127,7 +131,13 @@ export const WhisperVoiceBubble: React.FC<WhisperVoiceBubbleProps> = ({ file }) 
 						</button>
 					</div>
 				</div>
+				{speech && <Speech part="button" {...speech} />}
 			</div>
+			{speech && (
+				<div className="max-w-[320px] px-1">
+					<Speech part="body" {...speech} />
+				</div>
+			)}
 		</div>
 	);
 };

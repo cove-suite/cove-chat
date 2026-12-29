@@ -190,6 +190,26 @@ In the composer, typing `/` lists the commands of the bots installed in the chan
 
 Button presses and action-menu keys arrive the same way with `type: "button"` (plus `message_id`) or `"keyboard"` and `data: { "custom_id": "…" }`.
 
+### Command names in other languages
+
+A command can carry a name and a description in `en`, `fa`, `ar`, `ru` and `tr`. Servers that support this list the capability `command_labels`.
+
+```json
+{ "name": "task", "description": "Add a task",
+  "labels": { "fa": { "name": "کار", "description": "افزودن کار" },
+              "ru": { "name": "задача" },
+              "tr": { "description": "Görev ekle" } } }
+```
+
+- `name` and `description` inside a label are both optional, but one of them must be there.
+- A label name is 1 to 32 letters, combining marks, digits, `_`, `-` or zero width non-joiners (ZWNJ). A ZWNJ is not first, last or doubled. Spaces, control, direction and invisible characters are not allowed. A label description is 1 to 100 characters.
+- Names are compared after folding: lower case (a dotted capital `İ` becomes `i`), Arabic yeh `ي` and alef maksura `ى` as Persian `ی`, Arabic kaf `ك` as Persian `ک`, ZWNJ removed, NFC.
+- In one `PUT`, a label name may not equal another command's name, or another command's label name in the same language.
+- Your bot always receives the a-z `name` in `data.name`. Clients send that name in interactions; a label is not accepted there.
+- Labels come back wherever commands are listed: your own command list, `GET /api/channels/{id}/commands` and the bot's profile.
+
+A set that breaks a rule is refused with `command_invalid`. The shared test cases for folding and valid names are in [command-label-cases.json](command-label-cases.json). Labels are set through this API only: bot packages (`.covebot`) and marketplace definitions do not take them yet.
+
 **Answer** with `POST /api/interactions/{id}/{token}/callback` (bot token **and** the interaction token):
 
 | `type` | Effect |
@@ -280,3 +300,123 @@ Another bot's sub-bot, or any bot that is not a sub-bot of the caller, answers *
 **Tagging.** Wherever a bot shows the **BOT** badge (message header, member list, profile, @mention suggestions, Bots settings), a sub-bot shows the badge plus a small **via @parent** label; the profile also links to the parent bot's profile. The label comes from `parent_bot_id` and `parent_username` in the user payloads (`GET /api/users/{id}`, search, channel member lists) and from `member_bot_parents` (member id to parent username) on a channel.
 
 **Audit.** `bot.sub_create` (actor: the parent bot) and `bot.sub_delete` (actor: the parent bot, the owner or an admin) are written to the audit log, no secret included; `bot.rotate_token` covers regeneration. The example bot (`examples/bot-go`) has a `/spawn <name>` command that creates a sub-bot and replies with its username only, keeping the token out of the chat.
+
+## 13. Connecting an app
+
+An external app can get its bot in one step, without anyone copying a token: it sends a Cove admin to an approval page, and its server collects the bot. Servers that support this list the capability `app_connect` in `GET /api/version`.
+
+### 1. Send the admin to Cove
+
+The app makes a `code_verifier` (43 to 128 characters of `A-Z a-z 0-9 - . _ ~`, from a secure random source) and a `state`, keeps both, and opens in the browser:
+
+```
+https://chat.example.com/connect/app
+  ?name=Task%20board
+  &username=taskbot
+  &description=Posts%20task%20updates
+  &redirect_uri=https%3A%2F%2Fboard.example.com%2Fcove%2Fcallback
+  &webhook_url=https%3A%2F%2Fboard.example.com%2Fcove%2Fwebhook
+  &scopes=messages.send%20members.read
+  &state=Vn2k0sQm7c1pXy4tRb9aLw
+  &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+  &code_challenge_method=S256
+```
+
+| Parameter | Rule |
+|---|---|
+| `name` | required, 1-64 characters, at least one visible; nothing invisible, blank or text-reordering (only U+200C/U+200D between characters and the emoji selectors U+FE0E/U+FE0F). Shown as what the app calls itself; the host of `redirect_uri` is shown as its real identity |
+| `username` | required, the wanted bot username: `^[a-z0-9][a-z0-9_.-]{1,31}$` |
+| `description` | optional, up to 400 characters, under the same character rule as `name` (line breaks allowed) |
+| `redirect_uri` | required, `https`, no user info, query or fragment, up to 2048 characters (`http` only for loopback, and only on a development server) |
+| `webhook_url` | optional, `https`, on the same origin (scheme, host and port) as `redirect_uri` |
+| `scopes` | optional, space separated: `messages.send`, `messages.read`, `members.read`; default `messages.send` |
+| `state` | required, `^[A-Za-z0-9_-]{16,128}$` |
+| `code_challenge` | required, base64url of SHA-256(`code_verifier`), without padding |
+| `code_challenge_method` | required, `S256` |
+
+An unknown or repeated parameter, or a broken rule, shows an error on the page and never redirects. The server owner and admins may approve (not moderators); they may change the username, for example when it is taken. The browser then goes to one of:
+
+```
+https://board.example.com/cove/callback?code=<code>&state=<state>
+https://board.example.com/cove/callback?error=access_denied&state=<state>
+```
+
+The other `error` value is `temporarily_unavailable`. **Check that `state` is the one you sent.**
+
+### 2. Collect the bot
+
+From the app's server, with no session or token, within 2 minutes:
+
+```http
+POST /api/apps/connect/token
+{ "code": "…", "code_verifier": "…", "redirect_uri": "https://board.example.com/cove/callback" }
+
+200
+Cache-Control: no-store
+{
+  "bot": { "id": "…", "username": "taskbot" },
+  "token": "<id>.<secret>",
+  "webhook_secret": "whsec_…",
+  "scopes": ["members.read", "messages.send"],
+  "server": { "name": "chat.example.com", "url": "https://chat.example.com" },
+  "reused": false
+}
+```
+
+- A code works once. A wrong verifier or `redirect_uri` uses it up.
+- Use `bot.username` from the answer: the admin may have changed it.
+- `webhook_secret` is `""` without a webhook. `server.url` may be `""` (a server does not always know its own address): keep the address the admin typed.
+- The token and the webhook secret are shown once.
+- The bot is made or changed here, not at approval, and the approving admin must still be an admin.
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `validation_failed` | the body is malformed or a field is missing |
+| 400 | `connect_code_invalid` | the code is unknown, used or expired, or the verifier or `redirect_uri` is wrong (never says which) |
+| 400 | `webhook_url_invalid` | the webhook is refused |
+| 403 | `forbidden` | the approver lost the right, or an admin turned the app's bot off |
+| 403 | `bots_disabled` | bots are off on the server |
+| 409 | `conflict` | the username belongs to another account |
+| 409 | `bot_limit_reached` | the approver's bot limit is reached |
+| 429 | `rate_limited` | see `Retry-After` |
+
+### Connecting again
+
+Connecting the same, exact `redirect_uri` again gives the same bot (`"reused": true`) with a new token and webhook secret. The old ones stop at once and open gateway connections close. The description and webhook follow the new request (left out, they are cleared); the username stays. A bot is never matched by name, so one app cannot take over another's, and a bot an admin turned off stays off.
+
+### Managing a connected bot
+
+The token, the webhook and its signing secret of a connected bot can be changed by the server owner and admins only (`403 forbidden`), also when the person who approved it has lost that role; they can still turn it off or delete it. A new webhook must be on the same origin as the app's `redirect_uri` (`400 webhook_url_invalid`), for everyone.
+
+### After connecting
+
+The bot cannot create chats or add itself. The admin of a group chat adds it. A connected app's bot stays private (not in Explore, not open to messages from everyone), yet **any chat admin may add it to a chat they administer**, unlike other private bots, which only their owner or a server admin can add. For that, `GET /api/bots/discover?channel_id=<id>` includes the enabled connected apps for an admin of that group chat (not for members, direct or saved chats). The approved scopes are what the dialog pre-selects, and the grant is what the chat admin chooses. The bot then receives `bot_install { channel_id, scopes }`, and `GET /api/bots/me/channels` lists its chats. Those who manage the bot or may add it see `app: { name, host, scopes }` on it. The audit log records `app.connect` and `app.reconnect` with the bot name and the app's host, no secret.
+
+### The page's own calls
+
+`POST /api/admin/app-connect/check` and `.../approve` (signed in, admin or owner) take the page's parameters as a JSON object. A bad parameter is `400 validation_failed` with `details.field`.
+
+```http
+200 (check)   { "name", "username", "username_taken", "description", "host", "webhook_host",
+                "scopes": [..], "reconnect": false, "bot": { "id", "username" }, "previous_scopes": [..] }   (the last two only when reconnecting)
+200 (approve) { "redirect_to": "https://board.example.com/cove/callback?code=…&state=…" }
+```
+
+## 14. Linking to a chat
+
+A server with the `chat_links` capability has an address for each chat, message and call:
+
+| Address | Opens |
+|---|---|
+| `https://<cove>/c/<channel_id>` | the chat |
+| `https://<cove>/c/<channel_id>/m/<message_id>` | the chat, at that message |
+| `https://<cove>/c/<channel_id>/call` | the chat, with "Join call" or "Start call" ready to press |
+
+Ids match `^[A-Za-z0-9_-]{1,128}$`; a bot already has them from its events. Nothing is added to these addresses (no query, no fragment, no trailing slash).
+
+- A signed-out person signs in first and then lands on the link.
+- A chat the person is not in and a chat that does not exist look the same.
+- A message that was deleted or cannot be reached opens the chat with a short notice.
+- A call link never turns on a microphone or rings anyone: the person presses the button.
+
+Always hand out the `https` form. On a phone, or when nobody is signed in on a computer, the page offers to open the app through `cove://open?server=<origin>&path=<path>`; the desktop app opens it only for the server it is signed in to. Android does not open `https` links of self-hosted servers by itself.

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { IconLoader } from '@cove-suite/icons';
@@ -29,6 +29,9 @@ import {
 import { BotListedRow, BotListedToggle } from './bot-listed-switch';
 import { MarketplaceConfigForm } from './marketplace-config-form';
 import { CommandList } from '@/domains/bots/components/command-list';
+import { lazyApps } from '@/domains/apps/lazy';
+
+const AppEntryDialog = lazyApps(() => import('@/domains/apps/components/app-entry-dialog'));
 
 interface Props {
 	item: MarketplaceItem | null;
@@ -40,6 +43,14 @@ interface Props {
 /** One catalog bot: what it does, how it can be set up, and Install / Configure / Update / Remove. */
 export function MarketplaceDetail({ item, installed, onClose }: Props) {
 	if (!item) return null;
+	// An app runs on its own server: there is nothing to install or set up here.
+	if (item.kind === 'app') {
+		return (
+			<Suspense fallback={null}>
+				<AppEntryDialog item={item} onClose={onClose} />
+			</Suspense>
+		);
+	}
 	// The first install of this entry is the one the buttons act on.
 	const ref = item.installs[0];
 	const mine = ref ? installed.find((i) => i.bot_id === ref.bot_id) : undefined;

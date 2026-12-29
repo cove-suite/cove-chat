@@ -81,7 +81,11 @@ The included `Makefile` handles the asset syncing between `client-web` and `clie
 
 ---
 
-## 5. Deployment / Packaging
+## 5. `cove://` links
+
+macOS declares the scheme in the app bundle (`info.protocols` in `client-desktop/wails.json`, written into `Info.plist` by Wails). Windows and Linux ship without an installer, so a release build registers itself for the current user when it starts (`client-desktop/internal/urlscheme`): `HKCU\Software\Classes\cove` on Windows, `~/.local/share/applications/cove-link.desktop` and `xdg-mime` on Linux. Development builds register nothing.
+
+## 6. Deployment / Packaging
 
 The output binaries in `client-desktop/build/bin/` are standalone. 
 - For macOS, you can zip the `.app` or create a `.dmg`.

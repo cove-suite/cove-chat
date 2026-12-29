@@ -16,8 +16,13 @@ data class SecurityInfo(
     /** False for an account made by single sign-on; null when the server does not say. */
     @SerialName("has_password") val hasPassword: Boolean? = null,
     /** True while this session can make changes without a password, for an account that has none. */
-    val confirmed: Boolean = false
+    val confirmed: Boolean = false,
+    /** The server's sign-in providers, and which ones this account is linked to. */
+    val sso: List<SecurityProvider> = emptyList()
 )
+
+@Serializable
+data class SecurityProvider(val id: String, val name: String = "", val connected: Boolean = false)
 
 @Serializable
 data class TwoFactorInfo(val enabled: Boolean = false, @SerialName("recovery_left") val recoveryLeft: Int = 0)

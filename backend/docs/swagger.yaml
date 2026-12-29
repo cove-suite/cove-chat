@@ -235,6 +235,13 @@ definitions:
         type: string
       description:
         type: string
+      labels:
+        additionalProperties:
+          $ref: '#/definitions/cove_backend_internal_models.CommandLabel'
+        description: |-
+          Labels are the name and description shown in other languages, by language code (bots.LabelLanguages). The bot
+          always receives Name.
+        type: object
       name:
         type: string
       options:
@@ -350,6 +357,13 @@ definitions:
       name:
         type: string
       value:
+        type: string
+    type: object
+  cove_backend_internal_models.CommandLabel:
+    properties:
+      description:
+        type: string
+      name:
         type: string
     type: object
   cove_backend_internal_models.CommandOption:
@@ -790,6 +804,109 @@ definitions:
         example: 9a8b7c6d5e4f
         type: string
     type: object
+  internal_api.AppConnectApproveResponse:
+    properties:
+      redirect_to:
+        type: string
+    type: object
+  internal_api.AppConnectBot:
+    properties:
+      id:
+        type: string
+      username:
+        type: string
+    type: object
+  internal_api.AppConnectCheckResponse:
+    properties:
+      bot:
+        $ref: '#/definitions/internal_api.AppConnectBot'
+      description:
+        type: string
+      host:
+        type: string
+      name:
+        type: string
+      previous_scopes:
+        description: PreviousScopes is what was approved last time; only when reconnecting.
+        items:
+          type: string
+        type: array
+      reconnect:
+        description: Reconnect is true when this app already has a bot, given in Bot;
+          its username does not change.
+        type: boolean
+      scopes:
+        items:
+          type: string
+        type: array
+      username:
+        type: string
+      username_taken:
+        type: boolean
+      webhook_host:
+        type: string
+    type: object
+  internal_api.AppConnectRequest:
+    properties:
+      code_challenge:
+        type: string
+      code_challenge_method:
+        example: S256
+        type: string
+      description:
+        type: string
+      name:
+        example: Task board
+        type: string
+      redirect_uri:
+        example: https://app.example.com/cove/callback
+        type: string
+      scopes:
+        description: Scopes are space separated; empty means messages.send.
+        example: messages.send members.read
+        type: string
+      state:
+        type: string
+      username:
+        example: taskbot
+        type: string
+      webhook_url:
+        type: string
+    type: object
+  internal_api.AppConnectServer:
+    properties:
+      name:
+        type: string
+      url:
+        type: string
+    type: object
+  internal_api.AppConnectTokenRequest:
+    properties:
+      code:
+        type: string
+      code_verifier:
+        type: string
+      redirect_uri:
+        type: string
+    type: object
+  internal_api.AppConnectTokenResponse:
+    properties:
+      bot:
+        $ref: '#/definitions/internal_api.AppConnectBot'
+      reused:
+        type: boolean
+      scopes:
+        items:
+          type: string
+        type: array
+      server:
+        $ref: '#/definitions/internal_api.AppConnectServer'
+      token:
+        type: string
+      webhook_secret:
+        description: WebhookSecret is empty without a webhook.
+        type: string
+    type: object
   internal_api.AppSignInRequest:
     properties:
       code:
@@ -862,6 +979,17 @@ definitions:
       password:
         type: string
     type: object
+  internal_api.BotApp:
+    properties:
+      host:
+        type: string
+      name:
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+    type: object
   internal_api.BotCardCommand:
     properties:
       access:
@@ -869,6 +997,12 @@ definitions:
         type: string
       description:
         type: string
+      labels:
+        additionalProperties:
+          $ref: '#/definitions/cove_backend_internal_models.CommandLabel'
+        description: Labels are the name and description in other languages, when
+          the bot gave them.
+        type: object
       name:
         type: string
     type: object
@@ -876,6 +1010,11 @@ definitions:
     properties:
       added_by:
         type: string
+      app:
+        allOf:
+        - $ref: '#/definitions/internal_api.BotApp'
+        description: App is set, when the caller may add the bot to a chat, on a bot
+          an external app made by connecting.
       author:
         description: 'Profile only: who wrote the bot, who added it to this server
           (server bots), its version and home page.'
@@ -1368,6 +1507,11 @@ definitions:
     type: object
   internal_api.BotResponse:
     properties:
+      app:
+        allOf:
+        - $ref: '#/definitions/internal_api.BotApp'
+        description: App is set on a bot an external app made by connecting, for those
+          who manage it or may add it to a chat.
       avatar_id:
         type: string
       command_count:
@@ -1773,6 +1917,12 @@ definitions:
         type: string
       description:
         type: string
+      labels:
+        additionalProperties:
+          $ref: '#/definitions/cove_backend_internal_models.CommandLabel'
+        description: Labels are the name and description in other languages, when
+          the bot gave them.
+        type: object
       name:
         type: string
       options:
@@ -2965,6 +3115,11 @@ definitions:
         items:
           $ref: '#/definitions/cove_backend_internal_marketplace.Field'
         type: array
+      connect_path:
+        description: |-
+          ConnectPath is set for kind "app": the path on the app's own address where connecting starts. An app is not
+          installed, so it has no settings, commands or installs.
+        type: string
       id:
         type: string
       installs:
@@ -4976,6 +5131,104 @@ paths:
       summary: Give an account a server role (admin or moderator)
       tags:
       - admin
+  /api/admin/app-connect/approve:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Validates again and answers the address to send the browser to, with a one-time code that lasts
+        2 minutes. No bot is made yet. A taken username is 409 `conflict`, unless the app already has a bot.
+        **Access:** Server Admin (admin or owner).
+      parameters:
+      - description: Page parameters
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AppConnectRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.AppConnectApproveResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Approve an app's connection
+      tags:
+      - bots
+  /api/admin/app-connect/check:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Validates the parameters of the approval page and says what it should show. Changes nothing. A bad
+        parameter is 400 `validation_failed` with `details.field`.
+        **Access:** Server Admin (admin or owner).
+      parameters:
+      - description: Page parameters
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AppConnectRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.AppConnectCheckResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Check an app's connection request
+      tags:
+      - bots
   /api/admin/audit:
     get:
       description: |-
@@ -6092,7 +6345,8 @@ paths:
       description: |-
         Creates a bot account owned by the caller from a catalog entry, with the given settings (validated against
         the entry's settings schema). The bot has no token: the server runs it. Add it to a chat from the chat's Bots
-        settings, like any bot. Refused with 409 when this server is older than the entry's `min_server_version`.
+        settings, like any bot. Refused with 409 when this server is older than the entry's `min_server_version`,
+        and with 400 for an entry of kind `app`, which is connected from the app instead.
         **Access:** Server Admin.
       parameters:
       - description: Install
@@ -7506,6 +7760,53 @@ paths:
       summary: Reset someone's sign-in protection
       tags:
       - admin
+  /api/apps/connect/token:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Called by the app's server, with the code from the redirect and the verifier only it knows. A code
+        lasts 2 minutes and works once; a wrong verifier or redirect address uses it up too. The first
+        connection of a redirect address creates a bot; connecting it again gives the same bot a new token and
+        webhook secret.
+        **Access:** Public.
+      parameters:
+      - description: Code, verifier and redirect address
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AppConnectTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.AppConnectTokenResponse'
+        "400":
+          description: connect_code_invalid, validation_failed or webhook_url_invalid
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: forbidden or bots_disabled
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "409":
+          description: conflict or bot_limit_reached
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+      summary: Collect the bot of an approved app connection
+      tags:
+      - bots
   /api/bots:
     get:
       description: |-
@@ -7681,7 +7982,9 @@ paths:
       - application/json
       description: |-
         Changes the description, avatar, visibility, enabled state and webhook. Disabling a bot closes its
-        gateway connections and stops all deliveries. A new webhook secret is returned once.
+        gateway connections and stops all deliveries. A new webhook secret is returned once. On a connected
+        app the webhook and its secret are for server admins only (403), and the webhook must be on the app's own
+        origin (400 `webhook_url_invalid`).
         **Access:** Authenticated; the bot's owner or a server admin.
       parameters:
       - description: Bot ID
@@ -7708,6 +8011,10 @@ paths:
             $ref: '#/definitions/internal_api.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/internal_api.ErrorResponse'
         "404":
@@ -7817,7 +8124,7 @@ paths:
     post:
       description: |-
         Issues a new token (returned once) and invalidates the old one immediately; the bot's open gateway
-        connections are closed.
+        connections are closed. A connected app's token is for server admins only (403).
         **Access:** Authenticated; the bot's owner or a server admin.
       parameters:
       - description: Bot ID
@@ -7834,6 +8141,10 @@ paths:
             $ref: '#/definitions/internal_api.BotTokenResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/internal_api.ErrorResponse'
         "404":
@@ -7857,12 +8168,17 @@ paths:
     get:
       description: |-
         Paged list of the enabled bots every member can find (public ones and ones an admin listed), plus the caller's own, optionally filtered by `q`
-        (substring of the name or description).
+        (substring of the name or description). With `channel_id` of a group chat the caller administers, the
+        enabled connected apps are included too, although they are private.
         **Access:** Authenticated.
       parameters:
       - description: Filter
         in: query
         name: q
+        type: string
+      - description: 'A group chat the caller administers: adds the connected apps'
+        in: query
+        name: channel_id
         type: string
       - description: Page size (1-100, default 50)
         in: query
@@ -9222,7 +9538,8 @@ paths:
       description: |-
         Adds the bot to a group channel as an ordinary member with the granted scopes (`messages.read`,
         `messages.send`, `members.read`; default `messages.send`). Calling it again changes the scopes. A bot
-        is never an admin. Public bots, the caller's own bots, or any bot for a server admin can be installed.
+        is never an admin. Public bots, connected apps, the caller's own bots, or any bot for a server admin
+        can be installed.
         DMs cannot have bots installed. The bot's owner receives the messages the scopes allow in plaintext.
         **Access:** Channel Admin.
       parameters:

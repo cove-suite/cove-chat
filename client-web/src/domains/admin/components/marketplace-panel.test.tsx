@@ -178,6 +178,13 @@ describe('MarketplacePanel', () => {
 		await waitFor(() => expect(uninstall).toHaveBeenCalledWith('b1'));
 	});
 
+	it('shows an app as running on its own server, with no version', () => {
+		state.list = list({ items: [entry({ kind: 'app', config: [], commands: [], connect_path: '/cove/connect' })] });
+		render(<MarketplacePanel />);
+		expect(screen.getByText('admin.marketplace.own_server')).toBeInTheDocument();
+		expect(screen.queryByText(/admin.marketplace.version/)).toBeNull();
+	});
+
 	describe('by role', () => {
 		const as = (server_role: string) => useAuthStore.setState({ user: { id: 'u9', username: 'x', server_role } as AuthUser });
 		const installedDice = (): MarketplaceInstalled[] => [

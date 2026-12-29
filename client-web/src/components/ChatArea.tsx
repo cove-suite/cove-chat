@@ -86,15 +86,15 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 		hideList,
 	} = useChatSearchSession(channel.id);
 	// The message the chat should scroll to (picked from a search result or a link); `n` re-triggers the same one.
-	const [jump, setJump] = useState<{ id: string; channelId: string; n: number } | null>(null);
+	const [jump, setJump] = useState<{ id: string; channelId: string; n: number; gone?: string } | null>(null);
 	const requestJump = useCallback(
-		(id: string) => setJump((j) => ({ id, channelId: channel.id, n: (j?.n ?? 0) + 1 })),
+		(id: string, gone?: string) => setJump((j) => ({ id, channelId: channel.id, gone, n: (j?.n ?? 0) + 1 })),
 		[channel.id],
 	);
 	const reportJump = useReportJump((s) => s.request);
 	useEffect(() => {
 		if (!reportJump || reportJump.channelId !== channel.id) return;
-		requestJump(reportJump.messageId);
+		requestJump(reportJump.messageId, reportJump.gone);
 		useReportJump.getState().clear();
 	}, [reportJump, channel.id, requestJump]);
 	const search = useChatSearch(channel.id, filters, searchOpen);
@@ -403,7 +403,9 @@ const ChatArea = memo(({ channel }: ChatAreaProps) => {
 					searchTerm={filters.query}
 					onJumpDone={(found) => {
 						setJump(null);
-						if (!found) toast.error(t('chat_search.not_found'));
+						if (found) return;
+						if (jump?.gone) toast.info(jump.gone);
+						else toast.error(t('chat_search.not_found'));
 					}}
 					channel={channel}
 					pinEvents={events}

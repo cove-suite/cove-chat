@@ -22,6 +22,8 @@ fun signInError(raw: String?): String = when (raw) {
     "security.errors.not_allowed" -> t("This account can't use two-step sign-in.")
     "security.errors.confirm_required" -> t("Confirm it's you first.")
     PROTECTION_REQUIRED -> t("Add a passkey or two-step sign-in first.")
+    "auth.errors.sso_other_account" -> t("That's a different Cove account. Use the one you're signed in with.")
+    "auth.errors.sso_failed", "auth.errors.session_failed" -> t("Single sign-on failed. Try again.")
     "auth.errors.password_off" -> t("Password sign-in is turned off on this server.")
     "auth.errors.sso_no_account" -> t("There is no account for you here yet. Ask your admin for one.")
     else -> adminError(raw ?: "Something went wrong.").let { if (UNKNOWN_KEY.matches(it)) t("Something went wrong.") else it }

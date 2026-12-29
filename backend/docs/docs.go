@@ -198,6 +198,150 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/app-connect/approve": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Validates again and answers the address to send the browser to, with a one-time code that lasts\n2 minutes. No bot is made yet. A taken username is 409 ` + "`" + `conflict` + "`" + `, unless the app already has a bot.\n**Access:** Server Admin (admin or owner).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bots"
+                ],
+                "summary": "Approve an app's connection",
+                "parameters": [
+                    {
+                        "description": "Page parameters",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AppConnectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AppConnectApproveResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/app-connect/check": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Validates the parameters of the approval page and says what it should show. Changes nothing. A bad\nparameter is 400 ` + "`" + `validation_failed` + "`" + ` with ` + "`" + `details.field` + "`" + `.\n**Access:** Server Admin (admin or owner).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bots"
+                ],
+                "summary": "Check an app's connection request",
+                "parameters": [
+                    {
+                        "description": "Page parameters",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AppConnectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AppConnectCheckResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/audit": {
             "get": {
                 "security": [
@@ -1828,7 +1972,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Creates a bot account owned by the caller from a catalog entry, with the given settings (validated against\nthe entry's settings schema). The bot has no token: the server runs it. Add it to a chat from the chat's Bots\nsettings, like any bot. Refused with 409 when this server is older than the entry's ` + "`" + `min_server_version` + "`" + `.\n**Access:** Server Admin.",
+                "description": "Creates a bot account owned by the caller from a catalog entry, with the given settings (validated against\nthe entry's settings schema). The bot has no token: the server runs it. Add it to a chat from the chat's Bots\nsettings, like any bot. Refused with 409 when this server is older than the entry's ` + "`" + `min_server_version` + "`" + `,\nand with 400 for an entry of kind ` + "`" + `app` + "`" + `, which is connected from the app instead.\n**Access:** Server Admin.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3903,6 +4047,70 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/apps/connect/token": {
+            "post": {
+                "description": "Called by the app's server, with the code from the redirect and the verifier only it knows. A code\nlasts 2 minutes and works once; a wrong verifier or redirect address uses it up too. The first\nconnection of a redirect address creates a bot; connecting it again gives the same bot a new token and\nwebhook secret.\n**Access:** Public.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bots"
+                ],
+                "summary": "Collect the bot of an approved app connection",
+                "parameters": [
+                    {
+                        "description": "Code, verifier and redirect address",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AppConnectTokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AppConnectTokenResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "connect_code_invalid, validation_failed or webhook_url_invalid",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden or bots_disabled",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "conflict or bot_limit_reached",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/bots": {
             "get": {
                 "security": [
@@ -4052,7 +4260,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Paged list of the enabled bots every member can find (public ones and ones an admin listed), plus the caller's own, optionally filtered by ` + "`" + `q` + "`" + `\n(substring of the name or description).\n**Access:** Authenticated.",
+                "description": "Paged list of the enabled bots every member can find (public ones and ones an admin listed), plus the caller's own, optionally filtered by ` + "`" + `q` + "`" + `\n(substring of the name or description). With ` + "`" + `channel_id` + "`" + ` of a group chat the caller administers, the\nenabled connected apps are included too, although they are private.\n**Access:** Authenticated.",
                 "produces": [
                     "application/json"
                 ],
@@ -4065,6 +4273,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Filter",
                         "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "A group chat the caller administers: adds the connected apps",
+                        "name": "channel_id",
                         "in": "query"
                     },
                     {
@@ -5645,7 +5859,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Changes the description, avatar, visibility, enabled state and webhook. Disabling a bot closes its\ngateway connections and stops all deliveries. A new webhook secret is returned once.\n**Access:** Authenticated; the bot's owner or a server admin.",
+                "description": "Changes the description, avatar, visibility, enabled state and webhook. Disabling a bot closes its\ngateway connections and stops all deliveries. A new webhook secret is returned once. On a connected\napp the webhook and its secret are for server admins only (403), and the webhook must be on the app's own\norigin (400 ` + "`" + `webhook_url_invalid` + "`" + `).\n**Access:** Authenticated; the bot's owner or a server admin.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5689,6 +5903,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -5843,7 +6063,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Issues a new token (returned once) and invalidates the old one immediately; the bot's open gateway\nconnections are closed.\n**Access:** Authenticated; the bot's owner or a server admin.",
+                "description": "Issues a new token (returned once) and invalidates the old one immediately; the bot's open gateway\nconnections are closed. A connected app's token is for server admins only (403).\n**Access:** Authenticated; the bot's owner or a server admin.",
                 "produces": [
                     "application/json"
                 ],
@@ -5869,6 +6089,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -6477,7 +6703,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Adds the bot to a group channel as an ordinary member with the granted scopes (` + "`" + `messages.read` + "`" + `,\n` + "`" + `messages.send` + "`" + `, ` + "`" + `members.read` + "`" + `; default ` + "`" + `messages.send` + "`" + `). Calling it again changes the scopes. A bot\nis never an admin. Public bots, the caller's own bots, or any bot for a server admin can be installed.\nDMs cannot have bots installed. The bot's owner receives the messages the scopes allow in plaintext.\n**Access:** Channel Admin.",
+                "description": "Adds the bot to a group channel as an ordinary member with the granted scopes (` + "`" + `messages.read` + "`" + `,\n` + "`" + `messages.send` + "`" + `, ` + "`" + `members.read` + "`" + `; default ` + "`" + `messages.send` + "`" + `). Calling it again changes the scopes. A bot\nis never an admin. Public bots, connected apps, the caller's own bots, or any bot for a server admin\ncan be installed.\nDMs cannot have bots installed. The bot's owner receives the messages the scopes allow in plaintext.\n**Access:** Channel Admin.",
                 "consumes": [
                     "application/json"
                 ],
@@ -15449,6 +15675,13 @@ const docTemplate = `{
                 "description": {
                     "type": "string"
                 },
+                "labels": {
+                    "description": "Labels are the name and description shown in other languages, by language code (bots.LabelLanguages). The bot\nalways receives Name.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/cove_backend_internal_models.CommandLabel"
+                    }
+                },
                 "name": {
                     "type": "string"
                 },
@@ -15619,6 +15852,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "cove_backend_internal_models.CommandLabel": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "name": {
                     "type": "string"
                 }
             }
@@ -16218,6 +16462,158 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.AppConnectApproveResponse": {
+            "type": "object",
+            "properties": {
+                "redirect_to": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.AppConnectBot": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.AppConnectCheckResponse": {
+            "type": "object",
+            "properties": {
+                "bot": {
+                    "$ref": "#/definitions/internal_api.AppConnectBot"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "host": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "previous_scopes": {
+                    "description": "PreviousScopes is what was approved last time; only when reconnecting.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reconnect": {
+                    "description": "Reconnect is true when this app already has a bot, given in Bot; its username does not change.",
+                    "type": "boolean"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "username": {
+                    "type": "string"
+                },
+                "username_taken": {
+                    "type": "boolean"
+                },
+                "webhook_host": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.AppConnectRequest": {
+            "type": "object",
+            "properties": {
+                "code_challenge": {
+                    "type": "string"
+                },
+                "code_challenge_method": {
+                    "type": "string",
+                    "example": "S256"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Task board"
+                },
+                "redirect_uri": {
+                    "type": "string",
+                    "example": "https://app.example.com/cove/callback"
+                },
+                "scopes": {
+                    "description": "Scopes are space separated; empty means messages.send.",
+                    "type": "string",
+                    "example": "messages.send members.read"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "taskbot"
+                },
+                "webhook_url": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.AppConnectServer": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.AppConnectTokenRequest": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "code_verifier": {
+                    "type": "string"
+                },
+                "redirect_uri": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.AppConnectTokenResponse": {
+            "type": "object",
+            "properties": {
+                "bot": {
+                    "$ref": "#/definitions/internal_api.AppConnectBot"
+                },
+                "reused": {
+                    "type": "boolean"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "server": {
+                    "$ref": "#/definitions/internal_api.AppConnectServer"
+                },
+                "token": {
+                    "type": "string"
+                },
+                "webhook_secret": {
+                    "description": "WebhookSecret is empty without a webhook.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.AppSignInRequest": {
             "type": "object",
             "properties": {
@@ -16323,6 +16719,23 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.BotApp": {
+            "type": "object",
+            "properties": {
+                "host": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "internal_api.BotCardCommand": {
             "type": "object",
             "properties": {
@@ -16332,6 +16745,13 @@ const docTemplate = `{
                 },
                 "description": {
                     "type": "string"
+                },
+                "labels": {
+                    "description": "Labels are the name and description in other languages, when the bot gave them.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/cove_backend_internal_models.CommandLabel"
+                    }
                 },
                 "name": {
                     "type": "string"
@@ -16343,6 +16763,14 @@ const docTemplate = `{
             "properties": {
                 "added_by": {
                     "type": "string"
+                },
+                "app": {
+                    "description": "App is set, when the caller may add the bot to a chat, on a bot an external app made by connecting.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.BotApp"
+                        }
+                    ]
                 },
                 "author": {
                     "description": "Profile only: who wrote the bot, who added it to this server (server bots), its version and home page.",
@@ -17060,6 +17488,14 @@ const docTemplate = `{
         "internal_api.BotResponse": {
             "type": "object",
             "properties": {
+                "app": {
+                    "description": "App is set on a bot an external app made by connecting, for those who manage it or may add it to a chat.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.BotApp"
+                        }
+                    ]
+                },
                 "avatar_id": {
                     "type": "string"
                 },
@@ -17581,6 +18017,13 @@ const docTemplate = `{
                 },
                 "description": {
                     "type": "string"
+                },
+                "labels": {
+                    "description": "Labels are the name and description in other languages, when the bot gave them.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/cove_backend_internal_models.CommandLabel"
+                    }
                 },
                 "name": {
                     "type": "string"
@@ -19293,6 +19736,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/cove_backend_internal_marketplace.Field"
                     }
+                },
+                "connect_path": {
+                    "description": "ConnectPath is set for kind \"app\": the path on the app's own address where connecting starts. An app is not\ninstalled, so it has no settings, commands or installs.",
+                    "type": "string"
                 },
                 "id": {
                     "type": "string"

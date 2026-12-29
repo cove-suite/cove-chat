@@ -63,6 +63,7 @@ import com.cove.chat.ui.theme.CoveTheme
 import com.cove.chat.ui.theme.Motion
 import com.cove.chat.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.cove.chat.ui.theme.CoveTextStyle
 
@@ -82,7 +83,7 @@ internal fun sendTitle(picked: List<Picked>, lang: String = AppLanguage.code): S
     return AppLanguage.translate(words).replace("{what}", groupCount(kinds, picked.size, lang))
 }
 
-/** The window from the bottom where several files are looked over before they go. */
+/** The window from the bottom where photos, or several files, are looked over before they go. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SendSheet(
@@ -100,6 +101,8 @@ fun SendSheet(
     var asOne by remember { mutableStateOf(prefs.sendAsOne) }
     var field by remember(request) { mutableStateOf(TextFieldValue(request.caption, TextRange(request.caption.length))) }
     val rects = remember { HashMap<String, Rect>() }
+    var editing by remember(request) { mutableStateOf<Picked?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(request) {
         val (fits, tooLarge, unread) = withContext(Dispatchers.IO) {
@@ -143,7 +146,7 @@ fun SendSheet(
             }
             val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = (screen * 0.45f).dp).padding(top = 10.dp).verticalScroll(rememberScrollState())) {
-                Preview(shown, one, ::remove, ::move) { id, rect ->
+                Preview(shown, one, ::remove, ::move, { editing = it }) { id, rect ->
                     val at = IntArray(2).also { view.getLocationOnScreen(it) }
                     rects[id] = rect.translate(Offset(at[0].toFloat(), at[1].toFloat()))
                 }
@@ -162,7 +165,37 @@ fun SendSheet(
             }
         }
     }
+
+    editing?.let { item ->
+        PhotoEditorDialog(Uri.parse(item.uri), onCancel = { editing = null }, onDone = { bitmap ->
+            if (bitmap == null) editing = null
+            else scope.launch {
+                val edited = withContext(Dispatchers.IO) { saveEdited(context, item, bitmap) }
+                editing = null
+                if (edited == null) I18nToast.make(context, "That image could not be read.", Toast.LENGTH_SHORT).show()
+                else {
+                    rects.remove(item.id)
+                    picked = picked.orEmpty().map { if (it.id == item.id) edited else it }
+                }
+            }
+        })
+    }
 }
+
+/** Writes an edited picture into the cache and describes it like a picked file; null when it cannot be saved. */
+private fun saveEdited(context: android.content.Context, item: Picked, bitmap: android.graphics.Bitmap): Picked? = runCatching {
+    val (name, mime) = PhotoEditLogic.editedName(item.name, item.mime)
+    // A folder of its own keeps the file's name, which is what gets sent.
+    val dir = java.io.File(context.cacheDir, "attachments/edit-" + java.util.UUID.randomUUID()).apply { mkdirs() }
+    val file = java.io.File(dir, name.replace('/', '_'))
+    val format = when (mime) {
+        "image/png" -> android.graphics.Bitmap.CompressFormat.PNG
+        "image/webp" -> @Suppress("DEPRECATION") android.graphics.Bitmap.CompressFormat.WEBP
+        else -> android.graphics.Bitmap.CompressFormat.JPEG
+    }
+    file.outputStream().use { bitmap.compress(format, 92, it) }
+    describePicked(context, Uri.fromFile(file), item.asDocument)?.copy(name = name, mime = mime)
+}.getOrNull()
 
 /** The boxes (in dp) of the preview: grids of ten for pictures and videos, rows for the rest. */
 private fun previewBoxes(shown: List<Picked>, asOne: Boolean, width: Float): Pair<List<AlbumBox>, Float> {
@@ -193,6 +226,7 @@ private fun Preview(
     asOne: Boolean,
     onRemove: (String) -> Unit,
     onMove: (id: String, to: String) -> Unit,
+    onEdit: (Picked) -> Unit,
     onBounds: (String, Rect) -> Unit
 ) {
     val c = CoveTheme.extendedColors
@@ -243,6 +277,8 @@ private fun Preview(
                     val earlier = t("Move earlier")
                     val later = t("Move later")
                     val remove = named("Remove {name}", item.name)
+                    val edit = named("Edit {name}", item.name)
+                    val canEdit = PhotoEditLogic.editable(item.mime)
                     Box(
                         Modifier.offset(x, y).size(w, h).alpha(if (dragged == item.id) 0.6f else 1f)
                             .onGloballyPositioned { val r = it.boundsInRoot(); bounds[item.id] = r; onBounds(item.id, r) }
@@ -251,7 +287,8 @@ private fun Preview(
                                 customActions = listOfNotNull(
                                     latest.getOrNull(i - 1)?.let { p -> CustomAccessibilityAction(earlier) { move(item.id, p.id); true } },
                                     latest.getOrNull(i + 1)?.let { n -> CustomAccessibilityAction(later) { move(item.id, n.id); true } },
-                                    CustomAccessibilityAction(remove) { onRemove(item.id); true }
+                                    CustomAccessibilityAction(remove) { onRemove(item.id); true },
+                                    if (canEdit) CustomAccessibilityAction(edit) { onEdit(item); true } else null
                                 )
                             }
                     ) {
@@ -261,12 +298,14 @@ private fun Preview(
                                 if (item.mime.startsWith("video/")) Icon(CoveStyledIcons.PlayFilled, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.align(Alignment.Center).size(24.dp))
                             }
                             CoveIconButton(CoveStyledIcons.Close, remove, { onRemove(item.id) }, Modifier.align(Alignment.TopEnd).padding(4.dp), variant = IconButtonVariant.Scrim, size = 28.dp, iconSize = 16.dp)
+                            if (canEdit) CoveIconButton(CoveStyledIcons.Edit, edit, { onEdit(item) }, Modifier.align(Alignment.TopStart).padding(4.dp), variant = IconButtonVariant.Scrim, size = 28.dp, iconSize = 16.dp)
                         } else Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                             DocumentIcon(item.name, Modifier.size(40.dp))
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                 Text(item.name, color = c.textPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = CoveTextStyle.copy(textDirection = TextDirection.Content))
                                 Text(ltr(UploadLogic.sizeLabel(item.size)), color = c.textMuted, fontSize = 12.sp)
                             }
+                            if (canEdit) CoveIconButton(CoveStyledIcons.Edit, edit, { onEdit(item) })
                             CoveIconButton(CoveStyledIcons.Close, remove, { onRemove(item.id) })
                         }
                     }

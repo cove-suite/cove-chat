@@ -25,10 +25,23 @@ sealed interface ChatBackground {
     data object None : ChatBackground
     data class Pattern(val pattern: String) : ChatBackground
     data class Color(val color: String) : ChatBackground
-    data class Gradient(val from: String, val to: String, val angle: Int) : ChatBackground
+    data class Gradient(val from: String, val to: String, val angle: Int, val mid: List<String> = emptyList()) : ChatBackground {
+        /** All stops in order: the start colour, up to two between, the end colour. */
+        val stops: List<String> get() = listOf(from) + mid + to
+    }
     /** [asset] is the archive path (`assets/<name>`). */
-    data class Image(val asset: String, val opacity: Float, val blur: Float, val fit: ImageFit) : ChatBackground
+    data class Image(
+        val asset: String, val opacity: Float, val blur: Float, val fit: ImageFit,
+        /** Strength of the black veil over the picture, 0 to 0.8. */
+        val dim: Float = 0f,
+        /** Which part of the picture stays in view, in percent; null is the middle. */
+        val position: ImagePosition? = null,
+        /** Keep the doodle pattern on top. */
+        val pattern: Boolean = false,
+    ) : ChatBackground
 }
+
+data class ImagePosition(val x: Int, val y: Int)
 
 data class BubbleTint(val color: String, val strength: Float)
 

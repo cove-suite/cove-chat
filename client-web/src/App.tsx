@@ -18,6 +18,7 @@ import { getThemeEngine } from './domains/themes/utils/theme-engine';
 import { definitionFor } from './domains/themes/utils/theme-settings';
 import { ProtectionGate } from './domains/sign-in/components/protection-gate';
 import { lazySignIn } from './domains/sign-in/lazy';
+import { lazyApps } from './domains/apps/lazy';
 
 /** Redirect to /login when unauthenticated */
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -49,6 +50,11 @@ function RequireGuest({ children }: { children: React.ReactNode }) {
 
 import NotFoundPage from './pages/NotFoundPage';
 import { postAuthTarget } from './lib/post-auth-target';
+
+/** A link to a chat (/c/...): everything about it loads only for someone who opened one. */
+const LinkRoute = React.lazy(() => import('./domains/links/components/link-route'));
+
+const ConnectAppPage = lazyApps(() => import('./domains/apps/components/connect-app-page'));
 
 function AppContent() {
   const lock = useLockStore(state => state.status);
@@ -166,6 +172,10 @@ function AppContent() {
             <ProtectionGate><AppPage /></ProtectionGate>
           </RequireAuth>
         } />
+
+        {/* An app asks an admin to connect it. Web only: apps on other servers open it in a browser. */}
+        {!isWails() && <Route path="/connect/app" element={<React.Suspense fallback={<LoadingScreen />}><ConnectAppPage /></React.Suspense>} />}
+        <Route path="/c/*" element={<React.Suspense fallback={<LoadingScreen />}><LinkRoute /></React.Suspense>} />
 
         {/* Main app shell */}
         <Route path="/" element={

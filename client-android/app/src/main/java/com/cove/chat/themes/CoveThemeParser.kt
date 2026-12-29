@@ -112,20 +112,31 @@ object CoveThemeParser {
                 colorField(o["color"], "chat.background.color", ctx)?.let { ChatBackground.Color(it) }
             }
             "gradient" -> {
-                warnUnknown(o, listOf("type", "from", "to", "angle"), scope, ctx.warnings)
+                warnUnknown(o, listOf("type", "from", "to", "angle", "mid"), scope, ctx.warnings)
                 val from = colorField(o["from"], "chat.background.from", ctx)
                 val to = colorField(o["to"], "chat.background.to", ctx)
                 if (from == null || to == null) null
-                else ChatBackground.Gradient(from, to, Math.round(num(o["angle"], 180.0, 0.0, 360.0)).toInt())
+                else {
+                    val mid = (o["mid"] as? JsonArray).orEmpty().take(2)
+                        .mapIndexedNotNull { i, c -> colorField(c, "chat.background.mid.$i", ctx) }
+                    ChatBackground.Gradient(from, to, Math.round(num(o["angle"], 180.0, 0.0, 360.0)).toInt(), mid)
+                }
             }
             "image" -> {
-                warnUnknown(o, listOf("type", "asset", "opacity", "blur", "fit"), scope, ctx.warnings)
+                warnUnknown(o, listOf("type", "asset", "opacity", "blur", "fit", "dim", "position", "pattern"), scope, ctx.warnings)
                 val asset = str(o["asset"])
                 if (asset == null || asset !in ctx.assets) {
                     ctx.errors += ThemeIssue("missing_asset", asset?.take(80) ?: "asset"); null
                 } else {
                     val fit = when (str(o["fit"])) { "contain" -> ImageFit.Contain; "tile" -> ImageFit.Tile; else -> ImageFit.Cover }
-                    ChatBackground.Image(asset, num(o["opacity"], 1.0, 0.0, 1.0).toFloat(), num(o["blur"], 0.0, 0.0, 20.0).toFloat(), fit)
+                    val position = (o["position"] as? JsonObject)?.let {
+                        ImagePosition(Math.round(num(it["x"], 50.0, 0.0, 100.0)).toInt(), Math.round(num(it["y"], 50.0, 0.0, 100.0)).toInt())
+                    }
+                    val pattern = (o["pattern"] as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true
+                    ChatBackground.Image(
+                        asset, num(o["opacity"], 1.0, 0.0, 1.0).toFloat(), num(o["blur"], 0.0, 0.0, 20.0).toFloat(), fit,
+                        Math.round(num(o["dim"], 0.0, 0.0, 0.8) * 100) / 100f, position, pattern
+                    )
                 }
             }
             else -> { ctx.errors += ThemeIssue("invalid_chat_background", "type"); null }
@@ -209,7 +220,7 @@ object CoveThemeParser {
         // Text sits on top of a flat or gradient chat background: it must stay readable in every variant.
         val bg = chat?.background
         if (bg is ChatBackground.Color || bg is ChatBackground.Gradient) {
-            val surfaces = if (bg is ChatBackground.Color) listOf(bg.color) else (bg as ChatBackground.Gradient).let { listOf(it.from, it.to) }
+            val surfaces = if (bg is ChatBackground.Color) listOf(bg.color) else (bg as ChatBackground.Gradient).stops
             val foregrounds = listOfNotNull(main.tokens["foreground"], light?.get("foreground"))
             if (surfaces.any { s -> foregrounds.any { f -> ThemeColor.contrast(f, s) < ThemeTokens.MIN_CONTRAST_HARD } }) {
                 ctx.errors += ThemeIssue("low_contrast", "chat-background")
@@ -300,10 +311,15 @@ object CoveThemeParser {
                             ChatBackground.None -> put("type", "none")
                             is ChatBackground.Pattern -> { put("type", "pattern"); put("pattern", bg.pattern) }
                             is ChatBackground.Color -> { put("type", "color"); put("color", bg.color) }
-                            is ChatBackground.Gradient -> { put("type", "gradient"); put("from", bg.from); put("to", bg.to); put("angle", bg.angle) }
+                            is ChatBackground.Gradient -> { put("type", "gradient"); put("from", bg.from); put("to", bg.to); put("angle", bg.angle)
+                                if (bg.mid.isNotEmpty()) put("mid", JsonArray(bg.mid.map { JsonPrimitive(it) }))
+                            }
                             is ChatBackground.Image -> {
                                 put("type", "image"); put("asset", bg.asset); put("opacity", bg.opacity); put("blur", bg.blur)
                                 put("fit", bg.fit.name.lowercase())
+                                if (bg.dim > 0f) put("dim", bg.dim)
+                                bg.position?.let { p -> put("position", buildJsonObject { put("x", p.x); put("y", p.y) }) }
+                                if (bg.pattern) put("pattern", true)
                             }
                         }
                     })

@@ -53,7 +53,7 @@ export function ComposerAction({ reason, channel, peerId }: Props) {
 				disabled={busy}
 				onClick={() => void run()}
 				className={cn(
-					'relative z-10 flex w-full shrink-0 items-center justify-center gap-2 border-t border-bar-edge bg-secondary px-4 text-sm font-semibold uppercase tracking-wide text-destructive transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60',
+					'relative z-10 flex w-full shrink-0 items-center justify-center gap-2 border-t border-border/50 bg-secondary px-4 text-sm font-semibold uppercase tracking-wide text-destructive transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60',
 					BOTTOM_BAR_HEIGHT_CLASS,
 				)}
 			>

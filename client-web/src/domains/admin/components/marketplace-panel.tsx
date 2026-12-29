@@ -47,11 +47,12 @@ function Card({ item, onOpen }: { item: MarketplaceItem; onOpen: () => void }) {
 						<div className="line-clamp-2 break-words font-semibold text-foreground">{text.name}</div>
 						<div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
 							<span>{t(`admin.marketplace.categories.${item.category}`, { defaultValue: item.category })}</span>
-							<span>{t('admin.marketplace.version', { version: item.version })}</span>
+							{item.kind !== 'app' && <span>{t('admin.marketplace.version', { version: item.version })}</span>}
 						</div>
 					</div>
 				</div>
 				<p className="line-clamp-3 text-sm text-muted-foreground">{text.short}</p>
+				{item.kind === 'app' && <p className="text-xs text-muted-foreground">{t('admin.marketplace.own_server')}</p>}
 				<div className="mt-auto flex flex-wrap gap-1.5">
 					{installed && <Badge>{t('admin.marketplace.installed')}</Badge>}
 					{update && <Badge variant="outline">{t('admin.marketplace.update_available')}</Badge>}

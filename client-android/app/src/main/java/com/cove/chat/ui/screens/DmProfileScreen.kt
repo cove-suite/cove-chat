@@ -112,6 +112,8 @@ fun DmProfileScreen(
     var showGallery by remember { mutableStateOf(false) }
     var moreOpen by remember { mutableStateOf(false) }
     var muteSheet by remember { mutableStateOf(false) }
+    var showReset by remember { mutableStateOf(false) }
+    val canReset = remoteDomain == null && rememberCanResetProtection(peerId)
 
     // There is no per-user endpoint: the user search returns the same summary the web profile shows.
     LaunchedEffect(peerId) { app.apiClient.searchUsers(username).onSuccess { list -> profile = list.firstOrNull { it.id == peerId } } }
@@ -157,6 +159,7 @@ fun DmProfileScreen(
         if (relation == RelationState.Blocked) add(ProfileAction(CoveStyledIcons.Ban, "Unblock", primary) { act("unblock") })
         else add(ProfileAction(CoveStyledIcons.Ban, "Block user", danger) { confirmBlock = true })
         if (ReportLogic.canReportUser(peerId, me, isSystem)) add(ProfileAction(CoveStyledIcons.Flag, "Report user", danger) { showReport = true })
+        if (canReset) add(ProfileAction(CoveStyledIcons.Lock, "Reset sign-in protection", danger) { showReset = true })
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -263,6 +266,7 @@ fun DmProfileScreen(
 
     SharedFileOpened(sf)
     if (muteSheet) MuteSheet(onDismiss = { muteSheet = false }, onPick = onMute)
+    if (showReset) ResetProtectionDialog(peerId, username) { showReset = false }
     if (showGallery) AvatarGalleryViewer(photos) { showGallery = false }
     if (showReport) ReportDialog(onDismiss = { showReport = false }, channel = channel, userId = peerId)
     if (confirmBlock) {

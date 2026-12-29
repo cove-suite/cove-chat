@@ -1,7 +1,16 @@
 package com.cove.chat.ui.screens
 
+import dev.cove.kit.icons.CoveStyledIcons
+import com.cove.chat.ui.components.AppLanguage
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import com.cove.chat.emoji.MediaCache
+import com.cove.chat.data.local.StorageUse
+import com.cove.chat.data.local.StorageStats
+import com.cove.chat.data.local.StorageCategory
+import com.cove.chat.data.local.ClientCache
 import com.cove.chat.ui.theme.CoveShapes
 import androidx.compose.material3.MaterialTheme
 import com.cove.chat.ui.components.CoveChoiceList
@@ -500,6 +509,8 @@ fun VoiceSettings() {
         CoveSwitchRow("Noise suppression", noise, caption = "Filter background noise from your microphone.") { noise = it; prefs.noiseSuppression = it }
         CoveSwitchRow("Echo cancellation", echo, caption = "Prevent your speakers from feeding back into the call.") { echo = it; prefs.echoCancellation = it }
         CoveSwitchRow("Automatic volume", gain, caption = "Keeps your voice level steady.") { gain = it; prefs.automaticGain = it }
+        MicSettings(inCall)
+        Spacer(Modifier.height(8.dp))
         // A running WebRTC call keeps the microphone it started with.
         if (inCall && (calls as? com.cove.chat.rtc.CallRouter)?.usesUdp != true) {
             Text("Changes apply to your next call.", color = c.textMuted, fontSize = CoveType.caption.fontSize)
@@ -516,10 +527,10 @@ fun VoiceSettings() {
             else CoveButton("Allow", { askCam.launch(Manifest.permission.CAMERA) }, variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
         })
         Text("Audio devices follow the system output; use Android's media controls to switch to Bluetooth or speaker.", color = c.textMuted, fontSize = CoveType.caption.fontSize)
+        Spacer(Modifier.height(8.dp))
+        VoiceTextSettings()
     }
 }
-
-private fun dirSize(f: File): Long = if (f.isFile) f.length() else f.listFiles()?.sumOf { dirSize(it) } ?: 0L
 
 internal fun formatBytes(b: Long): String = when {
     b >= 1 shl 20 -> "%.1f MB".format(b / 1048576.0)
@@ -527,37 +538,93 @@ internal fun formatBytes(b: Long): String = when {
     else -> "$b B"
 }
 
-/** Settings > Data & Storage: size of the on-device cache and a clear action. */
+/** Settings > Data & Storage: what is cached on this device, by kind, each with its own Clear (the web `StorageTab`). */
 @Composable
 fun StorageSettings() {
     val c = CoveTheme.extendedColors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var size by remember { mutableStateOf(0L) }
+    var use by remember { mutableStateOf<Map<StorageCategory, StorageUse>?>(null) }
     var tick by remember { mutableStateOf(0) }
-    LaunchedEffect(tick) { size = withContext(Dispatchers.IO) { dirSize(context.cacheDir) } }
+    var clearing by remember { mutableStateOf(false) }
+    var confirmAll by remember { mutableStateOf(false) }
+    LaunchedEffect(tick) { use = withContext(Dispatchers.IO) { StorageStats.read(context.cacheDir, ::cachedMessages) } }
+
+    fun clear(kinds: Set<StorageCategory>) {
+        clearing = true
+        scope.launch {
+            withContext(Dispatchers.IO) { StorageStats.clear(context.cacheDir, kinds) }
+            if (StorageCategory.Images in kinds) { clearImageCache(); TileBitmaps.clearMemory(); MediaCache.clear(); tileCache.evictAll() }
+            if (StorageCategory.Messages in kinds) ClientCache.clearMemory()
+            // Voice texts are sorted with the message cache; like the web, clearing voice notes drops them too.
+            if (StorageCategory.Messages in kinds || StorageCategory.Voices in kinds) com.cove.chat.speech.Speech.clearTexts()
+            clearing = false
+            tick++
+        }
+    }
+
+    val total = use?.values?.sumOf { it.bytes } ?: 0L
+    val rows = listOf(
+        Triple(StorageCategory.Images, "Images", CoveStyledIcons.Image),
+        Triple(StorageCategory.Videos, "Videos", CoveStyledIcons.Video),
+        Triple(StorageCategory.Voices, "Voice Notes", CoveStyledIcons.Mic),
+        Triple(StorageCategory.Files, "Other Files", CoveStyledIcons.FileText),
+        Triple(StorageCategory.Messages, "Cached Messages", CoveStyledIcons.Chat)
+    )
+    fun barColor(kind: StorageCategory, primary: Color) = when (kind) {
+        StorageCategory.Voices -> c.warning
+        StorageCategory.Files -> c.success
+        else -> primary
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Opened attachments are decrypted into a private cache on this device. Messages and keys are never stored here.", color = c.textMuted, fontSize = CoveType.label.fontSize)
-        Row(Modifier.fillMaxWidth().clip(CoveShapes.md).border(1.dp, c.border, CoveShapes.md).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Cached data", color = c.textPrimary, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Medium)
-                Text(formatBytes(size), color = c.textMuted, fontSize = CoveType.label.fontSize)
+        Text("Opened attachments are decrypted into a private cache on this device.", color = c.textMuted, fontSize = CoveType.label.fontSize)
+        Column(Modifier.fillMaxWidth().clip(CoveShapes.md).border(1.dp, c.border, CoveShapes.md).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(CoveStyledIcons.HardDrive, null, tint = c.textMuted, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(if (use == null) "..." else com.cove.chat.ui.components.ltr(formatBytes(total)), color = c.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("${use?.values?.sumOf { it.count } ?: 0} ${t("items cached")}", color = c.textMuted, fontSize = CoveType.label.fontSize)
+                }
             }
-            Text(
-                "Clear", color = MaterialTheme.colorScheme.error, fontSize = CoveType.body.fontSize, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable {
-                    scope.launch {
-                        withContext(Dispatchers.IO) { context.cacheDir.listFiles()?.forEach { it.deleteRecursively() } }
-                        clearImageCache()
-                        TileBitmaps.clearMemory()
-                        tick++
+            if (total > 0) {
+                val primary = MaterialTheme.colorScheme.primary
+                Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(c.border), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    rows.forEach { (kind, _, _) ->
+                        val bytes = use?.get(kind)?.bytes ?: 0L
+                        if (bytes > 0) Box(Modifier.weight(maxOf(0.02f, bytes.toFloat() / total)).fillMaxHeight().background(barColor(kind, primary)))
                     }
-                }.padding(8.dp)
-            )
+                }
+                CoveButton("Clear All Cache", { confirmAll = true }, Modifier.fillMaxWidth(), ButtonVariant.Destructive, enabled = !clearing)
+            }
         }
         MapStorageCard(tick) { tick++ }
+        VoiceTextStorageCard()
+        FieldLabel("Categories")
+        rows.forEach { (kind, title, icon) ->
+            val used = use?.get(kind) ?: StorageUse()
+            val size = com.cove.chat.ui.components.ltr((if (kind == StorageCategory.Messages) "~" else "") + formatBytes(used.bytes))
+            CoveListRow(
+                t(title), subtitle = "${StorageStats.countLabel(kind, used.count, AppLanguage.code)} \u2022 $size",
+                contentPadding = PaddingValues(vertical = Spacing.xs),
+                leading = { Icon(icon, null, tint = c.textMuted, modifier = Modifier.size(22.dp)) },
+                trailing = { CoveButton("Clear", { clear(setOf(kind)) }, variant = ButtonVariant.Outline, size = ButtonSize.Sm, enabled = used.count > 0 && !clearing) }
+            )
+        }
     }
+    if (confirmAll) com.cove.chat.ui.components.CoveConfirmDialog(
+        title = "Clear All Cache",
+        message = "Are you sure you want to clear all locally cached media and messages? Files will be re-downloaded from the server when opened.",
+        confirmLabel = "Clear All Cache", destructive = true,
+        onConfirm = { confirmAll = false; clear(StorageCategory.entries.toSet()) }, onDismiss = { confirmAll = false }
+    )
+}
+
+/** How many messages one file of the message cache holds: the saved pages of chats (`m-*.json`) count, the rest do not. */
+private fun cachedMessages(file: File): Int {
+    if (!file.name.startsWith("m-")) return 0
+    return runCatching { (kotlinx.serialization.json.Json.parseToJsonElement(file.readText()) as kotlinx.serialization.json.JsonArray).size }.getOrDefault(0)
 }
 
 /** The maps part of Data & Storage: "Keep maps for offline" (off by default), the size limit, what is stored and Clear. */

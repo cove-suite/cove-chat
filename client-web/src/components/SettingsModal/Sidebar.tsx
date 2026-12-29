@@ -83,7 +83,7 @@ export const Sidebar = ({ activeTab, setActiveTab, isMobile }: SidebarProps) => 
 
 				<div>
 					<div className="text-[11px] font-bold text-muted-foreground uppercase px-3 mb-1.5 tracking-wider">
-						{t('sidebar.groups')}
+						{t('settings.app_settings')}
 					</div>
 					<div className="space-y-0.5">
 						<TabButton

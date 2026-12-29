@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.cove.chat.CoveApp
+import com.cove.chat.speech.VoiceSource
 import com.cove.chat.ui.components.I18nToast
 import com.cove.chat.ui.components.Text
 import com.cove.chat.ui.theme.CoveShapes
@@ -143,6 +144,9 @@ private fun FileRow(m: WhisperMessage, fg: Color, bg: Color, onClick: () -> Unit
     }
 }
 
+/** Prefix of the voice texts of Whisper messages; they never reach the disk. */
+internal const val WHISPER_TEXT = "whisper:"
+
 /** Voice note: play/pause, waveform with progress and the length. Decrypted bytes play from a temp file. */
 @Composable
 private fun WhisperVoice(m: WhisperMessage, fg: Color, bg: Color) {
@@ -169,23 +173,33 @@ private fun WhisperVoice(m: WhisperMessage, fg: Color, bg: Color) {
         np.start(); playing = true
     }
 
-    Row(Modifier.clip(CoveShapes.md).background(bg).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(fg.copy(alpha = 0.15f)).clickable { toggle() }, contentAlignment = Alignment.Center) {
-            Icon(if (playing) CoveStyledIcons.Pause else CoveStyledIcons.Play, if (playing) "Pause" else "Play voice message", tint = fg, modifier = Modifier.size(24.dp))
-        }
-        Spacer(Modifier.width(10.dp))
-        val peaks = f.waveform?.takeIf { it.isNotEmpty() } ?: List(40) { 30 }
-        val progress = if (length > 0) position.toFloat() / length else 0f
-        Row(Modifier.width(140.dp).height(32.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            val bars = 28
-            for (i in 0 until bars) {
-                val v = peaks[(i * peaks.size / bars).coerceAtMost(peaks.size - 1)].coerceIn(8, 100)
-                val played = i.toFloat() / bars < progress
-                Box(Modifier.weight(1f).height((32 * v / 100f).dp).clip(CircleShape).background(if (played) fg else fg.copy(alpha = 0.4f)))
+    val offer = rememberSpeechSupported()
+    // Held in memory only, and asked from the bytes already here.
+    val speech = remember(m.id) { SpeechSource(VoiceSource("$WHISPER_TEXT${m.id}", persist = false) { f.bytes }) }
+    Column(Modifier.clip(CoveShapes.md).background(bg).padding(horizontal = 10.dp, vertical = 8.dp).then(if (offer) Modifier.width(280.dp) else Modifier)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(fg.copy(alpha = 0.15f)).clickable { toggle() }, contentAlignment = Alignment.Center) {
+                Icon(if (playing) CoveStyledIcons.Pause else CoveStyledIcons.Play, if (playing) "Pause" else "Play voice message", tint = fg, modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            val peaks = f.waveform?.takeIf { it.isNotEmpty() } ?: List(40) { 30 }
+            val progress = if (length > 0) position.toFloat() / length else 0f
+            Row((if (offer) Modifier.weight(1f) else Modifier.width(140.dp)).height(32.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                val bars = 28
+                for (i in 0 until bars) {
+                    val v = peaks[(i * peaks.size / bars).coerceAtMost(peaks.size - 1)].coerceIn(8, 100)
+                    val played = i.toFloat() / bars < progress
+                    Box(Modifier.weight(1f).height((32 * v / 100f).dp).clip(CircleShape).background(if (played) fg else fg.copy(alpha = 0.4f)))
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(mmss(((if (playing) position else length) / 1000)), color = fg.copy(alpha = 0.8f), fontSize = CoveType.caption.fontSize)
+            if (offer) {
+                Spacer(Modifier.width(8.dp))
+                VoiceTextButton(speech, fg)
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Text(mmss(((if (playing) position else length) / 1000)), color = fg.copy(alpha = 0.8f), fontSize = CoveType.caption.fontSize)
+        if (offer) VoiceTextBody(speech, fg, fg, selectable = true)
     }
 }
 

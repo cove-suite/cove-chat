@@ -176,17 +176,17 @@ export function FolderRail() {
 				title={tab.name}
 				{...(tab.folder ? folderDrag(tab.folder, drag, setDrag) : {})}
 				className={cn(
-					'relative flex w-[60px] shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-md px-0.5 py-1.5 transition-colors',
+					'relative flex w-12 shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-md py-1.5 transition-colors',
 					'focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
 					tab.folder && DRAG_LOOK,
-					'before:inset-x-1 before:h-0.5 data-[drop=after]:before:-bottom-[3px] data-[drop=before]:before:-top-[3px]',
+					'before:inset-x-1 before:h-0.5 data-[drop=after]:before:-bottom-1 data-[drop=before]:before:-top-1',
 					selected === tab.id ? 'bg-primary/15 text-link' : 'text-muted-foreground hover:bg-hover-card hover:text-foreground',
 				)}
 			>
 				<Icon size={20} />
 				<span className="line-clamp-2 w-full break-words text-center text-[11px] font-medium leading-tight">{tab.name}</span>
 				{tab.count > 0 && (
-					<CountBadge count={tab.count} tone="brand" className="pointer-events-none absolute start-[calc(50%+10px)] top-0 text-[10px]" />
+					<CountBadge count={tab.count} tone="brand" className="pointer-events-none absolute end-0 top-0 text-[10px]" />
 				)}
 			</button>
 		);
@@ -196,8 +196,8 @@ export function FolderRail() {
 		<div
 			data-marker-group
 			className={cn(
-				'flex shrink-0 select-none flex-col items-center gap-1 overflow-y-auto border-e border-border/50 bg-secondary pb-3 [scrollbar-width:none]',
-				isMacDesktop() ? 'w-[72px] pt-0' : 'w-[68px] pt-3',
+				'flex shrink-0 select-none flex-col items-center gap-1.5 overflow-y-auto border-e border-border/50 bg-secondary pb-3 [scrollbar-width:none]',
+				isMacDesktop() ? 'w-[72px] pt-0' : 'w-[60px] pt-3',
 			)}
 		>
 			<MacLightsSpacer height={38} />
@@ -213,7 +213,7 @@ export function FolderRail() {
 				onClick={() => openNewFolder()}
 				aria-label={t('folders.new_folder')}
 				title={t('folders.new_folder')}
-				className="flex w-[60px] shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-md py-1.5 text-muted-foreground transition-colors hover:bg-hover-card hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+				className="flex w-12 shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-md py-1.5 text-muted-foreground transition-colors hover:bg-hover-card hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
 			>
 				<IconPlus size={20} />
 				<span className="w-full break-words text-center text-[11px] font-medium leading-tight">{t('folders.new')}</span>

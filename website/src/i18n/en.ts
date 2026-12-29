@@ -202,7 +202,7 @@ export const en = {
     needs: 'Needs server',
     empty: 'The list could not be loaded right now.',
     cats: { community: 'Community', productivity: 'Productivity', fun: 'Fun', news: 'News', utilities: 'Utilities' },
-    kinds: { commands: 'Commands', welcome: 'Welcomes people', scheduled: 'Scheduled', rss: 'News feed', poll: 'Polls' },
+    kinds: { commands: 'Commands', welcome: 'Welcomes people', scheduled: 'Scheduled', rss: 'News feed', poll: 'Polls', app: 'Connected app' },
   },
   footer: {
     tagline: 'Self-hosted, server-trusted encrypted chat for communities that want control over their data.',

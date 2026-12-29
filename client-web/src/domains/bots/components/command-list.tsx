@@ -1,7 +1,11 @@
 import { cn } from '@/lib/utils';
 
+import { useTranslation } from 'react-i18next';
+
+import { commandLang, labelDescription, labelName, type LabelledCommand } from '../utils/command-labels';
+
 interface CommandListProps {
-	commands: { name: string; description?: string }[];
+	commands: LabelledCommand[];
 	className?: string;
 	testId?: string;
 }
@@ -13,20 +17,26 @@ interface CommandListProps {
  * details.
  */
 export function CommandList({ commands, className, testId }: CommandListProps) {
+	const { i18n } = useTranslation();
+	const lang = commandLang(i18n?.language);
 	return (
 		<ul className={cn('min-w-0 space-y-2', className)} data-testid={testId}>
-			{commands.map((c) => (
-				<li key={c.name} className="min-w-0">
-					<span dir="ltr" className="block truncate font-mono text-sm text-foreground">
-						/{c.name}
-					</span>
-					{c.description && (
-						<span className="block min-w-0 whitespace-normal break-words text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
-							{c.description}
+			{commands.map((c) => {
+				const name = labelName(c, lang);
+				const description = labelDescription(c, lang);
+				return (
+					<li key={c.name} className="min-w-0">
+						<span dir="ltr" className="block truncate font-mono text-sm text-foreground">
+							{name === c.name ? `/${name}` : <bdi>/{name}</bdi>}
 						</span>
-					)}
-				</li>
-			))}
+						{description && (
+							<span className="block min-w-0 whitespace-normal break-words text-sm leading-snug text-muted-foreground [overflow-wrap:anywhere]">
+								{description}
+							</span>
+						)}
+					</li>
+				);
+			})}
 		</ul>
 	);
 }

@@ -49,6 +49,10 @@ class CallRouter(
     val usesUdp: Boolean get() = active.value !== web
     private val picking = MutableStateFlow(false)
     private var pickJob: Job? = null
+    private var callChannel: String? = null
+
+    /** Whether this device is in [channel]'s call right now. */
+    fun isInCallOf(channel: String): Boolean = isInCall.value && callChannel == channel
 
     private fun <T> follow(sel: (CallEngine) -> StateFlow<T>): StateFlow<T> =
         active.flatMapLatest { sel(it) }.stateIn(scope, SharingStarted.Eagerly, sel(web).value)
@@ -79,6 +83,7 @@ class CallRouter(
 
     override fun joinCall(channel: String, enableVideo: Boolean) {
         if (isInCall.value) return
+        callChannel = channel
         picking.value = true
         pickJob = scope.launch {
             // One quick look at the server's capabilities; if it cannot be reached, fall back to the WebRTC path that

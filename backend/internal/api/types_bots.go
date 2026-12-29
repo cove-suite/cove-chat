@@ -43,6 +43,16 @@ type BotResponse struct {
 	// PackageID and PackageVersion are set on a bot installed from an uploaded package (.covebot).
 	PackageID      string `json:"package_id,omitempty"`
 	PackageVersion string `json:"package_version,omitempty"`
+	// App is set on a bot an external app made by connecting, for those who manage it or may add it to a chat.
+	App *BotApp `json:"app,omitempty"`
+}
+
+// BotApp is the app behind a connected bot. Scopes are what the admin approved: a pre-selection when the bot is added
+// to a chat, not a grant.
+type BotApp struct {
+	Name   string   `json:"name"`
+	Host   string   `json:"host"`
+	Scopes []string `json:"scopes"`
 }
 
 // CreateBotRequest creates a bot account.
@@ -140,6 +150,8 @@ type CommandResponse struct {
 	Options     []models.CommandOption `json:"options,omitempty"`
 	// Access is set on restricted commands ("chat_admins" or "bot_admins"); only people who may use them see them.
 	Access string `json:"access,omitempty"`
+	// Labels are the name and description in other languages, when the bot gave them.
+	Labels map[string]models.CommandLabel `json:"labels,omitempty"`
 }
 
 // CommandsResponse lists the commands usable in a channel.

@@ -52,6 +52,8 @@ export interface MarketplaceItem {
 	avatar_url: string;
 	min_server_version?: string;
 	kind: string;
+	/** Set on kind `app`: the path on the app's own server that starts connecting it. */
+	connect_path?: string;
 	/** False when this server is older than `min_server_version`. */
 	compatible: boolean;
 	config: MarketplaceField[];

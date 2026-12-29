@@ -29,8 +29,8 @@ An entry:
 | `category` | `community`, `productivity`, `fun`, `news` or `utilities`. |
 | `avatar` | File name of a square PNG (at most 512 px, 256 KB) next to the catalog. The server fetches it, caches it and sends it to the admin screens inline; it also becomes the installed bot account's avatar (an update refreshes it unless the admin changed it). The starter bots' avatars are embedded in the server (`snapshot/avatars/`), so they show offline; an entry with no usable image gets a plain tile with its initial. |
 | `min_server_version` | Semver. A server older than this lists the bot but refuses to install or update it (409 `marketplace_server_too_old`). A development server accepts everything. |
-| `kind` | `commands`, `welcome`, `scheduled`, `rss` or `poll`. |
-| `definition` | What the engine runs, see below. |
+| `kind` | `commands`, `welcome`, `scheduled`, `rss`, `poll` or `app`. |
+| `definition` | What the engine runs, or for an `app` where connecting starts, see below. |
 
 Entries that fail validation (unknown kind, bad semver, a definition that does not fit its kind, a duplicate id) are dropped by the server instead of failing the whole catalog.
 
@@ -65,6 +65,22 @@ A few keys have extra checks: `time` (`HH:MM`), `timezone` (an IANA name), `feed
 - **`scheduled`**: `template` plus `schedule.mode`. `recurring` needs `time`, `timezone` and (optionally) `days` (`daily`, `weekdays`, `weekends` or one weekday) settings. `dates` needs a `dates` text setting with one `MM-DD | Name | optional note` per line and posts the template with `{name}` and `{note}` on those days. A slot is claimed before posting, so it posts once even with several servers, and a missed time is caught up for up to six hours.
 - **`rss`**: `template` (with `{title}`, `{link}`, `{summary}`) and a `feed_url` setting, optionally `interval_minutes` (default 60, minimum 5) and `max_items` (default 3, at most 5). The first check posts only the newest items, later checks post items not seen before. Feeds are fetched through the same private-network guard as webhooks (`bots.webhook_allow_private`).
 - **`poll`**: exactly one command. `/poll Question | A | B | ...` (2 to 10 options) creates a poll message using the normal polls feature. Settings `anonymous`, `multiple` and `hours` are honored.
+
+### Apps
+
+An entry of kind `app` is for an app that runs on its own server. Cove does not install or run it: the admin connects it.
+
+```json
+{ "id": "org.example.board", "kind": "app", "definition": { "connect_path": "/cove/connect" } }
+```
+
+(The other entry fields are the same as for every kind.)
+
+- `connect_path` is a path on the app's own address: it starts with a single `/`, is at most 200 characters of `A-Z a-z 0-9 / _ . -`, and contains no `..` or `//`. The definition holds nothing else: no `config`, `commands`, `template` or `schedule`.
+- The admin types the app's address and Cove opens `https://<app><connect_path>?server=<cove origin>`. The app then starts the connect flow. It must first confirm with its own signed-in admin.
+- `GET /api/admin/marketplace` gives such an item `kind: "app"` and `connect_path`. Its `config`, `commands` and `installs` are empty, also after the app was connected.
+- `POST /api/admin/marketplace/install` refuses it with 400 `admin.errors.marketplace_connect_only`.
+- Servers that do not know the kind leave the entry out of their list.
 
 ### Message templates
 

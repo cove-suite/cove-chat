@@ -10,6 +10,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import java.net.URI
+import java.text.Normalizer
 
 /**
  * Pure logic of the Bot API on Android (mirrors client-web `domains/bots/utils`): parsing `bot` message bodies,
@@ -79,15 +80,63 @@ object BotLogic {
 
     const val MAX_SUGGESTIONS = 8
 
-    /** Commands whose name starts with, then merely contains, [query], in that order. */
-    fun filterCommands(commands: List<ChannelCommand>, query: String): List<ChannelCommand> {
-        val q = query.lowercase()
-        val starts = commands.filter { it.name.startsWith(q) }
-        val contains = commands.filter { !it.name.startsWith(q) && it.name.contains(q) }
-        return (starts + contains).take(MAX_SUGGESTIONS)
+    private const val ZWNJ = "\u200C"
+
+    /** How command names are compared: lower case, NFC, no ZWNJ, Arabic yeh and kaf as the Persian letters. */
+    fun foldCommand(value: String): String {
+        // The dotted capital I of Turkish lowers to a plain i, as the server does it.
+        val lower = Normalizer.normalize(value.replace(ZWNJ, ""), Normalizer.Form.NFC).replace('\u0130', 'i').lowercase()
+        return Normalizer.normalize(lower.replace('\u064A', '\u06CC').replace('\u0649', '\u06CC').replace('\u0643', '\u06A9'), Normalizer.Form.NFC)
     }
 
-    private val slashTyping = Regex("^/([a-zA-Z0-9_-]*)$")
+    private val labelChars = Regex("[\\p{L}\\p{M}\\p{N}_-]+(?:\\u200C[\\p{L}\\p{M}\\p{N}_-]+)*")
+
+    /** Invisible characters that Unicode files under letters or marks. */
+    private val invisible = Regex("[\\u034F\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180F\\u3164\\uFE00-\\uFE0F\\uFFA0\\x{E0000}-\\x{E0FFF}]")
+
+    /** Letters, marks, digits, `_` and `-`, with single ZWNJs only between them; no invisible characters; at most 32. */
+    fun isLabelName(value: String): Boolean =
+        labelChars.matches(value) && value.codePointCount(0, value.length) <= 32 && !invisible.containsMatchIn(value)
+
+    private fun label(e: JsonElement?, key: String): String? =
+        ((e as? JsonObject)?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private fun labelFor(c: LabelledCommand, lang: String): JsonElement? = (c.labels as? JsonObject)?.get(lang)
+
+    /** The name to show in [lang]: its label, else the a-z name. A missing or malformed label is ignored. */
+    fun labelName(c: LabelledCommand, lang: String): String =
+        label(labelFor(c, lang), "name")?.takeIf(::isLabelName) ?: c.name
+
+    /** The description to show in [lang]: its label, else the normal one. */
+    fun labelDescription(c: LabelledCommand, lang: String): String =
+        label(labelFor(c, lang), "description")?.takeIf { it.isNotBlank() } ?: c.description
+
+    private fun allLabelNames(c: LabelledCommand): List<String> =
+        (c.labels as? JsonObject)?.values?.mapNotNull { label(it, "name")?.takeIf(::isLabelName) }.orEmpty()
+
+    /** Whether [word] (without the `/`) calls this command: its a-z name or a label in any language. */
+    private fun answersTo(c: LabelledCommand, word: String): Boolean {
+        val folded = foldCommand(word)
+        return c.name == word.lowercase() || allLabelNames(c).any { foldCommand(it) == folded }
+    }
+
+    /** The command [word] calls: an exact a-z name wins, then a label of [lang], then a label of any language. */
+    private fun findCommand(commands: List<ChannelCommand>, word: String, lang: String): ChannelCommand? {
+        val folded = foldCommand(word)
+        return commands.firstOrNull { it.name == word.lowercase() }
+            ?: commands.firstOrNull { foldCommand(labelName(it, lang)) == folded }
+            ?: commands.firstOrNull { answersTo(it, word) }
+    }
+
+    /** Commands whose a-z name or a label (any language) starts with, then merely contains, [query], in that order. */
+    fun filterCommands(commands: List<ChannelCommand>, query: String, lang: String = ""): List<ChannelCommand> {
+        val q = foldCommand(query)
+        fun names(c: ChannelCommand) = listOf(c.name) + (listOf(labelName(c, lang)) + allLabelNames(c)).map(::foldCommand)
+        val (starts, rest) = commands.partition { c -> names(c).any { it.startsWith(q) } }
+        return (starts + rest.filter { c -> names(c).any { it.contains(q) } }).take(MAX_SUGGESTIONS)
+    }
+
+    private val slashTyping = Regex("^/([\\p{L}\\p{M}\\p{N}_\\u200C-]*)$")
 
     /** The name typed after a leading `/` while the user is still typing it (no space yet); null otherwise. */
     fun slashQuery(text: String): String? = slashTyping.matchEntire(text)?.groupValues?.get(1)
@@ -136,18 +185,19 @@ object BotLogic {
         p.longOrNull?.toString() ?: p.doubleOrNull?.let { d -> if (d == Math.floor(d)) d.toLong().toString() else d.toString() } ?: p.content
     } ?: e.toString()
 
-    private val slashCommand = Regex("^/([a-zA-Z0-9_-]+)(?:@([a-zA-Z0-9_.-]+))?(?:\\s+([\\s\\S]*))?$")
+    private val slashCommand = Regex("^/([\\p{L}\\p{M}\\p{N}_\\u200C-]+)(?:@([a-zA-Z0-9_.-]+))?(?:\\s+([\\s\\S]*))?$")
 
     /**
      * Parses `/name arg arg name:value ...` against the channel's commands: `option:value` pairs or positional values
-     * in option order, `/name@bot` to pick a bot when two share a name. Unknown commands are [Parsed.None].
+     * in option order, `/name@bot` to pick a bot when two share a name. Unknown commands are [Parsed.None]. The command
+     * may be typed by its a-z name or a label in any language ([lang]'s win); the bot is always sent the a-z name.
      */
-    fun parseSlashInput(text: String, commands: List<ChannelCommand>, resolveUser: ((String) -> String?)? = null): Parsed {
+    fun parseSlashInput(text: String, commands: List<ChannelCommand>, lang: String = "", resolveUser: ((String) -> String?)? = null): Parsed {
         val m = slashCommand.matchEntire(text.trimEnd()) ?: return Parsed.None
-        val name = m.groupValues[1].lowercase()
+        val name = m.groupValues[1]
         val bot = m.groupValues[2].lowercase()
         val rest = m.groupValues[3]
-        val command = commands.firstOrNull { it.name == name && (bot.isEmpty() || it.botUsername == bot) } ?: return Parsed.None
+        val command = findCommand(commands.filter { bot.isEmpty() || it.botUsername == bot }, name, lang) ?: return Parsed.None
         val values = linkedMapOf<String, JsonElement>()
         var positional = 0
         for (token in tokenizeArgs(rest)) {
@@ -173,13 +223,16 @@ object BotLogic {
     }
 
     /** One-line usage such as `/roll <sides> [note]`. */
-    fun usageLine(c: ChannelCommand): String =
-        (listOf("/${c.name}") + c.options.map { if (it.required) "<${it.name}>" else "[${it.name}]" }).joinToString(" ")
+    fun usageLine(c: ChannelCommand, lang: String = ""): String =
+        (listOf("/${labelName(c, lang)}") + c.options.map { if (it.required) "<${it.name}>" else "[${it.name}]" }).joinToString(" ")
 
-    /** The text to put in the composer when [c] is picked; `/name@bot` when two bots offer the same name. */
-    fun commandInsertText(c: ChannelCommand, all: List<ChannelCommand>): String {
-        val clash = all.any { it.name == c.name && it.botId != c.botId }
-        return "/${c.name}${if (clash) "@${c.botUsername}" else ""} "
+    /** The text to put in the composer when [c] is picked, with the name as shown; `/name@bot` when two bots offer it. */
+    fun commandInsertText(c: ChannelCommand, all: List<ChannelCommand>, lang: String = ""): String {
+        val shown = labelName(c, lang)
+        // A label that is also the a-z name of another of the bot's commands would call that one.
+        val word = if (findCommand(all.filter { it.botId == c.botId }, shown, lang) == c) shown else c.name
+        val clash = all.any { it.botId != c.botId && answersTo(it, word) }
+        return "/$word${if (clash) "@${c.botUsername}" else ""} "
     }
 
     // ── Action menu (reply keyboard) ─────────────────────────────────────────────────────────────────────────────

@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -295,8 +296,7 @@ private fun Modifier.themeBackground(alpha: Float, wallpaper: Boolean): Modifier
         is ChatBackground.Pattern -> patternBackground(cfg.pattern, alpha, wallpaper)
         is ChatBackground.Color -> this.background(Color(ThemeColor.tripletToArgb(cfg.color)))
         is ChatBackground.Gradient -> {
-            val from = Color(ThemeColor.tripletToArgb(cfg.from))
-            val to = Color(ThemeColor.tripletToArgb(cfg.to))
+            val stops = cfg.stops.map { Color(ThemeColor.tripletToArgb(it)) }
             // CSS angle: 0deg points up, 180deg (the default) runs top to bottom.
             this.drawBehind {
                 val rad = Math.toRadians(cfg.angle.toDouble())
@@ -305,7 +305,7 @@ private fun Modifier.themeBackground(alpha: Float, wallpaper: Boolean): Modifier
                 val half = (Math.abs(size.width * dx) + Math.abs(size.height * dy)) / 2f
                 val mid = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
                 val d = androidx.compose.ui.geometry.Offset(dx * half, dy * half)
-                drawRect(Brush.linearGradient(listOf(from, to), start = mid - d, end = mid + d))
+                drawRect(Brush.linearGradient(stops, start = mid - d, end = mid + d))
             }
         }
         is ChatBackground.Image -> {
@@ -314,7 +314,13 @@ private fun Modifier.themeBackground(alpha: Float, wallpaper: Boolean): Modifier
                 value = withContext(Dispatchers.Default) { decodeThemeImage(asset.bytes, cfg.blur) }
             }
             val bmp = image ?: return this
-            this.drawBehind { drawThemeImage(bmp, cfg) }
+            val picture = this.drawBehind {
+                clipRect {
+                    drawThemeImage(bmp, cfg)
+                    if (cfg.dim > 0f) drawRect(Color.Black.copy(alpha = cfg.dim * cfg.opacity))
+                }
+            }
+            if (cfg.pattern) picture.patternBackground(ChatWallpapers.DEFAULT_PATTERN, alpha, false) else picture
         }
     }
 }
@@ -343,7 +349,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawThemeImage(img:
             val dw = (iw * scale).toInt()
             val dh = (ih * scale).toInt()
             drawImage(
-                img, dstOffset = androidx.compose.ui.unit.IntOffset(((w - dw) / 2).toInt(), ((h - dh) / 2).toInt()),
+                img, dstOffset = androidx.compose.ui.unit.IntOffset(
+                    ((w - dw) * (cfg.position?.x ?: 50) / 100f).toInt(), ((h - dh) * (cfg.position?.y ?: 50) / 100f).toInt()
+                ),
                 dstSize = androidx.compose.ui.unit.IntSize(dw, dh), alpha = cfg.opacity,
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
             )

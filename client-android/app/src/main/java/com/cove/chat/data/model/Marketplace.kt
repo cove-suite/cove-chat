@@ -61,6 +61,8 @@ data class MarketItem(
     @SerialName("avatar_url") val avatarUrl: String = "",
     @SerialName("min_server_version") val minServerVersion: String = "",
     val kind: String = "",
+    /** Kind `app`: the path on the app's own address where connecting starts. */
+    @SerialName("connect_path") val connectPath: String = "",
     /** False when this server is older than [minServerVersion]. */
     val compatible: Boolean = true,
     val config: List<MarketField> = emptyList(),
