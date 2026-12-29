@@ -84,6 +84,7 @@ export type Capability =
 	| 'stickers'
 	| 'animated_emoji'
 	| 'bots'
+	| 'app_connect'
 	| 'federation'
 	| 'bot_uploads'
 	| 'plugins'

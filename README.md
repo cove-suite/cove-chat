@@ -252,3 +252,5 @@ Cove is **source-available and share-alike**, released under the [Cove Community
 - **Not allowed without the creator's written permission:** reselling it or charging for access or hosting; use by large organizations (more than 200 people or USD 1M revenue/funding); use by governments, public agencies, military or state-owned entities.
 
 Versions up to and including v0.11.4 were published under the MIT License and stay available under it. Third-party assets (emoji, fonts, libraries) keep their own licenses. To ask for permission, open a request through the [repository](https://github.com/cove-suite/cove-chat).
+
+Voice messages as text uses [TinyASR](https://github.com/dkaraush/tinyasr) (commit `c2e03f2`), licensed under [Apache-2.0](client-web/public/licenses/tinyasr-LICENSE.txt). The web client ships its two WebAssembly engine files; language models are downloaded from that repository when first needed.

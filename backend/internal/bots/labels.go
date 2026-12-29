@@ -50,7 +50,7 @@ func ValidLabelName(name string) bool {
 				return false
 			}
 		case r == '_' || r == '-':
-		case unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector):
+		case hiddenRune(r):
 			return false
 		case !unicode.IsLetter(r) && !unicode.IsMark(r) && !unicode.IsDigit(r):
 			return false

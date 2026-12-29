@@ -37,6 +37,8 @@ export function ManageBotDialog({ bot, onClose, onSecret }: ManageBotDialogProps
 	const [enabled, setEnabled] = useState(!(bot?.disabled ?? false));
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [confirmRotate, setConfirmRotate] = useState(false);
+	// A connected app's token and webhook are for server admins; the server refuses anyone else.
+	const holdsSecrets = !bot?.app || isServerAdmin;
 
 	if (!bot) return null;
 
@@ -114,6 +116,11 @@ export function ManageBotDialog({ bot, onClose, onSecret }: ManageBotDialogProps
 				}
 			>
 				<div className="space-y-4">
+					{bot.app && (
+						<p className="break-all text-xs text-muted-foreground">
+							{t('bots.connected_app')}: <bdi dir="ltr">{bot.app.host}</bdi>
+						</p>
+					)}
 					<FormField label={t('bots.manage.description')}>
 						{(c) => (
 							<Textarea {...c} rows={2} maxLength={400} value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -135,38 +142,46 @@ export function ManageBotDialog({ bot, onClose, onSecret }: ManageBotDialogProps
 					<SettingRow title={t('bots.manage.public')}>
 						<Switch checked={isPublic} onCheckedChange={setPublic} aria-label={t('bots.manage.public')} />
 					</SettingRow>
-					<FormField
-						label={t('bots.manage.webhook')}
-						hint={webhook.trim() === '' ? t('bots.manage.webhook_empty') : undefined}
-					>
-						{(c) => (
-							<Input
-								{...c}
-								dir="ltr"
-								type="url"
-								placeholder="https://"
-								value={webhook}
-								onChange={(e) => setWebhook(e.target.value)}
-								autoComplete="off"
-								autoCapitalize="off"
-								autoCorrect="off"
-								spellCheck={false}
-							/>
-						)}
-					</FormField>
-					{bot.webhook_url && (
-						<Button type="button" variant="secondary" size="sm" className="gap-2" onClick={rotateWebhook}>
-							<IconKey size={14} />
-							{t('bots.manage.rotate_webhook')}
-						</Button>
+					{holdsSecrets && (
+						<>
+							<FormField
+								label={t('bots.manage.webhook')}
+								hint={bot.app ? t('bots.manage.webhook_app_host', { host: bot.app.host }) : webhook.trim() === '' ? t('bots.manage.webhook_empty') : undefined}
+							>
+								{(c) => (
+									<Input
+										{...c}
+										dir="ltr"
+										type="url"
+										placeholder="https://"
+										value={webhook}
+										onChange={(e) => setWebhook(e.target.value)}
+										autoComplete="off"
+										autoCapitalize="off"
+										autoCorrect="off"
+										spellCheck={false}
+									/>
+								)}
+							</FormField>
+							{bot.webhook_url && (
+								<Button type="button" variant="secondary" size="sm" className="gap-2" onClick={rotateWebhook}>
+									<IconKey size={14} />
+									{t('bots.manage.rotate_webhook')}
+								</Button>
+							)}
+						</>
 					)}
 
 					<div className="space-y-2 border-t border-border pt-4">
-						<Button type="button" variant="secondary" className="gap-2" onClick={() => setConfirmRotate(true)}>
-							<IconKey size={14} />
-							{t('bots.manage.rotate_token')}
-						</Button>
-						<p className="text-xs text-muted-foreground">{t('bots.manage.rotate_token_hint')}</p>
+						{holdsSecrets && (
+							<>
+								<Button type="button" variant="secondary" className="gap-2" onClick={() => setConfirmRotate(true)}>
+									<IconKey size={14} />
+									{t('bots.manage.rotate_token')}
+								</Button>
+								<p className="text-xs text-muted-foreground">{t('bots.manage.rotate_token_hint')}</p>
+							</>
+						)}
 						<Button type="button" variant="destructive" className="gap-2" onClick={() => setConfirmDelete(true)}>
 							<IconTrash size={14} />
 							{t('bots.manage.delete')}

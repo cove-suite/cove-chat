@@ -41,15 +41,26 @@ export interface CommandOption {
 /** Who may use a restricted command: chat admins (and the bot's managers) or only the bot's owner and server admins. */
 export type CommandAccess = 'everyone' | 'chat_admins' | 'bot_admins';
 
+/** A command's name and description in other languages, keyed by language code (en, fa, ar, ru, tr). */
+export type CommandLabels = Record<string, { name?: string; description?: string } | undefined>;
+
 /** A slash command usable in a channel (`GET /api/channels/{id}/commands`). */
 export interface ChannelCommand {
 	bot_id: string;
 	bot_username: string;
 	name: string;
 	description: string;
+	labels?: CommandLabels;
 	options?: CommandOption[];
 	/** Set on restricted commands; the server only lists those the caller may use. */
 	access?: CommandAccess;
+}
+
+/** The app behind a connected bot. `scopes` are a pre-selection when it is added to a chat, not a grant. */
+export interface BotApp {
+	name: string;
+	host: string;
+	scopes: string[];
 }
 
 /** A bot account as its owner (or a channel admin choosing one to install) sees it. */
@@ -59,6 +70,8 @@ export interface Bot {
 	description?: string;
 	avatar_id?: string;
 	owner_id: string;
+	/** Set on a connected bot, for those who manage it or may add it to a chat. */
+	app?: BotApp;
 	/** True for an official bot (the verified badge); `verified_source` says why: marketplace, signature or admin. */
 	verified?: boolean;
 	verified_source?: 'marketplace' | 'signature' | 'admin';
@@ -131,6 +144,12 @@ export type BotScope = 'messages.read' | 'messages.send' | 'members.read';
 
 export const ALL_BOT_SCOPES: BotScope[] = ['messages.send', 'messages.read', 'members.read'];
 
+/** What the add dialogs start with: what a connected app was approved for, else sending only. */
+export function initialScopes(app: BotApp | undefined): BotScope[] {
+	const approved = ALL_BOT_SCOPES.filter((s) => app?.scopes.includes(s));
+	return approved.length > 0 ? approved : ['messages.send'];
+}
+
 export interface ChannelBot {
 	bot: Bot;
 	scopes: BotScope[];
@@ -171,6 +190,7 @@ export type BotKind = 'marketplace' | 'package' | 'user';
 export interface BotCardCommand {
 	name: string;
 	description: string;
+	labels?: CommandLabels;
 	access?: CommandAccess;
 }
 
@@ -192,6 +212,7 @@ export interface BotCard {
 	commands: BotCardCommand[];
 	/** The caller may add the bot to a chat they administer. */
 	can_add_to_chat: boolean;
+	app?: BotApp;
 	/** False when the caller blocked the bot or its DM rules refuse them. */
 	can_message: boolean;
 	author?: string;

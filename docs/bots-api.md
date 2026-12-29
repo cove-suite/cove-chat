@@ -324,9 +324,9 @@ https://chat.example.com/connect/app
 
 | Parameter | Rule |
 |---|---|
-| `name` | required, 1-64 characters. Shown as what the app calls itself; the host of `redirect_uri` is shown as its real identity |
+| `name` | required, 1-64 characters, at least one visible; nothing invisible, blank or text-reordering (only U+200C/U+200D between characters and the emoji selectors U+FE0E/U+FE0F). Shown as what the app calls itself; the host of `redirect_uri` is shown as its real identity |
 | `username` | required, the wanted bot username: `^[a-z0-9][a-z0-9_.-]{1,31}$` |
-| `description` | optional, up to 400 characters |
+| `description` | optional, up to 400 characters, under the same character rule as `name` (line breaks allowed) |
 | `redirect_uri` | required, `https`, no user info, query or fragment, up to 2048 characters (`http` only for loopback, and only on a development server) |
 | `webhook_url` | optional, `https`, on the same origin (scheme, host and port) as `redirect_uri` |
 | `scopes` | optional, space separated: `messages.send`, `messages.read`, `members.read`; default `messages.send` |
@@ -382,7 +382,11 @@ Cache-Control: no-store
 
 ### Connecting again
 
-Connecting the same, exact `redirect_uri` again gives the same bot (`"reused": true`) with a new token and webhook secret. The old ones stop at once and open gateway connections close. The description and webhook follow the new request; the username stays. A bot is never matched by name, so one app cannot take over another's, and a bot an admin turned off stays off.
+Connecting the same, exact `redirect_uri` again gives the same bot (`"reused": true`) with a new token and webhook secret. The old ones stop at once and open gateway connections close. The description and webhook follow the new request (left out, they are cleared); the username stays. A bot is never matched by name, so one app cannot take over another's, and a bot an admin turned off stays off.
+
+### Managing a connected bot
+
+The token, the webhook and its signing secret of a connected bot can be changed by the server owner and admins only (`403 forbidden`), also when the person who approved it has lost that role; they can still turn it off or delete it. A new webhook must be on the same origin as the app's `redirect_uri` (`400 webhook_url_invalid`), for everyone.
 
 ### After connecting
 
@@ -394,7 +398,7 @@ The bot cannot create chats or add itself. The admin of a group chat adds it. A 
 
 ```http
 200 (check)   { "name", "username", "username_taken", "description", "host", "webhook_host",
-                "scopes": [..], "reconnect": false, "bot": { "id", "username" } }   (bot only when reconnecting)
+                "scopes": [..], "reconnect": false, "bot": { "id", "username" }, "previous_scopes": [..] }   (the last two only when reconnecting)
 200 (approve) { "redirect_to": "https://board.example.com/cove/callback?code=…&state=…" }
 ```
 

@@ -1,0 +1,34 @@
+{
+	"speech": {
+		"show": "Show as text",
+		"hide": "Hide the text",
+		"stop": "Stop",
+		"no_speech": "No speech in this message.",
+		"sounds_like": "This sounds like {{language}}.",
+		"download_it": "Download it, {{size}} MB",
+		"retry": "Try again",
+		"offline": "No connection.",
+		"stopped": "The download stopped.",
+		"space": "Not enough space on this device.",
+		"failed": "Couldn’t read this one.",
+		"downloading": "Downloading {{language}}, {{loaded}} of {{total}} MB",
+		"downloading_first": "Downloading, {{loaded}} of {{total}} MB",
+		"settings": {
+			"title": "Voice messages as text",
+			"private": "Everything happens on this device. Voice messages are not sent anywhere to be read.",
+			"auto": "Show text for new voice messages",
+			"auto_hint": "Cove does this by itself when one arrives in an open chat.",
+			"find": "Find the language by itself",
+			"find_hint": "Downloads the language it hears, if you do not have it yet.",
+			"languages": "Languages",
+			"downloading": "Downloading",
+			"on_device": "{{size}} MB on this device",
+			"size": "{{size}} MB",
+			"progress": "{{loaded}} of {{total}} MB",
+			"download": "Download",
+			"stop": "Stop",
+			"remove": "Remove",
+			"more": "More languages"
+		}
+	}
+}

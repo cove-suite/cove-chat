@@ -153,6 +153,24 @@ func (s *Store) GetBot(id string) (*models.Bot, error) {
 // SaveBot writes a changed bot record.
 func (s *Store) SaveBot(b *models.Bot) error { return s.db.SetKey(db.BotKey(b.ID), b) }
 
+// EditBot applies change to the stored record in one transaction, so that only what change touches is written: a
+// copy read earlier cannot bring back a token or secret that was replaced meanwhile.
+func (s *Store) EditBot(id string, change func(*models.Bot)) (*models.Bot, error) {
+	var b models.Bot
+	err := s.db.Tx(func(tx *db.Tx) error {
+		b = models.Bot{}
+		if err := tx.Get(db.BotKey(id), &b); err != nil {
+			return err
+		}
+		change(&b)
+		return tx.Set(db.BotKey(id), &b)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &b, nil
+}
+
 // HasBots reports whether any bot exists. It is cheap, for work done on every message.
 func (s *Store) HasBots() bool {
 	found, err := s.db.HasPrefix(db.BotPrefix())
@@ -238,17 +256,14 @@ func (s *Store) AuthenticateBot(token string) (*models.Bot, *models.User, error)
 
 // RotateBotToken replaces the bot's secret and returns the new token. The old token stops working immediately.
 func (s *Store) RotateBotToken(id string) (string, error) {
-	b, err := s.GetBot(id)
-	if err != nil {
-		return "", err
-	}
 	secret, err := newSecret()
 	if err != nil {
 		return "", err
 	}
-	b.TokenHash = hashSecret(secret)
-	b.TokenCreatedAt = time.Now().UTC()
-	if err := s.SaveBot(b); err != nil {
+	if _, err := s.EditBot(id, func(b *models.Bot) {
+		b.TokenHash = hashSecret(secret)
+		b.TokenCreatedAt = time.Now().UTC()
+	}); err != nil {
 		return "", err
 	}
 	return id + "." + secret, nil

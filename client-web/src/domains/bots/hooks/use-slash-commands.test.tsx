@@ -2,8 +2,10 @@ import { act, renderHook } from '@testing-library/react';
 import type React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-const items = Array.from({ length: 10 }, (_, i) => ({ bot_id: 'b', bot_username: 'ops', name: `c${i}`, description: '' }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
+import type { ChannelCommand } from '../types/bots.types';
+
+const items: ChannelCommand[] = Array.from({ length: 10 }, (_, i) => ({ bot_id: 'b', bot_username: 'ops', name: `c${i}`, description: '' }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'fa' } }) }));
 const data = { items };
 vi.mock('./use-bots', () => ({ useGetChannelCommands: () => ({ data }), useSendInteraction: () => ({ mutateAsync: vi.fn() }) }));
 
@@ -53,5 +55,22 @@ describe('the command Menu', () => {
 		expect(result.current.isOpen).toBe(false);
 		act(() => result.current.toggleMenu());
 		expect(result.current.matches).toHaveLength(10);
+	});
+});
+
+describe('picking a command with a label', () => {
+	it('inserts the name that was shown, with the bot when another one answers to it', () => {
+		const task = { bot_id: 'b', bot_username: 'ops', name: 'task', description: '', labels: { fa: { name: 'کار' } } };
+		const other = { bot_id: 'c', bot_username: 'hr', name: 'work', description: '', labels: { ar: { name: 'كار' } } };
+		items.splice(0, items.length, task);
+		expect(setup().result.current.pick(task)).toBe('/کار ');
+		items.push(other);
+		expect(setup().result.current.pick(task)).toBe('/کار@ops ');
+	});
+
+	it('inserts the a-z name when the label is the name of another command', () => {
+		const task = { bot_id: 'b', bot_username: 'ops', name: 'task', description: '', labels: { fa: { name: 'job' } } };
+		items.splice(0, items.length, task, { ...task, name: 'job', labels: { fa: { name: 'x' } } });
+		expect(setup().result.current.pick(task)).toBe('/task ');
 	});
 });

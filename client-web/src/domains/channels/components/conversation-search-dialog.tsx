@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconBot, IconCompass, IconGlobe, IconHash, IconLoader, IconPlus, IconUser } from '@cove-suite/icons';
 
@@ -20,10 +20,11 @@ import { useConversationSearch } from '../hooks/use-conversation-search';
 import type { SearchFilter } from '../utils/conversation-search';
 import { HashMark, KeyCap, SearchRow, SearchSectionTitle, UnreadBadge } from './search-rows';
 import { BotBadge } from '@/domains/bots/components/bot-badge';
-import { BotsExplore } from '@/domains/bots/components/bots-explore';
 import { useBotsSupported } from '@/domains/bots/hooks/use-bots';
 import { JoinPreview } from '@/components/Chat/JoinPreview';
 import { inviteCodeFromText } from '../utils/invite-message';
+
+const BotsExplore = lazy(() => import('@/domains/bots/components/bots-explore').then((m) => ({ default: m.BotsExplore })));
 
 interface ConversationSearchDialogProps {
 	open: boolean;
@@ -145,14 +146,16 @@ const SearchPanel = ({
 						<JoinPreview key={pastedInvite} inviteCode={pastedInvite} onDone={onClose} />
 					</div>
 				) : s.filter === 'bots' ? (
-					<BotsExplore
-						bots={s.botItems}
-						isFetching={s.isFetchingBots}
-						selectedIndex={s.selectedIndex}
-						onHover={s.setSelectedIndex}
-						onOpenProfile={onOpenProfile ? s.openBotProfile : undefined}
-						onOpened={s.onBotOpened}
-					/>
+					<Suspense fallback={null}>
+						<BotsExplore
+							bots={s.botItems}
+							isFetching={s.isFetchingBots}
+							selectedIndex={s.selectedIndex}
+							onHover={s.setSelectedIndex}
+							onOpenProfile={onOpenProfile ? s.openBotProfile : undefined}
+							onOpened={s.onBotOpened}
+						/>
+					</Suspense>
 				) : items.length === 0 ? (
 					<EmptyState
 						illustration={NoMatchArt}

@@ -34,7 +34,7 @@ export function BotProfileSection({ botId, onCard }: Props) {
 
 	if (!card) return null;
 	const canAdd = card.can_add_to_chat && groups.length > 0;
-	const hasInfo = card.description || card.author || card.added_by || card.version || card.commands.length > 0;
+	const hasInfo = card.description || card.author || card.added_by || card.version || card.commands.length > 0 || card.app;
 
 	return (
 		<>
@@ -46,6 +46,11 @@ export function BotProfileSection({ botId, onCard }: Props) {
 						{card.added_by && (
 							<InfoLine label={t('bots.profile.added_by')}>
 								<span dir="ltr">@{card.added_by}</span>
+							</InfoLine>
+						)}
+						{card.app && (
+							<InfoLine label={t('bots.connected_app')}>
+								<bdi dir="ltr" className="break-all">{card.app.host}</bdi>
 							</InfoLine>
 						)}
 						{card.version && <InfoLine label={t('bots.profile.version')}>{card.version}</InfoLine>}
@@ -64,7 +69,7 @@ export function BotProfileSection({ botId, onCard }: Props) {
 					</ActionLine>
 				</GroupedSection>
 			)}
-			{adding && <AddBotToChatDialog bot={{ id: card.id, username: card.username }} onClose={() => setAdding(false)} />}
+			{adding && <AddBotToChatDialog bot={{ id: card.id, username: card.username, app: card.app }} onClose={() => setAdding(false)} />}
 		</>
 	);
 }

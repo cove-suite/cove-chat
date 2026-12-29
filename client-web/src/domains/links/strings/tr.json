@@ -1,0 +1,31 @@
+{
+	"links": {
+		"choice_title": "Bu sohbeti {{app}} içinde açın",
+		"choice_body": "Biri size {{host}} üzerindeki bir sohbetin bağlantısını gönderdi.",
+		"open_app": "Uygulamada aç",
+		"open_browser": "Tarayıcıda devam et",
+		"remember": "Bir dahaki sefere de aynısını yap",
+		"unavailable_title": "Bu sohbet kullanılamıyor",
+		"unavailable_body": "Silinmiş olabilir ya da üyesi değilsiniz. Bağlantıyı gönderen kişiden sizi eklemesini isteyin.",
+		"open_home": "{{app}} uygulamasını aç",
+		"offline_title": "Sohbet yüklenemedi",
+		"offline_body": "Bağlantınızı kontrol edip yeniden deneyin.",
+		"retry": "Yeniden dene",
+		"message_gone": "O mesaj artık burada değil.",
+		"join_title": "{{name}} aramasına katılınsın mı?",
+		"join_title_dm": "{{name}} ile aramaya katılınsın mı?",
+		"start_title": "{{name}} içinde arama başlatılsın mı?",
+		"start_title_dm": "{{name}} ile arama başlatılsın mı?",
+		"join_body": "Bir arama bağlantısı açtınız. Katılana kadar aramada değilsiniz.",
+		"start_body": "Şu anda burada kimse aramada değil. Sohbetteki diğer kişiler aramayı sizin başlattığınızı görecek.",
+		"start_body_dm": "Şu anda arama yok. {{name}} aramayı sizin başlattığınızı görecek.",
+		"not_now": "Şimdi değil",
+		"join": "Aramaya katıl",
+		"start": "Aramayı başlat",
+		"in_call_single": "{{names}} aramada",
+		"in_call_many": "{{names}} aramada",
+		"other_server": "Bu bağlantı başka bir sunucuya ait ({{host}}).",
+		"others_one": "{{count}} kişi daha",
+		"others_other": "{{count}} kişi daha"
+	}
+}

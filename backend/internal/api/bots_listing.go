@@ -86,9 +86,9 @@ func (h *Handler) AdminSetBotListed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if b.Listed != body.Listed {
-		b.Listed = body.Listed
-		if err := h.Store.SaveBot(b); err != nil {
-			writeInternal(w, "bot listing: save "+b.ID, err, "apiErrors.bot_update_failed")
+		b, err = h.Store.EditBot(b.ID, func(b *models.Bot) { b.Listed = body.Listed })
+		if err != nil {
+			writeInternal(w, "bot listing: save "+u.ID, err, "apiErrors.bot_update_failed")
 			return
 		}
 		action := "bot.unlist"

@@ -5859,7 +5859,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Changes the description, avatar, visibility, enabled state and webhook. Disabling a bot closes its\ngateway connections and stops all deliveries. A new webhook secret is returned once.\n**Access:** Authenticated; the bot's owner or a server admin.",
+                "description": "Changes the description, avatar, visibility, enabled state and webhook. Disabling a bot closes its\ngateway connections and stops all deliveries. A new webhook secret is returned once. On a connected\napp the webhook and its secret are for server admins only (403), and the webhook must be on the app's own\norigin (400 ` + "`" + `webhook_url_invalid` + "`" + `).\n**Access:** Authenticated; the bot's owner or a server admin.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5903,6 +5903,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -6057,7 +6063,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Issues a new token (returned once) and invalidates the old one immediately; the bot's open gateway\nconnections are closed.\n**Access:** Authenticated; the bot's owner or a server admin.",
+                "description": "Issues a new token (returned once) and invalidates the old one immediately; the bot's open gateway\nconnections are closed. A connected app's token is for server admins only (403).\n**Access:** Authenticated; the bot's owner or a server admin.",
                 "produces": [
                     "application/json"
                 ],
@@ -6083,6 +6089,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/internal_api.ErrorResponse"
                         }
@@ -16483,6 +16495,13 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "previous_scopes": {
+                    "description": "PreviousScopes is what was approved last time; only when reconnecting.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "reconnect": {
                     "description": "Reconnect is true when this app already has a bot, given in Bot; its username does not change.",

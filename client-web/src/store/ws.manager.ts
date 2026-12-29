@@ -1,4 +1,5 @@
 // ws.manager.ts
+import { db } from '@/lib/db';
 import { wsConnect, wsDisconnect, wsWake, onWS, wsSendReadReceipt, decryptMessage } from '@/ws';
 import { useChannelStore, useAuthStore, getChannelDisplayName } from './store';
 import { planMessageNotification } from '@/domains/desktop/utils/notify-decision';
@@ -575,6 +576,8 @@ export function initWebSocket() {
 
 	onWS('message_delete', (payload: any) => {
 		const { channel_id, message_id } = payload || {};
+		// Also for a chat that is not open: its cached copy and voice text go now.
+		if (message_id) db.deleteMessage(message_id).catch(() => {});
 		if (channel_id && message_id) {
 			useChannelStore.getState().clearLastMessageIfCurrent(channel_id, message_id);
 			// A deleted message is no longer pinned (the server dropped the pin with it).

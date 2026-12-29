@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/Avatar';
 import { cn } from '@/lib/utils';
 import type { ChannelCommand } from '../types/bots.types';
+import { commandLang, labelDescription, labelName } from '../utils/command-labels';
 import { usageLine } from '../utils/slash-command';
 
 interface SlashPopupProps {
@@ -21,7 +22,8 @@ const INSIDE = '[data-slash-popup], [data-testid="command-menu"], [data-chat-inp
 
 /** The command list attached to the top of the message box: opened by a bot's Menu button or by typing `/name`. */
 export function SlashPopup({ items, selectedIndex, avatars, onHover, onPick, onDismiss }: SlashPopupProps) {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = commandLang(i18n?.language);
 	const selected = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
 		// Not returned: newer browsers answer with a promise, which React would take for a cleanup.
@@ -60,28 +62,32 @@ export function SlashPopup({ items, selectedIndex, avatars, onHover, onPick, onD
 			aria-label={t('bots.composer.commands')}
 			className="absolute inset-x-0 bottom-[calc(100%+1px)] z-[100] max-h-[248px] overflow-y-auto overscroll-contain border-t border-bar-edge bg-bar-raised p-1.5 animate-in fade-in slide-in-from-bottom-2 duration-150 motion-reduce:animate-none"
 		>
-			{items.map((c, i) => (
-				<button
-					key={`${c.bot_id}:${c.name}`}
-					ref={i === selectedIndex ? selected : undefined}
-					type="button"
-					role="option"
-					aria-selected={i === selectedIndex}
-					onClick={() => onPick(c)}
-					onMouseEnter={() => onHover(i)}
-					// The full text for a description that does not fit.
-					title={`${usageLine(c)}\n${c.bot_username} · ${c.description}`}
-					className={cn('flex h-10 w-full min-w-0 items-center gap-3 rounded-md px-2.5 text-start text-sm text-foreground', i === selectedIndex && 'bg-bar-raised-hover')}
-				>
-					<Avatar userId={c.bot_id} avatarId={avatars?.[c.bot_id]} size={24} className="shrink-0" />
-					<span dir="ltr" className="max-w-[60%] shrink-0 truncate font-semibold">
-						{usageLine(c)}
-					</span>
-					<span dir="auto" data-testid="slash-description" className="min-w-0 truncate text-muted-foreground">
-						{manyBots ? `${c.bot_username} · ${c.description}` : c.description}
-					</span>
-				</button>
-			))}
+			{items.map((c, i) => {
+				const usage = usageLine(c, lang);
+				const description = labelDescription(c, lang);
+				return (
+					<button
+						key={`${c.bot_id}:${c.name}`}
+						ref={i === selectedIndex ? selected : undefined}
+						type="button"
+						role="option"
+						aria-selected={i === selectedIndex}
+						onClick={() => onPick(c)}
+						onMouseEnter={() => onHover(i)}
+						// The full text for a description that does not fit.
+						title={`${usage}\n${c.bot_username} · ${description}`}
+						className={cn('flex h-10 w-full min-w-0 items-center gap-3 rounded-md px-2.5 text-start text-sm text-foreground', i === selectedIndex && 'bg-bar-raised-hover')}
+					>
+						<Avatar userId={c.bot_id} avatarId={avatars?.[c.bot_id]} size={24} className="shrink-0" />
+						<span dir={labelName(c, lang) === c.name ? 'ltr' : 'auto'} className="max-w-[60%] shrink-0 truncate font-semibold">
+							{usage}
+						</span>
+						<span dir="auto" data-testid="slash-description" className="min-w-0 truncate text-muted-foreground">
+							{manyBots ? `${c.bot_username} · ${description}` : description}
+						</span>
+					</button>
+				);
+			})}
 		</div>
 	);
 }

@@ -53,6 +53,8 @@ type AppConnectCheckResponse struct {
 	// Reconnect is true when this app already has a bot, given in Bot; its username does not change.
 	Reconnect bool           `json:"reconnect"`
 	Bot       *AppConnectBot `json:"bot,omitempty"`
+	// PreviousScopes is what was approved last time; only when reconnecting.
+	PreviousScopes []string `json:"previous_scopes,omitempty"`
 }
 
 // AppConnectApproveResponse is where the browser goes next.
@@ -171,6 +173,7 @@ func (h *Handler) connectTarget(w http.ResponseWriter, r *http.Request) (bots.Co
 			return c, out, false
 		}
 		out.Reconnect, out.Bot = true, &AppConnectBot{ID: b.ID, Username: u.Username}
+		out.PreviousScopes = b.ConnectScopes
 	}
 	return c, out, true
 }
@@ -335,9 +338,7 @@ func (h *Handler) connectBot(w http.ResponseWriter, approver *models.User, code 
 	fill := func(b *models.Bot) {
 		b.ConnectName, b.ConnectScopes = code.Name, code.Scopes
 		b.WebhookURL, b.WebhookSecret = code.WebhookURL, secret
-		if code.Description != "" {
-			b.Description = code.Description
-		}
+		b.Description = code.Description
 	}
 	resp := AppConnectTokenResponse{WebhookSecret: secret, Scopes: code.Scopes, Server: AppConnectServer{Name: h.ServerDomain}}
 	if rp, ok := h.relyingParty(); ok {

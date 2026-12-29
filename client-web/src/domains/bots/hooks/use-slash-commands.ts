@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 
 import type { Channel } from '@/types/api';
 import type { ChannelCommand } from '../types/bots.types';
+import { answersTo, commandLang, findCommand, labelName } from '../utils/command-labels';
 import { filterCommands, parseSlashInput, slashQuery, usageLine } from '../utils/slash-command';
 import { errorText } from './use-bot-interaction';
 import { useGetChannelCommands, useSendInteraction } from './use-bots';
@@ -23,7 +24,8 @@ export type SlashRun = 'none' | 'handled';
  * not a known command and should be sent as a normal message).
  */
 export function useSlashCommands(channel: Channel, text: string) {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = commandLang(i18n?.language);
 	const { data } = useGetChannelCommands(channel.id);
 	const commands = useMemo(() => data?.items ?? [], [data]);
 	const interaction = useSendInteraction(channel.id);
@@ -37,8 +39,8 @@ export function useSlashCommands(channel: Channel, text: string) {
 
 	const query = slashQuery(text);
 	const matches = useMemo(
-		() => (menuOpen ? commands : query === null || commands.length === 0 ? [] : filterCommands(commands, query)),
-		[menuOpen, query, commands],
+		() => (menuOpen ? commands : query === null || commands.length === 0 ? [] : filterCommands(commands, query, lang)),
+		[menuOpen, query, commands, lang],
 	);
 	const isOpen = matches.length > 0 && (menuOpen || dismissedFor !== text);
 	const closeMenu = useCallback(() => {
@@ -58,11 +60,11 @@ export function useSlashCommands(channel: Channel, text: string) {
 	const index = Math.min(menuOpen ? selectedIndex : Math.max(selectedIndex, 0), Math.max(matches.length - 1, 0));
 
 	const hint = useMemo(() => {
-		const m = /^\/([a-zA-Z0-9_-]+)(?:@[a-zA-Z0-9_.-]+)?\s/.exec(text);
+		const m = /^\/([\p{L}\p{M}\p{N}_\u200C-]+)(?:@[a-zA-Z0-9_.-]+)?\s/u.exec(text);
 		if (!m) return null;
-		const c = commands.find((x) => x.name === m[1].toLowerCase());
-		return c && (c.options?.length ?? 0) > 0 ? usageLine(c) : null;
-	}, [text, commands]);
+		const c = findCommand(commands, m[1], lang);
+		return c && (c.options?.length ?? 0) > 0 ? usageLine(c, lang) : null;
+	}, [text, commands, lang]);
 
 	const resolveUser = useCallback(
 		(name: string) => {
@@ -72,13 +74,17 @@ export function useSlashCommands(channel: Channel, text: string) {
 		[channel.member_names],
 	);
 
-	/** The composer text after choosing a command; `/name@bot` when two bots offer the same name. */
+	/** The composer text after choosing a command, with the name as shown; `/name@bot` when two bots offer it. */
 	const pick = useCallback(
 		(c: ChannelCommand): string => {
-			const clash = commands.some((o) => o.name === c.name && o.bot_id !== c.bot_id);
-			return `/${c.name}${clash ? `@${c.bot_username}` : ''} `;
+			const shown = labelName(c, lang);
+			// A label that is also the a-z name of another of the bot's commands would call that one.
+			const own = commands.filter((o) => o.bot_id === c.bot_id);
+			const word = findCommand(own, shown, lang) === c ? shown : c.name;
+			const clash = commands.some((o) => o.bot_id !== c.bot_id && answersTo(o, word));
+			return `/${word}${clash ? `@${c.bot_username}` : ''} `;
 		},
-		[commands],
+		[commands, lang],
 	);
 
 	const handleKey = useCallback(
@@ -111,11 +117,11 @@ export function useSlashCommands(channel: Channel, text: string) {
 
 	const run = useCallback(
 		async (input: string): Promise<SlashRun> => {
-			const parsed = parseSlashInput(input, commands, resolveUser);
+			const parsed = parseSlashInput(input, commands, resolveUser, lang);
 			if (parsed.status === 'none') return 'none';
 			if (parsed.status === 'error') {
 				const key = { missing: 'error_missing', invalid: 'error_invalid', unknown_option: 'error_unknown', not_a_choice: 'error_choice' }[parsed.reason];
-				toast.error(t(`bots.composer.${key}`, { option: parsed.option }), { description: usageLine(parsed.command) });
+				toast.error(t(`bots.composer.${key}`, { option: parsed.option }), { description: usageLine(parsed.command, lang) });
 				return 'handled';
 			}
 			try {
@@ -131,7 +137,7 @@ export function useSlashCommands(channel: Channel, text: string) {
 			}
 			return 'handled';
 		},
-		[commands, resolveUser, interaction, t],
+		[commands, resolveUser, interaction, t, lang],
 	);
 
 	return { isOpen, menuOpen, toggleMenu, closeMenu, matches, selectedIndex: index, setSelectedIndex, handleKey, pick, hint, run, hasCommands: commands.length > 0 };

@@ -28,12 +28,12 @@ import { ReportDialog } from '@/domains/reports/components/report-dialog';
 import { canReportUser } from '@/domains/reports/utils/reports';
 import { useChannelStore } from '@/store/store';
 import { BotBadge } from '@/domains/bots/components/bot-badge';
-import { BotProfileSection } from '@/domains/bots/components/bot-profile-section';
 import type { BotCard } from '@/domains/bots/types/bots.types';
 import { startBotChat } from '@/domains/bots/utils/start-bot-chat';
 import { ActionLine, InfoLine } from '@/components/profile-lines';
 import { lazySignIn } from '@/domains/sign-in/lazy';
 
+const BotProfileSection = React.lazy(() => import('@/domains/bots/components/bot-profile-section').then((m) => ({ default: m.BotProfileSection })));
 const ResetProtectionItem = lazySignIn(() => import('@/domains/sign-in/components/reset-protection-item'));
 
 interface UserProfileModalProps {
@@ -463,7 +463,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 						<InfoLine label={t('profile.status')}>{t(`status.${statusKey}`)}</InfoLine>
 					</GroupedSection>
 
-					{targetUser?.is_bot && !isMe && <BotProfileSection botId={userId} onCard={setBotCard} />}
+					{targetUser?.is_bot && !isMe && (
+						<Suspense fallback={null}>
+							<BotProfileSection botId={userId} onCard={setBotCard} />
+						</Suspense>
+					)}
 
 					{/* Shared content of the direct chat, inline */}
 					{liveDm && (

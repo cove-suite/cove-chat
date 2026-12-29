@@ -178,6 +178,10 @@ export function ShowNotification(arg1, arg2) {
   return window['go']['main']['App']['ShowNotification'](arg1, arg2);
 }
 
+export function TakeDeepLink() {
+  return window['go']['main']['App']['TakeDeepLink']();
+}
+
 export function Unlock(arg1) {
   return window['go']['main']['App']['Unlock'](arg1);
 }

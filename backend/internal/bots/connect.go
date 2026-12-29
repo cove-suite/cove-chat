@@ -93,21 +93,59 @@ func ValidateConnect(p ConnectParams, allowLoopbackHTTP bool) (Connect, string) 
 	return c, ""
 }
 
-// plainText refuses control characters and the characters that reorder text, which could disguise what is shown.
-// Joiners stay allowed: Persian writing needs them.
+// hiddenRune reports the letters, marks and selectors that Unicode says are not drawn.
+func hiddenRune(r rune) bool {
+	return unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
+}
+
+// blankRune reports the other characters that show as nothing: format characters (zero width, soft hyphen, the ones
+// that reorder text, tags), private use, line separators and the blank symbols.
+func blankRune(r rune) bool {
+	switch r {
+	case '\u2800', '\ufffc', '\U00016fe4', '\U0001d159':
+		return true
+	}
+	return hiddenRune(r) || unicode.In(r, unicode.Cc, unicode.Cf, unicode.Co, unicode.Zl, unicode.Zp)
+}
+
+// visibleRune reports a character that leaves a mark of its own.
+func visibleRune(r rune) bool {
+	return !blankRune(r) && unicode.In(r, unicode.L, unicode.N, unicode.P, unicode.S)
+}
+
+// plainText refuses text that could disguise what is shown: anything that is not drawn or reorders, and text with
+// nothing visible in it. What writing needs stays: the joiners (U+200C, U+200D) between two drawn characters, for
+// Persian and emoji, and the emoji selectors (U+FE0E, U+FE0F) after one. Empty text passes.
 func plainText(s string, lines bool) bool {
 	if !utf8.ValidString(s) {
 		return false
 	}
-	for _, r := range s {
-		if lines && (r == '\n' || r == '\r') {
-			continue
-		}
-		if unicode.IsControl(r) || (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069) {
+	seen := false
+	runes := []rune(s)
+	drawn := func(i int) bool {
+		return i >= 0 && i < len(runes) && !blankRune(runes[i]) && !unicode.IsSpace(runes[i])
+	}
+	for i, r := range runes {
+		switch {
+		case lines && (r == '\n' || r == '\r'):
+		case r == zwnj || r == '\u200d':
+			before := i - 1
+			if before >= 0 && (runes[before] == '\ufe0e' || runes[before] == '\ufe0f') {
+				before--
+			}
+			if !drawn(before) || !drawn(i+1) {
+				return false
+			}
+		case r == '\ufe0e' || r == '\ufe0f':
+			if !drawn(i - 1) {
+				return false
+			}
+		case blankRune(r):
 			return false
 		}
+		seen = seen || visibleRune(r)
 	}
-	return true
+	return seen || s == ""
 }
 
 // connectURL accepts an absolute https address written in visible ASCII, without user info or fragment, so that
@@ -170,6 +208,17 @@ func shownHost(u *url.URL) string {
 }
 
 func origin(u *url.URL) string { return u.Scheme + "://" + shownHost(u) }
+
+// SameConnectOrigin reports whether webhookURL is an address a connected app may have: a well formed one on the same
+// origin as its redirect address.
+func SameConnectOrigin(redirectURI, webhookURL string, allowLoopbackHTTP bool) bool {
+	hook, ok := connectURL(webhookURL, allowLoopbackHTTP)
+	if !ok {
+		return false
+	}
+	redirect, err := url.Parse(redirectURI)
+	return err == nil && origin(hook) == origin(redirect)
+}
 
 // ConnectHost is the host a person is shown for a stored redirect address.
 func ConnectHost(redirectURI string) string {

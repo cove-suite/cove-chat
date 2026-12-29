@@ -338,11 +338,23 @@ func (h *Handler) GetBot(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, h.botView(b, u, true))
 }
 
+// mayHoldAppSecrets refuses changes to a connected app's token, webhook or signing secret by anyone who could not
+// connect it now; an owner who lost the server role keeps the rest.
+func mayHoldAppSecrets(w http.ResponseWriter, caller *models.User, b *models.Bot) bool {
+	if b.ConnectRedirect == "" || models.CanInstallBots(caller.ServerRole) {
+		return true
+	}
+	writeErrorCode(w, http.StatusForbidden, apistd.CodeForbidden, "apiErrors.connect_admin_only")
+	return false
+}
+
 // UpdateBot godoc
 //
 //	@Summary     Update a bot
 //	@Description Changes the description, avatar, visibility, enabled state and webhook. Disabling a bot closes its
-//	@Description gateway connections and stops all deliveries. A new webhook secret is returned once.
+//	@Description gateway connections and stops all deliveries. A new webhook secret is returned once. On a connected
+//	@Description app the webhook and its secret are for server admins only (403), and the webhook must be on the app's own
+//	@Description origin (400 `webhook_url_invalid`).
 //	@Description **Access:** Authenticated; the bot's owner or a server admin.
 //	@Tags        bots
 //	@Accept      json
@@ -353,6 +365,7 @@ func (h *Handler) GetBot(w http.ResponseWriter, r *http.Request) {
 //	@Success     200 {object} UpdateBotResponse
 //	@Failure     400 {object} ErrorResponse
 //	@Failure     401 {object} ErrorResponse
+//	@Failure     403 {object} ErrorResponse
 //	@Failure     404 {object} ErrorResponse
 //	@Failure     429 {object} ErrorResponse
 //	@Failure     500 {object} ErrorResponse
@@ -369,13 +382,14 @@ func (h *Handler) UpdateBot(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body, "apiErrors.invalid_json") {
 		return
 	}
-	newSecret := ""
+	if (body.WebhookURL != nil || body.RotateWebhookSecret) && !mayHoldAppSecrets(w, caller, b) {
+		return
+	}
 	if body.Description != nil {
 		if err := bots.ValidateDescription(*body.Description); err != nil {
 			writeErrorCode(w, http.StatusBadRequest, apistd.CodeValidationFailed, "apiErrors.bot_description_too_long")
 			return
 		}
-		b.Description = *body.Description
 	}
 	if body.AvatarID != nil {
 		if *body.AvatarID != "" {
@@ -387,38 +401,50 @@ func (h *Handler) UpdateBot(w http.ResponseWriter, r *http.Request) {
 		}
 		u.AvatarID = *body.AvatarID
 	}
-	if body.Public != nil {
-		b.Public = *body.Public
-	}
 	if body.WebhookURL != nil {
-		if err := bots.ValidateWebhookURL(*body.WebhookURL, h.IsDev); err != nil {
+		hook := *body.WebhookURL
+		if bots.ValidateWebhookURL(hook, h.IsDev) != nil ||
+			(hook != "" && b.ConnectRedirect != "" && !bots.SameConnectOrigin(b.ConnectRedirect, hook, h.IsDev)) {
 			writeErrorCode(w, http.StatusBadRequest, apistd.CodeWebhookURLInvalid, "apiErrors.webhook_url_invalid")
 			return
 		}
-		b.WebhookURL = *body.WebhookURL
-		if b.WebhookURL == "" {
-			b.WebhookSecret = ""
-		} else if b.WebhookSecret == "" {
-			body.RotateWebhookSecret = true
-		}
-	}
-	if body.RotateWebhookSecret && b.WebhookURL != "" {
-		s, err := store.NewWebhookSecret()
-		if err != nil {
-			writeInternal(w, "webhook secret", err, "apiErrors.bot_update_failed")
-			return
-		}
-		b.WebhookSecret, newSecret = s, s
 	}
 	if body.Disabled != nil && ownedByPlugin(w, b.PluginID) {
 		return
 	}
-	wasDisabled := b.Disabled
-	if body.Disabled != nil {
-		b.Disabled = *body.Disabled
+	secret, err := store.NewWebhookSecret()
+	if err != nil {
+		writeInternal(w, "webhook secret", err, "apiErrors.bot_update_failed")
+		return
 	}
-	if err := h.Store.SaveBot(b); err != nil {
-		writeInternal(w, "save bot "+b.ID, err, "apiErrors.bot_update_failed")
+	newSecret, wasDisabled := "", false
+	// Only what was asked for is written, on the record as it is now (an app may have reconnected meanwhile).
+	b, err = h.Store.EditBot(b.ID, func(b *models.Bot) {
+		newSecret, wasDisabled = "", b.Disabled
+		if body.Description != nil {
+			b.Description = *body.Description
+		}
+		if body.Public != nil {
+			b.Public = *body.Public
+		}
+		rotate := body.RotateWebhookSecret
+		if body.WebhookURL != nil {
+			b.WebhookURL = *body.WebhookURL
+			if b.WebhookURL == "" {
+				b.WebhookSecret = ""
+			} else if b.WebhookSecret == "" {
+				rotate = true
+			}
+		}
+		if rotate && b.WebhookURL != "" {
+			b.WebhookSecret, newSecret = secret, secret
+		}
+		if body.Disabled != nil {
+			b.Disabled = *body.Disabled
+		}
+	})
+	if err != nil {
+		writeInternal(w, "save bot "+u.ID, err, "apiErrors.bot_update_failed")
 		return
 	}
 	if body.AvatarID != nil {
@@ -478,7 +504,7 @@ func (h *Handler) DeleteBot(w http.ResponseWriter, r *http.Request) {
 //
 //	@Summary     Rotate a bot's token
 //	@Description Issues a new token (returned once) and invalidates the old one immediately; the bot's open gateway
-//	@Description connections are closed.
+//	@Description connections are closed. A connected app's token is for server admins only (403).
 //	@Description **Access:** Authenticated; the bot's owner or a server admin.
 //	@Tags        bots
 //	@Produce     json
@@ -486,6 +512,7 @@ func (h *Handler) DeleteBot(w http.ResponseWriter, r *http.Request) {
 //	@Param       id path string true "Bot ID"
 //	@Success     200 {object} BotTokenResponse
 //	@Failure     401 {object} ErrorResponse
+//	@Failure     403 {object} ErrorResponse
 //	@Failure     404 {object} ErrorResponse
 //	@Failure     429 {object} ErrorResponse
 //	@Failure     500 {object} ErrorResponse
@@ -497,6 +524,9 @@ func (h *Handler) RotateBotToken(w http.ResponseWriter, r *http.Request) {
 	}
 	if b.MarketplaceID != "" || b.PackageID != "" { // the server runs it itself, there is no token to hand out
 		writeErrorCode(w, http.StatusConflict, apistd.CodeConflict, "admin.errors.marketplace_bot_managed")
+		return
+	}
+	if !mayHoldAppSecrets(w, caller, b) {
 		return
 	}
 	token, err := h.Store.RotateBotToken(b.ID)

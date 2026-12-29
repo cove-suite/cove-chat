@@ -8,6 +8,13 @@ export interface CachedMessage extends Message {
 	text?: string; // Decrypted content if available
 }
 
+/** The words of a voice message, read on this device; `text` is sealed like a cached message's. */
+export interface VoiceText {
+	id: string; // Message ID
+	channel_id: string;
+	text: string;
+}
+
 export interface CachedFile {
 	id: string; // File ID
 	data: Uint8Array; // File bytes; AES-GCM encrypted at rest when `enc` is set (see lib/cacheCrypto.ts)
@@ -49,6 +56,7 @@ export class CoveDB extends Dexie {
 	files!: Table<CachedFile>;
 	/** Themes imported from `.covetheme` files (definition plus images). Per device; plain data, not secret. */
 	themes!: Table<InstalledTheme>;
+	voiceTexts!: Table<VoiceText>;
 
 	constructor() {
 		super('CoveDB');
@@ -67,6 +75,10 @@ export class CoveDB extends Dexie {
 			messages: 'id, channel_id, sent_at',
 			files: 'id, mime, cached_at',
 			themes: 'id, installed_at',
+		});
+
+		this.version(5).stores({
+			voiceTexts: 'id, channel_id',
 		});
 	}
 
@@ -87,6 +99,7 @@ export class CoveDB extends Dexie {
 	}
 
 	async deleteMessage(id: string) {
+		await this.voiceTexts.delete(id);
 		return this.messages.delete(id);
 	}
 
@@ -110,6 +123,7 @@ export class CoveDB extends Dexie {
 	}
 
 	async clearChannelCache(channelId: string) {
+		await this.voiceTexts.where('channel_id').equals(channelId).delete();
 		return this.messages.where('channel_id').equals(channelId).delete();
 	}
 
@@ -200,6 +214,11 @@ export class CoveDB extends Dexie {
 
 	// Selective Storage Purging
 	async clearCategory(category: StorageCategory): Promise<void> {
+		if (category === 'all' || category === 'messages' || category === 'voices') {
+			await this.voiceTexts.clear();
+			// Texts shown right now are dropped too (domains/speech).
+			window.dispatchEvent(new Event('cove:voice-texts-cleared'));
+		}
 		if (category === 'all') {
 			await this.files.clear();
 			await this.messages.clear();

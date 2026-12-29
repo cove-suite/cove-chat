@@ -3,6 +3,7 @@ package tests
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -436,5 +437,112 @@ func TestAppConnect_ChatAdminMayAddIt(t *testing.T) {
 	}
 	if s := add(mine.ID, app); s != http.StatusNotFound {
 		t.Errorf("disabled app added = %d", s)
+	}
+}
+
+// Whoever lost the server role keeps no hold on an app's token or webhook, and nobody can point the webhook elsewhere.
+func TestAppConnect_SecretsAreForAdmins(t *testing.T) {
+	t.Parallel()
+	e := newBotEnv(t)
+	app := e.connect(t, e.admin, connectBody("taskbot")).Bot.ID
+	plain := e.createBot(t, e.admin, "plain", nil).ID
+
+	for _, hook := range []string{"https://evil.example/w", "https://app.example.com:8443/w", "http://app.example.com/w"} {
+		for _, who := range []string{e.owner, e.admin} {
+			wantRefusal(t, e.do(t, "PATCH", "/api/bots/"+app, who, map[string]any{"webhook_url": hook}), http.StatusBadRequest, "webhook_url_invalid")
+		}
+	}
+	wantStatus(t, e.do(t, "PATCH", "/api/bots/"+app, e.admin, map[string]any{"webhook_url": "https://app.example.com/other"}), http.StatusOK)
+	wantStatus(t, e.do(t, "POST", "/api/bots/"+app+"/token", e.admin, nil), http.StatusOK)
+
+	admin, err := e.store.GetUser(e.userID(t, "admin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin.ServerRole = models.ServerRoleModerator
+	if err := e.store.UpdateUser(admin); err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []map[string]any{{"webhook_url": "https://app.example.com/w"}, {"webhook_url": ""}, {"rotate_webhook_secret": true}} {
+		wantRefusal(t, e.do(t, "PATCH", "/api/bots/"+app, e.admin, body), http.StatusForbidden, "forbidden")
+	}
+	wantRefusal(t, e.do(t, "POST", "/api/bots/"+app+"/token", e.admin, nil), http.StatusForbidden, "forbidden")
+	// An ordinary bot of theirs is as before, and the app can still be turned off and deleted.
+	wantStatus(t, e.do(t, "POST", "/api/bots/"+plain+"/token", e.admin, nil), http.StatusOK)
+	wantStatus(t, e.do(t, "PATCH", "/api/bots/"+plain, e.admin, map[string]any{"webhook_url": "https://anywhere.example/w"}), http.StatusOK)
+	wantStatus(t, e.do(t, "PATCH", "/api/bots/"+app, e.admin, map[string]any{"disabled": true}), http.StatusOK)
+	wantStatus(t, e.do(t, "DELETE", "/api/bots/"+app, e.admin, nil), http.StatusOK)
+}
+
+// An edit that was under way while the app reconnected must not bring the old token and secret back.
+func TestAppConnect_EditDoesNotUndoAReconnect(t *testing.T) {
+	t.Parallel()
+	e := newBotEnv(t)
+	first := e.connect(t, e.admin, connectBody("taskbot"))
+
+	body, write := io.Pipe()
+	req, err := http.NewRequest("PATCH", e.srv.URL+"/api/bots/"+first.Bot.ID, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+e.owner)
+	req.Header.Set("Content-Type", "application/json")
+	// The body goes out only when the server asks for it, which is after it has loaded the bot.
+	req.Header.Set("Expect", "100-continue")
+	client := &http.Client{Transport: &http.Transport{ExpectContinueTimeout: time.Minute}}
+	done := make(chan int, 1)
+	go func() {
+		resp, err := client.Do(req)
+		if err != nil {
+			done <- 0
+			return
+		}
+		resp.Body.Close()
+		done <- resp.StatusCode
+	}()
+	if _, err := write.Write([]byte(`{"public":`)); err != nil {
+		t.Fatal(err)
+	}
+	second := e.connect(t, e.admin, connectBody("taskbot"))
+	if _, err := write.Write([]byte(`false}`)); err != nil {
+		t.Fatal(err)
+	}
+	write.Close()
+	if status := <-done; status != http.StatusOK {
+		t.Fatalf("edit = %d", status)
+	}
+	wantStatus(t, e.asBot(t, "GET", "/api/bots/me", second.Token, nil), http.StatusOK)
+	wantStatus(t, e.asBot(t, "GET", "/api/bots/me", first.Token, nil), http.StatusUnauthorized)
+	b, err := e.store.GetBot(first.Bot.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.WebhookSecret != second.WebhookSecret {
+		t.Fatal("the old webhook secret came back")
+	}
+}
+
+func TestAppConnect_ReconnectSaysWhatWasApprovedAndFollowsTheRequest(t *testing.T) {
+	t.Parallel()
+	e := newBotEnv(t)
+	body := connectBody("taskbot")
+	body["scopes"] = "messages.send"
+	id := e.connect(t, e.admin, body).Bot.ID
+	again := connectBody("taskbot")
+	delete(again, "description")
+	resp := e.do(t, "POST", "/api/admin/app-connect/check", e.admin, again)
+	wantStatus(t, resp, http.StatusOK)
+	var check struct {
+		Previous []string `json:"previous_scopes"`
+		Scopes   []string `json:"scopes"`
+	}
+	readJSON(t, resp, &check)
+	if strings.Join(check.Previous, " ") != "messages.send" || len(check.Scopes) != 2 {
+		t.Fatalf("check = %+v", check)
+	}
+	e.connect(t, e.admin, again)
+	b, err := e.store.GetBot(id)
+	if err != nil || b.Description != "" {
+		t.Fatalf("description = %q (%v)", b.Description, err)
 	}
 }

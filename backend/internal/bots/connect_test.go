@@ -84,3 +84,22 @@ func TestValidateConnect_ScopesAndHost(t *testing.T) {
 		t.Fatalf("field %q, connect %+v", field, c)
 	}
 }
+
+func TestPlainText(t *testing.T) {
+	for _, ok := range []string{"", "Boards", "می\u200cخواهم", "👨\u200d👩\u200d👧", "❤\ufe0f", "🏳\ufe0f\u200d🌈", "a b"} {
+		if !plainText(ok, false) {
+			t.Errorf("refused %q", ok)
+		}
+	}
+	for _, bad := range []string{
+		"a\u200bb", "a\u3164b", "\u2800", "a\u00adb", "a\U000e0041", "a\u2060", "\ufeffa", "a\u200f", "a\u202eb", "a\u034fb", "a\uffa0", "a\ue000",
+		"a\u2028b", "a\U000e0100", "\u200cab", "ab\u200c", "a \u200d b", "a\u200c\u200cb", "\ufe0f", "   ", "\u0301", "a\tb",
+	} {
+		if plainText(bad, false) {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	if !plainText("a\nb", true) || plainText("\n", true) {
+		t.Error("line rules")
+	}
+}

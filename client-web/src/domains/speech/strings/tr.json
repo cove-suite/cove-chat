@@ -1,0 +1,34 @@
+{
+	"speech": {
+		"show": "Metin olarak göster",
+		"hide": "Metni gizle",
+		"stop": "Durdur",
+		"no_speech": "Bu mesajda konuşma yok.",
+		"sounds_like": "Bu {{language}} gibi duyuluyor.",
+		"download_it": "İndir, {{size}} MB",
+		"retry": "Yeniden dene",
+		"offline": "Bağlantı yok.",
+		"stopped": "İndirme durdu.",
+		"space": "Bu cihazda yeterli yer yok.",
+		"failed": "Bu mesaj okunamadı.",
+		"downloading": "{{language}} indiriliyor, {{loaded}} / {{total}} MB",
+		"downloading_first": "İndiriliyor, {{loaded}} / {{total}} MB",
+		"settings": {
+			"title": "Sesli mesajlar metin olarak",
+			"private": "Her şey bu cihazda olur. Sesli mesajlar okunmak için hiçbir yere gönderilmez.",
+			"auto": "Yeni sesli mesajların metnini göster",
+			"auto_hint": "Açık bir sohbete mesaj geldiğinde Cove bunu kendisi yapar.",
+			"find": "Dili kendisi bulsun",
+			"find_hint": "Duyduğu dil sizde yoksa indirir.",
+			"languages": "Diller",
+			"downloading": "İndiriliyor",
+			"on_device": "Bu cihazda {{size}} MB",
+			"size": "{{size}} MB",
+			"progress": "{{loaded}} / {{total}} MB",
+			"download": "İndir",
+			"stop": "Durdur",
+			"remove": "Kaldır",
+			"more": "Daha fazla dil"
+		}
+	}
+}

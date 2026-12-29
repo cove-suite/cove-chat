@@ -608,6 +608,7 @@
 		"formatting": "Biçimlendirme",
 		"title": "Kullanıcı ayarları",
 		"my_account": "Hesabım",
+		"app_settings": "Uygulama ayarları",
 		"signin": "Giriş",
 		"privacy": "Gizlilik ve güvenlik",
 		"appearance": "Görünüm",
@@ -1137,6 +1138,10 @@
 					"uninstall": "kanaldan bir botu kaldırdı:",
 					"webhook_set": "botun webhook'unu değiştirdi"
 				},
+				"app": {
+					"connect": "bir uygulama bağladı:",
+					"reconnect": "bir uygulamayı yeniden bağladı:"
+				},
 				"audit": {
 					"export": "denetim günlüğünü dışa aktardı"
 				},
@@ -1478,6 +1483,7 @@
 			"marketplace_disabled": "Bot pazar yeri bu sunucuda kapalı.",
 			"marketplace_failed": "Pazar yeri okunamadı. Birazdan tekrar deneyin.",
 			"marketplace_bot_not_found": "Bu pazar yeri botu bulunamadı.",
+			"marketplace_connect_only": "Bu kayıt kurulmaz, bağlanır. Bağlamak için uygulamanın adresinden başlayın.",
 			"marketplace_server_too_old": "Bu bot için sunucunun {{version}} veya daha yeni sürümü gerekir.",
 			"marketplace_limit": "Bu sunucu pazar yeri botu sınırına ulaştı.",
 			"marketplace_up_to_date": "Bu bot zaten güncel.",
@@ -1687,6 +1693,7 @@
 			}
 		},
 		"marketplace": {
+			"own_server": "Kendi sunucusunda çalışır",
 			"description": "covechat.dev üzerinden hazır botlar. Bunlar sunucunun kendi çalıştırdığı basit kurallardan oluşur: internetten hiçbir kod çalıştırılmaz. Her biri sizin sahip olduğunuz sıradan bir bot hesabı olur.",
 			"search": "Bot ara",
 			"category": "Kategori",
@@ -2093,6 +2100,7 @@
 		"card_label": "Bağlantı önizlemesi: {{title}}"
 	},
 	"apiErrors": {
+		"connect_admin_only": "Bağlı bir uygulamanın belirtecini veya web kancasını yalnızca sunucu yöneticileri değiştirebilir.",
 		"account_delete_failed": "Hesap silinemedi.",
 		"push_disabled": "Bu sunucuda anlık bildirimler kapalı.",
 		"push_invalid_endpoint": "Bu anlık bildirim adresine izin verilmiyor.",
@@ -2222,6 +2230,11 @@
 		"rate_limited": "Çok fazla istek. Lütfen yavaşlayın.",
 		"reply_not_found": "Yanıtladığınız mesaj bulunamadı.",
 		"webhook_url_invalid": "Webhook adresi geçerli bir https:// URL'si olmalıdır.",
+		"connect_request_invalid": "Bu bağlantı isteği geçerli değil. Uygulamadan yeniden başlayın.",
+		"connect_code_invalid": "Bu bağlantı kodu artık geçerli değil. Uygulamadan yeniden başlayın.",
+		"connect_not_allowed": "Bunu onaylayan kişi artık uygulama bağlayamıyor.",
+		"connect_bot_disabled": "Bu uygulamanın botu kapalı. Önce açın, sonra yeniden bağlanın.",
+		"connect_failed": "Uygulama bağlanamadı. Lütfen tekrar deneyin.",
 		"clear_dm_only": "Yalnızca doğrudan mesajlar temizlenebilir.",
 		"invalid_retention": "30, 90, 180 veya 365 gün seçin ya da iletileri süresiz saklayın.",
 		"invalid_file_kind": "Bilinmeyen dosya türü filtresi.",
@@ -2916,6 +2929,7 @@
 		"load_failed": "Tam içerik yüklenemedi"
 	},
 	"bots": {
+		"connected_app": "Bağlı uygulama",
 		"badge": "Bot",
 		"verified": "Doğrulanmış",
 		"verified_title": "Resmî bot, bu sunucu tarafından doğrulandı",
@@ -2968,6 +2982,7 @@
 			"done": "Kaydettim"
 		},
 		"manage": {
+			"webhook_app_host": "Uygulamanın adresinde olmalı: {{host}}.",
 			"title": "{{name}} yönet",
 			"description": "Açıklama",
 			"public": "Herkese açık (kanal yöneticileri için listelenir)",

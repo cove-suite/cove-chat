@@ -19,7 +19,7 @@ import type {
 export const botKeys = {
 	all: ['bots'] as const,
 	mine: (all: boolean) => ['bots', 'mine', all] as const,
-	discover: (q: string) => ['bots', 'discover', q] as const,
+	discover: (q: string, channelId = '') => ['bots', 'discover', q, channelId] as const,
 	profile: (id: string) => ['bots', 'profile', id] as const,
 	channel: (channelId: string) => ['bots', 'channel', channelId] as const,
 	commands: (channelId: string) => ['bots', 'commands', channelId] as const,
@@ -32,9 +32,9 @@ const enc = encodeURIComponent;
 export const apiListBots = (all = false) =>
 	request<BotPage>(apiClient.get('/api/bots', { params: { limit: 100, ...(all ? { all: 1 } : {}) } }));
 
-/** Public bots a channel admin can install, optionally filtered. */
-export const apiDiscoverBots = (q: string) =>
-	request<BotPage>(apiClient.get('/api/bots/discover', { params: { limit: 100, ...(q ? { q } : {}) } }));
+/** Public bots, optionally filtered; with a chat the caller administers, the connected apps too. */
+export const apiDiscoverBots = (q: string, channelId?: string) =>
+	request<BotPage>(apiClient.get('/api/bots/discover', { params: { limit: 100, ...(q ? { q } : {}), ...(channelId ? { channel_id: channelId } : {}) } }));
 
 /** A bot's profile; rejects with a 404 when the caller may not see the bot (unlisted, disabled, blocked). */
 export const apiBotProfile = (id: string) => request<BotCard>(apiClient.get(`/api/bots/${enc(id)}/profile`));

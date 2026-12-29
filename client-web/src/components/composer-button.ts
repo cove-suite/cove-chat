@@ -1,6 +1,6 @@
 /**
  * The round buttons of the message box (attach, bot keyboard, scheduled, emoji, send and record): a 32px circle with a
- * 20px icon. Only the fill and colour change, so nothing moves. The pseudo-element widens the touch target to the
+ * 22px icon. Only the fill and colour change, so nothing moves. The pseudo-element widens the touch target to the
  * 36px row height; with the row's 4px gap, neighbouring targets meet but never overlap.
  */
 export const composerButtonClass =
@@ -11,4 +11,4 @@ export const composerButtonOpenClass =
 	'bg-primary/50 text-link hover:bg-primary/50 hover:text-link active:bg-primary/50 active:text-link [.light_&]:bg-primary/20 [.light_&]:hover:bg-primary/20 [.light_&]:active:bg-primary/20';
 
 /** Icon size inside {@link composerButtonClass}. */
-export const COMPOSER_ICON_SIZE = 20;
+export const COMPOSER_ICON_SIZE = 22;

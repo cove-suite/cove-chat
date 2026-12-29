@@ -826,6 +826,11 @@ definitions:
         type: string
       name:
         type: string
+      previous_scopes:
+        description: PreviousScopes is what was approved last time; only when reconnecting.
+        items:
+          type: string
+        type: array
       reconnect:
         description: Reconnect is true when this app already has a bot, given in Bot;
           its username does not change.
@@ -7977,7 +7982,9 @@ paths:
       - application/json
       description: |-
         Changes the description, avatar, visibility, enabled state and webhook. Disabling a bot closes its
-        gateway connections and stops all deliveries. A new webhook secret is returned once.
+        gateway connections and stops all deliveries. A new webhook secret is returned once. On a connected
+        app the webhook and its secret are for server admins only (403), and the webhook must be on the app's own
+        origin (400 `webhook_url_invalid`).
         **Access:** Authenticated; the bot's owner or a server admin.
       parameters:
       - description: Bot ID
@@ -8004,6 +8011,10 @@ paths:
             $ref: '#/definitions/internal_api.ErrorResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/internal_api.ErrorResponse'
         "404":
@@ -8113,7 +8124,7 @@ paths:
     post:
       description: |-
         Issues a new token (returned once) and invalidates the old one immediately; the bot's open gateway
-        connections are closed.
+        connections are closed. A connected app's token is for server admins only (403).
         **Access:** Authenticated; the bot's owner or a server admin.
       parameters:
       - description: Bot ID
@@ -8130,6 +8141,10 @@ paths:
             $ref: '#/definitions/internal_api.BotTokenResponse'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_api.ErrorResponse'
+        "403":
+          description: Forbidden
           schema:
             $ref: '#/definitions/internal_api.ErrorResponse'
         "404":

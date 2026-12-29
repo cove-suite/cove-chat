@@ -608,6 +608,7 @@
 		"formatting": "Formatting",
 		"title": "User Settings",
 		"my_account": "My Account",
+		"app_settings": "App settings",
 		"signin": "Sign-in",
 		"privacy": "Privacy & Safety",
 		"appearance": "Appearance",
@@ -1137,6 +1138,10 @@
 					"uninstall": "removed a bot from a channel:",
 					"webhook_set": "changed the webhook of bot"
 				},
+				"app": {
+					"connect": "connected an app:",
+					"reconnect": "reconnected an app:"
+				},
 				"audit": {
 					"export": "exported the audit log"
 				},
@@ -1478,6 +1483,7 @@
 			"marketplace_disabled": "The Bot Marketplace is turned off on this server.",
 			"marketplace_failed": "The marketplace could not be read. Try again in a moment.",
 			"marketplace_bot_not_found": "That marketplace bot was not found.",
+			"marketplace_connect_only": "This entry is connected, not installed. Start from the app's address to connect it.",
 			"marketplace_server_too_old": "This bot needs server version {{version}} or newer.",
 			"marketplace_limit": "This server has reached the limit of marketplace bots.",
 			"marketplace_up_to_date": "This bot is already up to date.",
@@ -1687,6 +1693,7 @@
 			}
 		},
 		"marketplace": {
+			"own_server": "Runs on its own server",
 			"description": "Ready-made bots from covechat.dev. They are made of simple rules that this server runs itself: no code from the internet is ever executed. Each one becomes a normal bot account that you own.",
 			"search": "Search bots",
 			"category": "Category",
@@ -2093,6 +2100,7 @@
 		"card_label": "Link preview: {{title}}"
 	},
 	"apiErrors": {
+		"connect_admin_only": "Only server admins can change a connected app’s token or webhook.",
 		"account_delete_failed": "Couldn't delete the account.",
 		"push_disabled": "Push notifications are turned off on this server.",
 		"push_invalid_endpoint": "That push address isn't allowed.",
@@ -2222,6 +2230,11 @@
 		"rate_limited": "Too many requests. Please slow down.",
 		"reply_not_found": "The message you replied to was not found.",
 		"webhook_url_invalid": "The webhook address must be a valid https:// URL.",
+		"connect_request_invalid": "This connection request is not valid. Start again from the app.",
+		"connect_code_invalid": "This connection code is no longer valid. Start again from the app.",
+		"connect_not_allowed": "The person who approved this can no longer connect apps.",
+		"connect_bot_disabled": "This app's bot is turned off. Turn it on first, then connect again.",
+		"connect_failed": "The app could not be connected. Please try again.",
 		"clear_dm_only": "Only direct messages can be cleared.",
 		"invalid_retention": "Choose 30, 90, 180 or 365 days, or keep messages forever.",
 		"invalid_file_kind": "Unknown file type filter.",
@@ -2916,6 +2929,7 @@
 		"load_failed": "Failed to load full content"
 	},
 	"bots": {
+		"connected_app": "Connected app",
 		"badge": "Bot",
 		"verified": "Verified",
 		"verified_title": "Official bot, verified by this server",
@@ -2968,6 +2982,7 @@
 			"done": "I have saved it"
 		},
 		"manage": {
+			"webhook_app_host": "Must be on the app’s address, {{host}}.",
 			"title": "Manage {{name}}",
 			"description": "Description",
 			"public": "Public (listed for channel admins)",
