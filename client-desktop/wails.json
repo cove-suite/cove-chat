@@ -10,10 +10,16 @@
 	"info": {
 		"companyName": "Cove",
 		"productName": "Cove",
-		"productVersion": "0.13.13",
+		"productVersion": "0.13.14",
 		"copyright": "Copyright © 2026 mjn",
 		"comments": "Self-hosted, encrypted communication",
-		"protocols": [{ "scheme": "cove", "description": "Cove chat links", "role": "Viewer" }]
+		"protocols": [
+			{
+				"scheme": "cove",
+				"description": "Cove chat links",
+				"role": "Viewer"
+			}
+		]
 	},
 	"debounceMS": 100,
 	"devserver": "localhost:34115",
