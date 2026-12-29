@@ -280,6 +280,10 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("PUT /api/admin/bots/{id}/verified", protectInstaller(h.AdminSetBotVerified))
 	mux.Handle("PUT /api/admin/bots/{id}/listed", protectInstaller(h.AdminSetBotListed))
 
+	// One-step connection of an external app (docs/bots-api.md): an admin approves, the app's server collects the bot.
+	mux.Handle("POST /api/admin/app-connect/check", protectInstaller(h.CheckAppConnect))
+	mux.Handle("POST /api/admin/app-connect/approve", protectInstaller(h.ApproveAppConnect))
+
 	// Uploaded bot packages (docs/design/bot-packages.md). Everything needs a server admin; packages with code are
 	// further restricted to the owner inside the handlers.
 	mux.Handle("GET /api/admin/bot-packages", protectAdmin(h.BotPackageList))
@@ -333,6 +337,7 @@ func NewRouter(h *Handler, globalRPS, authRPS float64) http.Handler {
 	mux.Handle("POST /api/login/passkey/start", authLimiter.Limit(http.HandlerFunc(h.StartPasskeySignIn)))
 	mux.Handle("POST /api/login/passkey/finish", authLimiter.Limit(http.HandlerFunc(h.FinishPasskeySignIn)))
 	mux.Handle("POST /api/login/app", authLimiter.Limit(http.HandlerFunc(h.AppSignIn)))
+	mux.Handle("POST /api/apps/connect/token", authLimiter.Limit(http.HandlerFunc(h.ExchangeAppConnect)))
 	mux.Handle("GET /api/sso/{id}/start", authLimiter.Limit(http.HandlerFunc(h.StartSSO)))
 	mux.Handle("GET /api/sso/done", authLimiter.Limit(http.HandlerFunc(h.FinishSSO)))
 	// Deliberately not behind authLimiter: a challenge is cheap to issue and worthless without a sign-up, which

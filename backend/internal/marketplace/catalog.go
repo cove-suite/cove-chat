@@ -3,6 +3,7 @@
 //
 // A catalog bot is data, never code. Its `definition` is interpreted by a small declarative engine with five kinds
 // (commands, welcome, scheduled, rss, poll), so installing one can never make the server run code from the internet.
+// The kind `app` runs nothing here: it points an admin at an app that connects itself.
 package marketplace
 
 import (
@@ -31,6 +32,8 @@ const (
 	KindScheduled = "scheduled"
 	KindRSS       = "rss"
 	KindPoll      = "poll"
+	// KindApp is an app that runs elsewhere and is connected, not installed. The engine does not run it.
+	KindApp = "app"
 )
 
 // Categories a catalog bot may be filed under.
@@ -101,6 +104,8 @@ type Definition struct {
 	Template string `json:"template,omitempty"`
 	// Schedule (kind scheduled).
 	Schedule *Schedule `json:"schedule,omitempty"`
+	// ConnectPath (kind app) is the path on the app's own address where connecting starts.
+	ConnectPath string `json:"connect_path,omitempty"`
 }
 
 // Option is one choice of a select field.
@@ -153,9 +158,10 @@ var (
 	avatarRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]*\.(svg|png)$`)
 	fieldKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 	cmdNameRe  = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
+	pathRe     = regexp.MustCompile(`^/[A-Za-z0-9/_.-]{0,199}$`)
 )
 
-// ValidKind reports whether k is a kind this server can run.
+// ValidKind reports whether k is a kind this server's engine can run (so not KindApp).
 func ValidKind(k string) bool {
 	switch k {
 	case KindCommands, KindWelcome, KindScheduled, KindRSS, KindPoll:
@@ -215,7 +221,7 @@ func (e *Entry) Validate() error {
 		return errors.New("avatar must be a plain .svg or .png file name")
 	case e.MinServerVersion != "" && !validSemver(e.MinServerVersion):
 		return errors.New("min_server_version must be semver")
-	case !ValidKind(e.Kind):
+	case !ValidKind(e.Kind) && e.Kind != KindApp:
 		return fmt.Errorf("unknown kind %q", e.Kind)
 	}
 	for lang, t := range e.Translations {
@@ -252,7 +258,25 @@ func (d *Definition) requireField(key string, types ...string) error {
 	return nil
 }
 
+// validateApp checks a definition of kind app, which holds the connect path and nothing else. The path is put after
+// the address the admin types, so it must not be able to name another host or climb out of where it points.
+func (d *Definition) validateApp() error {
+	if len(d.Config) > 0 || len(d.Commands) > 0 || d.Template != "" || d.Schedule != nil {
+		return errors.New("an app has a connect_path and nothing else")
+	}
+	if !pathRe.MatchString(d.ConnectPath) || strings.Contains(d.ConnectPath, "..") || strings.Contains(d.ConnectPath, "//") {
+		return errors.New("connect_path must be a path such as /cove/connect")
+	}
+	return nil
+}
+
 func (d *Definition) validate(kind string) error {
+	if kind == KindApp {
+		return d.validateApp()
+	}
+	if d.ConnectPath != "" {
+		return errors.New("connect_path is for apps only")
+	}
 	if len(d.Config) > maxConfigFields {
 		return errors.New("too many settings")
 	}

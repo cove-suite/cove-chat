@@ -204,7 +204,7 @@ export const ar: Dict = {
     needs: 'يحتاج الخادم',
     empty: 'تعذّر تحميل القائمة الآن.',
     cats: { community: 'المجتمع', productivity: 'الإنتاجية', fun: 'ترفيه', news: 'أخبار', utilities: 'أدوات' },
-    kinds: { commands: 'أوامر', welcome: 'ترحيب', scheduled: 'مجدول', rss: 'خلاصة أخبار', poll: 'استطلاعات' },
+    kinds: { commands: 'أوامر', welcome: 'ترحيب', scheduled: 'مجدول', rss: 'خلاصة أخبار', poll: 'استطلاعات', app: 'تطبيق متصل' },
   },
   footer: {
     tagline: 'دردشة مشفرة ومستضافة ذاتياً تعتمد على ثقة الخادم للمجتمعات التي تريد التحكم ببياناتها.',

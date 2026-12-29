@@ -204,7 +204,7 @@ export const fa: Dict = {
     needs: 'نیازمند سرور',
     empty: 'فهرست الان بارگیری نشد.',
     cats: { community: 'جامعه', productivity: 'بهره‌وری', fun: 'سرگرمی', news: 'اخبار', utilities: 'ابزارها' },
-    kinds: { commands: 'دستورها', welcome: 'خوش‌آمدگویی', scheduled: 'زمان‌بندی‌شده', rss: 'خبرخوان', poll: 'نظرسنجی' },
+    kinds: { commands: 'دستورها', welcome: 'خوش‌آمدگویی', scheduled: 'زمان‌بندی‌شده', rss: 'خبرخوان', poll: 'نظرسنجی', app: 'برنامه متصل' },
   },
   footer: {
     tagline: 'چت رمزگذاری‌شده، خودمیزبان و مبتنی بر اعتماد به سرور برای جوامعی که کنترل داده‌هایشان را می‌خواهند.',

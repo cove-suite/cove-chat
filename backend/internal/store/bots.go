@@ -60,22 +60,23 @@ func NewWebhookSecret() (string, error) {
 // token is returned only here and on rotation; only its hash is stored. The per-owner cap is checked in the same
 // transaction as the write so two concurrent requests cannot both pass it.
 func (s *Store) CreateBot(ownerID, username, description, domain string, maxPerOwner int) (*models.User, *models.Bot, string, error) {
-	return s.createBot("", ownerID, "", username, description, domain, maxPerOwner)
+	return s.createBot("", ownerID, "", username, description, domain, maxPerOwner, nil)
 }
 
 // CreateSubBot creates a bot on behalf of parent. The sub-bot is owned by the parent's owner and records the parent;
 // it counts toward the parent's cap (maxPerParent, checked in the same transaction as the write), never toward the
 // owner's own bot cap.
 func (s *Store) CreateSubBot(parent *models.Bot, username, description, domain string, maxPerParent int) (*models.User, *models.Bot, string, error) {
-	return s.createBot("", parent.OwnerID, parent.ID, username, description, domain, maxPerParent)
+	return s.createBot("", parent.OwnerID, parent.ID, username, description, domain, maxPerParent, nil)
 }
 
 // CreateBotWithID is CreateBot with an id chosen beforehand, so an install can note it before anything exists.
 func (s *Store) CreateBotWithID(id, ownerID, username, description, domain string) (*models.User, *models.Bot, string, error) {
-	return s.createBot(id, ownerID, "", username, description, domain, 0)
+	return s.createBot(id, ownerID, "", username, description, domain, 0, nil)
 }
 
-func (s *Store) createBot(id, ownerID, parentID, username, description, domain string, maxCount int) (*models.User, *models.Bot, string, error) {
+// prepare, when set, may complete the bot record or refuse the creation, inside the transaction that writes it.
+func (s *Store) createBot(id, ownerID, parentID, username, description, domain string, maxCount int, prepare func(*db.Tx, *models.Bot) error) (*models.User, *models.Bot, string, error) {
 	if existing, _ := s.GetUserByUsername(username); existing != nil || IsReservedUsername(username) {
 		return nil, nil, "", ErrUsernameTaken
 	}
@@ -113,6 +114,11 @@ func (s *Store) createBot(id, ownerID, parentID, username, description, domain s
 			}
 			if n >= maxCount {
 				return limitErr
+			}
+		}
+		if prepare != nil {
+			if err := prepare(tx, b); err != nil {
+				return err
 			}
 		}
 		if err := tx.Set(db.UserRecordKey(id), u); err != nil {

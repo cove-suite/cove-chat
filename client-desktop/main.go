@@ -19,6 +19,7 @@ import (
 
 	"cove/desktop/internal/popup"
 	"cove/desktop/internal/updater"
+	"cove/desktop/internal/urlscheme"
 )
 
 // frontend/dist is embedded at build time via `wails build`.
@@ -29,16 +30,20 @@ var assets embed.FS
 
 func main() {
 	// The notification popups run in a second, minimal copy of this program (Wails allows one window per process).
-	if slices.Contains(os.Args[1:], popup.Flag) {
+	byLink := launchedByLink(os.Args[1:])
+	if !byLink && slices.Contains(os.Args[1:], popup.Flag) {
 		runPopupProcess()
 		return
 	}
 	// After an update the new copy is started while the old one is still closing; wait for it so the
 	// single-instance lock below is free instead of the new copy handing over to a dying process.
-	if pid, ok := updater.ParseRelaunchArg(os.Args[1:]); ok {
+	if pid, ok := updater.ParseRelaunchArg(os.Args[1:]); ok && !byLink {
 		updater.WaitForExit(pid, 15*time.Second)
 	}
 	app := NewApp()
+	// A cove:// link that started the app (Windows, Linux) waits until the web UI takes it.
+	app.receiveArgs(os.Args[1:])
+	registerLinkScheme()
 	// Calls on air-gapped servers: events need the Wails context, which only exists after startup.
 	var mediaCtx context.Context
 	mediaBridge := NewMediaBridge(func(event string, data ...any) {
@@ -72,10 +77,13 @@ func main() {
 
 		// Closing hides to the tray (see window.go); only the tray's Quit really exits.
 		OnBeforeClose: app.beforeClose,
-		StartHidden:   startedHidden() && runtime.GOOS != "darwin",
+		StartHidden:   !byLink && startedHidden() && runtime.GOOS != "darwin",
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId:               "com.cove.chat.desktop",
-			OnSecondInstanceLaunch: func(options.SecondInstanceData) { app.showWindow() },
+			UniqueId: "com.cove.chat.desktop",
+			OnSecondInstanceLaunch: func(data options.SecondInstanceData) {
+				app.showWindow()
+				app.receiveArgs(data.Args)
+			},
 		},
 		OnDomReady: app.DomReady,
 		Menu:       app.appMenu(),
@@ -110,9 +118,26 @@ func main() {
 			},
 			WebviewIsTransparent: true,
 			WindowIsTranslucent:  true,
+			// cove:// links (the scheme is in Info.plist), both at first start and while running.
+			OnUrlOpen: app.receiveDeepLink,
 		},
 	})
 	if err != nil {
 		log.Fatalf("Wails run error: %v", err)
 	}
+}
+
+// registerLinkScheme points cove:// links at this program. Only release builds do it, so a development build does not
+// take the links away from the installed app.
+func registerLinkScheme() {
+	if buildVersion == "" {
+		return
+	}
+	go func() {
+		if exe, err := os.Executable(); err == nil {
+			if err := urlscheme.Register(exe); err != nil {
+				log.Printf("cove:// links not registered: %v", err)
+			}
+		}
+	}()
 }

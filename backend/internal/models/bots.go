@@ -63,6 +63,11 @@ type Bot struct {
 	CreatedAt     time.Time `json:"created_at"`
 	// PluginID names the plugin that brought the bot.
 	PluginID string `json:"plugin_id,omitempty"`
+	// ConnectRedirect, ConnectName and ConnectScopes are set on a bot an external app made by connecting (docs/bots-api.md).
+	// The exact redirect address is what lets the same app, and no other, use the bot again.
+	ConnectRedirect string   `json:"connect_redirect,omitempty"`
+	ConnectName     string   `json:"connect_name,omitempty"`
+	ConnectScopes   []string `json:"connect_scopes,omitempty"`
 }
 
 // BotInstall records that a bot is installed in a group channel with a set of scopes: bi:{channel}:{bot}.
@@ -170,8 +175,17 @@ type BotCommand struct {
 	Description string          `json:"description"`
 	Options     []CommandOption `json:"options,omitempty"`
 	// Access limits who may use the command: "" (everyone), "chat_admins" or "bot_admins".
-	Access    string    `json:"access,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Access string `json:"access,omitempty"`
+	// Labels are the name and description shown in other languages, by language code (bots.LabelLanguages). The bot
+	// always receives Name.
+	Labels    map[string]CommandLabel `json:"labels,omitempty"`
+	UpdatedAt time.Time               `json:"updated_at"`
+}
+
+// CommandLabel is a command's name and description in one language; at least one of the two is set.
+type CommandLabel struct {
+	Name        string `json:"name,omitempty"`
+	Description string `json:"description,omitempty"`
 }
 
 // Button styles; unknown values render as "secondary".

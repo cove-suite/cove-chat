@@ -84,6 +84,7 @@ Registry (`backend/internal/apistd`):
 | `pack_uploads_disabled` | 403 | The admin switched user sticker uploads off. |
 | `image_invalid` | 400 | An uploaded sticker or emoji image is not an allowed raster image or is out of bounds. |
 | `bots_disabled` | 403 | The admin switched the Bot API off. |
+| `connect_code_invalid` | 400 | An app connection code is unknown, used or expired, or the verifier or redirect address sent with it is wrong; it never says which. |
 | `bot_limit_reached` | 409 | The account already owns the most bots the admin allows. |
 | `sub_bot_limit` | 409 | The bot already has the most sub-bots the admin allows, or sub-bot creation is switched off (`bots.max_sub_bots_per_bot` is 0). |
 | `sub_bot_nesting` | 403 | A sub-bot tried to create a bot. Sub-bots are one level only. |
@@ -136,6 +137,12 @@ Current names: `invite_messages` (invite cards in chat), `whisper` (E2EE whisper
 `reminders` means message reminders and reading one message exist (see "Message reminders" in section 8).
 
 `message_groups` means files can be sent together as one message (see "Files sent together" in section 8).
+
+`app_connect` means an external app can get its bot in one step (see "Connecting an app" in `docs/bots-api.md`).
+
+`command_labels` means bot commands may carry names and descriptions in other languages (see "Command names in other languages" in `docs/bots-api.md`).
+
+`chat_links` means a chat, a message and a call have addresses of their own (see "Linking to a chat" in `docs/bots-api.md`).
 
 `server_room` means the open room is on (call id `server-room`, `voice_state` events); see `docs/open-room.md`.
 

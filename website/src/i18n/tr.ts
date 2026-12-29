@@ -203,7 +203,7 @@ export const tr: Dict = {
     needs: 'Gereken sunucu',
     empty: 'Liste şu anda yüklenemedi.',
     cats: { community: 'Topluluk', productivity: 'Verimlilik', fun: 'Eğlence', news: 'Haberler', utilities: 'Araçlar' },
-    kinds: { commands: 'Komutlar', welcome: 'Karşılama', scheduled: 'Zamanlanmış', rss: 'Haber akışı', poll: 'Anketler' },
+    kinds: { commands: 'Komutlar', welcome: 'Karşılama', scheduled: 'Zamanlanmış', rss: 'Haber akışı', poll: 'Anketler', app: 'Bağlanan uygulama' },
   },
   footer: {
     tagline: 'Verileri üzerinde kontrol sahibi olmak isteyen topluluklar için kendi sunucunuzda barındırılan, sunucu güvenceli şifreli sohbet.',

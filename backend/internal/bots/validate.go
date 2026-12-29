@@ -251,6 +251,9 @@ func ValidateCommand(c *models.BotCommand) error {
 	if n := utf8.RuneCountInString(c.Description); n < 1 || n > 100 || !cleanText(c.Description) {
 		return bad("command %q needs a description of 1 to 100 characters", c.Name)
 	}
+	if err := validateLabels(c); err != nil {
+		return err
+	}
 	switch c.Access {
 	case models.CommandAccessEveryone:
 		c.Access = ""
@@ -321,7 +324,7 @@ func ValidateCommands(cmds []*models.BotCommand) error {
 		}
 		seen[c.Name] = true
 	}
-	return nil
+	return validateLabelNames(cmds)
 }
 
 func parseOptionValue(typ, raw string) (any, error) {

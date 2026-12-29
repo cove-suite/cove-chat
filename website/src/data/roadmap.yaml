@@ -421,12 +421,36 @@ phases:
         title: "Several files in one message"
         note: "Drop or pick up to 10 photos or files and send them as one message with one caption."
         date: "2026-12-24"
+      - id: bot-controls
+        area: chat
+        title: "Block and limit bots"
+        note: "Block a bot you do not want to hear from. Admins set limits for bots, upload space and new accounts."
+        date: "2026-12-27"
+      - id: chat-links
+        area: chat
+        title: "Links to chats, messages and calls"
+        note: "A link can open a chat, a message or a call in the web, desktop or Android app. A call link always asks before you join."
+        date: "2026-12-29"
+      - id: app-connect
+        area: platform
+        title: "Connect other apps"
+        note: "An admin connects an app on its own server to Cove in one step and sees exactly what it may do first. The marketplace lists apps too."
+        date: "2026-12-29"
+      - id: command-labels
+        area: chat
+        title: "Bot commands in your language"
+        note: "A bot can give its commands a name in each language, so people see and type them in their own."
+        date: "2026-12-29"
 
   - id: now
     title: In progress
     subtitle: Being worked on right now
     status: progress
     items:
+      - id: voice-to-text
+        area: chat
+        title: "Voice messages as text"
+        note: "Read what a voice message says. It happens on your own device, and the audio is not sent anywhere."
       - id: faster-start
         area: platform
         title: "Faster start"

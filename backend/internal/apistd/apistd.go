@@ -125,6 +125,8 @@ const (
 	CodeReportClosed = "report_closed"
 	// CodeSlowMode means the channel is in slow mode and the member must wait; details.retry_after_ms says how long.
 	CodeSlowMode = "slow_mode"
+	// CodeConnectCodeInvalid means an app connection code is unknown, used or expired, or what came with it is wrong.
+	CodeConnectCodeInvalid = "connect_code_invalid"
 )
 
 // Capability names advertised in GET /api/version and the WebSocket hello event.
@@ -147,6 +149,12 @@ const (
 	// CapBots means the Bot API exists: bot accounts, slash commands, interactive messages and the bot gateway
 	// (docs/bots-api.md). Clients hide bot UI without it.
 	CapBots = "bots"
+	// CapAppConnect means an external app can get its bot in one step (/api/admin/app-connect/*, /api/apps/connect/token).
+	CapAppConnect = "app_connect"
+	// CapCommandLabels means bot commands may carry names and descriptions in other languages (`labels`).
+	CapCommandLabels = "command_labels"
+	// CapChatLinks means the web client opens /c/<channel>, /c/<channel>/m/<message> and /c/<channel>/call.
+	CapChatLinks = "chat_links"
 	// CapLocation means the `location` message type (a place, the current position or a live position) is supported.
 	CapLocation = "location"
 	// CapContacts means the `contact` message type (a Cove account as a card) and the private contact details
@@ -218,7 +226,7 @@ func CodeForStatus(status int) string {
 // Capabilities lists what this server supports. webrtc reports whether the in-process SFU is running; otherwise
 // calls fall back to the audio-only UDP router.
 func Capabilities(webrtc bool) []string {
-	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapLocation, CapContacts, CapTwoFactor, CapChatFolders, CapReminders, CapMessageGroups}
+	caps := []string{CapInviteMessages, CapWhisper, CapEmojiPacks, CapCustomEmoji, CapStickers, CapAnimatedEmoji, CapBots, CapAppConnect, CapLocation, CapContacts, CapTwoFactor, CapChatFolders, CapReminders, CapMessageGroups, CapCommandLabels, CapChatLinks}
 	if webrtc {
 		caps = append(caps, CapWebRTCSFU)
 	} else {

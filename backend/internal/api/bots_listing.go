@@ -109,6 +109,8 @@ type BotCardCommand struct {
 	Description string `json:"description"`
 	// Access is set on restricted commands.
 	Access string `json:"access,omitempty"`
+	// Labels are the name and description in other languages, when the bot gave them.
+	Labels map[string]models.CommandLabel `json:"labels,omitempty"`
 }
 
 // BotCardResponse is what members see of a bot: the body of the bot profile.
@@ -135,6 +137,8 @@ type BotCardResponse struct {
 	CanAddToChat bool `json:"can_add_to_chat"`
 	// CanMessage is false when the caller blocked the bot or the bot's DM rules refuse them.
 	CanMessage bool `json:"can_message"`
+	// App is set, when the caller may add the bot to a chat, on a bot an external app made by connecting.
+	App *BotApp `json:"app,omitempty"`
 	// Profile only: who wrote the bot, who added it to this server (server bots), its version and home page.
 	Author   string `json:"author,omitempty"`
 	AddedBy  string `json:"added_by,omitempty"`
@@ -161,6 +165,9 @@ func (h *Handler) botCard(b *models.Bot, u *models.User, caller *models.User, de
 		CanAddToChat: b.Public || canManageBot(caller, b),
 	}
 	c.ParentBotID, c.ParentUsername = h.parentOf(u)
+	if c.CanAddToChat {
+		c.App = botApp(b)
+	}
 	if h.Bots != nil {
 		c.Online = h.Bots.Online(b.ID)
 	}
@@ -171,7 +178,7 @@ func (h *Handler) botCard(b *models.Bot, u *models.User, caller *models.User, de
 			if !models.CommandAllowed(cmd.Access, models.ChatRoleMember, role) {
 				continue
 			}
-			c.Commands = append(c.Commands, BotCardCommand{Name: cmd.Name, Description: cmd.Description, Access: cmd.Access})
+			c.Commands = append(c.Commands, BotCardCommand{Name: cmd.Name, Description: cmd.Description, Access: cmd.Access, Labels: cmd.Labels})
 		}
 		sort.Slice(c.Commands, func(i, j int) bool { return c.Commands[i].Name < c.Commands[j].Name })
 	}

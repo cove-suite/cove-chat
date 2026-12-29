@@ -54,7 +54,7 @@ func (h *Handler) botView(b *models.Bot, u *models.User, private bool) BotRespon
 		}
 	}
 	if private {
-		resp.WebhookURL = b.WebhookURL
+		resp.WebhookURL, resp.App = b.WebhookURL, botApp(b)
 	}
 	if h.Bots != nil {
 		resp.Online = h.Bots.Online(b.ID)
@@ -238,16 +238,36 @@ func (h *Handler) ListBots(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// administersGroup reports whether caller is an admin of channelID, a group chat of this server. Its admins may add
+// connected apps although those stay private (docs/bots-api.md section 13); nobody else learns of them.
+func (h *Handler) administersGroup(caller *models.User, channelID string) bool {
+	if channelID == "" {
+		return false
+	}
+	uc, err := h.Store.GetUserChannel(caller.ID, channelID)
+	if err != nil || uc.Role < models.RoleAdmin {
+		return false
+	}
+	ch, err := h.Store.GetChannel(channelID)
+	if err != nil || ch.IsFederated() || ch.IsSaved() {
+		return false
+	}
+	members, err := h.Store.GetChannelMembers(channelID)
+	return err == nil && !ch.IsDM(len(members))
+}
+
 // DiscoverBots godoc
 //
 //	@Summary     Find public bots
 //	@Description Paged list of the enabled bots every member can find (public ones and ones an admin listed), plus the caller's own, optionally filtered by `q`
-//	@Description (substring of the name or description).
+//	@Description (substring of the name or description). With `channel_id` of a group chat the caller administers, the
+//	@Description enabled connected apps are included too, although they are private.
 //	@Description **Access:** Authenticated.
 //	@Tags        bots
 //	@Produce     json
 //	@Security    BearerAuth
 //	@Param       q      query string false "Filter"
+//	@Param       channel_id query string false "A group chat the caller administers: adds the connected apps"
 //	@Param       limit  query int    false "Page size (1-100, default 50)"
 //	@Param       cursor query string false "Opaque cursor"
 //	@Success     200 {object} BotPageResponse
@@ -272,9 +292,11 @@ func (h *Handler) DiscoverBots(w http.ResponseWriter, r *http.Request) {
 	}
 	q := store.FoldSearch(strings.TrimSpace(r.URL.Query().Get("q")))
 	cfg := h.botSettings()
+	chatAdmin := h.administersGroup(caller, r.URL.Query().Get("channel_id"))
 	items := make([]BotResponse, 0)
 	for _, b := range all {
-		if b.Disabled || (!botDiscoverable(b) && b.OwnerID != caller.ID) {
+		connected := chatAdmin && b.ConnectRedirect != ""
+		if b.Disabled || (!botDiscoverable(b) && b.OwnerID != caller.ID && !connected) {
 			continue
 		}
 		u, err := h.Store.GetUser(b.ID)
@@ -284,7 +306,11 @@ func (h *Handler) DiscoverBots(w http.ResponseWriter, r *http.Request) {
 		if q != "" && !strings.Contains(store.FoldSearch(u.Username), q) && !strings.Contains(store.FoldSearch(b.Description), q) {
 			continue
 		}
-		items = append(items, h.botView(b, u, b.OwnerID == caller.ID))
+		item := h.botView(b, u, b.OwnerID == caller.ID)
+		if connected || b.Public || canManageBot(caller, b) { // whoever may add it to a chat
+			item.App = botApp(b)
+		}
+		items = append(items, item)
 	}
 	writePage(w, items, cursor, limit, func(page []BotResponse, next string) BotPageResponse {
 		return BotPageResponse{Items: page, NextCursor: next, MaxPerUser: cfg.MaxPerUser, Enabled: cfg.Enabled}
@@ -509,6 +535,12 @@ func (h *Handler) ListChannelBots(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, "list installs of "+ch.ID, err, "apiErrors.bots_load_failed")
 		return
 	}
+	caller := h.caller(w, r)
+	if caller == nil {
+		return
+	}
+	uc, err := h.Store.GetUserChannel(caller.ID, ch.ID)
+	chatAdmin := err == nil && uc.Role >= models.RoleAdmin
 	out := ChannelBotsResponse{Items: []ChannelBotResponse{}}
 	for _, in := range installs {
 		b, err := h.Store.GetBot(in.BotID)
@@ -516,7 +548,11 @@ func (h *Handler) ListChannelBots(w http.ResponseWriter, r *http.Request) {
 		if err != nil || uerr != nil {
 			continue
 		}
-		out.Items = append(out.Items, ChannelBotResponse{Bot: h.botView(b, u, false), Scopes: in.Scopes, InstalledBy: in.InstalledBy, InstalledAt: in.InstalledAt})
+		view := h.botView(b, u, false)
+		if chatAdmin || canManageBot(caller, b) {
+			view.App = botApp(b)
+		}
+		out.Items = append(out.Items, ChannelBotResponse{Bot: view, Scopes: in.Scopes, InstalledBy: in.InstalledBy, InstalledAt: in.InstalledAt})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -526,7 +562,8 @@ func (h *Handler) ListChannelBots(w http.ResponseWriter, r *http.Request) {
 //	@Summary     Install a bot in a channel
 //	@Description Adds the bot to a group channel as an ordinary member with the granted scopes (`messages.read`,
 //	@Description `messages.send`, `members.read`; default `messages.send`). Calling it again changes the scopes. A bot
-//	@Description is never an admin. Public bots, the caller's own bots, or any bot for a server admin can be installed.
+//	@Description is never an admin. Public bots, connected apps, the caller's own bots, or any bot for a server admin
+//	@Description can be installed.
 //	@Description DMs cannot have bots installed. The bot's owner receives the messages the scopes allow in plaintext.
 //	@Description **Access:** Channel Admin.
 //	@Tags        bots
@@ -559,7 +596,8 @@ func (h *Handler) InstallBot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b, err := h.Store.GetBot(r.PathValue("bot_id"))
-	if err != nil || b.Disabled || (!b.Public && !canManageBot(caller, b)) {
+	// A connected app stays private, yet any chat admin may add it to their chat.
+	if err != nil || b.Disabled || (!b.Public && b.ConnectRedirect == "" && !canManageBot(caller, b)) {
 		writeError(w, http.StatusNotFound, "apiErrors.bot_not_found")
 		return
 	}
@@ -616,7 +654,9 @@ func (h *Handler) InstallBot(w http.ResponseWriter, r *http.Request) {
 		h.Bots.Deliver(b.ID, bots.EventBotInstall, bots.InstallEvent{ChannelID: ch.ID, Scopes: scopes})
 	}
 	h.audit(caller, "bot.install", u.Username+"@"+ch.ID)
-	writeJSON(w, http.StatusOK, ChannelBotResponse{Bot: h.botView(b, u, false), Scopes: scopes, InstalledBy: caller.ID, InstalledAt: in.InstalledAt})
+	view := h.botView(b, u, false)
+	view.App = botApp(b)
+	writeJSON(w, http.StatusOK, ChannelBotResponse{Bot: view, Scopes: scopes, InstalledBy: caller.ID, InstalledAt: in.InstalledAt})
 }
 
 // UninstallBot godoc
@@ -742,7 +782,7 @@ func (h *Handler) ListChannelCommands(w http.ResponseWriter, r *http.Request) {
 				if !models.CommandAllowed(c.Access, chatRole, botRole) {
 					continue
 				}
-				out.Items = append(out.Items, CommandResponse{BotID: bc.bot.ID, BotUsername: bc.user.Username, Name: c.Name, Description: c.Description, Options: c.Options, Access: c.Access})
+				out.Items = append(out.Items, CommandResponse{BotID: bc.bot.ID, BotUsername: bc.user.Username, Name: c.Name, Description: c.Description, Options: c.Options, Access: c.Access, Labels: c.Labels})
 			}
 		}
 	}
