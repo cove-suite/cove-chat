@@ -142,5 +142,5 @@ export function VoiceTextBody(props: VoiceTextProps) {
 			</p>
 		);
 	}
-	return <div className="animate-in fade-in-0 slide-in-from-top-1 motion-reduce:animate-none">{line}</div>;
+	return <div data-voice-text="" className="peer animate-in fade-in-0 slide-in-from-top-1 motion-reduce:animate-none">{line}</div>;
 }

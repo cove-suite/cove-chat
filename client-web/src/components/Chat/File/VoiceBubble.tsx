@@ -108,7 +108,8 @@ export const VoiceBubble: React.FC<VoiceBubbleProps> = ({
 					{speech && <Speech part="button" {...speech} />}
 				</div>
 				{speech && <Speech part="body" {...speech} />}
-				<div className="flex items-center gap-2 ps-14 text-[11px] leading-none">
+				{/* In line with the waveform, or with the text once that is between them. */}
+				<div dir="ltr" className="flex items-center gap-2 ps-14 text-[11px] leading-none peer-data-[voice-text]:ps-0 peer-data-[voice-text]:pt-1" data-testid="voice-meta">
 					<span className="font-medium tabular-nums opacity-80">
 						<bdi dir="ltr">{formatTime(isActive && currentTime > 0 ? currentTime : displayDuration)}</bdi>
 					</span>
